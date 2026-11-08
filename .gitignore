@@ -14,12 +14,22 @@ hoteldruid/dati
 
 # Build / packaging artifacts
 /artifacts/
+/.tools/
+/.build/
+/.tmp-tools/
+/.audit/
+TestResults/
 
 # Temporary publish staging folders
 /_client_publish/
 
 # Published Blazor client embedded in API wwwroot — fully generated, never commit
 src/HotelDroid.Api/wwwroot/
+src/HotelDroid.Api/dotnet.js
+src/HotelDroid.Api/*.runtimeconfig.json
+src/HotelDroid.Api/*.staticwebassets.endpoints.json
+/boot.out
+/index.out
 
 # Hotel druid software
 hoteldruid*.zip

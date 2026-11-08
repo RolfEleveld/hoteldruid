@@ -86,7 +86,9 @@ $parole_sost = 0;
 #@include("./includes/costanti.php");
 #@include(C_DATI_PATH."/costanti.php");
 define('C_PHPR_VERSIONE_NUM',3.07);
-define('C_PHPR_VERSIONE_TXT',"3.0.7");
+define('C_PHPR_VERSIONE_TXT',"3.0.7.20261108");
+# Current PHP release is 8.5. The Windows desktop shell remains PHP Desktop Chrome 130.1, which is still the newest Windows build and embeds PHP 8.3.
+define('C_PHPR_PHP_VERSIONE',"8.5.12");
 
 if (!isset($nome_utente_phpr)) $nome_utente_phpr = "";
 if (!isset($password_phpr)) $password_phpr = "";

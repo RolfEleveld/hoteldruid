@@ -95,7 +95,7 @@ select { padding: 8px 12px; font-size: 14px; border: 1px solid #ccc; border-radi
 <div class=\"container\">
 <div class=\"header\">
 <h3>Benvenuto a HOTELDRUID</h3><br>
-HOTELDRUID version 3.0.7, Copyright (C) 2001-2024 Marco M. F. De Santis<br>
+HOTELDRUID version 3.0.7.20261108, Copyright (C) 2001-2024 Marco M. F. De Santis<br>
 HotelDruid comes with ABSOLUTELY NO WARRANTY; <br>for details see the <a href=\"http://www.gnu.org/licenses/agpl-3.0.html\">AGPLv3</a> License.<br>
 This is free software, and you are welcome to redistribute it<br>
  under certain conditions; see the AGPLv3 License for details.<br>
@@ -629,7 +629,7 @@ echo '<div style="padding: 20px; max-width: 1200px; margin: 0 auto;">
             </div>
             <div style="padding: 15px; background: #f8f9fa; border-radius: 6px; border-left: 3px solid #FF9800;">
                 <div style="font-weight: bold; color: #333; margin-bottom: 5px;">'.mex("Versione", $pag).'</div>
-                <div style="color: #666;">HotelDruid 3.0.7</div>
+                <div style="color: #666;">HotelDruid 3.0.7.20261108</div>
             </div>
         </div>
     </div>

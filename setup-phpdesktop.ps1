@@ -37,6 +37,7 @@ function Get-LatestPhpDesktopRelease {
 $phpDesktopUrl = Get-LatestPhpDesktopRelease
 if (-not $phpDesktopUrl) {
     Write-Host "⚠️ Falling back to hardcoded URL." -ForegroundColor Yellow
+    # Current PHP release is 8.5.12. This URL is the newest Windows PHP Desktop build, which still embeds PHP 8.3.
     $phpDesktopUrl = "https://github.com/cztomczak/phpdesktop/releases/download/chrome-v130.1/phpdesktop-chrome-130.1-php-8.3.zip"
 }
 

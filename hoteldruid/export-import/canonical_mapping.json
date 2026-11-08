@@ -37,7 +37,16 @@
       "ntariffe2025": "rateplans2025",
       "regole2025": "rules2025",
       "soldi2025": "payments2025",
-      "costi2025": "expenses2025"
+      "costi2025": "expenses2025",
+      "soldi": "payments",
+      "costi": "expenses",
+      "prenota": "bookings",
+      "prenotacanc": "booking_cancels",
+      "costiprenota": "booking_costs",
+      "rclientiprenota": "booking_clients",
+      "periodi": "seasons",
+      "ntariffe": "rateplans",
+      "regole": "rules"
     },
     "canonical_to_source": {
       "years": "anni",
@@ -76,7 +85,16 @@
       "rateplans2025": "ntariffe2025",
       "rules2025": "regole2025",
       "payments2025": "soldi2025",
-      "expenses2025": "costi2025"
+      "expenses2025": "costi2025",
+      "payments": "soldi",
+      "expenses": "costi",
+      "bookings": "prenota",
+      "booking_cancels": "prenotacanc",
+      "booking_costs": "costiprenota",
+      "booking_clients": "rclientiprenota",
+      "seasons": "periodi",
+      "rateplans": "ntariffe",
+      "rules": "regole"
     }
   },
   "columns": {
@@ -219,15 +237,201 @@
         "idcosti": "expense_id",
         "nome_costo": "expense_name",
         "val_costo": "amount",
+        "tipo_costo": "entry_type",
         "valuta": "currency",
-        "data_transazione": "transaction_date"
+        "costo_valuta": "currency_amount",
+        "nome_cassa": "cash_register",
+        "persona_costo": "person",
+        "provenienza_costo": "origin",
+        "id_pagamento": "payment_reference",
+        "metodo_pagamento": "payment_method",
+        "data_transazione": "transaction_date",
+        "data_modifica": "modified_at",
+        "datainserimento": "created_at",
+        "hostinserimento": "created_host",
+        "utente_inserimento": "created_by"
       },
       "canonical_to_source": {
         "expense_id": "idcosti",
         "expense_name": "nome_costo",
         "amount": "val_costo",
+        "entry_type": "tipo_costo",
         "currency": "valuta",
-        "transaction_date": "data_transazione"
+        "currency_amount": "costo_valuta",
+        "cash_register": "nome_cassa",
+        "person": "persona_costo",
+        "origin": "provenienza_costo",
+        "payment_reference": "id_pagamento",
+        "payment_method": "metodo_pagamento",
+        "transaction_date": "data_transazione",
+        "modified_at": "data_modifica",
+        "created_at": "datainserimento",
+        "created_host": "hostinserimento",
+        "created_by": "utente_inserimento"
+      }
+    },
+    "costi": {
+      "source_to_canonical": {
+        "idcosti": "expense_id",
+        "nome_costo": "expense_name",
+        "val_costo": "amount",
+        "tipo_costo": "entry_type",
+        "valuta": "currency",
+        "costo_valuta": "currency_amount",
+        "nome_cassa": "cash_register",
+        "persona_costo": "person",
+        "provenienza_costo": "origin",
+        "id_pagamento": "payment_reference",
+        "metodo_pagamento": "payment_method",
+        "data_transazione": "transaction_date",
+        "data_modifica": "modified_at",
+        "datainserimento": "created_at",
+        "hostinserimento": "created_host",
+        "utente_inserimento": "created_by"
+      },
+      "canonical_to_source": {
+        "expense_id": "idcosti",
+        "expense_name": "nome_costo",
+        "amount": "val_costo",
+        "entry_type": "tipo_costo",
+        "currency": "valuta",
+        "currency_amount": "costo_valuta",
+        "cash_register": "nome_cassa",
+        "person": "persona_costo",
+        "origin": "provenienza_costo",
+        "payment_reference": "id_pagamento",
+        "payment_method": "metodo_pagamento",
+        "transaction_date": "data_transazione",
+        "modified_at": "data_modifica",
+        "created_at": "datainserimento",
+        "created_host": "hostinserimento",
+        "created_by": "utente_inserimento"
+      }
+    },
+    "soldi": {
+      "source_to_canonical": {
+        "idsoldi": "payment_id",
+        "motivazione": "reason",
+        "id_pagamento": "payment_reference",
+        "metodo_pagamento": "payment_method",
+        "note": "notes",
+        "saldo_prenota": "booking_balance",
+        "saldo_cassa": "running_cash_total",
+        "soldi_prima": "amount_before",
+        "valuta": "currency",
+        "saldo_valuta": "currency_balance",
+        "data_transazione": "transaction_date",
+        "data_modifica": "modified_at",
+        "data_inserimento": "created_at",
+        "utente_inserimento": "created_by"
+      },
+      "canonical_to_source": {
+        "payment_id": "idsoldi",
+        "reason": "motivazione",
+        "payment_reference": "id_pagamento",
+        "payment_method": "metodo_pagamento",
+        "notes": "note",
+        "booking_balance": "saldo_prenota",
+        "running_cash_total": "saldo_cassa",
+        "amount_before": "soldi_prima",
+        "currency": "valuta",
+        "currency_balance": "saldo_valuta",
+        "transaction_date": "data_transazione",
+        "modified_at": "data_modifica",
+        "created_at": "data_inserimento",
+        "created_by": "utente_inserimento"
+      }
+    },
+    "casse": {
+      "source_to_canonical": {
+        "idcasse": "cash_register_id",
+        "nome_cassa": "name",
+        "stato": "status",
+        "codice_cassa": "code",
+        "descrizione_cassa": "description",
+        "datainserimento": "created_at",
+        "hostinserimento": "created_host",
+        "utente_inserimento": "created_by"
+      },
+      "canonical_to_source": {
+        "cash_register_id": "idcasse",
+        "name": "nome_cassa",
+        "status": "stato",
+        "code": "codice_cassa",
+        "description": "descrizione_cassa",
+        "created_at": "datainserimento",
+        "created_host": "hostinserimento",
+        "created_by": "utente_inserimento"
+      }
+    },
+    "privilegi": {
+      "source_to_canonical": {
+        "casse_consentite": "cash_registers_allowed",
+        "cassa_pagamenti": "booking_payment_register"
+      },
+      "canonical_to_source": {
+        "cash_registers_allowed": "casse_consentite",
+        "booking_payment_register": "cassa_pagamenti"
+      }
+    },
+    "prenota": {
+      "source_to_canonical": {
+        "idprenota": "booking_id",
+        "idclienti": "guest_id",
+        "idappartamenti": "unit_id",
+        "iddatainizio": "start_date_id",
+        "iddatafine": "end_date_id",
+        "num_persone": "guest_count",
+        "tariffa_tot": "total_rate",
+        "caparra": "deposit",
+        "pagato": "paid_amount",
+        "valuta": "currency",
+        "metodo_pagamento": "payment_method",
+        "datainserimento": "created_at",
+        "hostinserimento": "created_host",
+        "utente_inserimento": "created_by"
+      },
+      "canonical_to_source": {
+        "booking_id": "idprenota",
+        "guest_id": "idclienti",
+        "unit_id": "idappartamenti",
+        "start_date_id": "iddatainizio",
+        "end_date_id": "iddatafine",
+        "guest_count": "num_persone",
+        "total_rate": "tariffa_tot",
+        "deposit": "caparra",
+        "paid_amount": "pagato",
+        "currency": "valuta",
+        "payment_method": "metodo_pagamento",
+        "created_at": "datainserimento",
+        "created_host": "hostinserimento",
+        "created_by": "utente_inserimento"
+      }
+    },
+    "costiprenota": {
+      "source_to_canonical": {
+        "idcostiprenota": "booking_cost_id",
+        "idprenota": "booking_id",
+        "tipo": "cost_type",
+        "nome": "name",
+        "valore": "amount",
+        "valore_perc": "percent",
+        "categoria": "category",
+        "datainserimento": "created_at",
+        "hostinserimento": "created_host",
+        "utente_inserimento": "created_by"
+      },
+      "canonical_to_source": {
+        "booking_cost_id": "idcostiprenota",
+        "booking_id": "idprenota",
+        "cost_type": "tipo",
+        "name": "nome",
+        "amount": "valore",
+        "percent": "valore_perc",
+        "category": "categoria",
+        "created_at": "datainserimento",
+        "created_host": "hostinserimento",
+        "created_by": "utente_inserimento"
       }
     }
   }

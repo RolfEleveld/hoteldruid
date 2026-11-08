@@ -42,6 +42,10 @@ class CanonicalMapper {
         if (isset($this->mapping['tables']['source_to_canonical'][$source_table])) {
             return $this->mapping['tables']['source_to_canonical'][$source_table];
         }
+        $parts = $this->splitYearSuffix($source_table);
+        if ($parts[1] !== null && isset($this->mapping['tables']['source_to_canonical'][$parts[0]])) {
+            return $this->mapping['tables']['source_to_canonical'][$parts[0]] . $parts[1];
+        }
         return $source_table;
     }
 
@@ -49,21 +53,39 @@ class CanonicalMapper {
         if (isset($this->mapping['tables']['canonical_to_source'][$canonical_table])) {
             return $this->mapping['tables']['canonical_to_source'][$canonical_table];
         }
+        $parts = $this->splitYearSuffix($canonical_table);
+        if ($parts[1] !== null && isset($this->mapping['tables']['canonical_to_source'][$parts[0]])) {
+            return $this->mapping['tables']['canonical_to_source'][$parts[0]] . $parts[1];
+        }
         return $canonical_table;
     }
 
     public function getCanonicalColumn($source_table, $source_column) {
-        if (isset($this->mapping['columns'][$source_table]['source_to_canonical'][$source_column])) {
-            return $this->mapping['columns'][$source_table]['source_to_canonical'][$source_column];
-        }
-        return $source_column;
+        $mapped = $this->columnFrom($source_table, 'source_to_canonical', $source_column);
+        return $mapped !== null ? $mapped : $source_column;
     }
 
     public function getSourceColumn($source_table, $canonical_column) {
-        if (isset($this->mapping['columns'][$source_table]['canonical_to_source'][$canonical_column])) {
-            return $this->mapping['columns'][$source_table]['canonical_to_source'][$canonical_column];
+        $mapped = $this->columnFrom($source_table, 'canonical_to_source', $canonical_column);
+        return $mapped !== null ? $mapped : $canonical_column;
+    }
+
+    private function columnFrom($table, $direction, $column) {
+        if (isset($this->mapping['columns'][$table][$direction][$column])) {
+            return $this->mapping['columns'][$table][$direction][$column];
         }
-        return $canonical_column;
+        $parts = $this->splitYearSuffix($table);
+        if ($parts[1] !== null && isset($this->mapping['columns'][$parts[0]][$direction][$column])) {
+            return $this->mapping['columns'][$parts[0]][$direction][$column];
+        }
+        return null;
+    }
+
+    private function splitYearSuffix($name) {
+        if (preg_match('/^(.*?)([0-9]{4})$/', $name, $match) && $match[1] !== '') {
+            return array($match[1], $match[2]);
+        }
+        return array($name, null);
     }
 
     public function registerTable($source_table, $columns = array(), $canonical_table_override = null) {
@@ -150,10 +172,6 @@ class CanonicalMapper {
 
     public function canonicalRowToSource($canonical_table, $row) {
         $source_table = $this->getSourceTable($canonical_table);
-        if (!isset($this->mapping['columns'][$source_table])) {
-            // Identity mapping fallback
-            return $row;
-        }
         $mapped = array();
         foreach ($row as $field => $value) {
             $source_field = $this->getSourceColumn($source_table, $field);

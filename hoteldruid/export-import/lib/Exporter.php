@@ -179,7 +179,7 @@ class Exporter {
                 'docs' => 'docs/'
             ),
             'data_summary' => array(
-                'format_notes' => 'All data in JSON format. Zip CRC validates integrity.',
+                'format_notes' => 'All data in JSON format. Zip CRC validates integrity. payments{year} is the only booking money history. expenses{year} is the cash-register journal and carries the register, person, payment method, and currency. There is no second per-booking transaction book.',
                 'export_type' => $options['export_type']
             )
         );
@@ -608,11 +608,12 @@ class Exporter {
      * Get application version
      */
     private function getApplicationVersion() {
+        if (defined('C_PHPR_VERSIONE_TXT')) return C_PHPR_VERSIONE_TXT;
         if (@is_file(__DIR__ . '/../../versione.php')) {
             include(__DIR__ . '/../../versione.php');
-            return isset($versione) ? $versione : '3.0';
+            return isset($versione) ? $versione : '3.0.7.20261108';
         }
-        return '3.0';
+        return '3.0.7.20261108';
     }
 
     /**

@@ -306,11 +306,17 @@ $t = $strings[$lang]
 # HELPER FUNCTIONS
 # ============================================================================
 
+# HotelDruid targets the current PHP release, 8.5.12.
+# PHP Desktop Chrome 130.1 is still the newest Windows shell and its only build embeds PHP 8.3.
+$script:HotelDruidPhpVersion = '8.5.12'
+
 function Get-LatestReleaseAssetUrl {  
     return @{
         Name = 'phpdesktop-chrome-130.1-php-8.3.zip'
         Url  = 'https://github.com/cztomczak/phpdesktop/releases/download/chrome-v130.1/phpdesktop-chrome-130.1-php-8.3.zip'
         Tag  = 'chrome-130.1-php-8.3'
+        PhpVersion = $script:HotelDruidPhpVersion
+        DesktopPhpVersion = '8.3'
     }
 }
 
