@@ -145,6 +145,15 @@ builder.Services.AddSingleton<FileKvStore>();
 // Register Phase 1B repositories
 builder.Services.AddSingleton<IRoomRepository, RoomRepository>();
 builder.Services.AddSingleton<ISystemConfigurationStore, SystemConfigurationStore>();
+var askFile = Environment.GetEnvironmentVariable("HOTELDRUID_ASKFILE");
+if (string.IsNullOrWhiteSpace(askFile))
+{
+    var askParent = Directory.GetParent(resolvedDataRoot)?.FullName ?? resolvedDataRoot;
+    askFile = Path.Combine(askParent, "ask", "settings.json");
+}
+builder.Services.AddSingleton(new AskSettingsStore(askFile));
+builder.Services.AddSingleton<AskClient>();
+builder.Services.AddSingleton<AskDesk>();
 builder.Services.AddSingleton<IAccountChart, AccountChartService>();
 builder.Services.AddSingleton<IAssumptionRuleEngine, AssumptionRuleEngine>();
 builder.Services.AddSingleton<ITariffResolutionService, TariffResolutionService>();
@@ -432,6 +441,53 @@ app.MapPut("/api/system/configuration", async (HttpContext httpContext, SystemCo
     if (!ChartAdoptionLog.AlreadyRecorded(previous, chart))
         await ChartAdoptionLog.WriteAsync(ledger, previous, chart, RequestActor.KnownName(httpContext));
     return Results.Ok(config);
+});
+
+app.MapGet("/api/system/ask", async (AskSettingsStore ask) =>
+    Results.Ok((await ask.ReadAsync()).ToPublic()));
+
+app.MapPut("/api/system/ask", async (AskSettingsUpdate update, AskSettingsStore ask) =>
+{
+    try
+    {
+        return Results.Ok(await ask.UpdateAsync(update));
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+});
+
+app.MapPost("/api/system/ask/test", async (AskSettingsStore ask, AskClient client, CancellationToken cancellationToken) =>
+{
+    var settings = await ask.ReadAsync();
+    try
+    {
+        await client.ProbeAsync(settings, cancellationToken);
+        return Results.Ok(new { ok = true });
+    }
+    catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+    {
+        await ask.RememberErrorAsync(ex.Message);
+        return Results.BadRequest(new { error = ex.Message });
+    }
+});
+
+app.MapPost("/api/system/ask/query", async (AskQueryRequest request, AskSettingsStore ask, AskDesk desk, CancellationToken cancellationToken) =>
+{
+    if (string.IsNullOrWhiteSpace(request.Text))
+        return Results.BadRequest(new { error = "Type a question." });
+    var settings = await ask.ReadAsync();
+    if (!settings.Enabled)
+        return Results.BadRequest(new { error = "The question bar is off." });
+    try
+    {
+        return Results.Ok(await desk.AnswerAsync(settings, request.Text.Trim(), request.History, cancellationToken));
+    }
+    catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
 });
 
 app.MapDelete("/api/system/configuration", async (ISystemConfigurationStore configurationStore) =>

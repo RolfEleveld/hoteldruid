@@ -26,6 +26,30 @@ Two other downloads sit on the same release. The runtime is already in the folde
 
 A second hotel is a second data folder and a second port, using that same program. The scenarios, including names for those ports, are in [Several hotels](../../several-hotels.md).
 
+## Language model
+
+The language model is a second program. It is not copied into the hotel's data folder, and removing the hotel does not remove it.
+
+Leave it out by installing as usual. The desk has no question bar.
+
+This computer:
+
+```powershell
+.\HotelDruid.cmd Install -Ask Local -AskModel qwen3:4b
+```
+
+That installs Ollama when this computer does not already have it, downloads the named model, and turns the question bar on. The model name is yours. Run the same command again and an already downloaded model is left in place. If the download fails, the hotel is still installed and the bar stays off. The reason is on Setup and in `C:\ProgramData\HotelDruid\logs\ask-install.log`.
+
+An address you already run, on this computer or elsewhere:
+
+```powershell
+.\HotelDruid.cmd Install -Ask Remote -AskUrl http://127.0.0.1:8088/v1 -AskInterface openai -AskModel my-model
+```
+
+Nothing is installed. `-AskInterface` is `openai` or `ollama`. A remote OpenAI-compatible address can take `-AskKey`.
+
+Setup changes the choice later: not used, on this computer, or at an address. The interface, the address, and the model name are free text except the interface, which is one of those two. The question bar reads that saved choice when the desk opens. It contacts the model when someone asks, or when Setup tests the address. It does not contact the model on every page.
+
 ## Nightly copy
 
 The install can schedule an export. There is no default folder for that copy. Name one:
@@ -42,7 +66,7 @@ Logs are `C:\ProgramData\HotelDruid\logs\api-yyyyMMdd.log`. Copies and daily log
 
 ## Remove
 
-`.\HotelDruid.cmd Uninstall` writes an export into the current user's Temp folder, then removes the program, the task, and the icon.
+`.\HotelDruid.cmd Uninstall` writes an export into the current user's Temp folder, then removes the program, the task, and the icon. It does not remove Ollama or a model you installed.
 
 ## Container
 

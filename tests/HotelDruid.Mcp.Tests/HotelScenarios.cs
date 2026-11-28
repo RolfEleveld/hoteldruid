@@ -186,6 +186,19 @@ public sealed class HotelScenarios(HotelFixture hotel)
         Assert.True(arrived.Ok, arrived.Summary);
         var left = await reservations.CheckOut(stayId, "2027-05-03");
         Assert.True(left.Ok, left.Summary);
+
+        var account = await finance.Account(bookingId);
+        Assert.True(account.Ok, account.Summary);
+        var refunded = await finance.Refund(bookingId, 5m, "MCP scenario refund", "Nora");
+        Assert.True(refunded.Ok, refunded.Summary);
+        var guest = await guests.Read(reserved.Data["booking"]!["guestId"]!.GetValue<string>());
+        Assert.True(guest.Ok, guest.Summary);
+        var processed = await channel.Process();
+        Assert.True(processed.Ok, processed.Summary);
+        var queued = await channel.Queue("nora.adler@example.com", "MCP scenario note", "Your stay is noted.", bookingId: bookingId, kind: "note");
+        Assert.True(queued.Ok, queued.Summary);
+        var relayed = await channel.Relay(queued.Data!["message"]!["id"]!.GetValue<string>());
+        Assert.True(relayed.Ok, relayed.Summary);
     }
 
     [Fact]
@@ -205,10 +218,18 @@ public sealed class HotelScenarios(HotelFixture hotel)
             ownsHttpClient: false);
         await using var mcp = await McpClient.CreateAsync(transport);
         var tools = await mcp.ListToolsAsync();
-        Assert.Contains(tools, tool => tool.Name == "search_hotel");
-        Assert.Contains(tools, tool => tool.Name == "confirm_channel_request");
-        Assert.Contains(tools, tool => tool.Name == "issue_document");
-        Assert.Contains(tools, tool => tool.Name == "sign_night");
+        var names = tools.Select(tool => tool.Name).OrderBy(name => name, StringComparer.Ordinal).ToArray();
+        var expected = new[]
+        {
+            "attach_guest", "cancel_reservation", "change_reservation", "check_in", "check_out",
+            "confirm_channel_request", "create_reservation", "find_availability", "issue_document",
+            "list_messages", "mark_message_relayed", "mark_no_show", "move_room", "process_channel_inbox",
+            "queue_message", "read_booking", "read_booking_account", "read_desk", "read_guest",
+            "read_hotel", "read_ledger", "read_night", "read_registration", "read_report",
+            "record_drawer", "record_expense", "refund_payment", "save_guest", "search_hotel",
+            "sell_at_desk", "set_message_automation", "sign_night", "submit_channel_request", "take_payment"
+        };
+        Assert.Equal(expected, names);
 
         var prompts = await mcp.ListPromptsAsync();
         Assert.Contains(prompts, prompt => prompt.Name == "accept_an_ota_booking");

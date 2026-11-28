@@ -15,15 +15,17 @@ public sealed class FinanceTools(HotelClient hotel)
         => HotelCall.Run(() => AccountCore(bookingId, cancellationToken));
 
     [McpServerTool(Name = "take_payment", Title = "Take a payment", ReadOnly = false, Idempotent = false, Destructive = false, OpenWorld = false, UseStructuredContent = true)]
-    [Description("Record money received on a stay. Kind payment reduces what is due. Kind deposit is held until checkout applies it. Amount is positive, in the hotel currency.")]
+    [Description("Record money received on a stay. Kind payment reduces what is due. Kind deposit is held until checkout applies it. Amount is positive, in the hotel currency. Method is how it was taken, such as cash or AMEX. Reference is the confirmation or authorisation code.")]
     public Task<HotelReply> Pay(
         [Description("Booking id.")] string bookingId,
         [Description("Amount received, greater than zero.")] decimal amount,
         [Description("payment or deposit. Default payment.")] string? kind = null,
         [Description("What the money is for.")] string? description = null,
         [Description("Name to store as the person who took it.")] string? person = null,
+        [Description("How the money was taken, such as cash, card, or AMEX.")] string? method = null,
+        [Description("Confirmation or authorisation code.")] string? reference = null,
         CancellationToken cancellationToken = default)
-        => HotelCall.Run(() => Money(bookingId, amount, kind, description, person, refund: false, cancellationToken));
+        => HotelCall.Run(() => Money(bookingId, amount, kind, description, person, method, reference, refund: false, cancellationToken));
 
     [McpServerTool(Name = "refund_payment", Title = "Refund a guest", ReadOnly = false, Idempotent = false, Destructive = true, OpenWorld = false, UseStructuredContent = true)]
     [Description("Refund money on a stay. Amount is positive. Use this only when the person asked to refund that booking.")]
@@ -33,7 +35,7 @@ public sealed class FinanceTools(HotelClient hotel)
         [Description("Why the money is going back.")] string? description = null,
         [Description("Name to store as the person who refunded it.")] string? person = null,
         CancellationToken cancellationToken = default)
-        => HotelCall.Run(() => Money(bookingId, amount, "refund", description, person, refund: true, cancellationToken));
+        => HotelCall.Run(() => Money(bookingId, amount, "refund", description, person, null, null, refund: true, cancellationToken));
 
     [McpServerTool(Name = "sell_at_desk", Title = "Sell at the desk", ReadOnly = false, Idempotent = false, Destructive = false, OpenWorld = false, UseStructuredContent = true)]
     [Description("Record a point-of-sale sale. With a booking id, the amount is charged to that in-house stay. Without one, it is a walk-up cash sale on the drawer.")]
@@ -102,7 +104,7 @@ public sealed class FinanceTools(HotelClient hotel)
         }, "take_payment, or issue_document when the person wants the invoice.");
     }
 
-    private async Task<HotelReply> Money(string bookingId, decimal amount, string? kind, string? description, string? person, bool refund, CancellationToken cancellationToken)
+    private async Task<HotelReply> Money(string bookingId, decimal amount, string? kind, string? description, string? person, string? method, string? reference, bool refund, CancellationToken cancellationToken)
     {
         if (amount <= 0)
             return new HotelReply(false, "The amount must be greater than zero.", null, "Ask for the amount.");
@@ -113,13 +115,17 @@ public sealed class FinanceTools(HotelClient hotel)
         var year = HotelClient.JsonInt(booking.Value, "Year");
         var id = HotelClient.JsonText(booking.Value, "Id") ?? bookingId;
         var applied = type == "deposit" ? "deposit" : "stay_balance";
+        var how = string.IsNullOrWhiteSpace(method) ? null : method.Trim();
+        var code = string.IsNullOrWhiteSpace(reference) ? null : reference.Trim();
         await hotel.PostAsync($"api/bookings/{year}/{Uri.EscapeDataString(id)}/transactions", new
         {
             Type = type,
             Amount = amount,
             Description = string.IsNullOrWhiteSpace(description) ? type : description.Trim(),
             AppliedTo = applied,
-            CreatedBy = string.IsNullOrWhiteSpace(person) ? null : person.Trim()
+            CreatedBy = string.IsNullOrWhiteSpace(person) ? null : person.Trim(),
+            Method = how,
+            Reference = code
         }, cancellationToken);
         return await AccountCore(id, cancellationToken);
     }

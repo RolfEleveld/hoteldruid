@@ -106,6 +106,58 @@
                     </div>
 
                     <div class="mb-3">
+                        <label class="form-label">@L["setup.askWhere", "Language model"]</label>
+                        <select class="form-select" @bind="ask.Where">
+                            <option value="off">@L["setup.askOff", "Not used"]</option>
+                            <option value="local">@L["setup.askLocal", "On this computer"]</option>
+                            <option value="remote">@L["setup.askRemote", "At an address"]</option>
+                        </select>
+                        <div class="form-text">@L["setup.askWhereHelp", "The model is a separate program. The hotel data folder does not contain it. The question bar follows this choice and does not contact the model when a page opens."]</div>
+                    </div>
+
+                    @if (ask.Where != "off")
+                    {
+                        <div class="mb-3">
+                            <label class="form-label">@L["setup.askInterface", "Interface"]</label>
+                            <select class="form-select" @bind="ask.Interface">
+                                <option value="ollama">Ollama</option>
+                                <option value="openai">@L["setup.askOpenAi", "OpenAI-compatible"]</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">@L["setup.askUrl", "Address"]</label>
+                            <input class="form-control" @bind="ask.BaseUrl" placeholder="http://127.0.0.1:11434" />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">@L["setup.askModel", "Model name"]</label>
+                            <input class="form-control" @bind="ask.Model" placeholder="qwen3:4b" />
+                            <div class="form-text">@L["setup.askModelHelp", "Any name the model program already has. This desk does not pick one for you."]</div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">@L["setup.askKey", "API key"]</label>
+                            <input class="form-control" type="password" @bind="askKey" autocomplete="off" placeholder="@(ask.HasKey ? L["setup.askKeyKept", "A key is saved. Leave this blank to keep it."] : "")" />
+                        </div>
+                        <div class="mb-3 form-check">
+                            <input class="form-check-input" type="checkbox" id="askEnabled" @bind="ask.Enabled" />
+                            <label class="form-check-label" for="askEnabled">@L["setup.askEnabled", "Show the question bar"]</label>
+                        </div>
+                    }
+
+                    @if (!string.IsNullOrWhiteSpace(ask.LastError))
+                    {
+                        <div class="alert alert-warning">@ask.LastError</div>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(askMessage))
+                    {
+                        <div class="alert alert-success">@askMessage</div>
+                    }
+
+                    <div class="d-flex gap-2 mb-4">
+                        <button class="btn btn-outline-primary" type="button" @onclick="SaveAskAsync">@L["setup.askSave", "Save language model"]</button>
+                        <button class="btn btn-outline-secondary" type="button" @onclick="TestAskAsync" disabled="@askBusy">@L["setup.askTest", "Test address"]</button>
+                    </div>
+
+                    <div class="mb-3">
                         <label class="form-label">@L["Setup.Storage.Label"]</label>
                         <input class="form-control" value="@storageInfo?.DataRoot" readonly />
                         <div class="form-text">
@@ -147,6 +199,10 @@
     }
 
     private SystemConfiguration model = new() { Id = "system", DefaultCurrency = "EUR", DefaultYear = DateTime.UtcNow.Year };
+    private AskSettings ask = new();
+    private string askKey = "";
+    private string? askMessage;
+    private bool askBusy;
     private string hotelName = "Welcome to HotelDruid";
     private string accountingStandard = AccountChart.UsaliId;
     private readonly List<CodeRow> accountRows = AccountRoles.All
@@ -200,6 +256,73 @@
         }
 
         model.RegistrationStandard ??= GuestRegistration.NoneId;
+        await LoadAskAsync();
+    }
+
+    private async Task LoadAskAsync()
+    {
+        try
+        {
+            ask = await Http.GetFromJsonAsync<AskSettings>("/api/system/ask") ?? new AskSettings();
+        }
+        catch
+        {
+            ask = new AskSettings();
+        }
+    }
+
+    private async Task SaveAskAsync()
+    {
+        askMessage = null;
+        error = null;
+        if (ask.Where == "off")
+            ask.Enabled = false;
+        var update = new AskSettingsUpdate
+        {
+            Enabled = ask.Enabled,
+            Where = ask.Where,
+            Interface = ask.Interface,
+            BaseUrl = ask.BaseUrl,
+            Model = ask.Model,
+            ApiKey = string.IsNullOrEmpty(askKey) ? null : askKey
+        };
+        var response = await Http.PutAsJsonAsync("/api/system/ask", update);
+        if (!response.IsSuccessStatusCode)
+        {
+            error = await response.Content.ReadAsStringAsync();
+            return;
+        }
+
+        askKey = "";
+        ask = await response.Content.ReadFromJsonAsync<AskSettings>() ?? ask;
+        askMessage = L["setup.askSaved", "Language model saved. Reload the desk to show or hide the question bar."];
+    }
+
+    private async Task TestAskAsync()
+    {
+        askBusy = true;
+        askMessage = null;
+        error = null;
+        try
+        {
+            await SaveAskAsync();
+            if (error is not null)
+                return;
+            var response = await Http.PostAsync("/api/system/ask/test", null);
+            if (!response.IsSuccessStatusCode)
+            {
+                error = await response.Content.ReadAsStringAsync();
+                await LoadAskAsync();
+                return;
+            }
+
+            ask.LastError = null;
+            askMessage = L["setup.askReady", "The model answered."];
+        }
+        finally
+        {
+            askBusy = false;
+        }
     }
 
     private async Task SaveAsync()

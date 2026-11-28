@@ -506,9 +506,20 @@ try {
     Start-Process 'dotnet' "HotelDruid.Api.dll --urls=http://*:$HttpPort;https://*:$HttpsPort" -NoNewWindow
 
     if (-not $SkipSmokeTest) {
-        & "$PSScriptRoot\scenario-test.ps1" -BaseUrl "https://localhost:$HttpsPort"
-        if ($LASTEXITCODE -ne 0) {
-            throw "Post-deploy smoke test failed (exit $LASTEXITCODE)."
+        $smoke = Join-Path $PSScriptRoot 'scenario-test.ps1'
+        $smokeArgs = @('-BaseUrl', "https://localhost:$HttpsPort")
+        if ($PSVersionTable.PSVersion.Major -ge 7) {
+            & $smoke @smokeArgs
+        }
+        else {
+            $pwsh = Get-Command pwsh -ErrorAction SilentlyContinue
+            if (-not $pwsh) {
+                throw "scenario-test.ps1 needs PowerShell 7 (pwsh). Windows PowerShell 5.1 cannot skip the local certificate check."
+            }
+            & $pwsh.Source -NoProfile -File $smoke @smokeArgs
+            if ($LASTEXITCODE -ne 0) {
+                throw "Post-deploy smoke test failed (exit $LASTEXITCODE)."
+            }
         }
     }
 

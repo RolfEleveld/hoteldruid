@@ -10,6 +10,32 @@
   min-width: 280px;
 }
 
+.app-ask-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.app-ask-reply {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: #3d3d3d;
+}
+
+.app-ask-board {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 22rem));
+  gap: 0.75rem;
+  max-height: 18rem;
+}
+
+.app-ask-board .card-body {
+  padding: 0.75rem 1rem;
+  overflow: auto;
+}
+
 .feature-card { border-radius: 12px; box-shadow: 0 6px 18px rgba(10,10,10,0.06); }
 .feature-card .card-body { padding: 1.25rem; }
 .border-purple { border: .25rem solid #9b5de5 !important; }

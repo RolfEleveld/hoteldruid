@@ -14,9 +14,16 @@
   -BackupFolder schedules a nightly export. The task calls the export API and
   writes the zip into that folder. Run the same command again to change the time.
 
+  -Ask is the language model, which is a separate program. Off leaves the bar hidden.
+  Local installs Ollama on this computer when it is missing and downloads -AskModel.
+  Remote records an address you already run and installs nothing. A failed model
+  download still leaves the hotel installed, with the bar off.
+
 .EXAMPLE
   .\HotelDruid.cmd
   .\HotelDruid.cmd Install -BackupFolder "$env:OneDrive\HotelDruid-backups"
+  .\HotelDruid.cmd Install -Ask Local -AskModel qwen3:4b
+  .\HotelDruid.cmd Install -Ask Remote -AskUrl http://127.0.0.1:8088/v1 -AskInterface openai -AskModel my-model
   .\HotelDruid.cmd Backup -BackupAt 03:30
   .\HotelDruid.cmd Uninstall
   .\HotelDruid.cmd Status
@@ -30,7 +37,14 @@ param(
     [string]$BackupFolder = '',
     [string]$BackupAt = '02:00',
     [int]$BackupIntervalDays = 1,
-    [int]$BackupKeepDays = 30
+    [int]$BackupKeepDays = 30,
+    [ValidateSet('', 'Off', 'Local', 'Remote')]
+    [string]$Ask = '',
+    [ValidateSet('', 'openai', 'ollama')]
+    [string]$AskInterface = '',
+    [string]$AskUrl = '',
+    [string]$AskModel = '',
+    [string]$AskKey = ''
 )
 
 Set-StrictMode -Version Latest
@@ -67,6 +81,11 @@ function Enter-Admin {
     if ($BackupAt) { $quoted += " -BackupAt `"$BackupAt`"" }
     if ($BackupIntervalDays -ne 1) { $quoted += " -BackupIntervalDays $BackupIntervalDays" }
     if ($BackupKeepDays -ne 30) { $quoted += " -BackupKeepDays $BackupKeepDays" }
+    if ($Ask) { $quoted += " -Ask $Ask" }
+    if ($AskInterface) { $quoted += " -AskInterface $AskInterface" }
+    if ($AskUrl) { $quoted += " -AskUrl `"$AskUrl`"" }
+    if ($AskModel) { $quoted += " -AskModel `"$AskModel`"" }
+    if ($AskKey) { $quoted += " -AskKey `"$AskKey`"" }
     Write-Host 'Administrator approval is required.' -ForegroundColor Yellow
     $elevated = Start-Process -FilePath $hostExe -ArgumentList $quoted -Verb RunAs -Wait -PassThru
     if ($elevated) { exit $elevated.ExitCode }
@@ -255,7 +274,8 @@ function New-ServiceCommand {
         [int]$LocalHttpPort,
         [int]$LocalHttpsPort,
         [string]$ExportDir,
-        [string]$ImportDir
+        [string]$ImportDir,
+        [string]$AskFile
     )
     $cmdPath = Join-Path $AppDir 'run-service.cmd'
     $content = @"
@@ -265,6 +285,7 @@ set "HOTELDRUID_DATAROOT=$DataDir"
 set "HOTELDRUID_LOGDIR=$LogDir"
 set "Storage__ExportDirectory=$ExportDir"
 set "Storage__ImportDirectory=$ImportDir"
+set "HOTELDRUID_ASKFILE=$AskFile"
 set "ASPNETCORE_ENVIRONMENT=Production"
 set "ASPNETCORE_Kestrel__Certificates__Default__Store=My"
 set "ASPNETCORE_Kestrel__Certificates__Default__Location=$CertLocation"
@@ -709,7 +730,7 @@ function Invoke-Start {
         Ensure-Dir $logDir
         $thumbprint = Get-OrCreateUserCert
         Write-Host "Starting HotelDruid from $appDir" -ForegroundColor Cyan
-        $cmdPath = New-ServiceCommand -AppDir $appDir -DataDir $dataDir -LogDir $logDir -DotnetExe $dotnet -Thumbprint $thumbprint -CertLocation 'CurrentUser' -LocalHttpPort $config.HttpPort -LocalHttpsPort $config.HttpsPort -ExportDir (Join-Path $appDir 'exports') -ImportDir (Join-Path $appDir 'imports')
+        $cmdPath = New-ServiceCommand -AppDir $appDir -DataDir $dataDir -LogDir $logDir -DotnetExe $dotnet -Thumbprint $thumbprint -CertLocation 'CurrentUser' -LocalHttpPort $config.HttpPort -LocalHttpsPort $config.HttpsPort -ExportDir (Join-Path $appDir 'exports') -ImportDir (Join-Path $appDir 'imports') -AskFile (Join-Path $appDir 'ask\settings.json')
         Start-Process -FilePath $cmdPath -WorkingDirectory $appDir -WindowStyle Hidden | Out-Null
     }
 
@@ -851,6 +872,148 @@ function Invoke-Backup {
     if ($LASTEXITCODE -ne 0) { throw 'The export did not complete. See logs\backup.log.' }
 }
 
+function Find-Ollama {
+    $cmd = Get-Command ollama.exe -ErrorAction SilentlyContinue
+    if ($cmd -and $cmd.Source) { return $cmd.Source }
+    foreach ($candidate in @(
+        (Join-Path $env:ProgramFiles 'Ollama\ollama.exe'),
+        (Join-Path $env:LocalAppData 'Programs\Ollama\ollama.exe')
+    )) {
+        if (Test-Path $candidate) { return $candidate }
+    }
+    return $null
+}
+
+function Write-AskLog([string]$Message) {
+    Ensure-Dir $MachineLogs
+    $line = '{0} {1}' -f (Get-Date).ToString('o'), $Message
+    Add-Content -Path (Join-Path $MachineLogs 'ask-install.log') -Value $line -Encoding UTF8
+    Write-Host $Message
+}
+
+function Save-AskFile([string]$AskFile, $Settings) {
+    Protect-ServiceFolder -Path (Split-Path $AskFile -Parent) -Rights 'Modify'
+    $Settings | ConvertTo-Json | Set-Content -Path $AskFile -Encoding UTF8
+}
+
+function Test-OllamaReady {
+    try {
+        $response = Invoke-WebRequest -Uri 'http://127.0.0.1:11434/api/tags' -UseBasicParsing -TimeoutSec 3
+        return $response.StatusCode -eq 200
+    }
+    catch {
+        return $false
+    }
+}
+
+function Install-LocalAsk([string]$Model) {
+    try {
+        $ollama = Find-Ollama
+        if (-not $ollama) {
+            Write-AskLog 'Ollama is not installed. Installing it for this computer.'
+            [void](Install-RuntimeWithWinget 'Ollama.Ollama')
+            $ollama = Find-Ollama
+            if (-not $ollama) {
+                Write-AskLog 'The package catalog did not provide Ollama. Downloading the installer.'
+                $setup = Join-Path $env:TEMP 'OllamaSetup.exe'
+                & curl.exe -L --fail --retry 3 -o $setup 'https://ollama.com/download/OllamaSetup.exe'
+                if ($LASTEXITCODE -ne 0 -or -not (Test-Path $setup)) {
+                    return 'Ollama could not be downloaded.'
+                }
+                $proc = Start-Process -FilePath $setup -ArgumentList '/VERYSILENT', '/NORESTART' -Wait -PassThru
+                if ($proc.ExitCode -ne 0) {
+                    return "The Ollama installer returned $($proc.ExitCode)."
+                }
+                $ollama = Find-Ollama
+            }
+        }
+        if (-not $ollama) { return 'Ollama was not installed.' }
+
+        if (-not (Test-OllamaReady)) {
+            Write-AskLog 'Starting Ollama.'
+            Start-Process -FilePath $ollama -ArgumentList 'serve' -WindowStyle Hidden
+            $ready = $false
+            foreach ($wait in 1..20) {
+                Start-Sleep -Seconds 1
+                if (Test-OllamaReady) { $ready = $true; break }
+            }
+            if (-not $ready) { return 'Ollama did not answer on http://127.0.0.1:11434.' }
+        }
+
+        $listed = @(& $ollama list)
+        $hasModel = $false
+        foreach ($line in $listed) {
+            if ([string]$line -like "*$Model*") { $hasModel = $true }
+        }
+        if (-not $hasModel) {
+            Write-AskLog "Downloading model $Model."
+            & $ollama pull $Model
+            if ($LASTEXITCODE -ne 0) { return "The model $Model was not downloaded." }
+        }
+        else {
+            Write-AskLog "Model $Model is already on this computer."
+        }
+        return $null
+    }
+    catch {
+        return $_.Exception.Message
+    }
+}
+
+function Set-AskDeployment([string]$AskFile) {
+    if (-not $Ask -and (Test-Path $AskFile)) {
+        return
+    }
+
+    $where = 'off'
+    $face = 'openai'
+    $url = ''
+    $model = ''
+    $enabled = $false
+    $errorText = $null
+    $key = $null
+
+    if ($Ask -eq 'Local') {
+        $where = 'local'
+        $face = $(if ($AskInterface) { $AskInterface } else { 'ollama' })
+        $url = $(if ($AskUrl) { $AskUrl.TrimEnd('/') } else { 'http://127.0.0.1:11434' })
+        $model = $(if ($AskModel) { $AskModel } else { 'qwen3:4b' })
+        if ($face -eq 'ollama' -and $url -eq 'http://127.0.0.1:11434') {
+            $errorText = Install-LocalAsk $model
+        }
+        $enabled = [string]::IsNullOrEmpty($errorText)
+    }
+    elseif ($Ask -eq 'Remote') {
+        $where = 'remote'
+        $face = $(if ($AskInterface) { $AskInterface } else { 'openai' })
+        $url = $AskUrl.TrimEnd('/')
+        $model = $AskModel
+        $key = $(if ($AskKey) { $AskKey } else { $null })
+        if (-not $url -or -not $model) {
+            $errorText = 'Remote needs -AskUrl and -AskModel.'
+        }
+        $enabled = [string]::IsNullOrEmpty($errorText)
+    }
+
+    $settings = [ordered]@{
+        Enabled = $enabled
+        Where = $where
+        Interface = $face
+        BaseUrl = $url
+        Model = $model
+        ApiKey = $key
+        LastError = $errorText
+    }
+    Save-AskFile -AskFile $AskFile -Settings $settings
+    if ($errorText) {
+        Write-Host "Language model was not turned on: $errorText" -ForegroundColor Yellow
+        Write-Host "The hotel install continues. Details: $(Join-Path $MachineLogs 'ask-install.log')"
+    }
+    elseif ($Ask) {
+        Write-Host "Language model is $where ($face, $model). The question bar is on." -ForegroundColor Green
+    }
+}
+
 function Invoke-Install {
     $source = $PSScriptRoot
     $sourceIsApp = $false
@@ -881,7 +1044,9 @@ function Invoke-Install {
         Protect-AppDirectory $MachineApp
     }
 
-    $cmdPath = New-ServiceCommand -AppDir $MachineApp -DataDir $MachineData -LogDir $MachineLogs -DotnetExe $dotnet -Thumbprint $cert.Thumbprint -CertLocation 'LocalMachine' -LocalHttpPort $HttpPort -LocalHttpsPort $HttpsPort -ExportDir $MachineExports -ImportDir $MachineImports
+    $askFile = Join-Path $MachineRoot 'ask\settings.json'
+    Set-AskDeployment -AskFile $askFile
+    $cmdPath = New-ServiceCommand -AppDir $MachineApp -DataDir $MachineData -LogDir $MachineLogs -DotnetExe $dotnet -Thumbprint $cert.Thumbprint -CertLocation 'LocalMachine' -LocalHttpPort $HttpPort -LocalHttpsPort $HttpsPort -ExportDir $MachineExports -ImportDir $MachineImports -AskFile $askFile
     $version = Get-PackageVersion $MachineApp
     $meta = [ordered]@{
         mode = 'machine'

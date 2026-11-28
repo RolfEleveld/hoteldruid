@@ -17,6 +17,7 @@ Do this once, before the first real guest. Open **Setup**.
 | Letters | [Letters](15-letters.md) | The desk language does not change the letter. The wording in the file is what prints. |
 | Clerk name | [People](16-people.md) | Ledger lines have no name. |
 | Backup folder | [Deploy](01-deploy.md) | There is no nightly copy. |
+| Language model | Setup, or [Deploy](01-deploy.md) | The question bar is hidden until this is turned on. The model program stays outside the hotel data folder. |
 | Cash register | [Cash](11-cash.md) | Takings are not tied to a drawer. |
 
 The data folder shown on Setup is read-only here. `HOTELDRUID_DATAROOT` chooses it before the program starts.
