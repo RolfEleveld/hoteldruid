@@ -12,7 +12,8 @@ public static class BookingTransactionProjection
     public readonly record struct Totals(decimal Payments, decimal Refunds, decimal Deposits);
 
     /// <summary>
-    /// Direct lookup once the booking index exists. The first read records every existing line for the booking.
+    /// Every ledger line stored for the booking. The day's snapshot and the lines filed after it
+    /// are both kept. A later file that reused a number is not substituted for the earlier line.
     /// </summary>
     public static async Task<List<LedgerEntry>> LoadAsync(
         ILedgerRepository ledger,
@@ -24,23 +25,15 @@ public static class BookingTransactionProjection
         _ = fallbackFrom;
         _ = fallbackTo;
 
-        List<LedgerEntry>? scanned = null;
-        var entryIds = await index.GetOrBuildAsync(bookingId, async () =>
+        var lines = await ledger.GetEntriesForBookingAsync(bookingId, DateTime.MinValue, DateTime.MaxValue);
+        if (await index.ReadIfPresentAsync(bookingId) is null)
         {
-            scanned = await ledger.GetEntriesForBookingAsync(bookingId, DateTime.MinValue, DateTime.MaxValue);
-            return scanned
-                .Select(line => line.Id)
-                .Where(id => !string.IsNullOrWhiteSpace(id))
-                .Select(id => id!)
-                .ToList();
-        });
+            await index.ReplaceAsync(
+                bookingId,
+                lines.Select(line => line.Id).Where(id => !string.IsNullOrWhiteSpace(id)).Select(id => id!).ToList());
+        }
 
-        if (scanned is not null)
-            return scanned;
-
-        return entryIds.Count == 0
-            ? new List<LedgerEntry>()
-            : await ledger.GetEntriesByIdsAsync(entryIds);
+        return lines;
     }
 
     /// <summary>

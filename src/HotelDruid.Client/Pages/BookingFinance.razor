@@ -140,7 +140,7 @@
                                             <span class="fw-semibold">#@transaction.Sequence · @FormatType(transaction.Type)</span>
                                             <span>@FormatMoney(transaction.Amount)</span>
                                         </div>
-                                        <small class="text-muted">@HotelTime.Display(transaction.Timestamp, HotelClock.ZoneId).ToString("yyyy-MM-dd HH:mm")</small>
+                                        <small class="text-muted">@HotelTime.Display(transaction.Timestamp, HotelClock.ZoneId).ToString("yyyy-MM-dd HH:mm")@DescriptionOf(transaction)</small>
                                     </button>
                                 }
                             </div>
@@ -454,6 +454,9 @@
 
     private static string GetCalendarUrl(DateOnly? date)
         => date.HasValue ? $"/calendar/{date.Value.Year}/{date.Value.Month}" : "/calendar";
+
+    private static string DescriptionOf(BookingTransactionDto transaction)
+        => string.IsNullOrWhiteSpace(transaction.Description) ? "" : " · " + transaction.Description;
 
     private string FormatType(string? type) => type switch
     {
