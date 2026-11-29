@@ -22,6 +22,25 @@
             <a class="hotel-brand" href="/">@hotelName</a>
             <a class="desk-name" href="@NameHref" title="@NameTitle">@HeaderName()</a>
         </div>
+        <nav class="app-shortcuts px-4" aria-label="@L["desk.shortcuts", "Desk actions"]">
+            <a class="app-shortcut" href="/bookings/new">@L["desk.linkReservation", "Reservation"]</a>
+            <a class="app-shortcut" href="/clients/new">@L["desk.linkGuest", "Guest"]</a>
+            <a class="app-shortcut" href="/bookings?view=arrivals">
+                @L["desk.linkCheckIn", "Check-in"]
+                @if (arrivalCount > 0)
+                {
+                    <span class="app-shortcut-badge">@arrivalCount</span>
+                }
+            </a>
+            <a class="app-shortcut" href="/bookings?view=departures">
+                @L["desk.linkCheckOut", "Check-out"]
+                @if (departureCount > 0)
+                {
+                    <span class="app-shortcut-badge">@departureCount</span>
+                }
+            </a>
+            <a class="app-shortcut" href="/point-of-sale">@L["desk.linkSale", "Sale"]</a>
+        </nav>
         @if (askEnabled)
         {
             <form class="app-ask-bar px-4" @onsubmit="AskAsync" @onsubmit:preventDefault>
@@ -114,6 +133,11 @@
     private static readonly JsonSerializerOptions MemoryJson = new(JsonSerializerDefaults.Web);
     private const string MemoryKey = "hoteldruid.ask.memory";
     private const int MemoryTurns = 6;
+    private CancellationTokenSource? badgeStop;
+    private int? lastWaiting;
+    private int arrivalCount;
+    private int departureCount;
+    private int messageCount;
 
     protected override void OnInitialized()
     {
@@ -149,6 +173,9 @@
         {
             // Keep default hotel name when configuration is unavailable.
         }
+
+        badgeStop = new CancellationTokenSource();
+        _ = WatchBadgeAsync(badgeStop.Token);
 
         try
         {
@@ -324,6 +351,93 @@
     public void Dispose()
     {
         DeskUser.Changed -= OnDeskUserChanged;
+        badgeStop?.Cancel();
+        badgeStop?.Dispose();
+    }
+
+    private async Task WatchBadgeAsync(CancellationToken stopping)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromMinutes(2));
+        await RefreshBadgeAsync();
+        try
+        {
+            while (await timer.WaitForNextTickAsync(stopping))
+                await RefreshBadgeAsync();
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private async Task RefreshBadgeAsync()
+    {
+        var messages = await MessageCountAsync();
+        var arrivals = await ListCountAsync("/api/bookings/arrivals?lookAheadDays=0");
+        var departures = await ListCountAsync("/api/bookings/departures");
+        var previousArrivals = arrivalCount;
+        var previousDepartures = departureCount;
+        if (messages is int waiting)
+            messageCount = waiting;
+        if (arrivals is int dueIn)
+            arrivalCount = dueIn;
+        if (departures is int dueOut)
+            departureCount = dueOut;
+
+        var total = messageCount + arrivalCount + departureCount;
+        var noticeUrl = "/messages";
+        if (arrivals is int nextIn && nextIn > previousArrivals)
+            noticeUrl = "/bookings?view=arrivals";
+        else if (departures is int nextOut && nextOut > previousDepartures)
+            noticeUrl = "/bookings?view=departures";
+
+        try
+        {
+            await JS.InvokeVoidAsync("hotelDruidApp.setBadge", total);
+            if (lastWaiting is int seen && total > seen)
+            {
+                await JS.InvokeVoidAsync(
+                    "hotelDruidApp.notify",
+                    L["desk.badgeTitle"].Value,
+                    L["desk.badgeAttention", total].Value,
+                    noticeUrl);
+            }
+        }
+        catch
+        {
+        }
+
+        lastWaiting = total;
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task<int?> ListCountAsync(string url)
+    {
+        try
+        {
+            var rows = await Http.GetFromJsonAsync<List<JsonElement>>(url);
+            return rows?.Count ?? 0;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private async Task<int?> MessageCountAsync()
+    {
+        try
+        {
+            var rows = await Http.GetFromJsonAsync<List<DispatchMessageDto>>("/api/dispatch") ?? [];
+            return rows.Count(row =>
+                (string.Equals(row.Status, "ready", StringComparison.OrdinalIgnoreCase)
+                    && !string.Equals(row.Direction, "in", StringComparison.OrdinalIgnoreCase))
+                || (string.Equals(row.Status, "review", StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(row.Direction, "in", StringComparison.OrdinalIgnoreCase)));
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     private string HeaderName()

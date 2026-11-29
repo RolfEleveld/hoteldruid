@@ -1,0 +1,26 @@
+{
+  "id": "/",
+  "name": "HotelDruid",
+  "short_name": "HotelDruid",
+  "description": "Der Hotelempfang",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "launch_handler": { "client_mode": "navigate-existing" },
+  "protocol_handlers": [
+    { "protocol": "web+hoteldruid", "url": "/protocol?url=%s" }
+  ],
+  "background_color": "#ffffff",
+  "theme_color": "#1b6ec2",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ],
+  "shortcuts": [
+    { "name": "Neue Reservierung", "short_name": "Reservierung", "url": "/bookings/new", "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Neuer Gast", "short_name": "Gast", "url": "/clients/new", "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Einchecken", "short_name": "Einchecken", "url": "/bookings?view=arrivals", "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Auschecken", "short_name": "Auschecken", "url": "/bookings?view=departures", "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Verkauf", "short_name": "Verkauf", "url": "/point-of-sale", "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }] }
+  ]
+}

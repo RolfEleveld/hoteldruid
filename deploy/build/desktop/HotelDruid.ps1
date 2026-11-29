@@ -548,7 +548,7 @@ function Get-PackageVersion([string]$AppDir) {
         }
         if ($info.FileVersion) { return [string]$info.FileVersion }
     }
-    return '4.10.4'
+    return '4.10.5'
 }
 
 function Test-ZipFile([string]$Path) {

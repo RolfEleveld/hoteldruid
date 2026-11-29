@@ -159,7 +159,9 @@ public sealed class DispatchService
     {
         var channel = "email";
         var footer = QrFooter(context);
-        var body = html.Contains("hoteldruid:pay", StringComparison.Ordinal) ? html : html + footer;
+        var alreadyShown = !string.IsNullOrWhiteSpace(context.BookingQrCode)
+            && html.Contains(context.BookingQrCode, StringComparison.Ordinal);
+        var body = alreadyShown || footer.Length == 0 ? html : html + footer;
         var message = new DispatchMessageStorage
         {
             Direction = "out",
@@ -336,10 +338,6 @@ public sealed class DispatchService
     private static string QrFooter(DocumentContext context)
     {
         var parts = new List<string>();
-        if (!string.IsNullOrWhiteSpace(context.PaymentQrCode))
-            parts.Add($"<p>Payment</p><img alt=\"payment\" src=\"{context.PaymentQrCode}\" />");
-        if (!string.IsNullOrWhiteSpace(context.InvoiceQrCode))
-            parts.Add($"<p>Invoice</p><img alt=\"invoice\" src=\"{context.InvoiceQrCode}\" />");
         if (!string.IsNullOrWhiteSpace(context.BookingQrCode))
             parts.Add($"<p>Booking</p><img alt=\"booking\" src=\"{context.BookingQrCode}\" />");
         return parts.Count == 0 ? "" : "<div>" + string.Join("", parts) + "</div>";

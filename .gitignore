@@ -21,6 +21,7 @@ hoteldruid/dati
 /artifacts/
 /.build/
 deploy/build/desktop/scenario/
+deploy/lab/scenario-out/
 
 # Temporary publish staging folders
 /_client_publish/

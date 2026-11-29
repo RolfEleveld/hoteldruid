@@ -955,6 +955,15 @@
   <data name="dispatch.markProcessed" xml:space="preserve"><value>Als erledigt markieren</value></data>
   <data name="dispatch.openFailed" xml:space="preserve"><value>Die Maildatei konnte nicht geöffnet werden.</value></data>
   <data name="dispatch.markFailed" xml:space="preserve"><value>Die Nachricht wurde nicht als erledigt markiert.</value></data>
+  <data name="desk.badgeTitle" xml:space="preserve"><value>HotelDruid</value></data>
+  <data name="desk.badgeWaiting" xml:space="preserve"><value>{0} Nachrichten warten.</value></data>
+  <data name="desk.badgeAttention" xml:space="preserve"><value>{0} Dinge brauchen Aufmerksamkeit.</value></data>
+  <data name="desk.shortcuts" xml:space="preserve"><value>Empfangsaufgaben</value></data>
+  <data name="desk.linkReservation" xml:space="preserve"><value>Reservierung</value></data>
+  <data name="desk.linkGuest" xml:space="preserve"><value>Gast</value></data>
+  <data name="desk.linkCheckIn" xml:space="preserve"><value>Einchecken</value></data>
+  <data name="desk.linkCheckOut" xml:space="preserve"><value>Auschecken</value></data>
+  <data name="desk.linkSale" xml:space="preserve"><value>Verkauf</value></data>
   <data name="dispatch.empty" xml:space="preserve"><value>Nichts wartet auf den Versand.</value></data>
   <data name="dispatch.channel" xml:space="preserve"><value>Kanal</value></data>
   <data name="dispatch.to" xml:space="preserve"><value>An</value></data>

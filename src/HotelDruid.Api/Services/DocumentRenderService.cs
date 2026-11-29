@@ -28,19 +28,22 @@ public sealed class DocumentRenderService : IDocumentRenderService
     private readonly ISystemConfigurationStore _configStore;
     private readonly ILedgerRepository _ledger;
     private readonly IBookingLedgerIndexRepository _ledgerIndex;
+    private readonly IHttpContextAccessor? _http;
 
     public DocumentRenderService(
         IKeyValueStore store,
         ISystemConfigurationStore configStore,
         ITariffResolutionService tariffs,
         ILedgerRepository ledger,
-        IBookingLedgerIndexRepository ledgerIndex)
+        IBookingLedgerIndexRepository ledgerIndex,
+        IHttpContextAccessor? httpContextAccessor = null)
     {
         _store = store;
         _configStore = configStore;
         _ = tariffs;
         _ledger = ledger;
         _ledgerIndex = ledgerIndex;
+        _http = httpContextAccessor;
     }
 
     // -----------------------------------------------------------------------
@@ -124,6 +127,7 @@ public sealed class DocumentRenderService : IDocumentRenderService
         // The guest ledger still carries the charges while the room deposit sits on the deposit account.
         // The bill states what is still to take for the whole stay. A deposit larger than that balance is not a negative bill.
         var due = Math.Max(0, totals.TotalDue - totals.DepositsHeld).ToString("F2", CultureInfo.InvariantCulture);
+        var stayLink = StayLink(bookingId);
 
         return new DocumentContext
         {
@@ -145,11 +149,11 @@ public sealed class DocumentRenderService : IDocumentRenderService
             BookingStatus = booking.Status ?? string.Empty,
             BookingNotes = booking.Notes ?? string.Empty,
             BookingReference = BuildBookingReference(booking.ArrivalDate, room?.Name),
-            BookingQrCode = BuildBookingQrCode(bookingId, year, booking.ArrivalDate, room?.Name),
+            BookingQrCode = BuildQr(stayLink),
             InvoiceNumber = invoiceNumber,
             ReceiptNumber = string.IsNullOrWhiteSpace(receiptNumber) ? "" : " | " + receiptNumber,
-            InvoiceQrCode = BuildQr($"hoteldruid:invoice|{invoiceNumber}|{bookingId}|{year}"),
-            PaymentQrCode = BuildQr($"hoteldruid:pay|{invoiceNumber}|{due}|{currency}|{bookingId}"),
+            InvoiceQrCode = BuildQr(stayLink),
+            PaymentQrCode = BuildQr(stayLink),
 
             // Client
             ClientLastName = client?.LastName ?? string.Empty,
@@ -569,18 +573,10 @@ public sealed class DocumentRenderService : IDocumentRenderService
         return $"{date} / {room}";
     }
 
-    private static string BuildBookingQrCode(string bookingId, int year, DateOnly? arrival, string? roomName)
+    private string StayLink(string bookingId)
     {
-        var payload = string.Join('|',
-            "hoteldruid:booking",
-            bookingId,
-            year.ToString(CultureInfo.InvariantCulture),
-            arrival?.ToString("yyyy-MM-dd") ?? string.Empty,
-            roomName?.Trim() ?? string.Empty);
-        using var generator = new QRCodeGenerator();
-        using var data = generator.CreateQrCode(payload, QRCodeGenerator.ECCLevel.M);
-        var png = new PngByteQRCode(data).GetGraphic(4);
-        return "data:image/png;base64," + Convert.ToBase64String(png);
+        var request = _http?.HttpContext?.Request;
+        return DeskLink.Booking(DeskLink.Origin(request?.Scheme, request?.Host.Value), bookingId);
     }
 
     private static string BuildQr(string payload)

@@ -25,7 +25,7 @@ public sealed class DocumentContext
     public string BookingNotes { get; init; } = string.Empty;
     /// <summary>Human reference: arrival date and room. Rooms are unique, so this identifies the stay.</summary>
     public string BookingReference { get; init; } = string.Empty;
-    /// <summary>Data URL of a QR code carrying the internal booking id, year, arrival, and room.</summary>
+    /// <summary>Data URL of a QR code that opens this stay in the installed desk or at the hotel's address.</summary>
     public string BookingQrCode { get; init; } = string.Empty;
     public string InvoiceNumber { get; init; } = string.Empty;
     public string ReceiptNumber { get; init; } = string.Empty;

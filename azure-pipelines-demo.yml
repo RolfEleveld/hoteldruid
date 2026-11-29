@@ -1,0 +1,67 @@
+# Ten-minute Hotel Belvedere review.
+#
+# A Microsoft-hosted agent cannot be opened from a phone. Azure Lab Services is a
+# classroom of virtual machines, and DevTest Labs is a virtual machine without a
+# certificate. This pipeline starts an Azure Container App instead. Azure gives
+# that app a public https address. The log prints it. Ten minutes later the
+# hotel is exported and the app is deleted.
+#
+# Before the first run, create an Azure Resource Manager service connection
+# named HotelDruid-demo, and set these pipeline variables:
+#   HOTELDRUID_DEMO_RG            resource group, created if it is missing
+#   HOTELDRUID_DEMO_ACR           globally unique registry name, created if it is missing
+#   HOTELDRUID_DEMO_ENVIRONMENT   optional, default hoteldruid-demo
+#   HOTELDRUID_DEMO_LOCATION      optional, default westeurope
+#   GHCR_TOKEN                    secret, only when the GitHub image is private
+#   GHCR_USER                     optional, default rolfeleveld
+#
+# Queue it by hand. The customer opens the DEMO_URL line in the log.
+
+trigger: none
+pr: none
+
+parameters:
+  - name: azureServiceConnection
+    displayName: Azure service connection
+    type: string
+    default: HotelDruid-demo
+  - name: image
+    displayName: Published hotel image
+    type: string
+    default: ghcr.io/rolfeleveld/hoteldruid:blazor
+  - name: holdMinutes
+    displayName: Minutes the desk stays open
+    type: number
+    default: 10
+
+pool:
+  vmImage: ubuntu-latest
+
+jobs:
+  - job: belvedere
+    displayName: Open Hotel Belvedere
+    timeoutInMinutes: ${{ add(parameters.holdMinutes, 40) }}
+    steps:
+      - checkout: self
+
+      - task: AzureCLI@2
+        displayName: Publish the desk and keep it open
+        inputs:
+          azureSubscription: ${{ parameters.azureServiceConnection }}
+          scriptType: bash
+          scriptLocation: scriptPath
+          scriptPath: deploy/lab/demo-belvedere.sh
+        env:
+          HOTELDRUID_IMAGE: ${{ parameters.image }}
+          HOLD_MINUTES: ${{ parameters.holdMinutes }}
+          HOTELDRUID_DEMO_RG: $(HOTELDRUID_DEMO_RG)
+          HOTELDRUID_DEMO_ACR: $(HOTELDRUID_DEMO_ACR)
+          HOTELDRUID_DEMO_ENVIRONMENT: $(HOTELDRUID_DEMO_ENVIRONMENT)
+          HOTELDRUID_DEMO_LOCATION: $(HOTELDRUID_DEMO_LOCATION)
+          GHCR_TOKEN: $(GHCR_TOKEN)
+          GHCR_USER: $(GHCR_USER)
+
+      - publish: $(Build.ArtifactStagingDirectory)/belvedere
+        displayName: Keep the exported hotel
+        artifact: belvedere-export
+        condition: succeededOrFailed()

@@ -4,8 +4,28 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>HotelDruid.Client</title>
+    <title>HotelDruid</title>
     <base href="/" />
+    <meta name="theme-color" content="#1b6ec2" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="HotelDruid" />
+    <script>
+        (function () {
+            var culture = "en";
+            try {
+                var stored = localStorage.getItem("hoteldruid.ui.culture") || "";
+                var shortName = stored.toLowerCase().split("-")[0];
+                if (shortName === "de" || shortName === "es" || shortName === "it" || shortName === "en")
+                    culture = shortName;
+            } catch (e) { }
+            var link = document.createElement("link");
+            link.rel = "manifest";
+            link.href = "manifest-" + culture + ".webmanifest";
+            document.head.appendChild(link);
+        })();
+    </script>
+    <link rel="apple-touch-icon" href="icon-192.png" />
     <link rel="preload" id="webassembly" />
     <link rel="stylesheet" href="lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="css/app.css" />
@@ -30,8 +50,10 @@
         <span class="dismiss">🗙</span>
     </div>
     <script src="js/culture.js"></script>
+    <script src="js/app-shell.js"></script>
     <script src="js/template-fields.js"></script>
     <script src="_framework/blazor.webassembly#[.{fingerprint}].js"></script>
+    <script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("service-worker.js");</script>
 </body>
 
 </html>

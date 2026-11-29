@@ -36,6 +36,44 @@
     text-decoration: none;
 }
 
+.app-shortcuts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    padding-bottom: 0.7rem;
+}
+
+.app-shortcut {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    border: 1px solid #d7dee8;
+    border-radius: 999px;
+    padding: 0.2rem 0.7rem;
+    color: #0f172a;
+    background: #f8fafc;
+    text-decoration: none;
+    font-size: 0.82rem;
+}
+
+.app-shortcut:hover {
+    color: #1d4ed8;
+    text-decoration: none;
+    background: #eef4ff;
+}
+
+.app-shortcut-badge {
+    min-width: 1.15rem;
+    height: 1.15rem;
+    padding: 0 0.28rem;
+    border-radius: 999px;
+    background: #1b6ec2;
+    color: #fff;
+    font-size: 0.72rem;
+    line-height: 1.15rem;
+    text-align: center;
+}
+
 .app-ask-bar {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;

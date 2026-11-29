@@ -13,6 +13,7 @@ using HotelDruid.Shared;
 using HotelDruid.Shared.Configuration;
 using HotelDruid.Mcp;
 using Microsoft.AspNetCore.Http.Json;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.AspNetCore.StaticFiles;
 
@@ -197,6 +198,17 @@ builder.Services.AddHttpClient<IIdentityFrontProbe, IdentityFrontProbe>((sp, cli
     var seconds = sp.GetRequiredService<IConfiguration>().GetValue("Identity:ProbeTimeoutSeconds", 2);
     client.Timeout = TimeSpan.FromSeconds(Math.Clamp(seconds, 1, 10));
 });
+var trustProxy = string.Equals(Environment.GetEnvironmentVariable("HOTELDRUID_TRUST_PROXY"), "true", StringComparison.OrdinalIgnoreCase);
+if (trustProxy)
+{
+    builder.Services.Configure<ForwardedHeadersOptions>(options =>
+    {
+        options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost;
+        options.KnownIPNetworks.Clear();
+        options.KnownProxies.Clear();
+    });
+}
+
 builder.Services.AddSingleton<IEndpointQueryCache>(sp =>
 {
     var config = sp.GetRequiredService<IConfiguration>();
@@ -207,6 +219,10 @@ builder.Services.AddSingleton<IEndpointQueryCache>(sp =>
 });
 
 var app = builder.Build();
+if (trustProxy)
+{
+    app.UseForwardedHeaders();
+}
 
 var configuredMinCacheHours = builder.Configuration.GetValue<int>("StaticAssetCaching:MinHours", 8);
 var configuredMaxCacheHours = builder.Configuration.GetValue<int>("StaticAssetCaching:MaxHours", 20);
@@ -228,7 +244,10 @@ void PrepareStaticResponse(StaticFileResponseContext context)
 
     if (path.Equals("/", StringComparison.OrdinalIgnoreCase) ||
         path.EndsWith("/index.html", StringComparison.OrdinalIgnoreCase) ||
-        path.Equals("/index.html", StringComparison.OrdinalIgnoreCase))
+        path.Equals("/index.html", StringComparison.OrdinalIgnoreCase) ||
+        path.EndsWith("/service-worker.js", StringComparison.OrdinalIgnoreCase) ||
+        path.EndsWith("/service-worker-assets.js", StringComparison.OrdinalIgnoreCase) ||
+        path.EndsWith(".webmanifest", StringComparison.OrdinalIgnoreCase))
     {
         headers.CacheControl = "no-cache, no-store, must-revalidate";
         headers.Pragma = "no-cache";
@@ -267,6 +286,7 @@ if (hasLocalCert)
 var staticContentTypeProvider = new FileExtensionContentTypeProvider();
 staticContentTypeProvider.Mappings[".dat"] = "application/octet-stream";
 staticContentTypeProvider.Mappings[".br"]  = "application/octet-stream";
+staticContentTypeProvider.Mappings[".webmanifest"] = "application/manifest+json";
 
 var staticFileOptions = new StaticFileOptions
 {
@@ -350,7 +370,7 @@ static string HotelDruidInformational()
         .GetCustomAttribute<AssemblyInformationalVersionAttribute>()
         ?.InformationalVersion;
     if (string.IsNullOrWhiteSpace(informational))
-        return "4.10.4";
+        return "4.10.5";
     var plus = informational.IndexOf('+', StringComparison.Ordinal);
     return plus >= 0 ? informational[..plus] : informational;
 }

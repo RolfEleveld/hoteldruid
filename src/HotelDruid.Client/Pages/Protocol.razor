@@ -1,0 +1,10 @@
+@page "/protocol"
+@using HotelDruid.Client.Services
+@inject NavigationManager Nav
+
+@code {
+    protected override void OnInitialized()
+    {
+        Nav.NavigateTo(DeskProtocol.RouteFromPage(Nav.Uri) ?? "/", replace: true);
+    }
+}
