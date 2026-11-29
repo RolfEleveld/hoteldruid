@@ -28,4 +28,21 @@ public class StayTaxTests
         Assert.Equal(9.00m, StayTax.CityTax(2, 2, "PersonNight", 2.25m));
         Assert.Equal(0m, StayTax.CityTax(2, 2, "None", 2.25m));
     }
+
+    [Fact]
+    public void Germany_and_Austria_fill_the_rates_and_keep_a_city_basis()
+    {
+        var germany = TaxPresets.Germany("None");
+        Assert.Equal(7, germany.Stay);
+        Assert.Equal(7, germany.Food);
+        Assert.Equal(19, germany.Service);
+        Assert.Equal(19, germany.Product);
+        Assert.Equal("PersonNight", germany.CityBasis);
+        Assert.Equal("Inclusive", germany.Pricing);
+
+        var austria = TaxPresets.Austria("RoomNight");
+        Assert.Equal(10, austria.Stay);
+        Assert.Equal(20, austria.Product);
+        Assert.Equal("RoomNight", austria.CityBasis);
+    }
 }

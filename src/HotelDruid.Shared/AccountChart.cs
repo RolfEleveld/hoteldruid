@@ -59,6 +59,8 @@ public sealed class AccountChart
     public const string SwissKmuId = "ch-kmu";
     public const string MexicoSatId = "mx-sat";
     public const string SpainPgcId = "es-pgc";
+    public const string GermanySkr04Id = "de-skr04";
+    public const string AustriaEkrId = "at-ekr";
     public const string CustomId = "custom";
 
     private static readonly IReadOnlyDictionary<string, (string Name, string Group, string NormalBalance, string Description)> Buckets =
@@ -161,10 +163,47 @@ public sealed class AccountChart
         [AccountRoles.CityTax] = "475"
     });
 
+    /// <summary>
+    /// DATEV SKR 04: 1600 Kasse, 1200 Forderungen, 3280 Erhaltene Anzahlungen,
+    /// 4300 Erlöse 7%, 4400 Erlöse 19%, 6300 Sonstige betriebliche Aufwendungen,
+    /// 3806 Umsatzsteuer, 1590 Durchlaufende Posten (Kurtaxe).
+    /// Output tax is one bucket, so 7% and 19% both land on 3806. The bill still splits the rates.
+    /// </summary>
+    public static AccountChart GermanySkr04 { get; } = new(GermanySkr04Id, new Dictionary<string, string>
+    {
+        [AccountRoles.Cash] = "1600",
+        [AccountRoles.GuestLedger] = "1200",
+        [AccountRoles.GuestDeposits] = "3280",
+        [AccountRoles.RoomRevenue] = "4300",
+        [AccountRoles.OtherIncome] = "4400",
+        [AccountRoles.OperatingExpense] = "6300",
+        [AccountRoles.OutputTax] = "3806",
+        [AccountRoles.CityTax] = "1590"
+    });
+
+    /// <summary>
+    /// Austrian Einheitskontenrahmen: 2700 Kassa, 2000 Lieferforderungen,
+    /// 3200 Erhaltene Anzahlungen, 4000 Umsatzerlöse, 4890 Sonstige Erträge,
+    /// 7600 Sonstige Aufwendungen, 3500 Umsatzsteuer, 3590 Sonstige Verbindlichkeiten (Ortstaxe).
+    /// </summary>
+    public static AccountChart AustriaEkr { get; } = new(AustriaEkrId, new Dictionary<string, string>
+    {
+        [AccountRoles.Cash] = "2700",
+        [AccountRoles.GuestLedger] = "2000",
+        [AccountRoles.GuestDeposits] = "3200",
+        [AccountRoles.RoomRevenue] = "4000",
+        [AccountRoles.OtherIncome] = "4890",
+        [AccountRoles.OperatingExpense] = "7600",
+        [AccountRoles.OutputTax] = "3500",
+        [AccountRoles.CityTax] = "3590"
+    });
+
     public static IReadOnlyList<AccountStandard> Standards { get; } =
     [
         new(UsaliId, "USALI", false, Usali.Codes),
         new(SwissKmuId, "Switzerland (Kontenrahmen KMU)", false, SwissKmu.Codes),
+        new(GermanySkr04Id, "Germany (DATEV SKR 04)", false, GermanySkr04.Codes),
+        new(AustriaEkrId, "Austria (Einheitskontenrahmen)", false, AustriaEkr.Codes),
         new(MexicoSatId, "Mexico (SAT código agrupador)", false, MexicoSat.Codes),
         new(SpainPgcId, "Spain (PGC)", false, SpainPgc.Codes),
         new(CustomId, "Custom", true, null)

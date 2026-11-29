@@ -45,7 +45,7 @@ internal sealed class LandingPageMockHandler : HttpMessageHandler
 
         if (method == HttpMethod.Get && path.Equals("/api/status", StringComparison.OrdinalIgnoreCase))
         {
-            return JsonResponse(new { activeYear = "2026", user = "admin", version = "HotelDruid 4.10.2", versionLabel = "HotelDruid 4.10.2. Blazor", buildNumber = "4.10.2.local" });
+            return JsonResponse(new { activeYear = "2026", user = "admin", version = "HotelDruid 4.10.4", versionLabel = "HotelDruid 4.10.4. Blazor", buildNumber = "4.10.4.local" });
         }
 
         if (method == HttpMethod.Get && path.Equals("/api/clients", StringComparison.OrdinalIgnoreCase))
@@ -346,7 +346,7 @@ internal sealed class LandingPageMockHandler : HttpMessageHandler
     }
 }
 
-public class LandingPageWidgetSelectorTests : TestContext
+public class LandingPageWidgetSelectorTests : BunitContext
 {
     /// <summary>
     /// Widgets the desk must show. A later widget is covered by adding a row here.
@@ -532,7 +532,7 @@ public class LandingPageWidgetSelectorTests : TestContext
     [Fact]
     public void StaysWidget_ShouldShowOnly_CurrentOccupiedRooms()
     {
-        using var localContext = new TestContext();
+        using var localContext = new BunitContext();
         localContext.Services.AddClientLocalizationTestSupport();
 
         var roomApi = new Mock<IRoomApiService>();
@@ -569,7 +569,7 @@ public class LandingPageWidgetSelectorTests : TestContext
     [Fact]
     public void StaysWidget_ShouldRender_BookingWithActualArrivalAsStay()
     {
-        using var localContext = new TestContext();
+        using var localContext = new BunitContext();
         localContext.Services.AddClientLocalizationTestSupport();
 
         var roomApi = new Mock<IRoomApiService>();
@@ -603,7 +603,7 @@ public class LandingPageWidgetSelectorTests : TestContext
     [Fact]
     public void StaysWidget_RowMenuShouldOffer_StandardStayActions()
     {
-        using var localContext = new TestContext();
+        using var localContext = new BunitContext();
         localContext.Services.AddClientLocalizationTestSupport();
 
         var roomApi = new Mock<IRoomApiService>();
@@ -645,7 +645,7 @@ public class LandingPageWidgetSelectorTests : TestContext
     [Fact]
     public void ArrivalsWidget_RowMenuShouldOffer_ArrivalActions()
     {
-        using var localContext = new TestContext();
+        using var localContext = new BunitContext();
         localContext.Services.AddClientLocalizationTestSupport();
 
         var roomApi = new Mock<IRoomApiService>();
@@ -688,7 +688,7 @@ public class LandingPageWidgetSelectorTests : TestContext
     [Fact]
     public void DeparturesWidget_ShouldShowOnly_TodaysDeparturesAndMenuActions()
     {
-        using var localContext = new TestContext();
+        using var localContext = new BunitContext();
         localContext.Services.AddClientLocalizationTestSupport();
 
         var roomApi = new Mock<IRoomApiService>();
@@ -758,7 +758,7 @@ public class LandingPageWidgetSelectorTests : TestContext
     [Fact]
     public void RoomsWidget_ShouldRenderRooms_WhenBookingsHaveNoRoomOrDates()
     {
-        using var localContext = new TestContext();
+        using var localContext = new BunitContext();
         localContext.Services.AddClientLocalizationTestSupport();
 
         var roomApi = new Mock<IRoomApiService>();
@@ -798,7 +798,7 @@ public class LandingPageWidgetSelectorTests : TestContext
     [Fact]
     public void RoomsWidget_ShouldHideRoom_WhenActiveReservationHasRoomAndDates()
     {
-        using var localContext = new TestContext();
+        using var localContext = new BunitContext();
         localContext.Services.AddClientLocalizationTestSupport();
 
         var roomApi = new Mock<IRoomApiService>();
@@ -839,7 +839,7 @@ public class LandingPageWidgetSelectorTests : TestContext
     [Fact]
     public void RoomsWidget_ShouldRefresh_WhenIncludeWithoutBedsCheckboxChanges()
     {
-        using var localContext = new TestContext();
+        using var localContext = new BunitContext();
         localContext.Services.AddClientLocalizationTestSupport();
 
         var roomApi = new Mock<IRoomApiService>();
@@ -882,7 +882,7 @@ public class LandingPageWidgetSelectorTests : TestContext
     [Fact]
     public void RoomsWidget_ShouldRender_WhenClientsRequestFails()
     {
-        using var localContext = new TestContext();
+        using var localContext = new BunitContext();
         localContext.Services.AddClientLocalizationTestSupport();
 
         var roomApi = new Mock<IRoomApiService>();

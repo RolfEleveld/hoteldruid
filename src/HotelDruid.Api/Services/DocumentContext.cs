@@ -28,6 +28,7 @@ public sealed class DocumentContext
     /// <summary>Data URL of a QR code carrying the internal booking id, year, arrival, and room.</summary>
     public string BookingQrCode { get; init; } = string.Empty;
     public string InvoiceNumber { get; init; } = string.Empty;
+    public string ReceiptNumber { get; init; } = string.Empty;
     public string InvoiceQrCode { get; init; } = string.Empty;
     public string PaymentQrCode { get; init; } = string.Empty;
 
@@ -46,6 +47,10 @@ public sealed class DocumentContext
     public string ClientNation { get; init; } = string.Empty;
     public string ClientTaxCode { get; init; } = string.Empty;
     public string ClientVatNumber { get; init; } = string.Empty;
+    public string ClientGender { get; init; } = string.Empty;
+    public string ClientDateOfBirth { get; init; } = string.Empty;
+    public string ClientNationality { get; init; } = string.Empty;
+    public string ClientDocumentNumber { get; init; } = string.Empty;
 
     // --- Room ---
     public string RoomName { get; init; } = string.Empty;
@@ -67,6 +72,8 @@ public sealed class DocumentContext
     // --- Document meta ---
     public string DocumentToday { get; init; } = string.Empty;
     public string DocumentTemplateType { get; init; } = string.Empty;
+    public string DocumentFileUntilNote { get; init; } = string.Empty;
+    public bool BusinessEInvoice { get; init; }
 
     // --- Lists (expanded by FOREACH markers) ---
     public IReadOnlyList<GuestContextRow> Guests { get; init; } = [];

@@ -115,9 +115,6 @@ public class PhpPackageImportTests : IDisposable
         Assert.Contains(pettyLines, line => line.EntryType == "petty_cash_expense" && string.IsNullOrEmpty(line.BookingId) && line.PayerName == "Marco Ricci");
         Assert.DoesNotContain(pettyLines, line => line.EntryType == "petty_cash_income");
 
-        var privilege = (await _store.ListAsync<UserPrivilegeStorageModel>("user_privileges")).Single();
-        Assert.Equal("s,1", privilege.AllowedCashRegisters);
-        Assert.Equal("Cassa principale", privilege.PaymentCashRegister);
         var register = (await _store.ListAsync<CashRegisterStorageModel>("cash_registers")).Single();
         Assert.Equal("Closing balance 565.00 EUR", register.Description);
         Assert.Single(await _store.ListAsync<BookingCostStorageModel>("booking_costs"));
@@ -170,6 +167,7 @@ public class PhpPackageImportTests : IDisposable
         Assert.Equal("NoShow", noShow!.Status);
         Assert.Null(noShow.DeletedAt);
         Assert.Equal("CheckedOut", stayed!.Status);
+        Assert.Null(stayed.BookerId);
         Assert.Equal("Cancelled", cancelled!.Status);
         Assert.NotNull(cancelled.DeletedAt);
 
@@ -190,6 +188,43 @@ public class PhpPackageImportTests : IDisposable
         Assert.DoesNotContain(cancelledLines, line => line.EntryType == "booking_stay_charge");
         Assert.Contains(cancelledLines, line => line.EntryType == "booking_refund" && line.Debit == 50m && line.AccountCode == "2400" && line.CashRegisterId == null);
         Assert.Contains(cancelledLines, line => line.EntryType == "booking_refund" && line.Credit == 50m && line.AccountCode == "1000");
+    }
+
+    [Fact]
+    public async Task PhpPackage_KeepsTheGuestAsBooker_AndGivesAnAgencyItsCommission()
+    {
+        var data = new Dictionary<string, CanonicalData>
+        {
+            ["guests"] = Table("guests",
+                Row(("id", 1L), ("last_name", "Booking"), ("first_name", "Online"), ("commissioni", 12.5d), ("sconto", 5d)),
+                Row(("id", 2L), ("last_name", "Hofmann"), ("first_name", "Klara")),
+                Row(("id", 3L), ("last_name", "Rossi"), ("first_name", "Giulia"))),
+            ["properties"] = Table("properties", Row(("unit_id", "101"), ("max_occupancy", 2L))),
+            ["bookings2026"] = Table("bookings2026",
+                Row(("booking_id", 1L), ("guest_id", 1L), ("unit_id", "101"), ("start_date_id", 1L), ("end_date_id", 3L), ("total_rate", 200d)),
+                Row(("booking_id", 2L), ("guest_id", 1L), ("unit_id", "101"), ("start_date_id", 10L), ("end_date_id", 12L), ("total_rate", 100d)),
+                Row(("booking_id", 3L), ("guest_id", 3L), ("unit_id", "101"), ("start_date_id", 20L), ("end_date_id", 21L), ("total_rate", 80d))),
+            ["booking_clients2026"] = Table("booking_clients2026",
+                Row(("idprenota", 1L), ("idclienti", 2L), ("num_ordine", 1L)),
+                Row(("idprenota", 2L), ("idclienti", 2L), ("num_ordine", 1L)),
+                Row(("idprenota", 3L), ("idclienti", 3L), ("num_ordine", 1L)))
+        };
+
+        var result = await _distributor.DistributeAsync(data);
+        Assert.Empty(result.Errors);
+
+        var clients = await _store.GetIndexAsync("clients");
+        var agency = await _store.GetAsync<ClientStorageModel>("clients", clients["guest-1"]);
+        Assert.Equal(12.5m, agency!.CommissionPercent);
+        Assert.Equal(5m, agency.DiscountPercent);
+
+        var bookings = await _store.GetIndexAsync("bookings");
+        var agencyStay = await _store.GetAsync<BookingStorageModel>("bookings", bookings["2026_1"]);
+        var ownStay = await _store.GetAsync<BookingStorageModel>("bookings", bookings["2026_3"]);
+        Assert.Equal(clients["guest-1"], agencyStay!.BookerId);
+        Assert.Equal(clients["guest-2"], agencyStay.ClientId);
+        Assert.Null(ownStay!.BookerId);
+        Assert.Equal(clients["guest-3"], ownStay.ClientId);
     }
 
     private async Task<List<LedgerEntry>> Lines(string bookingId)

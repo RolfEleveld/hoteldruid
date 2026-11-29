@@ -65,9 +65,10 @@ namespace HotelDruid.Client.Tests.Integration.Pages
     /// Integration tests for the Rooms management page (/rooms)
     /// Tests the full CRUD functionality and UI interactions
     /// </summary>
-    public class RoomsPageIntegrationTests : TestContext
+    public class RoomsPageIntegrationTests : BunitContext
     {
         private Mock<IJSRuntime> _mockJsRuntime;
+        private readonly Mock<HotelDruid.Client.Services.IBookingApiService> _bookingApi = new();
 
         public RoomsPageIntegrationTests()
         {
@@ -85,6 +86,10 @@ namespace HotelDruid.Client.Tests.Integration.Pages
             mockTariffAssignmentApi.Setup(s => s.GetAssignmentsAsync(It.IsAny<string>(), It.IsAny<string>()))
                 .ReturnsAsync(new System.Collections.Generic.List<HotelDruid.Client.Services.TariffAssignmentDto>());
             Services.AddScoped<HotelDruid.Client.Services.ITariffAssignmentApiService>(_ => mockTariffAssignmentApi.Object);
+
+            _bookingApi.Setup(s => s.ListAsync(It.IsAny<int?>(), It.IsAny<bool>(), It.IsAny<DateOnly?>(), It.IsAny<DateOnly?>(), It.IsAny<string?>(), It.IsAny<string?>()))
+                .ReturnsAsync(new List<BookingDto>());
+            Services.AddScoped(_ => _bookingApi.Object);
         }
 
         // Helper: render and click "Add Room" so the editor form becomes visible
@@ -96,6 +101,31 @@ namespace HotelDruid.Client.Tests.Integration.Pages
             addBtn?.Click();
             component.Render();
             return component;
+        }
+
+        [Fact]
+        public void An_occupied_room_points_at_that_booking()
+        {
+            var today = HotelDruid.Client.Services.HotelClock.BusinessToday;
+            _bookingApi.Setup(s => s.ListAsync(It.IsAny<int?>(), It.IsAny<bool>(), It.IsAny<DateOnly?>(), It.IsAny<DateOnly?>(), It.IsAny<string?>(), It.IsAny<string?>()))
+                .ReturnsAsync(new List<BookingDto>
+                {
+                    new(Id: "stay-101", Year: today.Year, RoomId: "r1", ArrivalDate: today, DepartureDate: today.AddDays(2), Status: "CheckedIn"),
+                    new(Id: "stay-other", Year: today.Year, RoomId: "r2", ArrivalDate: today, DepartureDate: today.AddDays(1), Status: "CheckedIn")
+                });
+
+            var component = Render<Rooms>();
+            component.FindAll(".list-group-item").First(item => item.TextContent.Contains("01.01")).Click();
+
+            var link = component.Find(".room-stay a");
+            link.GetAttribute("href").Should().Be(HotelDruid.Client.Services.BookingReference.Href("stay-101"));
+            link.TextContent.Should().Contain(today.ToString("yyyy-MM-dd"));
+            link.TextContent.Should().Contain("01.01");
+            component.Markup.Should().NotContain("selectedId=stay-other");
+
+            _bookingApi.Verify(s => s.ListAsync(null, true, null, null, null, null), Times.Once);
+            _bookingApi.Verify(s => s.GetByIdAsync(It.IsAny<string>()), Times.Never);
+            _bookingApi.Verify(s => s.UpdateAsync(It.IsAny<int>(), It.IsAny<string>(), It.IsAny<BookingDto>()), Times.Never);
         }
 
         [Fact]

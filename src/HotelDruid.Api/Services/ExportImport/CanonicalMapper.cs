@@ -562,6 +562,7 @@ public class CanonicalMapper : ICanonicalMapper
             new("id", "string", true, "Booking identifier"),
             new("year", "integer", false, "Booking year"),
             new("client_id", "string", false, "Client reference"),
+            new("booker_id", "string", true, "Who receives the invoice. Empty when the guest is the booker"),
             new("room_id", "string", true, "Room reference"),
             new("arrival_date", "string", false, "Planned arrival date"),
             new("departure_date", "string", false, "Planned departure date"),
@@ -583,6 +584,7 @@ public class CanonicalMapper : ICanonicalMapper
             ["id"] = b.Id,
             ["year"] = b.Year,
             ["client_id"] = b.ClientId,
+            ["booker_id"] = b.BookerId,
             ["room_id"] = b.RoomId,
             ["arrival_date"] = b.ArrivalDate?.ToString("yyyy-MM-dd"),
             ["departure_date"] = b.DepartureDate?.ToString("yyyy-MM-dd"),
@@ -614,6 +616,7 @@ public class CanonicalMapper : ICanonicalMapper
             var id = GetFirstString(row, "id", "booking_id", "idprenotazioni", "idprenotazione");
             var year = ParseInt(GetFirstValue(row, "year", "anno")) ?? 0;
             var clientId = GetFirstString(row, "client_id", "clientId", "idclienti", "idcliente");
+            var bookerId = GetFirstString(row, "booker_id", "bookerId");
             var roomId = GetFirstString(row, "room_id", "roomId", "idappartamenti", "idappartamento");
             var arrivalDate = ParseDateOnly(GetFirstValue(row, "arrival_date", "arrivalDate", "start_date", "datainizio"));
             var departureDate = ParseDateOnly(GetFirstValue(row, "departure_date", "departureDate", "end_date", "datafine"));
@@ -645,7 +648,8 @@ public class CanonicalMapper : ICanonicalMapper
                 ActualDepartureDate: actualDepartureDate,
                 ExpectedGuestCount: expectedGuestCount,
                 TariffId: tariffId,
-                TariffTotalPrice: tariffTotal));
+                TariffTotalPrice: tariffTotal,
+                BookerId: bookerId));
         }
 
         return results.ToArray();

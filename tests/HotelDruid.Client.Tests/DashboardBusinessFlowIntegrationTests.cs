@@ -11,9 +11,9 @@ namespace HotelDruid.Client.Tests.Integration.Pages;
 
 public class DashboardBusinessFlowIntegrationTests
 {
-    private static TestContext CreateContext(object[] bookings, Dictionary<string, string>? settings = null)
+    private static BunitContext CreateContext(object[] bookings, Dictionary<string, string>? settings = null)
     {
-        var context = new TestContext();
+        var context = new BunitContext();
         context.Services.AddClientLocalizationTestSupport();
 
         var roomApi = new Mock<IRoomApiService>();
@@ -37,7 +37,7 @@ public class DashboardBusinessFlowIntegrationTests
         return context;
     }
 
-    private static IRenderedComponent<IndexPage> RenderDashboard(TestContext context) => context.Render<IndexPage>();
+    private static IRenderedComponent<IndexPage> RenderDashboard(BunitContext context) => context.Render<IndexPage>();
 
     private static IElement GetWidgetCard(IRenderedComponent<IndexPage> component, string titleKey)
     {

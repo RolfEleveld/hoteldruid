@@ -26,12 +26,22 @@
     <tr><td class="label">Arrival</td><td>{{Booking.ArrivalDate}}</td></tr>
     <tr><td class="label">Departure</td><td>{{Booking.DepartureDate}}</td></tr>
     <tr><td class="label">Nights</td><td>{{Booking.Nights}}</td></tr>
+    <tr><td class="label">Gender</td><td>{{Client.Gender}}</td></tr>
+    <tr><td class="label">Date of birth</td><td>{{Client.DateOfBirth}}</td></tr>
+    <tr><td class="label">Nationality</td><td>{{Client.Nationality}}</td></tr>
+    <tr><td class="label">Identity document</td><td>{{Client.DocumentNumber}}</td></tr>
   </table>
   <div class="sign">
     <div>Date {{Document.Today}}</div>
     <div class="line"></div>
-    <div>Signature</div>
+    <div>Guest signature</div>
   </div>
+  <div class="sign">
+    <div>Clerk check</div>
+    <div class="line"></div>
+    <div>The clerk compared the name, gender, date of birth, nationality, and document number with the identity document.</div>
+  </div>
+  <div>{{Document.FileUntilNote}}</div>
 </div>
 </body>
 </html>

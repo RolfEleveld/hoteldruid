@@ -1,0 +1,105 @@
+@page "/bookers"
+@using System.Globalization
+@using System.Net.Http.Json
+@using HotelDruid.Client.Services
+@using HotelDruid.Shared
+@using Microsoft.Extensions.Localization
+@inject HttpClient Http
+@inject IStringLocalizer<SharedResource> L
+
+<PageTitle>@L["bookers.title", "Bookers"]</PageTitle>
+
+<div class="container-fluid">
+    <h5 class="mt-3">@L["bookers.title", "Bookers"]</h5>
+    <p class="text-muted small">@L["bookers.help", "A booker who arranged more than one stay in this cycle. An agency or a company can keep a commission, and a discount comes off the room total first. A guest who booked once for themselves does not appear."]</p>
+
+    <div class="d-flex flex-wrap gap-2 align-items-end mb-3">
+        <div>
+            <label class="form-label small mb-0" for="booker-from">@L["bookers.from", "From"]</label>
+            <input id="booker-from" type="date" class="form-control form-control-sm" @bind="from" />
+        </div>
+        <div>
+            <label class="form-label small mb-0" for="booker-to">@L["bookers.to", "To"]</label>
+            <input id="booker-to" type="date" class="form-control form-control-sm" @bind="to" />
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" @onclick="Load" disabled="@busy">@L["bookers.show", "Show"]</button>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(error))
+    {
+        <div class="alert alert-warning">@error</div>
+    }
+    else if (busy && rows is null)
+    {
+        <p><em>@L["bookers.loading", "Loading…"]</em></p>
+    }
+    else if (rows is not null && rows.Count == 0)
+    {
+        <p class="text-muted">@L["bookers.empty", "Nobody booked more than one stay in this cycle."]</p>
+    }
+    else if (rows is not null)
+    {
+        <div class="table-responsive">
+            <table class="table table-sm align-middle">
+                <thead>
+                    <tr>
+                        <th>@L["bookers.title", "Bookers"]</th>
+                        <th class="text-end">@L["bookers.stays", "Stays"]</th>
+                        <th class="text-end">@L["bookers.revenue", "Room revenue"]</th>
+                        <th class="text-end">@L["bookers.discount", "Discount"]</th>
+                        <th class="text-end">@L["bookers.contribution", "Contribution"]</th>
+                        <th class="text-end">@L["bookers.commission", "Commission"]</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in rows)
+                    {
+                        <tr>
+                            <td><a href="/clients?selectedId=@row.BookerId">@row.Name</a></td>
+                            <td class="text-end">@row.Stays</td>
+                            <td class="text-end">@Money(row.RoomRevenue)</td>
+                            <td class="text-end">@Percent(row.DiscountPercent) · @Money(row.Discount)</td>
+                            <td class="text-end">@Money(row.Contribution)</td>
+                            <td class="text-end">@Percent(row.CommissionPercent) · @Money(row.Commission)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+@code {
+    private DateOnly from = new(HotelClock.BusinessToday.Year, HotelClock.BusinessToday.Month, 1);
+    private DateOnly to = HotelClock.BusinessToday;
+    private List<BookerCycleRow>? rows;
+    private string? error;
+    private bool busy;
+
+    protected override async Task OnInitializedAsync() => await Load();
+
+    private async Task Load()
+    {
+        busy = true;
+        error = null;
+        try
+        {
+            var start = from.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            var end = to.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            rows = await Http.GetFromJsonAsync<List<BookerCycleRow>>($"/api/bookers/cycle?from={start}&to={end}") ?? new();
+        }
+        catch (Exception ex)
+        {
+            rows = null;
+            error = ex.Message;
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private static string Money(decimal amount) => amount.ToString("N2", CultureInfo.CurrentCulture);
+
+    private static string Percent(decimal amount) => amount.ToString("0.##", CultureInfo.CurrentCulture) + "%";
+}

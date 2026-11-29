@@ -11,7 +11,7 @@ using Xunit;
 
 namespace HotelDruid.Client.Tests.Integration.Pages;
 
-public class BookingCostsPageIntegrationTests : TestContext
+public class BookingCostsPageIntegrationTests : BunitContext
 {
     private readonly Mock<IBookingCostApiService> bookingCostApi = new();
     private readonly Mock<IBookingApiService> bookingApi = new();

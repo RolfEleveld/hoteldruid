@@ -49,6 +49,24 @@ public class BookingStorageModelParityTests
     }
 
     [Fact]
+    public void A_private_guest_is_the_booker_and_a_company_booker_is_kept()
+    {
+        var mapper = new CanonicalMapper(LoggingHelper.CreateLogger<CanonicalMapper>());
+        var guest = new BookingDto(Id: "b1", Year: 2026, ClientId: "klara", RoomId: "101", BookerId: null);
+        var company = new BookingDto(Id: "b2", Year: 2026, ClientId: "klara", RoomId: "102", BookerId: "hofmann-gmbh");
+
+        var canonical = mapper.ToCanonicalBookings([guest, company]);
+        Assert.Null(canonical.Rows[0]["booker_id"]);
+        Assert.Equal("hofmann-gmbh", canonical.Rows[1]["booker_id"]);
+
+        var back = mapper.FromCanonicalBookings(canonical);
+        Assert.Null(back[0].BookerId);
+        Assert.Equal("klara", back[0].ClientId);
+        Assert.Equal("hofmann-gmbh", back[1].BookerId);
+        Assert.Equal("klara", back[1].ClientId);
+    }
+
+    [Fact]
     public void ToCanonicalBookings_IncludesActualDepartureDate()
     {
         var mapper = new CanonicalMapper(LoggingHelper.CreateLogger<CanonicalMapper>());

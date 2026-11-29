@@ -16,7 +16,7 @@ namespace HotelDruid.Client.Tests.Integration.Visual
     /// Visual/Snapshot tests for components with screenshot capture capability
     /// These tests capture the rendered HTML and can be extended to take actual screenshots
     /// </summary>
-    public class RoomsWidgetVisualTests : TestContext, IAsyncLifetime
+    public class RoomsWidgetVisualTests : BunitContext, IAsyncLifetime
     {
         private Mock<IRoomApiService> _mockRoomApiService = null!;
         private string _snapshotDirectory = null!;
@@ -40,7 +40,7 @@ namespace HotelDruid.Client.Tests.Integration.Visual
             await Task.CompletedTask;
         }
 
-        public Task DisposeAsync()
+        Task IAsyncLifetime.DisposeAsync()
         {
             return Task.CompletedTask;
         }

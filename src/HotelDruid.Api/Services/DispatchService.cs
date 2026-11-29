@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using System.Text.Json;
 using HotelDruid.Api.Models;
 using HotelDruid.Shared;
@@ -95,6 +96,37 @@ public sealed class DispatchService
             rows.Add(ToDto(entry.Value, message));
         }
         return rows.OrderBy(row => row.RequestedAt).ToList();
+    }
+
+    public Task<DispatchMessageStorage?> FindAsync(string id)
+        => _store.GetAsync<DispatchMessageStorage>("dispatch_messages", id);
+
+    public static string MailFile(DispatchMessageStorage message)
+    {
+        if (!string.IsNullOrWhiteSpace(message.Eml))
+            return message.Eml;
+
+        var written = message.RequestedAt == default ? DateTime.UtcNow : message.RequestedAt;
+        var sb = new StringBuilder();
+        sb.AppendLine("MIME-Version: 1.0");
+        sb.AppendLine($"Date: {written:R}");
+        if (!string.IsNullOrWhiteSpace(message.From))
+            sb.AppendLine($"From: {message.From}");
+        if (!string.IsNullOrWhiteSpace(message.To))
+            sb.AppendLine($"To: {message.To}");
+        if (!string.IsNullOrWhiteSpace(message.Subject))
+            sb.AppendLine($"Subject: {message.Subject}");
+        sb.AppendLine("Content-Type: text/html; charset=utf-8");
+        sb.AppendLine();
+        sb.Append(message.Body ?? string.Empty);
+        return sb.ToString();
+    }
+
+    public static string MailFileName(string id, DispatchMessageStorage message)
+    {
+        var stem = string.IsNullOrWhiteSpace(message.InvoiceNumber) ? id : message.InvoiceNumber;
+        var safe = new string(stem.Where(ch => char.IsLetterOrDigit(ch) || ch is '.' or '-' or '_').ToArray());
+        return (string.IsNullOrWhiteSpace(safe) ? "message" : safe) + ".eml";
     }
 
     public async Task<DispatchMessageDto?> RelayAsync(string id, DateTime? relayedAt)

@@ -35,7 +35,7 @@ internal sealed class SetupPageMockHandler : HttpMessageHandler
     }
 }
 
-public class SetupPageSmokeTests : TestContext
+public class SetupPageSmokeTests : BunitContext
 {
     public SetupPageSmokeTests()
     {
@@ -56,6 +56,9 @@ public class SetupPageSmokeTests : TestContext
             component.Markup.Should().Contain("HOTELDRUID_DATAROOT");
             component.Markup.Should().NotContain("Setup.DefaultYear.Label");
             component.Markup.Should().NotContain("Setup.Fallback.Label");
+            component.Markup.Should().Contain("can become a booking the next time the inbox is processed");
+            component.Markup.Should().Contain("href=\"messages\"");
+            component.Markup.Should().Contain("Open the message list");
         });
     }
 }

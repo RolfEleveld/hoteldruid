@@ -16,7 +16,7 @@ namespace HotelDruid.Client.Tests.Integration.Components
     /// <summary>
     /// Integration tests for RoomsWidget component
     /// </summary>
-    public class RoomsWidgetComponentTests : TestContext
+    public class RoomsWidgetComponentTests : BunitContext
     {
         private Mock<IRoomApiService> _mockRoomApiService = null!;
 
@@ -99,7 +99,7 @@ namespace HotelDruid.Client.Tests.Integration.Components
     /// <summary>
     /// Integration tests for SettingsPanel component
     /// </summary>
-    public class SettingsPanelComponentTests : TestContext
+    public class SettingsPanelComponentTests : BunitContext
     {
         private Mock<IRoomApiService> _mockRoomApiService;
 
@@ -188,7 +188,7 @@ namespace HotelDruid.Client.Tests.Integration.Components
     /// <summary>
     /// Integration tests for ExportSettings component
     /// </summary>
-    public class ExportSettingsComponentTests : TestContext
+    public class ExportSettingsComponentTests : BunitContext
     {
         private Mock<IRoomApiService> _mockRoomApiService = null!;
 
@@ -257,7 +257,7 @@ namespace HotelDruid.Client.Tests.Integration.Components
     /// <summary>
     /// Integration tests for ImportSettings component
     /// </summary>
-    public class ImportSettingsComponentTests : TestContext
+    public class ImportSettingsComponentTests : BunitContext
     {
         private Mock<IRoomApiService> _mockRoomApiService = null!;
 
@@ -320,7 +320,7 @@ namespace HotelDruid.Client.Tests.Integration.Components
     /// <summary>
     /// Integration tests for LanguageSwitcher component
     /// </summary>
-    public class LanguageSwitcherComponentTests : TestContext
+    public class LanguageSwitcherComponentTests : BunitContext
     {
         public LanguageSwitcherComponentTests()
         {

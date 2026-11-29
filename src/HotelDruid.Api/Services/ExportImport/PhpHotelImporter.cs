@@ -154,6 +154,8 @@ public sealed class PhpHotelImporter
                 Email = PhpExportJson.Text(row, "email"),
                 TaxCode = PhpExportJson.Text(row, "tax_id", "cod_fiscale"),
                 VatNumber = PhpExportJson.Text(row, "vat_id", "partita_iva"),
+                CommissionPercent = Percent(row, "commission_percent", "commissioni"),
+                DiscountPercent = Percent(row, "discount_percent", "sconto"),
                 Notes = PhpExportJson.Text(row, "notes", "commento"),
                 CreatedAt = PhpExportJson.Timestamp(row, "created_at", "datainserimento"),
                 HostCreated = PhpExportJson.Text(row, "created_host", "hostinserimento"),
@@ -328,6 +330,7 @@ public sealed class PhpHotelImporter
         if (year == 0)
             return 0;
         var count = 0;
+        var leads = new Dictionary<string, (int Number, string ClientId)>(StringComparer.Ordinal);
         foreach (var row in table.Data.Rows)
         {
             var phpBooking = PhpExportJson.Text(row, "idprenota", "booking_id");
@@ -344,9 +347,32 @@ public sealed class PhpHotelImporter
                 ClientId = clientId,
                 GuestNumber = number
             });
+            if (!leads.TryGetValue(bookingId, out var lead) || number < lead.Number)
+                leads[bookingId] = (number, clientId);
             count++;
         }
+
+        foreach (var (bookingId, lead) in leads)
+        {
+            var booking = await _store.GetAsync<BookingStorageModel>("bookings", bookingId);
+            if (booking is null || string.Equals(booking.ClientId, lead.ClientId, StringComparison.OrdinalIgnoreCase))
+                continue;
+            booking.BookerId = string.IsNullOrWhiteSpace(booking.BookerId) ? booking.ClientId : booking.BookerId;
+            booking.ClientId = lead.ClientId;
+            await _store.UpdateAsync("bookings", bookingId, booking);
+        }
         return count;
+    }
+
+    private static decimal? Percent(IReadOnlyDictionary<string, object?> row, params string[] keys)
+    {
+        var number = PhpExportJson.Number(row, keys);
+        if (number is null or < 0)
+            return null;
+        var percent = (decimal)number.Value;
+        if (percent > 100)
+            percent = 100;
+        return decimal.Round(percent, 2, MidpointRounding.AwayFromZero);
     }
 
     private async Task<int> ImportPaymentsAsync(PhpTable table)

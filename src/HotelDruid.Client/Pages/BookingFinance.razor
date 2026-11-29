@@ -164,12 +164,11 @@
                     <div class="panel-footer">
                         <div class="btn-group w-100" role="group">
                             <button class="btn btn-primary flex-grow-1" @onclick="SaveTransaction" disabled="@isSaving">@L["bookingFinance.record", "Record"]</button>
-                            <a class="btn btn-outline-secondary flex-grow-1" href="@GetDocumentUrl("invoice")" target="_blank">@L["bookingFinance.printInvoice", "Invoice"]</a>
-                            <button type="button" class="btn btn-outline-secondary flex-grow-1" @onclick='() => DownloadMail("invoice")'>@L["bookingFinance.emailInvoice", "Email invoice"]</button>
-                            <a class="btn btn-outline-secondary flex-grow-1" href="@GetDocumentUrl("rechnung")" target="_blank">@L["bookingFinance.printRechnung", "Rechnung"]</a>
-                            <button type="button" class="btn btn-outline-secondary flex-grow-1" @onclick='() => DownloadMail("rechnung")'>@L["bookingFinance.emailRechnung", "Email Rechnung"]</button>
-                            <a class="btn btn-outline-secondary flex-grow-1" href="@GetDocumentUrl("receipt")" target="_blank">@L["bookingFinance.printReceipt", "Receipt"]</a>
-                            <button type="button" class="btn btn-outline-secondary flex-grow-1" @onclick='() => DownloadMail("receipt")'>@L["bookingFinance.emailReceipt", "Email receipt"]</button>
+                            <a class="btn btn-outline-secondary flex-grow-1" href="@GetDocumentUrl(DeskDocuments.Invoice())" target="_blank">@L["bookingFinance.printInvoice", "Invoice"]</a>
+                            <a class="btn btn-outline-secondary flex-grow-1" href="@EInvoiceUrl" target="_blank">@L["bookingFinance.eInvoice", "E-invoice"]</a>
+                            <button type="button" class="btn btn-outline-secondary flex-grow-1" @onclick="EmailInvoice">@L["bookingFinance.emailInvoice", "Email invoice"]</button>
+                            <a class="btn btn-outline-secondary flex-grow-1" href="@GetDocumentUrl(DeskDocuments.Receipt())" target="_blank">@L["bookingFinance.printReceipt", "Receipt"]</a>
+                            <button type="button" class="btn btn-outline-secondary flex-grow-1" @onclick="EmailReceipt">@L["bookingFinance.emailReceipt", "Email receipt"]</button>
                             <button type="button" class="btn btn-outline-secondary flex-grow-1" @onclick='() => DownloadMail("booking-confirmation")'>@L["bookingFinance.emailConfirmation", "Email confirmation"]</button>
                             <button class="btn btn-outline-primary flex-grow-1" @onclick="PrepareDeposit">@L["bookingFinance.deposit", "Deposit"]</button>
                         </div>
@@ -426,8 +425,14 @@
         errorMsg = string.Empty;
     }
 
+    private string EInvoiceUrl => GetDocumentUrl(DeskDocuments.Invoice(), "einvoice");
+
     private string GetDocumentUrl(string documentType, string format = "print")
         => booking?.Id is null ? "#" : FinanceApi.GetDocumentUrl(booking.Year, booking.Id, documentType, format);
+
+    private Task EmailInvoice() => DownloadMail(DeskDocuments.Invoice());
+
+    private Task EmailReceipt() => DownloadMail(DeskDocuments.Receipt());
 
     private async Task DownloadMail(string documentType)
     {

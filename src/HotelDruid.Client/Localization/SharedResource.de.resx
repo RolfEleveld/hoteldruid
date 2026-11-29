@@ -1,0 +1,1307 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="NotFound.Title" xml:space="preserve">
+    <value>Nicht gefunden</value>
+  </data>
+  <data name="NotFound.Message" xml:space="preserve">
+    <value>Der gesuchte Inhalt ist nicht vorhanden.</value>
+  </data>
+  <data name="Index.PageTitle" xml:space="preserve">
+    <value>Start</value>
+  </data>
+  <data name="Index.HeroTitle" xml:space="preserve">
+    <value>Willkommen bei HotelDruid</value>
+  </data>
+  <data name="Index.HeroSubtitle" xml:space="preserve">
+    <value>Leitstand der Hotelverwaltung</value>
+  </data>
+  <data name="Index.Feature.Rooms.Title" xml:space="preserve"><value>Zimmer</value></data>
+  <data name="Index.Feature.Rooms.Subtitle" xml:space="preserve"><value>Wohnungsverwaltung</value></data>
+  <data name="Index.Feature.Rooms.Button" xml:space="preserve"><value>Zimmer verwalten</value></data>
+  <data name="Index.Feature.Assets.Title" xml:space="preserve"><value>Anlagen</value></data>
+  <data name="Index.Feature.Assets.Subtitle" xml:space="preserve"><value>Anlagenverzeichnis</value></data>
+  <data name="Index.Feature.Assets.Button" xml:space="preserve"><value>Anlagen verwalten</value></data>
+  <data name="Index.Feature.Warehouses.Title" xml:space="preserve"><value>Lager</value></data>
+  <data name="Index.Feature.Warehouses.Subtitle" xml:space="preserve"><value>Lagerorte</value></data>
+  <data name="Index.Feature.Warehouses.Button" xml:space="preserve"><value>Lager verwalten</value></data>
+  <data name="Index.Feature.Inventory.Title" xml:space="preserve"><value>Inventar</value></data>
+  <data name="Index.Feature.Inventory.Subtitle" xml:space="preserve"><value>Inventargegenstände</value></data>
+  <data name="Index.Feature.Inventory.Button" xml:space="preserve"><value>Inventar verwalten</value></data>
+  <data name="Index.Feature.Reservations.Title" xml:space="preserve"><value>Reservierungen</value></data>
+  <data name="Index.Feature.Reservations.Subtitle" xml:space="preserve"><value>Reservierungsverwaltung</value></data>
+  <data name="Index.Feature.Reservations.Button" xml:space="preserve"><value>Reservierungen anzeigen</value></data>
+  <data name="Index.Feature.Clients.Title" xml:space="preserve"><value>Gäste</value></data>
+  <data name="Index.Feature.Clients.Subtitle" xml:space="preserve"><value>Gästeverwaltung</value></data>
+  <data name="Index.Feature.Clients.Button" xml:space="preserve"><value>Gäste verwalten</value></data>
+  <data name="Index.Feature.Calendar.Title" xml:space="preserve"><value>Kalender</value></data>
+  <data name="Index.Feature.Calendar.Subtitle" xml:space="preserve"><value>Kalenderansicht</value></data>
+  <data name="Index.Feature.Calendar.Button" xml:space="preserve"><value>Kalender anzeigen</value></data>
+  <data name="calendar.title" xml:space="preserve"><value>Zimmerkalender</value></data>
+  <data name="calendar.months" xml:space="preserve"><value>Monate</value></data>
+  <data name="calendar.roomColumn" xml:space="preserve"><value>Zimmer</value></data>
+  <data name="calendar.loading" xml:space="preserve"><value>Kalender wird geladen…</value></data>
+  <data name="calendar.noRooms" xml:space="preserve"><value>Keine Zimmer verfügbar.</value></data>
+  <data name="calendar.prev" xml:space="preserve"><value>Zurück</value></data>
+  <data name="calendar.current" xml:space="preserve"><value>Aktuell</value></data>
+  <data name="calendar.next" xml:space="preserve"><value>Weiter</value></data>
+  <data name="calendar.roomBookingCount" xml:space="preserve"><value>{0} Buchung(en) in diesem Zimmer</value></data>
+  <data name="calendar.noRoomBookings" xml:space="preserve"><value>Diesem Zimmer sind keine Buchungen zugeordnet.</value></data>
+  <data name="calendar.dayBookingCount" xml:space="preserve"><value>{0} Buchung(en)</value></data>
+  <data name="calendar.noDayBookings" xml:space="preserve"><value>An diesem Tag ist kein Zimmer belegt.</value></data>
+  <data name="calendar.roomPrefix" xml:space="preserve"><value>Zimmer</value></data>
+  <data name="calendar.summaryRooms" xml:space="preserve"><value>{0} Zimmer</value></data>
+  <data name="calendar.summaryBookings" xml:space="preserve"><value>{0} Buchungen</value></data>
+  <data name="Index.Feature.Reports.Title" xml:space="preserve"><value>Berichte</value></data>
+  <data name="Index.Feature.Reports.Subtitle" xml:space="preserve"><value>Betriebliche Auswertungen und Exporte</value></data>
+  <data name="Index.Feature.Reports.Button" xml:space="preserve"><value>Berichte anzeigen</value></data>
+  <data name="Index.QuickAction.NewReservation" xml:space="preserve"><value>Neue Reservierung</value></data>
+  <data name="Index.QuickAction.NewStay" xml:space="preserve"><value>Neuer Aufenthalt</value></data>
+  <data name="Index.QuickAction.AddRoom" xml:space="preserve"><value>Zimmer hinzufügen</value></data>
+  <data name="Index.QuickAction.AddAsset" xml:space="preserve"><value>Anlage hinzufügen</value></data>
+  <data name="Index.QuickAction.NewClient" xml:space="preserve"><value>Neuer Gast</value></data>
+  <data name="Index.QuickAction.Report" xml:space="preserve"><value>Bericht</value></data>
+  <data name="Index.Status.ActiveYear" xml:space="preserve"><value>Aktives Jahr</value></data>
+  <data name="Index.Status.Clients" xml:space="preserve"><value>Gäste</value></data>
+  <data name="Index.Status.Bookings" xml:space="preserve"><value>Buchungen</value></data>
+  <data name="Index.Status.Version" xml:space="preserve"><value>Version</value></data>
+  <data name="DashboardRooms.Title" xml:space="preserve"><value>Freie Zimmer</value></data>
+  <data name="DashboardRooms.Subtitle" xml:space="preserve"><value>Schnelle Schritte zur Zimmerverfügbarkeit</value></data>
+  <data name="DashboardRooms.WidgetMenu" xml:space="preserve"><value>Widget-Optionen</value></data>
+  <data name="DashboardRooms.Loading" xml:space="preserve"><value>Zimmer werden geladen…</value></data>
+  <data name="DashboardRooms.Empty" xml:space="preserve"><value>Im Moment sind keine Zimmer frei.</value></data>
+  <data name="DashboardRooms.RoomCapacity" xml:space="preserve"><value>Kapazität: {0}</value></data>
+  <data name="DashboardRooms.RoomMenu" xml:space="preserve"><value>Zimmeraktionen</value></data>
+  <data name="DashboardRooms.Menu.AddRoom" xml:space="preserve"><value>Zimmer hinzufügen</value></data>
+  <data name="DashboardRooms.Menu.SetLayout" xml:space="preserve"><value>Zimmeranordnung festlegen</value></data>
+  <data name="DashboardRooms.Menu.NewReservation" xml:space="preserve"><value>Neue Reservierung für dieses Zimmer</value></data>
+  <data name="DashboardRooms.Menu.Refresh" xml:space="preserve"><value>Aktualisieren</value></data>
+  <data name="DashboardRooms.Menu.ViewDetails" xml:space="preserve"><value>Details anzeigen</value></data>
+  <data name="DashboardRooms.Menu.ManageRoom" xml:space="preserve"><value>Zimmer verwalten</value></data>
+  <data name="DashboardRooms.Menu.DeleteRoom" xml:space="preserve"><value>Zimmer löschen</value></data>
+  <data name="DashboardRooms.Menu.VisibleCount" xml:space="preserve"><value>Anzuzeigende Zimmer</value></data>
+  <data name="DashboardRooms.FilterPlaceholder" xml:space="preserve"><value>Zimmer filtern</value></data>
+  <data name="DashboardRooms.Sort.Priority" xml:space="preserve"><value>Sortierung: Priorität</value></data>
+  <data name="DashboardRooms.Sort.Name" xml:space="preserve"><value>Sortierung: Name</value></data>
+  <data name="DashboardRooms.Sort.Capacity" xml:space="preserve"><value>Sortierung: Kapazität</value></data>
+  <data name="DashboardRooms.Sort.Floor" xml:space="preserve"><value>Sortierung: Etage</value></data>
+  <data name="DashboardRooms.ToggleCompact" xml:space="preserve"><value>Kompakte Liste umschalten</value></data>
+  <data name="DashboardRooms.Compact.On" xml:space="preserve"><value>Kompakt</value></data>
+  <data name="DashboardRooms.Compact.Off" xml:space="preserve"><value>Erweitert</value></data>
+  <data name="DashboardRooms.IncludeWithoutBeds" xml:space="preserve"><value>Zimmer ohne Betten einschließen</value></data>
+  <data name="DashboardRooms.FilterEmpty" xml:space="preserve"><value>Kein Zimmer entspricht dem Filter.</value></data>
+  <data name="Dashboard.Clients.FilterPlaceholder" xml:space="preserve"><value>Gäste filtern</value></data>
+  <data name="Dashboard.Clients.FilterEmpty" xml:space="preserve"><value>Kein Gast entspricht dem Filter.</value></data>
+  <data name="Dashboard.Reservations.FilterPlaceholder" xml:space="preserve"><value>Gast, Zimmer oder Anreise</value></data>
+  <data name="Dashboard.Reservations.FilterEmpty" xml:space="preserve"><value>Keine Reservierung entspricht dem Filter.</value></data>
+  <data name="DashboardInventory.FilterPlaceholder" xml:space="preserve"><value>Inventar filtern</value></data>
+  <data name="DashboardInventory.Loading" xml:space="preserve"><value>Inventar wird geladen…</value></data>
+  <data name="DashboardInventory.FilterEmpty" xml:space="preserve"><value>Kein Inventargegenstand entspricht dem Filter.</value></data>
+  <data name="DashboardInventory.AssignedRoom" xml:space="preserve"><value>Zimmer</value></data>
+  <data name="DashboardInventory.UnassignedRoom" xml:space="preserve"><value>Zimmer ohne Zuordnung</value></data>
+  <data name="DashboardInventory.Quantity" xml:space="preserve"><value>Menge</value></data>
+  <data name="Dashboard.Widget.VisibleCount.Reservations" xml:space="preserve"><value>Anzuzeigende Reservierungen</value></data>
+  <data name="Dashboard.Widget.VisibleCount.Arrivals" xml:space="preserve"><value>Anzuzeigende Anreisen</value></data>
+  <data name="Dashboard.Widget.VisibleCount.Stays" xml:space="preserve"><value>Anzuzeigende Aufenthalte</value></data>
+  <data name="Dashboard.Widget.VisibleCount.Clients" xml:space="preserve"><value>Anzuzeigende Gäste</value></data>
+  <data name="Dashboard.Widget.VisibleCount.Rooms" xml:space="preserve"><value>Anzuzeigende Zimmer</value></data>
+  <data name="Dashboard.Widget.VisibleCount.Calendar" xml:space="preserve"><value>Anzuzeigende Jahre</value></data>
+  <data name="Dashboard.Widget.VisibleCount.Inventory" xml:space="preserve"><value>Anzuzeigende Inventargegenstände</value></data>
+  <data name="Dashboard.Widget.VisibleCount.Warehouses" xml:space="preserve"><value>Anzuzeigende Lager</value></data>
+  <data name="Dashboard.Widget.VisibleCount.Reports" xml:space="preserve"><value>Anzuzeigende Berichte</value></data>
+  <data name="Dashboard.Widget.Menu.AddYear" xml:space="preserve"><value>Jahr hinzufügen</value></data>
+  <data name="Dashboard.Widget.Menu.AddInventoryItem" xml:space="preserve"><value>Inventargegenstand hinzufügen</value></data>
+  <data name="Dashboard.Widget.Menu.AddWarehouse" xml:space="preserve"><value>Lager hinzufügen</value></data>
+  <data name="Dashboard.Widget.Menu.AddReportTemplate" xml:space="preserve"><value>Berichtsvorlage hinzufügen</value></data>
+  <data name="DashboardRooms.Detail.Floor" xml:space="preserve"><value>Etage</value></data>
+  <data name="DashboardRooms.Detail.House" xml:space="preserve"><value>Haus</value></data>
+  <data name="DashboardRooms.Detail.Priority" xml:space="preserve"><value>Priorität</value></data>
+  <data name="DashboardRooms.AllRooms" xml:space="preserve"><value>Alle Zimmer</value></data>
+  <data name="Dashboard.Widget.Menu" xml:space="preserve"><value>Widget-Optionen</value></data>
+  <data name="Dashboard.Widget.Size.Header" xml:space="preserve"><value>Widget-Größe</value></data>
+  <data name="Dashboard.Widget.Size.1x1" xml:space="preserve"><value>1x1</value></data>
+  <data name="Dashboard.Widget.Size.2x1" xml:space="preserve"><value>2x1</value></data>
+  <data name="Dashboard.Widget.Size.1x2" xml:space="preserve"><value>1x2</value></data>
+  <data name="Dashboard.Widget.Size.2x2" xml:space="preserve"><value>2x2</value></data>
+  <data name="Dashboard.Settings.Menu" xml:space="preserve"><value>Desk-Einstellungen</value></data>
+  <data name="Dashboard.Settings.EditHotelName" xml:space="preserve"><value>Hotelnamen bearbeiten</value></data>
+  <data name="Dashboard.Settings.SaveDefaults" xml:space="preserve"><value>Aktuelle Anordnung als Standard speichern</value></data>
+  <data name="Dashboard.Settings.ResetDefaults" xml:space="preserve"><value>Anordnung auf den Standard zurücksetzen</value></data>
+  <data name="Dashboard.Settings.Save" xml:space="preserve"><value>Speichern</value></data>
+  <data name="Dashboard.Settings.Cancel" xml:space="preserve"><value>Abbrechen</value></data>
+  <data name="Dashboard.Count.Bookings" xml:space="preserve"><value>Buchungen: {0}</value></data>
+  <data name="Dashboard.Stays.Title" xml:space="preserve"><value>Aufenthalte</value></data>
+  <data name="Dashboard.Stays.Subtitle" xml:space="preserve"><value>Gäste, die eingecheckt sind und ein Zimmer belegen</value></data>
+  <data name="Dashboard.Stays.Count" xml:space="preserve"><value>Belegte Zimmer: {0}</value></data>
+  <data name="Dashboard.Stays.Empty" xml:space="preserve"><value>Im Moment keine laufenden Aufenthalte.</value></data>
+  <data name="Dashboard.Stays.Button" xml:space="preserve"><value>Aufenthalte anzeigen</value></data>
+  <data name="Dashboard.Stays.ActiveBadge" xml:space="preserve"><value>Jetzt im Haus</value></data>
+  <data name="Dashboard.Stays.Menu.OpenReservations" xml:space="preserve"><value>Neue Reservierung</value></data>
+  <data name="Dashboard.Stays.Action.OpenReservation" xml:space="preserve"><value>Reservierung öffnen</value></data>
+  <data name="Dashboard.Stays.Action.AddCosts" xml:space="preserve"><value>Kosten hinzufügen</value></data>
+  <data name="Dashboard.Stays.Action.AddGuests" xml:space="preserve"><value>Gäste hinzufügen</value></data>
+  <data name="Dashboard.Stays.Action.OpenClient" xml:space="preserve"><value>Gast öffnen</value></data>
+  <data name="Dashboard.Stays.Action.RecordWishes" xml:space="preserve"><value>Wünsche erfassen</value></data>
+  <data name="Dashboard.Stays.RowMenu" xml:space="preserve"><value>Aktionen zum Aufenthalt</value></data>
+  <data name="Dashboard.Arrivals.Title" xml:space="preserve"><value>Anreisen</value></data>
+  <data name="Dashboard.Arrivals.Subtitle" xml:space="preserve"><value>Reservierungen, die in den nächsten {0} Tag(en) anreisen und noch nicht eingecheckt sind</value></data>
+  <data name="Dashboard.Arrivals.Count" xml:space="preserve"><value>Offene Anreisen: {0}</value></data>
+  <data name="Dashboard.Arrivals.Empty" xml:space="preserve"><value>Keine offenen Anreisen.</value></data>
+  <data name="Dashboard.Arrivals.Badge" xml:space="preserve"><value>Anreise fällig</value></data>
+  <data name="Dashboard.Arrivals.RowMenu" xml:space="preserve"><value>Aktionen zur Anreise</value></data>
+  <data name="Dashboard.Arrivals.Button" xml:space="preserve"><value>Anreisen anzeigen</value></data>
+  <data name="Dashboard.Departures.Title" xml:space="preserve"><value>Abreisen</value></data>
+  <data name="Dashboard.Departures.Subtitle" xml:space="preserve"><value>Gäste, die heute auschecken sollen</value></data>
+  <data name="Dashboard.Departures.Count" xml:space="preserve"><value>Offene Abreisen: {0}</value></data>
+  <data name="Dashboard.Departures.Empty" xml:space="preserve"><value>Heute steht keine Abreise an.</value></data>
+  <data name="Dashboard.Departures.Badge" xml:space="preserve"><value>Abreise fällig</value></data>
+  <data name="Dashboard.Departures.RowMenu" xml:space="preserve"><value>Aktionen zur Abreise</value></data>
+  <data name="Dashboard.Departures.Button" xml:space="preserve"><value>Abreisen anzeigen</value></data>
+  <data name="Dashboard.Widget.VisibleCount.Departures" xml:space="preserve"><value>Anzuzeigende Abreisen</value></data>
+  <data name="Dashboard.Reservations.Empty" xml:space="preserve"><value>Keine aktiven Reservierungen.</value></data>
+  <data name="Dashboard.Reservations.Action.OpenReservation" xml:space="preserve"><value>Reservierung öffnen</value></data>
+  <data name="Dashboard.Reservations.UnknownClient" xml:space="preserve"><value>Gast noch nicht verknüpft</value></data>
+  <data name="Dashboard.Reservations.UnassignedRoom" xml:space="preserve"><value>Kein Zimmer zugewiesen</value></data>
+  <data name="Dashboard.Reservations.NoArrival" xml:space="preserve"><value>Keine Anreise</value></data>
+  <data name="Dashboard.Reservations.NoDeparture" xml:space="preserve"><value>Keine Abreise</value></data>
+  <data name="Dashboard.Reservations.RoomLabel" xml:space="preserve"><value>Zimmer</value></data>
+  <data name="Dashboard.Reservations.RowMenu" xml:space="preserve"><value>Aktionen zur Reservierung</value></data>
+  <data name="Dashboard.Reservations.Menu.Arrived" xml:space="preserve"><value>Angereist</value></data>
+  <data name="Dashboard.Reservations.StatusUnknown" xml:space="preserve"><value>Offen</value></data>
+  <data name="Dashboard.Reservations.NotArrived" xml:space="preserve"><value>Noch nicht angereist</value></data>
+  <data name="Dashboard.Reservations.ArrivedOn" xml:space="preserve"><value>Angereist</value></data>
+  <data name="Dashboard.Reservations.ArrivedGuests" xml:space="preserve"><value>Gäste</value></data>
+  <data name="Dashboard.Count.Clients" xml:space="preserve"><value>Gäste: {0}</value></data>
+  <data name="Dashboard.Count.ActiveYear" xml:space="preserve"><value>Aktives Jahr: {0}</value></data>
+  <data name="Dashboard.Version.Label" xml:space="preserve"><value>Version</value></data>
+  <data name="DeskUser.Label" xml:space="preserve"><value>Ihr Name</value></data>
+  <data name="DeskUser.SignedIn" xml:space="preserve"><value>Angemeldet als {0}</value></data>
+  <data name="Nav.Profile" xml:space="preserve"><value>Profil</value></data>
+  <data name="profile.title" xml:space="preserve"><value>Profil</value></data>
+  <data name="profile.lead" xml:space="preserve"><value>Dieser Name gehört zu diesem Browser. An einem gemeinsamen Computer nutzt jede Person ihr eigenes Browserprofil, und der hier gespeicherte Name steht auf den Buchungen aus diesem Browser.</value></data>
+  <data name="profile.help" xml:space="preserve"><value>Buchstaben, Ziffern, Leerzeichen, Apostrophe, Punkte oder Bindestriche. Höchstens 80 Zeichen.</value></data>
+  <data name="profile.signedIn" xml:space="preserve"><value>Der Anmeldename steht auf den Buchungen. Diese Seite ersetzt ihn nicht.</value></data>
+  <data name="profile.setName" xml:space="preserve"><value>Namen festlegen</value></data>
+  <data name="profile.using" xml:space="preserve"><value>Ihr Name: {0}</value></data>
+  <data name="profile.workingAs" xml:space="preserve"><value>Tätig als {0}</value></data>
+  <data name="profile.signInOut" xml:space="preserve"><value>Abmelden oder anmelden</value></data>
+  <data name="profile.invalid" xml:space="preserve"><value>Dieser Name kann nicht gespeichert werden. Verwenden Sie Buchstaben, Ziffern, Leerzeichen, Apostrophe, Punkte oder Bindestriche.</value></data>
+  <data name="ledger.recordedBy" xml:space="preserve"><value>Erfasst von</value></data>
+  <data name="Nav.Toggle" xml:space="preserve"><value>Navigationsmenü</value></data>
+  <data name="Nav.Home" xml:space="preserve"><value>Start</value></data>
+  <data name="Nav.Assets" xml:space="preserve"><value>Anlagen</value></data>
+  <data name="Nav.Warehouses" xml:space="preserve"><value>Lager</value></data>
+  <data name="Nav.Inventory" xml:space="preserve"><value>Inventar</value></data>
+  <data name="Nav.Clients" xml:space="preserve"><value>Gäste</value></data>
+  <data name="Nav.CashRegisters" xml:space="preserve"><value>Kassen</value></data>
+  <data name="Nav.UserGroups" xml:space="preserve"><value>Benutzergruppen</value></data>
+  <data name="Nav.Users" xml:space="preserve"><value>Benutzer</value></data>
+  <data name="Nav.Settings" xml:space="preserve"><value>Einstellungen</value></data>
+  <data name="Nav.Setup" xml:space="preserve"><value>Einrichtung</value></data>
+  <data name="Nav.UserPrivileges" xml:space="preserve"><value>Benutzerrechte</value></data>
+  <data name="Nav.UserPreferences" xml:space="preserve"><value>Benutzereinstellungen</value></data>
+  <data name="Nav.GroupMemberships" xml:space="preserve"><value>Gruppenmitgliedschaften</value></data>
+  <data name="Nav.Years" xml:space="preserve"><value>Jahre</value></data>
+  <data name="Nav.Periods" xml:space="preserve"><value>Perioden</value></data>
+  <data name="Nav.Tariffs" xml:space="preserve"><value>Tarife</value></data>
+  <data name="Nav.ExtraCosts" xml:space="preserve"><value>Nebenkosten</value></data>
+  <data name="Nav.AssignmentRules" xml:space="preserve"><value>Zuweisungsregeln</value></data>
+  <data name="Nav.Bookings" xml:space="preserve"><value>Buchungen</value></data>
+  <data name="Nav.BookingCosts" xml:space="preserve"><value>Buchungskosten</value></data>
+  <data name="Nav.BookingGuests" xml:space="preserve"><value>Buchungsgäste</value></data>
+  <data name="Nav.CancelledBookings" xml:space="preserve"><value>Stornierte Buchungen</value></data>
+  <data name="Nav.Expenses" xml:space="preserve"><value>Ausgaben</value></data>
+  <data name="Nav.MoneyHistory" xml:space="preserve"><value>Geldverlauf</value></data>
+  <data name="Nav.PointOfSale" xml:space="preserve"><value>Kasse</value></data>
+  <data name="pos.title" xml:space="preserve"><value>Verkaufsstelle</value></data>
+  <data name="pos.hint" xml:space="preserve"><value>Einen Zusatz an einen eingecheckten Aufenthalt verkaufen oder bar ohne Buchung annehmen.</value></data>
+  <data name="pos.empty" xml:space="preserve"><value>Keine Verkäufe</value></data>
+  <data name="pos.search" xml:space="preserve"><value>Suchen</value></data>
+  <data name="pos.new" xml:space="preserve"><value>Neuer Verkauf</value></data>
+  <data name="pos.description" xml:space="preserve"><value>Beschreibung</value></data>
+  <data name="pos.amount" xml:space="preserve"><value>Betrag</value></data>
+  <data name="pos.settlement" xml:space="preserve"><value>Abrechnung</value></data>
+  <data name="pos.onStay" xml:space="preserve"><value>Auf den Aufenthalt</value></data>
+  <data name="pos.inCash" xml:space="preserve"><value>Bar</value></data>
+  <data name="pos.booking" xml:space="preserve"><value>Buchung</value></data>
+  <data name="pos.guest" xml:space="preserve"><value>Gast</value></data>
+  <data name="pos.register" xml:space="preserve"><value>Kasse</value></data>
+  <data name="pos.mainRegister" xml:space="preserve"><value>Hauptkasse</value></data>
+  <data name="pos.method" xml:space="preserve"><value>Zahlungsart</value></data>
+  <data name="pos.currency" xml:space="preserve"><value>Währung</value></data>
+  <data name="pos.catalog" xml:space="preserve"><value>Extra</value></data>
+  <data name="pos.walkUp" xml:space="preserve"><value>Laufkundschaft</value></data>
+  <data name="pos.walkUpFixed" xml:space="preserve"><value>Verkauf an Laufkundschaft. Die Buchungsreferenz bleibt leer. Soll 1000 Kasse, Haben 4900 Sonstige Erträge.</value></data>
+  <data name="pos.accounts" xml:space="preserve"><value>Konten</value></data>
+  <data name="pos.reverse" xml:space="preserve"><value>Stornieren</value></data>
+  <data name="pos.reversed" xml:space="preserve"><value>Storniert</value></data>
+  <data name="pos.date" xml:space="preserve"><value>Datum</value></data>
+  <data name="pos.person" xml:space="preserve"><value>Zahler</value></data>
+  <data name="pos.runningTotal" xml:space="preserve"><value>Laufende Kassensumme</value></data>
+  <data name="pos.checkedInOnly" xml:space="preserve"><value>Ein Verkauf auf den Aufenthalt ist nach der Anreise und bis zum Checkout möglich.</value></data>
+  <data name="pos.descriptionRequired" xml:space="preserve"><value>Die Beschreibung ist erforderlich.</value></data>
+  <data name="pos.amountRequired" xml:space="preserve"><value>Der Betrag muss größer als null sein.</value></data>
+  <data name="pos.article" xml:space="preserve"><value>Artikel</value></data>
+  <data name="pos.articleSearch" xml:space="preserve"><value>Artikel suchen</value></data>
+  <data name="pos.articleHint" xml:space="preserve"><value>Der Lagerbestand ändert sich, wenn dieser Verkauf ins Journal geschrieben wird.</value></data>
+  <data name="pos.units" xml:space="preserve"><value>Einheiten</value></data>
+  <data name="pos.unitsRequired" xml:space="preserve"><value>Die Einheiten müssen größer als null sein.</value></data>
+  <data name="Index.Feature.PointOfSale.Title" xml:space="preserve"><value>Verkaufsstelle</value></data>
+  <data name="Index.Feature.PointOfSale.Subtitle" xml:space="preserve"><value>Verkäufe am Desk für Gäste im Haus und für Laufkundschaft.</value></data>
+  <data name="Index.Feature.PointOfSale.Button" xml:space="preserve"><value>Verkaufsstelle öffnen</value></data>
+  <data name="Dashboard.Widget.VisibleCount.PointOfSale" xml:space="preserve"><value>Anzuzeigende Verkäufe</value></data>
+  <data name="Nav.Ledger" xml:space="preserve"><value>Hauptbuch</value></data>
+  <data name="Nav.ChartOfAccounts" xml:space="preserve"><value>Kontenplan</value></data>
+  <data name="Nav.Performance" xml:space="preserve"><value>Leistung</value></data>
+  <data name="Performance.Title" xml:space="preserve"><value>Hotelleistung</value></data>
+  <data name="Performance.Lead" xml:space="preserve"><value>Auslastung, Zimmererlös, Extras und Betriebskosten der geladenen Historie. Ein Zimmer wird mit denselben Tagen des Vorjahres verglichen, ein Teiljahr also nicht mit einem ganzen Jahr. ADR ist der Zimmererlös je belegter Nacht. RevPAR ist der Zimmererlös je verkaufbarer Nacht.</value></data>
+  <data name="Performance.Rooms" xml:space="preserve"><value>Zimmer</value></data>
+  <data name="Performance.Bookings" xml:space="preserve"><value>Aufenthalte</value></data>
+  <data name="Performance.Occupancy" xml:space="preserve"><value>Auslastung</value></data>
+  <data name="Performance.RoomRevenue" xml:space="preserve"><value>Zimmererlös</value></data>
+  <data name="Performance.OtherIncome" xml:space="preserve"><value>Sonstige Erträge</value></data>
+  <data name="Performance.Expenses" xml:space="preserve"><value>Betriebsaufwand</value></data>
+  <data name="Performance.Adr" xml:space="preserve"><value>ADR</value></data>
+  <data name="Performance.RevPar" xml:space="preserve"><value>RevPAR</value></data>
+  <data name="Performance.ByYear" xml:space="preserve"><value>Nach Jahr</value></data>
+  <data name="Performance.ByRoom" xml:space="preserve"><value>Nach Zimmer</value></data>
+  <data name="Performance.Year" xml:space="preserve"><value>Jahr</value></data>
+  <data name="Performance.Room" xml:space="preserve"><value>Zimmer</value></data>
+  <data name="Performance.Nights" xml:space="preserve"><value>Belegte Nächte</value></data>
+  <data name="Performance.Sellable" xml:space="preserve"><value>Verkaufbare Nächte</value></data>
+  <data name="Performance.Closed" xml:space="preserve"><value>Gesperrte Nächte</value></data>
+  <data name="Performance.Actions" xml:space="preserve"><value>Was zu tun ist</value></data>
+  <data name="Performance.NoActions" xml:space="preserve"><value>In dieser Historie liegt nichts weit genug vom Vorjahr entfernt, um die Preise zu ändern. Preise halten und Instandhaltung aus den vollen Monaten heraushalten.</value></data>
+  <data name="Performance.ByRoomYear" xml:space="preserve"><value>Nach Zimmer und Jahr</value></data>
+  <data name="Performance.CompareNote" xml:space="preserve"><value>Die Veränderungsspalten vergleichen jedes Zimmer mit sich selbst an denselben Tagen ein Jahr zuvor.</value></data>
+  <data name="Performance.VsLastYear" xml:space="preserve"><value>gegenüber dem Vorjahr</value></data>
+  <data name="Performance.WholePeriod" xml:space="preserve"><value>Gesamter Zeitraum</value></data>
+  <data name="Performance.Action.PaceAhead" xml:space="preserve"><value>{0} liegt an denselben Tagen in {1} bei Preis und Auslastung vorn (ADR {2} gegenüber {3}, Auslastung {4} gegenüber {5}). Wochenenden und die Weihnachtswoche schützen. Keinen allgemeinen Nachlass öffnen.</value></data>
+  <data name="Performance.Action.PaceBehind" xml:space="preserve"><value>{0} liegt hinter denselben Tagen in {1}: Auslastung {4} gegenüber {5}, ADR {2} gegenüber {3}. Zuerst den schwachen Wochentag und die hier genannten Zimmer nutzen, bevor der Rack-Preis für jedes Zimmer gesenkt wird.</value></data>
+  <data name="Performance.Action.PaceVolume" xml:space="preserve"><value>{0} ist voller als dieselben Tage in {1} ({4} gegenüber {5}), aber der ADR ist von {3} auf {2} gefallen. Das Preisloch schließen, bevor ein weiterer Nachlass dazukommt.</value></data>
+  <data name="Performance.Action.PaceRate" xml:space="preserve"><value>{0} gegenüber denselben Tagen in {1}: ADR {2} gegenüber {3}, Auslastung {4} gegenüber {5}. Der Gewinn liegt im Preis. Das Hotel nicht über einen Nachlass mit Auslastung kaufen.</value></data>
+  <data name="Performance.Action.PaceFlat" xml:space="preserve"><value>{0} entspricht denselben Tagen in {1} (Auslastung {4} gegenüber {5}, ADR {2} gegenüber {3}). Die aktuellen Preise halten.</value></data>
+  <data name="Performance.Action.RaiseRate" xml:space="preserve"><value>Zimmer {0} in {1} war zu {2} belegt bei einem ADR von {3}, das Hotel zu {4} bei {5}. Die Gäste nehmen dieses Zimmer. Den Preis anheben.</value></data>
+  <data name="Performance.Action.LostDemand" xml:space="preserve"><value>Zimmer {0} in {1} hat sich um {2} Auslastung gegenüber denselben Tagen in {3} verändert, und der RevPAR hat sich nicht erholt (ADR {4}). Zuerst das Zimmer selbst ansehen, Lärm, Aussicht, die letzte Sperre, bevor der Preis sinkt.</value></data>
+  <data name="Performance.Action.Weekday" xml:space="preserve"><value>{0} in {1} lag bei {2} Auslastung, gegenüber {3} im Jahr. Einen Wochenmittenpreis auf {0} legen oder die nächste kurze Sperre auf diesen Wochentag setzen, damit ein stärkerer Tag im Verkauf bleibt.</value></data>
+  <data name="Performance.Action.WorksQuiet" xml:space="preserve"><value>Die Sperren in {0} {1} liegen in einem ruhigen Monat ({2} belegt, gegenüber {3} im Jahr). Die nächste Renovierung dort lassen. Juli, August und die Weihnachtswoche im Verkauf lassen.</value></data>
+  <data name="Performance.Action.WorksBusy" xml:space="preserve"><value>Sperren in {0} {1} fielen in einen vollen Monat ({2} belegt, gegenüber {3} im Jahr). Den nächsten Arbeitsblock in einen schwächeren Monat legen.</value></data>
+  <data name="Performance.Action.ProtectPremium" xml:space="preserve"><value>Zimmer für {0} Gäste erzielten {1} ADR bei {2} Auslastung, gegenüber {3} ADR für Zweibettzimmer bei {4}. Dieser Aufschlag hält. Die größeren Zimmer nicht als Doppelzimmer bepreisen.</value></data>
+  <data name="Performance.Action.PremiumHigh" xml:space="preserve"><value>Zimmer für {0} Gäste waren nur zu {1} belegt, gegenüber {2} bei Zweibettzimmern, bei einem Preis von {3} gegenüber {4}. Der Aufschlag liegt vor der Nachfrage. Ihn senken oder etwas dazugeben, das eine Familie braucht, etwa das Babybett.</value></data>
+  <data name="Nav.Messages" xml:space="preserve"><value>Nachrichten</value></data>
+  <data name="Nav.ContractTemplates" xml:space="preserve"><value>Vertragsvorlagen</value></data>
+  <data name="Nav.Section.Desk" xml:space="preserve"><value>Desk</value></data>
+  <data name="Nav.Section.Guests" xml:space="preserve"><value>Gäste</value></data>
+  <data name="Nav.Section.Rates" xml:space="preserve"><value>Tarife</value></data>
+  <data name="Nav.Section.Cash" xml:space="preserve"><value>Kasse</value></data>
+  <data name="Nav.Section.Accounts" xml:space="preserve"><value>Konten</value></data>
+  <data name="Nav.Section.Property" xml:space="preserve"><value>Liegenschaft</value></data>
+  <data name="Nav.Section.Messages" xml:space="preserve"><value>Nachrichten</value></data>
+  <data name="Nav.Section.Setup" xml:space="preserve"><value>Einrichtung</value></data>
+  <data name="Nav.Section.UserManagement" xml:space="preserve"><value>Benutzerverwaltung</value></data>
+  <data name="Setup.PageTitle" xml:space="preserve"><value>Einrichtung</value></data>
+  <data name="Setup.Header" xml:space="preserve"><value>Systemeinrichtung</value></data>
+  <data name="Setup.DescriptionPrefix" xml:space="preserve"><value>Grundannahmen dieser Installation festlegen. Diese Seite lässt sich jederzeit wieder öffnen über</value></data>
+  <data name="Setup.DescriptionSuffix" xml:space="preserve"><value>.</value></data>
+  <data name="Setup.SystemCurrency.Label" xml:space="preserve"><value>Systemwährung</value></data>
+  <data name="Setup.HotelName.Label" xml:space="preserve"><value>Hotelname</value></data>
+  <data name="Setup.HotelName.Placeholder" xml:space="preserve"><value>Willkommen bei HotelDruid</value></data>
+  <data name="Setup.HotelName.Help" xml:space="preserve"><value>Dieser Name steht oben auf dem Desk und kann später in den Desk-Einstellungen geändert werden.</value></data>
+  <data name="Setup.SystemCurrency.Placeholder" xml:space="preserve"><value>EUR</value></data>
+  <data name="Setup.SystemCurrency.Help" xml:space="preserve"><value>Alle Summen werden in dieser Währung gerechnet. Eine Umrechnung erfolgt nicht automatisch; Kurse werden dort von Hand geführt, wo sie nötig sind.</value></data>
+  <data name="Setup.DefaultYear.Label" xml:space="preserve"><value>Standardjahr</value></data>
+  <data name="Setup.Fallback.Label" xml:space="preserve"><value>Ersatzregel für Preise</value></data>
+  <data name="Setup.Fallback.Help" xml:space="preserve"><value>Wenn für das gewählte Jahr keine Tarife vorliegen, legt diese Regel fest, ob das System Preise aus dem letzten vorhandenen Tarifjahr vorschlägt oder keinen Vorschlag macht und eine Bestätigung von Hand verlangt.</value></data>
+  <data name="Setup.Fallback.Option.LatestAvailableYear" xml:space="preserve"><value>Letztes vorhandenes Jahr vorschlagen</value></data>
+  <data name="Setup.Fallback.Option.NoSuggestion" xml:space="preserve"><value>Kein Preisvorschlag (Bestätigung von Hand erforderlich)</value></data>
+  <data name="Setup.Storage.Label" xml:space="preserve"><value>Speicherort der Daten</value></data>
+  <data name="Setup.Storage.SourcePrefix" xml:space="preserve"><value>Quelle:</value></data>
+  <data name="Setup.Storage.Source.Unknown" xml:space="preserve"><value>unbekannt</value></data>
+  <data name="Setup.Storage.HelpPrefix" xml:space="preserve"><value>Um diesen Pfad über Neustarts hinweg zu setzen, auch in Containern und auf verbundenen Laufwerken, setzen Sie</value></data>
+  <data name="Setup.Storage.HelpMiddle" xml:space="preserve"><value>(bevorzugt) oder</value></data>
+  <data name="Setup.Storage.HelpSuffix" xml:space="preserve"><value>in der Konfiguration des Hosts.</value></data>
+  <data name="Setup.Button.Save" xml:space="preserve"><value>Konfiguration speichern</value></data>
+  <data name="Setup.Button.BackHome" xml:space="preserve"><value>Zurück zum Start</value></data>
+  <data name="Setup.Message.SaveSuccess" xml:space="preserve"><value>Konfiguration gespeichert.</value></data>
+  <data name="Setup.Error.SaveFailed" xml:space="preserve"><value>Die Konfiguration konnte nicht gespeichert werden.</value></data>
+  <data name="common.loading" xml:space="preserve"><value>Wird geladen…</value></data>
+  <data name="common.load" xml:space="preserve"><value>Laden</value></data>
+  <data name="common.year" xml:space="preserve"><value>Jahr</value></data>
+  <data name="common.save" xml:space="preserve"><value>Speichern</value></data>
+  <data name="common.cancel" xml:space="preserve"><value>Abbrechen</value></data>
+  <data name="common.details" xml:space="preserve"><value>Details</value></data>
+  <data name="common.delete" xml:space="preserve"><value>Löschen</value></data>
+  <data name="common.saved" xml:space="preserve"><value>Gespeichert</value></data>
+  <data name="common.saving" xml:space="preserve"><value>Wird gespeichert…</value></data>
+  <data name="common.error" xml:space="preserve"><value>Fehler</value></data>
+  <data name="common.warning" xml:space="preserve"><value>Warnung</value></data>
+  <data name="common.unsaved" xml:space="preserve"><value>Ungespeicherte Änderungen</value></data>
+  <data name="common.noChanges" xml:space="preserve"><value>Keine Änderungen</value></data>
+  <data name="common.yes" xml:space="preserve"><value>Ja</value></data>
+  <data name="common.no" xml:space="preserve"><value>Nein</value></data>
+  <data name="rooms.title" xml:space="preserve"><value>Wichtigste Zimmer</value></data>
+  <data name="rooms.add" xml:space="preserve"><value>Zimmer hinzufügen</value></data>
+  <data name="rooms.emptyList" xml:space="preserve"><value>Keine Zimmer vorhanden</value></data>
+  <data name="rooms.capacityPeople" xml:space="preserve"><value>{0} Pers.</value></data>
+  <data name="rooms.newRoom" xml:space="preserve"><value>Neues Zimmer</value></data>
+  <data name="rooms.manageRoom" xml:space="preserve"><value>Zimmer führen</value></data>
+  <data name="rooms.nameLabel" xml:space="preserve"><value>Zimmername</value></data>
+  <data name="rooms.nameHelp" xml:space="preserve"><value>Für Personal und Gäste sichtbar. Ein anderes Haus darf denselben Namen verwenden.</value></data>
+  <data name="rooms.capacityLabel" xml:space="preserve"><value>Kapazität</value></data>
+  <data name="rooms.capacityHelp" xml:space="preserve"><value>Höchste Belegung</value></data>
+  <data name="rooms.floorNumber" xml:space="preserve"><value>Etagennummer</value></data>
+  <data name="rooms.houseNumber" xml:space="preserve"><value>Hausnummer</value></data>
+  <data name="rooms.priorityLabel" xml:space="preserve"><value>Priorität</value></data>
+  <data name="rooms.priorityHelp" xml:space="preserve"><value>Buchungspriorität (niedriger = höher)</value></data>
+  <data name="rooms.secondaryPriorityLabel" xml:space="preserve"><value>Zweite Priorität</value></data>
+  <data name="rooms.hasBedsLabel" xml:space="preserve"><value>Hat Betten</value></data>
+  <data name="rooms.selectOption" xml:space="preserve"><value>Auswählen…</value></data>
+  <data name="rooms.commentsLabel" xml:space="preserve"><value>Bemerkungen</value></data>
+  <data name="rooms.selectPrompt" xml:space="preserve"><value>Ein Zimmer aus der Liste wählen oder ein neues anlegen</value></data>
+  <data name="rooms.selectForNeighbors" xml:space="preserve"><value>Ein Zimmer anlegen oder wählen, um Nachbarn zu bearbeiten</value></data>
+  <data name="rooms.neighboringRooms" xml:space="preserve"><value>Nachbarzimmer</value></data>
+  <data name="rooms.neighborHint" xml:space="preserve"><value>Ein Zimmer antippen, um es als nebenan zu markieren.</value></data>
+  <data name="rooms.duplicate" xml:space="preserve"><value>Duplizieren</value></data>
+  <data name="rooms.nameRequired" xml:space="preserve"><value>Der Zimmername ist erforderlich</value></data>
+  <data name="rooms.capacityRequired" xml:space="preserve"><value>Die Kapazität muss größer als 0 sein</value></data>
+  <data name="rooms.exists" xml:space="preserve"><value>Das Zimmer ist bereits vorhanden</value></data>
+  <data name="rooms.loadFailed" xml:space="preserve"><value>Zimmer konnten nicht geladen werden: {0}</value></data>
+  <data name="rooms.saveFailed" xml:space="preserve"><value>Zimmer konnte nicht gespeichert werden: {0}</value></data>
+  <data name="rooms.saveFailedStatus" xml:space="preserve"><value>Fehler beim Speichern des Zimmers: {0}</value></data>
+  <data name="rooms.deleteFailed" xml:space="preserve"><value>Zimmer konnte nicht gelöscht werden: {0}</value></data>
+  <data name="rooms.deleteFailedStatus" xml:space="preserve"><value>Zimmer konnte nicht gelöscht werden: {0}</value></data>
+  <data name="rooms.deleteConfirm" xml:space="preserve"><value>Zimmer {0} wirklich löschen?</value></data>
+  <data name="warehouses.title" xml:space="preserve"><value>Lager</value></data>
+  <data name="warehouses.emptyList" xml:space="preserve"><value>Noch keine Lager.</value></data>
+  <data name="warehouses.add" xml:space="preserve"><value>Lager hinzufügen</value></data>
+  <data name="warehouses.newWarehouse" xml:space="preserve"><value>Neues Lager</value></data>
+  <data name="warehouses.nameLabel" xml:space="preserve"><value>Name</value></data>
+  <data name="warehouses.codeLabel" xml:space="preserve"><value>Code</value></data>
+  <data name="warehouses.descriptionLabel" xml:space="preserve"><value>Beschreibung</value></data>
+  <data name="warehouses.floorLabel" xml:space="preserve"><value>Etagennummer</value></data>
+  <data name="warehouses.houseLabel" xml:space="preserve"><value>Hausnummer</value></data>
+  <data name="warehouses.editTitle" xml:space="preserve"><value>Lager führen</value></data>
+  <data name="warehouses.filterPlaceholder" xml:space="preserve"><value>Lager filtern</value></data>
+  <data name="warehouses.filterEmpty" xml:space="preserve"><value>Kein Lager entspricht dem Filter.</value></data>
+  <data name="warehouses.detailsTitle" xml:space="preserve"><value>Lagerdetails</value></data>
+  <data name="warehouses.selectPrompt" xml:space="preserve"><value>Ein Lager wählen</value></data>
+  <data name="warehouses.inventoryTitle" xml:space="preserve"><value>Inventar in diesem Lager</value></data>
+  <data name="warehouses.inventoryEmpty" xml:space="preserve"><value>In diesem Lager liegt kein Inventar.</value></data>
+  <data name="inventory.title" xml:space="preserve"><value>Inventar</value></data>
+  <data name="inventory.listTitle" xml:space="preserve"><value>Inventarliste</value></data>
+  <data name="inventory.updateTitle" xml:space="preserve"><value>Inventar aktualisieren</value></data>
+  <data name="inventory.detailsTitle" xml:space="preserve"><value>Inventardetails</value></data>
+  <data name="inventory.addItem" xml:space="preserve"><value>Gegenstand hinzufügen</value></data>
+  <data name="inventory.asset" xml:space="preserve"><value>Anlage</value></data>
+  <data name="inventory.room" xml:space="preserve"><value>Zimmer</value></data>
+  <data name="inventory.warehouse" xml:space="preserve"><value>Lager</value></data>
+  <data name="inventory.quantity" xml:space="preserve"><value>Menge</value></data>
+  <data name="inventory.quantityShort" xml:space="preserve"><value>Menge</value></data>
+  <data name="inventory.id" xml:space="preserve"><value>ID</value></data>
+  <data name="inventory.serial" xml:space="preserve"><value>Seriennummer</value></data>
+  <data name="inventory.serialHint" xml:space="preserve"><value>Ein QR-Etikett für diesen Gegenstand verwendet diese Seriennummer.</value></data>
+  <data name="inventory.unknownAsset" xml:space="preserve"><value>Unbekannte Anlage</value></data>
+  <data name="inventory.none" xml:space="preserve"><value>Keine</value></data>
+  <data name="inventory.selectAsset" xml:space="preserve"><value>Anlage wählen…</value></data>
+  <data name="inventory.selectWarehouse" xml:space="preserve"><value>Lager wählen…</value></data>
+  <data name="inventory.selectPrompt" xml:space="preserve"><value>Einen Inventargegenstand wählen</value></data>
+  <data name="inventory.empty" xml:space="preserve"><value>Keine Inventargegenstände</value></data>
+  <data name="inventory.emptyList" xml:space="preserve"><value>Noch keine Inventargegenstände.</value></data>
+  <data name="inventory.searchLabel" xml:space="preserve"><value>Inventar filtern</value></data>
+  <data name="inventory.searchPlaceholder" xml:space="preserve"><value>Nach Anlage, Zimmer oder Lager suchen</value></data>
+  <data name="inventory.assetLocations" xml:space="preserve"><value>Weitere Orte dieser Anlage</value></data>
+  <data name="inventory.assetLocationsEmpty" xml:space="preserve"><value>Keine weiteren Orte für diese Anlage.</value></data>
+  <data name="inventory.noWarehouseMatch" xml:space="preserve"><value>Kein Lager entspricht dieser Suche.</value></data>
+  <data name="tariffs.title" xml:space="preserve"><value>Tarife</value></data>
+  <data name="tariffs.add" xml:space="preserve"><value>Tarif hinzufügen</value></data>
+  <data name="tariffs.newTariff" xml:space="preserve"><value>Neuer Tarif</value></data>
+  <data name="tariffs.manageTariff" xml:space="preserve"><value>Tarif führen</value></data>
+  <data name="tariffs.emptyList" xml:space="preserve"><value>Keine Tarife vorhanden</value></data>
+  <data name="tariffs.inactive" xml:space="preserve"><value>Inaktiv</value></data>
+  <data name="tariffs.searchPlaceholder" xml:space="preserve"><value>Tarife filtern</value></data>
+  <data name="tariffs.selectPrompt" xml:space="preserve"><value>Einen Tarif aus der Liste wählen oder einen neuen anlegen</value></data>
+  <data name="tariffs.nameLabel" xml:space="preserve"><value>Name</value></data>
+  <data name="tariffs.nameHelp" xml:space="preserve"><value>z. B. Rack Rate, Wochenendtarif, Wochentarif</value></data>
+  <data name="tariffs.descriptionLabel" xml:space="preserve"><value>Beschreibung</value></data>
+  <data name="tariffs.applicabilityLabel" xml:space="preserve"><value>Gilt für</value></data>
+  <data name="tariffs.applicability.anyDay" xml:space="preserve"><value>Jeden Tag (Rack Rate)</value></data>
+  <data name="tariffs.applicability.weekdays" xml:space="preserve"><value>Bestimmte Wochentage</value></data>
+  <data name="tariffs.applicability.minStay" xml:space="preserve"><value>Mindestaufenthaltsdauer</value></data>
+  <data name="tariffs.weekdaysLabel" xml:space="preserve"><value>Wochentage</value></data>
+  <data name="tariffs.minNightsLabel" xml:space="preserve"><value>Mindestnächte</value></data>
+  <data name="tariffs.minNightsHelp" xml:space="preserve"><value>z. B. 7 für einen Wochentarif, 30 für einen Monatstarif</value></data>
+  <data name="tariffs.pricePerNightLabel" xml:space="preserve"><value>Preis je Nacht</value></data>
+  <data name="tariffs.pricePerPersonLabel" xml:space="preserve"><value>Preis je weitere Person</value></data>
+  <data name="tariffs.priorityLabel" xml:space="preserve"><value>Priorität</value></data>
+  <data name="tariffs.priorityHelp" xml:space="preserve"><value>Die höhere Priorität gilt, wenn mehrere Tarife passen</value></data>
+  <data name="tariffs.isActiveLabel" xml:space="preserve"><value>Aktiv</value></data>
+  <data name="tariffs.seasonalAdjustments" xml:space="preserve"><value>Saisonale Anpassungen</value></data>
+  <data name="tariffs.addSeason" xml:space="preserve"><value>Saison hinzufügen</value></data>
+  <data name="tariffs.seasonsSaveFirst" xml:space="preserve"><value>Den Tarif zuerst speichern, um saisonale Anpassungen anzulegen.</value></data>
+  <data name="tariffs.seasonsEmpty" xml:space="preserve"><value>Keine saisonalen Anpassungen festgelegt.</value></data>
+  <data name="tariffs.saveSeasons" xml:space="preserve"><value>Saisons speichern</value></data>
+  <data name="tariffs.season.name" xml:space="preserve"><value>Name</value></data>
+  <data name="tariffs.season.start" xml:space="preserve"><value>Beginn</value></data>
+  <data name="tariffs.season.end" xml:space="preserve"><value>Ende</value></data>
+  <data name="tariffs.season.adjustment" xml:space="preserve"><value>Anpassung</value></data>
+  <data name="tariffs.overviewTitle" xml:space="preserve"><value>Übersicht</value></data>
+  <data name="tariffs.selectForOverview" xml:space="preserve"><value>Einen Tarif wählen, um zu sehen, wo er gilt</value></data>
+  <data name="tariffs.applicableRooms" xml:space="preserve"><value>Passende Zimmer</value></data>
+  <data name="tariffs.noRoomsAssigned" xml:space="preserve"><value>Dieser Tarif ist noch keinem Zimmer zugeordnet.</value></data>
+  <data name="tariffs.assignRoomPrompt" xml:space="preserve"><value>Zimmer zuweisen…</value></data>
+  <data name="tariffs.applicabilityCalendar" xml:space="preserve"><value>Kalender der Geltung</value></data>
+  <data name="tariffs.loadFailed" xml:space="preserve"><value>Tarife konnten nicht geladen werden: {0}</value></data>
+  <data name="tariffs.saveFailed" xml:space="preserve"><value>Tarif konnte nicht gespeichert werden: {0}</value></data>
+  <data name="tariffs.deleteFailed" xml:space="preserve"><value>Tarif konnte nicht gelöscht werden: {0}</value></data>
+  <data name="tariffs.nameRequired" xml:space="preserve"><value>Der Name ist erforderlich.</value></data>
+  <data name="tariffs.minStaySummary" xml:space="preserve"><value>Mind. {0} Nächte</value></data>
+  <data name="tariffs.assignedTariffs" xml:space="preserve"><value>Passende Tarife</value></data>
+  <data name="tariffs.assignHelp" xml:space="preserve"><value>Einen Tarif ankreuzen, damit er für dieses Zimmer gilt. Eine Buchung bepreist nur die angekreuzten Tarife.</value></data>
+  <data name="tariffs.sectionTitle" xml:space="preserve"><value>Tarife</value></data>
+  <data name="tariffs.sectionHelp" xml:space="preserve"><value>Einen Tarif ankreuzen, um ihn für dieses Zimmer zu aktivieren. Eine Zeile wählen, um zu sehen, wann er gilt.</value></data>
+  <data name="tariffs.selectLine" xml:space="preserve"><value>Eine Zeile wählen, um zu sehen, wann dieser Tarif gilt.</value></data>
+  <data name="tariffs.rangeNotByDay" xml:space="preserve"><value>Dieser Tarif ist nicht auf bestimmte Tage beschränkt.</value></data>
+  <data name="tariffs.whenTitle" xml:space="preserve"><value>Wann Tarife gelten</value></data>
+  <data name="tariffs.whenEmpty" xml:space="preserve"><value>Einen Tarif neben diesem Bereich ankreuzen. Solange keiner angekreuzt ist, hat dieses Zimmer keinen Preis.</value></data>
+  <data name="tariffs.windowAnyDay" xml:space="preserve"><value>Jeden Tag</value></data>
+  <data name="tariffs.windowWeekdays" xml:space="preserve"><value>{0}</value></data>
+  <data name="tariffs.windowMinStay" xml:space="preserve"><value>Aufenthalte von {0} Nächten oder mehr</value></data>
+  <data name="tariffs.windowMinGuests" xml:space="preserve"><value>Gruppen von {0} Gästen oder mehr</value></data>
+  <data name="tariffs.windowInactive" xml:space="preserve"><value>Inaktiv</value></data>
+  <data name="tariffs.assignedTariffsEmpty" xml:space="preserve"><value>Diesem Zimmer sind noch keine Tarife zugeordnet.</value></data>
+  <data name="tariffs.roomCalendarTitle" xml:space="preserve"><value>Tarifkalender</value></data>
+  <data name="Index.Feature.Tariffs.Title" xml:space="preserve"><value>Tarife</value></data>
+  <data name="Index.Feature.Tariffs.Subtitle" xml:space="preserve"><value>Zimmerpreispläne</value></data>
+  <data name="Index.Feature.Tariffs.Button" xml:space="preserve"><value>Tarife verwalten</value></data>
+  <data name="Dashboard.Widget.VisibleCount.Tariffs" xml:space="preserve"><value>Anzuzeigende Tarife</value></data>
+  <data name="Dashboard.Widget.Menu.AddTariff" xml:space="preserve"><value>Tarif hinzufügen</value></data>
+  <data name="tariffs.filterEmpty" xml:space="preserve"><value>Kein Tarif entspricht dem Filter.</value></data>
+  <data name="tariffs.applicability.minGuests" xml:space="preserve"><value>Mindestzahl der Gäste</value></data>
+  <data name="tariffs.minGuestCountLabel" xml:space="preserve"><value>Mindestgäste</value></data>
+  <data name="tariffs.minGuestCountHelp" xml:space="preserve"><value>Gilt, sobald die Gästezahl diese Zahl erreicht, z. B. ein Zuschlag für weitere Gäste</value></data>
+  <data name="tariffs.minGuestsSummary" xml:space="preserve"><value>Mind. {0} Gäste</value></data>
+  <data name="inventory.unknownWarehouse" xml:space="preserve"><value>Unbekanntes Lager</value></data>
+  <data name="inventory.validation.assetRequired" xml:space="preserve"><value>Eine Anlage wählen.</value></data>
+  <data name="inventory.validation.locationRequired" xml:space="preserve"><value>Ein Zimmer oder ein Lager wählen.</value></data>
+  <data name="inventory.validation.missingSelectedId" xml:space="preserve"><value>Es geht nicht weiter: der gewählte Inventargegenstand hat keine gültige ID.</value></data>
+  <data name="inventory.validation.itemUnavailable" xml:space="preserve"><value>Der gewählte Inventargegenstand ist nicht mehr vorhanden. Aktualisieren und erneut versuchen.</value></data>
+  <data name="clients.title" xml:space="preserve"><value>Gäste</value></data>
+  <data name="clients.add" xml:space="preserve"><value>Gast hinzufügen</value></data>
+  <data name="clients.searchLabel" xml:space="preserve"><value>Gast suchen</value></data>
+  <data name="clients.searchPlaceholder" xml:space="preserve"><value>Nach Name, E-Mail, Telefon oder Ort suchen</value></data>
+  <data name="clients.emptyList" xml:space="preserve"><value>Keine Gäste erfasst</value></data>
+  <data name="clients.newClient" xml:space="preserve"><value>Neuer Gast</value></data>
+  <data name="clients.manageClient" xml:space="preserve"><value>Gastdaten führen</value></data>
+  <data name="clients.section.personal" xml:space="preserve"><value>Persönliche Daten</value></data>
+  <data name="clients.section.contact" xml:space="preserve"><value>Kontakte</value></data>
+  <data name="clients.section.address" xml:space="preserve"><value>Adresse</value></data>
+  <data name="clients.section.document" xml:space="preserve"><value>Dokument</value></data>
+  <data name="clients.section.tax" xml:space="preserve"><value>Steuerdaten</value></data>
+  <data name="clients.section.notes" xml:space="preserve"><value>Notizen</value></data>
+  <data name="clients.reservationsTitle" xml:space="preserve"><value>Reservierungen</value></data>
+  <data name="clients.financialContribution" xml:space="preserve"><value>Finanzbeitrag</value></data>
+  <data name="clients.noReservations" xml:space="preserve"><value>Für diesen Gast wurden keine Reservierungen gefunden.</value></data>
+  <data name="clients.reservationEntry" xml:space="preserve"><value>Reservierung</value></data>
+  <data name="clients.reservationStartLabel" xml:space="preserve"><value>Beginn</value></data>
+  <data name="clients.reservationDurationLabel" xml:space="preserve"><value>Dauer</value></data>
+  <data name="clients.reservationNights" xml:space="preserve"><value>{0} Nächte</value></data>
+  <data name="clients.reservationDay" xml:space="preserve"><value>{0} Tag</value></data>
+  <data name="clients.reservationRoomLabel" xml:space="preserve"><value>Zimmer</value></data>
+  <data name="clients.reservationStatusLabel" xml:space="preserve"><value>Status</value></data>
+  <data name="clients.titleLabel" xml:space="preserve"><value>Anrede</value></data>
+  <data name="clients.titleSelectPlaceholder" xml:space="preserve"><value>Anrede wählen</value></data>
+  <data name="clients.lastNameLabel" xml:space="preserve"><value>Nachname</value></data>
+  <data name="clients.firstNameLabel" xml:space="preserve"><value>Vorname</value></data>
+  <data name="clients.nicknameLabel" xml:space="preserve"><value>Spitzname</value></data>
+  <data name="clients.genderLabel" xml:space="preserve"><value>Geschlecht</value></data>
+  <data name="clients.genderSelectPlaceholder" xml:space="preserve"><value>Geschlecht wählen</value></data>
+  <data name="clients.genderOption.Male" xml:space="preserve"><value>Männlich</value></data>
+  <data name="clients.genderOption.Female" xml:space="preserve"><value>Weiblich</value></data>
+  <data name="clients.genderOption.Diverse" xml:space="preserve"><value>Divers</value></data>
+  <data name="clients.genderOption.Unknown" xml:space="preserve"><value>Unbekannt: {0}</value></data>
+  <data name="clients.genderInvalid" xml:space="preserve"><value>Das Geschlecht muss einer der unterstützten Werte sein.</value></data>
+  <data name="clients.languageLabel" xml:space="preserve"><value>Sprache</value></data>
+  <data name="clients.languageSelectPlaceholder" xml:space="preserve"><value>Sprache wählen</value></data>
+  <data name="clients.languageOption.Unknown" xml:space="preserve"><value>Unbekannt: {0}</value></data>
+  <data name="clients.languageOption.Italian" xml:space="preserve"><value>Italiano</value></data>
+  <data name="clients.languageOption.Spanish" xml:space="preserve"><value>Español</value></data>
+  <data name="clients.languageOption.English" xml:space="preserve"><value>English</value></data>
+  <data name="clients.languageOption.German" xml:space="preserve"><value>Deutsch</value></data>
+  <data name="clients.languageRequired" xml:space="preserve"><value>Die Sprache ist erforderlich.</value></data>
+  <data name="clients.phoneHint" xml:space="preserve"><value>Die Telefonnummer muss im Format E.164 stehen, z. B. +391234567890.</value></data>
+  <data name="clients.emailHint" xml:space="preserve"><value>Eine gültige E-Mail-Adresse eingeben, etwa user@example.com.</value></data>
+  <data name="clients.nationalityLabel" xml:space="preserve"><value>Staatsangehörigkeit</value></data>
+  <data name="clients.dateOfBirthLabel" xml:space="preserve"><value>Geburtsdatum</value></data>
+  <data name="clients.birthNationLabel" xml:space="preserve"><value>Geburtsland</value></data>
+  <data name="clients.birthRegionLabel" xml:space="preserve"><value>Geburtsregion</value></data>
+  <data name="clients.birthCityLabel" xml:space="preserve"><value>Geburtsort</value></data>
+  <data name="clients.phoneLabel" xml:space="preserve"><value>Telefon</value></data>
+  <data name="clients.addPhone" xml:space="preserve"><value>Telefon hinzufügen</value></data>
+  <data name="clients.addPhoneGuide" xml:space="preserve"><value>Telefonnummern nach Bedarf hinzufügen; leere Zeilen bleiben verborgen.</value></data>
+  <data name="clients.addEmail" xml:space="preserve"><value>E-Mail hinzufügen</value></data>
+  <data name="clients.addEmailGuide" xml:space="preserve"><value>E-Mail-Adressen nach Bedarf hinzufügen; leere Zeilen bleiben verborgen.</value></data>
+  <data name="clients.addContactSection" xml:space="preserve"><value>Kontakte hinzufügen</value></data>
+  <data name="clients.contactSectionGuide" xml:space="preserve"><value>Telefon oder E-Mail für diesen Gast hinzufügen.</value></data>
+  <data name="clients.addAddressSection" xml:space="preserve"><value>Adresse hinzufügen</value></data>
+  <data name="clients.addressSectionGuide" xml:space="preserve"><value>Adressdaten hinzufügen, wenn sie vorliegen.</value></data>
+  <data name="clients.addDocumentSection" xml:space="preserve"><value>Dokumentdaten hinzufügen</value></data>
+  <data name="clients.documentSectionGuide" xml:space="preserve"><value>Ausweisdaten hinzufügen, wenn sie nötig sind.</value></data>
+  <data name="clients.addTaxSection" xml:space="preserve"><value>Steuerdaten hinzufügen</value></data>
+  <data name="clients.taxSectionGuide" xml:space="preserve"><value>Steuerfelder nur hinzufügen, wenn sie erforderlich sind.</value></data>
+  <data name="clients.phone2Label" xml:space="preserve"><value>Telefon 2</value></data>
+  <data name="clients.phone3Label" xml:space="preserve"><value>Telefon 3</value></data>
+  <data name="clients.emailLabel" xml:space="preserve"><value>E-Mail</value></data>
+  <data name="clients.email2Label" xml:space="preserve"><value>E-Mail 2</value></data>
+  <data name="clients.email3Label" xml:space="preserve"><value>PEC / Empfängercode</value></data>
+  <data name="clients.streetLabel" xml:space="preserve"><value>Straße</value></data>
+  <data name="clients.streetNumberLabel" xml:space="preserve"><value>Hausnummer</value></data>
+  <data name="clients.postalCodeLabel" xml:space="preserve"><value>Postleitzahl</value></data>
+  <data name="clients.cityLabel" xml:space="preserve"><value>Ort</value></data>
+  <data name="clients.regionLabel" xml:space="preserve"><value>Region</value></data>
+  <data name="clients.nationLabel" xml:space="preserve"><value>Land</value></data>
+  <data name="clients.documentTypeLabel" xml:space="preserve"><value>Dokumentart</value></data>
+  <data name="clients.documentNumberLabel" xml:space="preserve"><value>Dokumentnummer</value></data>
+  <data name="clients.documentExpiryLabel" xml:space="preserve"><value>Ablauf des Dokuments</value></data>
+  <data name="clients.documentNationLabel" xml:space="preserve"><value>Ausstellungsland</value></data>
+  <data name="clients.documentRegionLabel" xml:space="preserve"><value>Ausstellungsregion</value></data>
+  <data name="clients.documentCityLabel" xml:space="preserve"><value>Ausstellungsort</value></data>
+  <data name="clients.taxCodeLabel" xml:space="preserve"><value>Steuernummer</value></data>
+  <data name="clients.vatNumberLabel" xml:space="preserve"><value>USt-IdNr.</value></data>
+  <data name="clients.maxOrderLabel" xml:space="preserve"><value>Höchste Auftragsnummer</value></data>
+  <data name="clients.companionIdsLabel" xml:space="preserve"><value>Begleit-IDs</value></data>
+  <data name="clients.documentsSentLabel" xml:space="preserve"><value>Versandte Dokumente</value></data>
+  <data name="clients.notesHelp" xml:space="preserve"><value>Alles festhalten, was der Desk zu diesem Gast behalten muss, auch Notizen, die später in die richtigen Felder wandern.</value></data>
+  <data name="clients.duplicate" xml:space="preserve"><value>Duplizieren</value></data>
+  <data name="clients.selectPrompt" xml:space="preserve"><value>Einen Gast aus der Liste wählen oder einen neuen anlegen</value></data>
+  <data name="clients.previewEmpty" xml:space="preserve"><value>Die Gastdaten erscheinen hier, sobald ein Datensatz gewählt oder angelegt wird.</value></data>
+  <data name="clients.lastNameRequired" xml:space="preserve"><value>Der Nachname ist erforderlich.</value></data>
+  <data name="clients.languageInvalid" xml:space="preserve"><value>Die Sprache muss einer der unterstützten Werte sein: it, es, en, de.</value></data>
+  <data name="clients.titleInvalid" xml:space="preserve"><value>Die Anrede muss einer der unterstützten Werte sein.</value></data>
+  <data name="clients.emailInvalid" xml:space="preserve"><value>Die E-Mail muss eine gültige Adresse sein.</value></data>
+  <data name="clients.phoneInvalid" xml:space="preserve"><value>Telefonnummern müssen im Format E.164 stehen, zum Beispiel +391234567890.</value></data>
+  <data name="clients.vatNumberInvalid" xml:space="preserve"><value>Die USt-IdNr. muss im europäischen Format mit Länderkennzeichen stehen.</value></data>
+  <data name="clients.saveFailed" xml:space="preserve"><value>Gast konnte nicht gespeichert werden: {0}</value></data>
+  <data name="clients.deleteConfirm" xml:space="preserve"><value>Gast {0} wirklich löschen?</value></data>
+  <data name="clients.deleteFailed" xml:space="preserve"><value>Gast konnte nicht gelöscht werden: {0}</value></data>
+  <data name="bookings.title" xml:space="preserve"><value>Buchungen</value></data>
+  <data name="bookings.header" xml:space="preserve"><value>Buchungen</value></data>
+  <data name="bookings.searchLabel" xml:space="preserve"><value>Buchungen filtern</value></data>
+  <data name="bookings.searchPlaceholder" xml:space="preserve"><value>Nach Gast, Zimmer, Status oder Jahr suchen</value></data>
+  <data name="bookings.filterYear" xml:space="preserve"><value>Jahr</value></data>
+  <data name="bookings.load" xml:space="preserve"><value>Laden</value></data>
+  <data name="bookings.new" xml:space="preserve"><value>Neu</value></data>
+  <data name="bookings.emptyList" xml:space="preserve"><value>Keine Buchungen</value></data>
+  <data name="bookings.selectPrompt" xml:space="preserve"><value>Eine Buchung aus der Liste wählen oder eine neue anlegen</value></data>
+  <data name="bookings.newBooking" xml:space="preserve"><value>Neue Buchung</value></data>
+  <data name="bookings.editBooking" xml:space="preserve"><value>Buchung bearbeiten</value></data>
+  <data name="bookings.cancelBooking" xml:space="preserve"><value>Buchung stornieren</value></data>
+  <data name="bookings.year" xml:space="preserve"><value>Jahr</value></data>
+  <data name="bookings.client" xml:space="preserve"><value>Gast</value></data>
+  <data name="bookings.room" xml:space="preserve"><value>Zimmer-ID</value></data>
+  <data name="bookings.openClient" xml:space="preserve"><value>Gast öffnen</value></data>
+  <data name="bookings.openRoom" xml:space="preserve"><value>Zimmer öffnen</value></data>
+  <data name="bookings.status" xml:space="preserve"><value>Status</value></data>
+  <data name="bookings.arrivalDate" xml:space="preserve"><value>Anreisedatum</value></data>
+  <data name="bookings.departureDate" xml:space="preserve"><value>Abreisedatum</value></data>
+  <data name="bookings.notes" xml:space="preserve"><value>Notizen</value></data>
+  <data name="bookings.removedFromList" xml:space="preserve"><value>Arbeitsliste</value></data>
+  <data name="bookings.removedFromListValue" xml:space="preserve"><value>Verborgen. Das Journal nennt diese Buchung weiterhin.</value></data>
+  <data name="bookings.clientSearchLabel" xml:space="preserve"><value>Vorhandenen Gast suchen</value></data>
+  <data name="bookings.clientSearchPlaceholder" xml:space="preserve"><value>Nachname, Vorname, E-Mail, Telefon oder ID eingeben</value></data>
+  <data name="bookings.roomSearchLabel" xml:space="preserve"><value>Zimmer suchen</value></data>
+  <data name="bookings.roomSearchPlaceholder" xml:space="preserve"><value>Zimmername oder ID eingeben</value></data>
+  <data name="bookings.noRoomMatch" xml:space="preserve"><value>Kein Zimmer entspricht dieser Suche.</value></data>
+  <data name="bookings.noClientMatch" xml:space="preserve"><value>Kein vorhandener Gast entspricht dieser Suche.</value></data>
+  <data name="bookings.createClientInline" xml:space="preserve"><value>Neue Gastdaten eingeben</value></data>
+  <data name="bookings.clearSelection" xml:space="preserve"><value>Leeren</value></data>
+  <data name="bookings.idLabel" xml:space="preserve"><value>ID</value></data>
+  <data name="bookings.clientLastName" xml:space="preserve"><value>Nachname</value></data>
+  <data name="bookings.clientFirstName" xml:space="preserve"><value>Vorname</value></data>
+  <data name="bookings.clientNickname" xml:space="preserve"><value>Spitzname</value></data>
+  <data name="bookings.clientLanguage" xml:space="preserve"><value>Sprache</value></data>
+  <data name="bookings.clientPhone" xml:space="preserve"><value>Telefon</value></data>
+  <data name="bookings.clientEmail" xml:space="preserve"><value>E-Mail</value></data>
+  <data name="bookings.clientNation" xml:space="preserve"><value>Land</value></data>
+  <data name="bookings.clientCity" xml:space="preserve"><value>Ort</value></data>
+  <data name="bookings.clientDocumentType" xml:space="preserve"><value>Dokumentart</value></data>
+  <data name="bookings.clientDocumentNumber" xml:space="preserve"><value>Dokumentnummer</value></data>
+  <data name="bookings.clientTaxCode" xml:space="preserve"><value>Steuernummer</value></data>
+  <data name="bookings.clientVatNumber" xml:space="preserve"><value>USt-IdNr.</value></data>
+  <data name="bookings.yearRequired" xml:space="preserve"><value>Das Jahr ist erforderlich.</value></data>
+  <data name="bookings.arrivalRequired" xml:space="preserve"><value>Das Anreisedatum ist erforderlich.</value></data>
+  <data name="bookings.roomRequired" xml:space="preserve"><value>Das Zimmer ist erforderlich.</value></data>
+  <data name="bookings.departureRequired" xml:space="preserve"><value>Das Abreisedatum ist erforderlich.</value></data>
+  <data name="bookings.departureAfterArrival" xml:space="preserve"><value>Das Abreisedatum muss nach dem Anreisedatum liegen.</value></data>
+  <data name="bookings.actualArrivalDate" xml:space="preserve"><value>Tatsächliche Anreise</value></data>
+  <data name="bookings.actualArrivalDateOptional" xml:space="preserve"><value>Tatsächliche Anreise (optional)</value></data>
+  <data name="bookings.actualGuestCount" xml:space="preserve"><value>Gäste bei der Anreise</value></data>
+  <data name="bookings.expectedGuestCount" xml:space="preserve"><value>Erwartete Gäste</value></data>
+  <data name="bookings.guestsLabel" xml:space="preserve"><value>Gäste</value></data>
+  <data name="bookings.tariffLabel" xml:space="preserve"><value>Tarif</value></data>
+  <data name="bookings.nightsLabel" xml:space="preserve"><value>Nacht/Nächte</value></data>
+  <data name="bookings.tariffUnavailable" xml:space="preserve"><value>Zimmer, Anreise und Abreise wählen, um den passenden Tarif zu sehen.</value></data>
+  <data name="bookings.tariffNoneAssigned" xml:space="preserve"><value>Diesem Zimmer ist für diese Daten kein Tarif zugeordnet.</value></data>
+  <data name="bookings.noTariff" xml:space="preserve"><value>Kein Tarif</value></data>
+  <data name="bookings.unknownTariff" xml:space="preserve"><value>Unbekannter Tarif</value></data>
+  <data name="tariffs.applicableToday" xml:space="preserve"><value>Heute passende Tarife</value></data>
+  <data name="tariffs.noneApplicableToday" xml:space="preserve"><value>Heute gilt für dieses Zimmer kein Tarif.</value></data>
+  <data name="bookings.prepaidAmount" xml:space="preserve"><value>Vorauszahlung</value></data>
+  <data name="bookings.actualGuestCountRequiredWithArrival" xml:space="preserve"><value>Die Gästezahl bei der Anreise ist erforderlich, wenn die tatsächliche Anreise gesetzt ist.</value></data>
+  <data name="bookings.actualArrivalRequiredWithGuestCount" xml:space="preserve"><value>Die tatsächliche Anreise ist erforderlich, wenn die Gästezahl bei der Anreise gesetzt ist.</value></data>
+  <data name="bookings.actualGuestCountPositive" xml:space="preserve"><value>Die Gästezahl bei der Anreise muss größer als null sein.</value></data>
+  <data name="bookings.actualArrivalBeforeDeparture" xml:space="preserve"><value>Die tatsächliche Anreise muss vor dem Abreisedatum liegen.</value></data>
+  <data name="bookings.prepaidAmountNonNegative" xml:space="preserve"><value>Die Vorauszahlung muss größer oder gleich null sein.</value></data>
+  <data name="bookings.guestDetailsTitle" xml:space="preserve"><value>Gastdaten</value></data>
+  <data name="bookings.guestHistoryTitle" xml:space="preserve"><value>Weitere Buchungen</value></data>
+  <data name="bookings.noGuestHistory" xml:space="preserve"><value>Keine weiteren Buchungen für diesen Gast.</value></data>
+  <data name="bookings.paymentsTitle" xml:space="preserve"><value>Zahlungen</value></data>
+  <data name="bookings.noPayments" xml:space="preserve"><value>Auf diesem Aufenthalt sind keine Zahlungen erfasst.</value></data>
+  <data name="bookings.moneyPaid" xml:space="preserve"><value>Bezahlt</value></data>
+  <data name="bookings.moneyPrepaid" xml:space="preserve"><value>Vorausbezahlt</value></data>
+  <data name="bookings.moneyDeposit" xml:space="preserve"><value>Anzahlung</value></data>
+  <data name="bookings.moneyRefund" xml:space="preserve"><value>Erstattet</value></data>
+  <data name="arrival.title" xml:space="preserve"><value>Anreise</value></data>
+  <data name="arrival.back" xml:space="preserve"><value>Zurück</value></data>
+  <data name="arrival.due" xml:space="preserve"><value>Offener Betrag</value></data>
+  <data name="arrival.stay" xml:space="preserve"><value>Zimmer belegt</value></data>
+  <data name="arrival.guests" xml:space="preserve"><value>Gäste</value></data>
+  <data name="arrival.room" xml:space="preserve"><value>Zimmer</value></data>
+  <data name="arrival.tariff" xml:space="preserve"><value>Tarif</value></data>
+  <data name="arrival.noTariff" xml:space="preserve"><value>Diesem Zimmer ist für diese Daten kein Tarif zugeordnet.</value></data>
+  <data name="arrival.alreadyIn" xml:space="preserve"><value>Dieser Gast ist bereits im Haus.</value></data>
+  <data name="arrival.documents" xml:space="preserve"><value>Anmeldung</value></data>
+  <data name="arrival.payment" xml:space="preserve"><value>Zahlung</value></data>
+  <data name="arrival.paymentHelp" xml:space="preserve"><value>Den Code vom Beleg oder von der Überweisung eingeben. Ein Terminal kann denselben Code später liefern.</value></data>
+  <data name="arrival.method" xml:space="preserve"><value>Formular</value></data>
+  <data name="arrival.reference" xml:space="preserve"><value>Zahlungscode</value></data>
+  <data name="arrival.when" xml:space="preserve"><value>Angenommen um</value></data>
+  <data name="arrival.cash" xml:space="preserve"><value>Kasse</value></data>
+  <data name="arrival.card" xml:space="preserve"><value>Karte</value></data>
+  <data name="arrival.transfer" xml:space="preserve"><value>Überweisung</value></data>
+  <data name="arrival.recordPayment" xml:space="preserve"><value>Zahlung erfassen</value></data>
+  <data name="arrival.markArrived" xml:space="preserve"><value>Als angereist markieren</value></data>
+  <data name="arrival.missing" xml:space="preserve"><value>Dieser Aufenthalt wurde nicht gefunden.</value></data>
+  <data name="arrival.amountRequired" xml:space="preserve"><value>Den angenommenen Betrag eingeben.</value></data>
+  <data name="arrival.referenceRequired" xml:space="preserve"><value>Den Zahlungscode vom Beleg oder von der Überweisung eingeben.</value></data>
+  <data name="arrival.paymentFailed" xml:space="preserve"><value>Die Zahlung wurde nicht erfasst.</value></data>
+  <data name="arrival.paymentSaved" xml:space="preserve"><value>Zahlung erfasst.</value></data>
+  <data name="arrival.checkInFailed" xml:space="preserve"><value>Der Gast wurde nicht als angereist markiert.</value></data>
+  <data name="arrival.arrived" xml:space="preserve"><value>Gast als angereist markiert.</value></data>
+  <data name="bookings.actualDepartureDate" xml:space="preserve"><value>Tatsächliche Abreise</value></data>
+  <data name="bookings.actualDepartureDateOptional" xml:space="preserve"><value>Tatsächliche Abreise (optional)</value></data>
+  <data name="bookings.actualArrivalRequiredWithDeparture" xml:space="preserve"><value>Die tatsächliche Anreise ist erforderlich, wenn die tatsächliche Abreise gesetzt ist.</value></data>
+  <data name="bookings.actualDepartureAfterPlanned" xml:space="preserve"><value>Die tatsächliche Abreise darf nicht nach dem Abreisedatum liegen.</value></data>
+  <data name="bookings.actualDepartureBeforeArrival" xml:space="preserve"><value>Die tatsächliche Abreise muss am Tag der tatsächlichen Anreise oder danach liegen.</value></data>
+  <data name="bookings.alreadyCheckedOut" xml:space="preserve"><value>Die Buchung ist bereits ausgecheckt.</value></data>
+  <data name="bookings.checkOut" xml:space="preserve"><value>Auschecken</value></data>
+  <data name="bookings.markNoShow" xml:space="preserve"><value>No-Show markieren</value></data>
+  <data name="bookings.noShowAfterCheckIn" xml:space="preserve"><value>Nach dem Check-in kann kein No-Show markiert werden.</value></data>
+  <data name="bookings.noShowNotesRequired" xml:space="preserve"><value>Für einen No-Show sind Notizen erforderlich.</value></data>
+  <data name="bookings.unassignedRoom" xml:space="preserve"><value>Zimmer ohne Zuordnung</value></data>
+  <data name="bookings.unknownClient" xml:space="preserve"><value>Unbekannter Gast</value></data>
+  <data name="bookings.unknownRoom" xml:space="preserve"><value>Unbekanntes Zimmer</value></data>
+  <data name="bookings.clientRequired" xml:space="preserve"><value>Einen vorhandenen Gast wählen oder neue Gastdaten eingeben.</value></data>
+  <data name="bookings.clientLastNameRequired" xml:space="preserve"><value>Für einen neuen Gast ist der Nachname erforderlich.</value></data>
+  <data name="bookings.clientCreateFailed" xml:space="preserve"><value>Der Gast konnte nicht angelegt werden.</value></data>
+  <data name="bookings.saveFailed" xml:space="preserve"><value>Speichern fehlgeschlagen.</value></data>
+  <data name="bookings.saveFailedStatus" xml:space="preserve"><value>Speichern fehlgeschlagen: {0}</value></data>
+  <data name="bookings.cancelFailed" xml:space="preserve"><value>Stornieren fehlgeschlagen.</value></data>
+  <data name="bookings.deleteFailed" xml:space="preserve"><value>Löschen fehlgeschlagen.</value></data>
+  <data name="bookingFinance.title" xml:space="preserve"><value>Buchungsfinanzen</value></data>
+  <data name="bookingFinance.booking" xml:space="preserve"><value>Buchung</value></data>
+  <data name="bookingFinance.guest" xml:space="preserve"><value>Gast</value></data>
+  <data name="bookingFinance.history" xml:space="preserve"><value>Buchungen</value></data>
+  <data name="bookingFinance.emptyHistory" xml:space="preserve"><value>Auf dieser Buchung sind noch keine Buchungen.</value></data>
+  <data name="bookingFinance.ledger" xml:space="preserve"><value>Journal</value></data>
+  <data name="bookingFinance.selectBooking" xml:space="preserve"><value>Diese Seite aus einer Buchung öffnen, um ihre Geldgeschichte zu sehen.</value></data>
+  <data name="bookingFinance.guestBookings" xml:space="preserve"><value>Buchungen des Gastes</value></data>
+  <data name="bookingFinance.guestEmpty" xml:space="preserve"><value>Für diesen Gast wurden keine Buchungen gefunden.</value></data>
+  <data name="bookingFinance.listTitle" xml:space="preserve"><value>Buchungen</value></data>
+  <data name="bookingFinance.searchPlaceholder" xml:space="preserve"><value>Nach Gast, Zimmer oder Datum suchen</value></data>
+  <data name="bookingFinance.noMatch" xml:space="preserve"><value>Keine Buchung entspricht diesem Filter.</value></data>
+  <data name="bookingFinance.emptyList" xml:space="preserve"><value>Noch keine Buchungen.</value></data>
+  <data name="bookingFinance.reservation" xml:space="preserve"><value>Reservierung</value></data>
+  <data name="bookingFinance.prepaid" xml:space="preserve"><value>Vorausbezahlt</value></data>
+  <data name="bookingFinance.adjust" xml:space="preserve"><value>Eine Zahlung, eine Anzahlung, eine Erstattung oder eine Nebenleistung erfassen</value></data>
+  <data name="bookingFinance.type" xml:space="preserve"><value>Art</value></data>
+  <data name="bookingFinance.payment" xml:space="preserve"><value>Zahlung</value></data>
+  <data name="bookingFinance.deposit" xml:space="preserve"><value>Anzahlung</value></data>
+  <data name="bookingFinance.refund" xml:space="preserve"><value>Erstattung</value></data>
+  <data name="bookingFinance.adjustment" xml:space="preserve"><value>Anpassung</value></data>
+  <data name="bookingFinance.amount" xml:space="preserve"><value>Betrag</value></data>
+  <data name="bookingFinance.appliedTo" xml:space="preserve"><value>Zugeordnet zu</value></data>
+  <data name="bookingFinance.stayBalance" xml:space="preserve"><value>Aufenthaltsaldo</value></data>
+  <data name="bookingFinance.depositBalance" xml:space="preserve"><value>Anzahlung</value></data>
+  <data name="bookingFinance.extras" xml:space="preserve"><value>Extras</value></data>
+  <data name="bookingFinance.createdBy" xml:space="preserve"><value>Erfasst von</value></data>
+  <data name="bookingFinance.sequence" xml:space="preserve"><value>Laufnummer</value></data>
+  <data name="bookingFinance.when" xml:space="preserve"><value>Wann</value></data>
+  <data name="bookingFinance.record" xml:space="preserve"><value>Erfassen</value></data>
+  <data name="bookingFinance.printInvoice" xml:space="preserve"><value>Rechnung</value></data>
+  <data name="bookingFinance.eInvoice" xml:space="preserve"><value>E-Rechnung</value></data>
+  <data name="setup.numberReceipts" xml:space="preserve"><value>Jede Quittung nummerieren</value></data>
+  <data name="setup.numberReceiptsHelp" xml:space="preserve"><value>Eine Rechnung erhält bereits eine Nummer wie 2026-00042. Ist dies an, erhält eine Quittung eine eigene Nummer wie 2026-R-00001. Aus lässt die Quittung ohne diese Nummer.</value></data>
+  <data name="setup.businessEInvoice" xml:space="preserve"><value>Strukturierte Rechnung für einen Geschäftsgast</value></data>
+  <data name="setup.businessEInvoiceHelp" xml:space="preserve"><value>Hat der Gast eine USt-IdNr., schreibt E-Rechnung eine EN-16931-Datei neben die Papierrechnung. Ein privater Gast behält die Papierrechnung. Das ist die Syntax, die Deutschland und Frankreich teilen. Italien und Österreich haben weiterhin eigene Geschäftsdateien.</value></data>
+  <data name="taxes.presetGermany" xml:space="preserve"><value>Deutsche Sätze</value></data>
+  <data name="taxes.presetAustria" xml:space="preserve"><value>Österreichische Sätze</value></data>
+  <data name="taxes.presetHelp" xml:space="preserve"><value>Diese füllen die Sätze. Sie sind erst gespeichert, wenn Sie speichern. Ein Getränk zum Normalsatz gehört zur Ware, nicht zu den Speisen. Ein Zimmer wird dort besteuert, wo das Hotel steht, auch bei einer Rechnung an ein ausländisches Unternehmen. Die örtliche Übernachtungsabgabe bleibt der Betrag der Ortstaxe.</value></data>
+  <data name="bookingFinance.printReceipt" xml:space="preserve"><value>Quittung</value></data>
+  <data name="bookingFinance.stayTotal" xml:space="preserve"><value>Aufenthalt gesamt</value></data>
+  <data name="bookingFinance.payments" xml:space="preserve"><value>Zahlungen</value></data>
+  <data name="bookingFinance.refunds" xml:space="preserve"><value>Erstattungen</value></data>
+  <data name="bookingFinance.depositsHeld" xml:space="preserve"><value>Anzahlung auf den Tarif</value></data>
+  <data name="bookingFinance.totalDue" xml:space="preserve"><value>Offener Betrag</value></data>
+  <data name="bookingFinance.totalDueHint" xml:space="preserve"><value>Zimmer und Extras für den ganzen Aufenthalt, abzüglich Zahlungen und dieser Anzahlung. Der offene Betrag ist 0, wenn sie den Aufenthalt decken. Die Anzahlung bleibt auf der Buchung bis zum Checkout.</value></data>
+  <data name="bookingFinance.balanceLine" xml:space="preserve"><value>Zimmer und Extras {0}. Zahlungen {1}. Anzahlung auf den Tarif {2}.</value></data>
+  <data name="bookings.openDue" xml:space="preserve"><value>Einzuziehen {0}</value></data>
+  <data name="bookings.guestGap" xml:space="preserve"><value>Gäste bei der Anreise {0}, erwartet {1}</value></data>
+  <data name="bookings.takeMoney" xml:space="preserve"><value>Geld annehmen</value></data>
+  <data name="bookings.takeMoneyDue" xml:space="preserve"><value>Noch einzuziehen {0}. Diese Zahlung annehmen oder einen anderen Betrag eingeben.</value></data>
+  <data name="bookings.takeMoneyQuiet" xml:space="preserve"><value>Eine Zahlung für den Aufenthalt annehmen oder eine Anzahlung, die auf dem Tarif liegt. Ein langer Aufenthalt kann die nächste Woche von hier zahlen.</value></data>
+  <data name="bookings.takePayment" xml:space="preserve"><value>Zahlung annehmen</value></data>
+  <data name="bookings.takePaymentAmount" xml:space="preserve"><value>Zahlung annehmen {0}</value></data>
+  <data name="bookings.takeDeposit" xml:space="preserve"><value>Anzahlung annehmen</value></data>
+  <data name="bookings.moneySaved" xml:space="preserve"><value>Erfasst.</value></data>
+  <data name="bookingFinance.openBooking" xml:space="preserve"><value>Buchung öffnen</value></data>
+  <data name="bookingFinance.amountRequired" xml:space="preserve"><value>Einen Betrag größer als null eingeben.</value></data>
+  <data name="ledger.title" xml:space="preserve"><value>Hauptbuch</value></data>
+  <data name="ledger.from" xml:space="preserve"><value>Von</value></data>
+  <data name="ledger.to" xml:space="preserve"><value>Bis</value></data>
+  <data name="ledger.unassigned" xml:space="preserve"><value>Nur Hotelkasse (keine Buchung)</value></data>
+  <data name="ledger.booking" xml:space="preserve"><value>Buchungsreferenz</value></data>
+  <data name="ledger.hint" xml:space="preserve"><value>Eine leere Buchungsreferenz bedeutet Portokasse, Einkäufe oder einen Gast ohne Aufenthalt.</value></data>
+  <data name="ledger.empty" xml:space="preserve"><value>In diesem Bereich liegen keine Journalzeilen.</value></data>
+  <data name="ledger.date" xml:space="preserve"><value>Datum</value></data>
+  <data name="ledger.account" xml:space="preserve"><value>Konto</value></data>
+  <data name="ledger.bookingColumn" xml:space="preserve"><value>Buchung</value></data>
+  <data name="ledger.allBookings" xml:space="preserve"><value>Alle Buchungen</value></data>
+  <data name="ledger.bookingUnknown" xml:space="preserve"><value>Buchung</value></data>
+  <data name="ledger.payer" xml:space="preserve"><value>Zahler</value></data>
+  <data name="ledger.debit" xml:space="preserve"><value>Soll</value></data>
+  <data name="ledger.credit" xml:space="preserve"><value>Haben</value></data>
+  <data name="ledger.hotel" xml:space="preserve"><value>Hotel</value></data>
+  <data name="ledger.allAccounts" xml:space="preserve"><value>Alle Konten</value></data>
+  <data name="ledger.total" xml:space="preserve"><value>Summe</value></data>
+  <data name="ledger.balance" xml:space="preserve"><value>Saldo (Soll − Haben)</value></data>
+  <data name="chart.title" xml:space="preserve"><value>Kontenplan</value></data>
+  <data name="chart.hint" xml:space="preserve"><value>Konten aus dem in der Einrichtung gewählten Plan. Eine Buchungsreferenz ist eine Dimension, kein Konto. Einen Code öffnen, um seine Journalzeilen zu sehen.</value></data>
+  <data name="chart.empty" xml:space="preserve"><value>Es sind keine Konten festgelegt.</value></data>
+  <data name="chart.code" xml:space="preserve"><value>Code</value></data>
+  <data name="chart.name" xml:space="preserve"><value>Konto</value></data>
+  <data name="chart.group" xml:space="preserve"><value>Gruppe</value></data>
+  <data name="chart.normal" xml:space="preserve"><value>Normaler Saldo</value></data>
+  <data name="chart.description" xml:space="preserve"><value>Verwendung</value></data>
+  <data name="chart.group.asset" xml:space="preserve"><value>Anlage</value></data>
+  <data name="chart.group.liability" xml:space="preserve"><value>Verbindlichkeit</value></data>
+  <data name="chart.group.equity" xml:space="preserve"><value>Eigenkapital</value></data>
+  <data name="chart.group.revenue" xml:space="preserve"><value>Erlös</value></data>
+  <data name="chart.group.expense" xml:space="preserve"><value>Aufwand</value></data>
+  <data name="chart.balance.debit" xml:space="preserve"><value>Soll</value></data>
+  <data name="chart.balance.credit" xml:space="preserve"><value>Haben</value></data>
+  <data name="chart.account.1000" xml:space="preserve"><value>Kasse</value></data>
+  <data name="chart.account.1000.use" xml:space="preserve"><value>Kassen und Hotelbestand.</value></data>
+  <data name="chart.account.1200" xml:space="preserve"><value>Gastkonto</value></data>
+  <data name="chart.account.1200.use" xml:space="preserve"><value>Beträge, die Gäste im Haus schulden. Eine Zahlung mindert diesen Saldo; sie erzeugt keinen Erlös.</value></data>
+  <data name="chart.account.2400" xml:space="preserve"><value>Gästeanzahlungen</value></data>
+  <data name="chart.account.2400.use" xml:space="preserve"><value>Anzahlungen, die gehalten werden, bis sie verdient oder verrechnet sind. Eine Anzahlung mindert den Zimmererlös nicht.</value></data>
+  <data name="chart.account.4100" xml:space="preserve"><value>Zimmererlös</value></data>
+  <data name="chart.account.4100.use" xml:space="preserve"><value>Verdiente Zimmerleistungen. Erfasst, wenn der Aufenthalt belastet wird, nicht wenn das Geld eingeht.</value></data>
+  <data name="chart.account.4900" xml:space="preserve"><value>Sonstige Erträge</value></data>
+  <data name="chart.account.4900.use" xml:space="preserve"><value>Verkäufe an Laufkundschaft, Extras und Kasseneinnahmen, die kein Zimmererlös sind.</value></data>
+  <data name="chart.account.6100" xml:space="preserve"><value>Betriebsaufwand</value></data>
+  <data name="chart.account.6100.use" xml:space="preserve"><value>Hoteleinkäufe und Kassenausgänge. Die Buchungsreferenz bleibt leer.</value></data>
+  <data name="Nav.Rooms" xml:space="preserve"><value>Zimmer</value></data>
+  <data name="Nav.Calendar" xml:space="preserve"><value>Kalender</value></data>
+  <data name="Nav.Identity" xml:space="preserve"><value>Identität</value></data>
+  <data name="identity.title" xml:space="preserve"><value>Identität</value></data>
+  <data name="identity.notFront" xml:space="preserve"><value>Es ist kein Identitätsdienst eingerichtet. Diese Installation gibt die Anmeldung nicht an Keycloak ab.</value></data>
+  <data name="identity.unreachable" xml:space="preserve"><value>Keycloak ist als Identitätsdienst eingerichtet, aber diese API erreicht sein Discovery-Dokument nicht.</value></data>
+  <data name="identity.front" xml:space="preserve"><value>Keycloak ist der Identitätsdienst dieser Installation. Benutzer und Rollen werden dort geführt.</value></data>
+  <data name="identity.realm" xml:space="preserve"><value>Realm</value></data>
+  <data name="identity.issuer" xml:space="preserve"><value>Aussteller, den die API abfragt</value></data>
+  <data name="identity.admin" xml:space="preserve"><value>Identitätsverwaltung öffnen</value></data>
+  <data name="identity.adminMissing" xml:space="preserve"><value>Die Browseradresse der Keycloak-Verwaltung ist nicht eingerichtet.</value></data>
+  <data name="identity.localUsers" xml:space="preserve"><value>Benutzer, Gruppen und Rechte in diesem Programm sind das übernommene Personalverzeichnis. Sie benennen die Person auf einer Kassenzeile. Sie sind nicht das Anmeldeverzeichnis, solange Keycloak vorn steht.</value></data>
+  <data name="common.add" xml:space="preserve"><value>Hinzufügen</value></data>
+  <data name="common.apply" xml:space="preserve"><value>Übernehmen</value></data>
+  <data name="common.edit" xml:space="preserve"><value>Bearbeiten</value></data>
+  <data name="common.new" xml:space="preserve"><value>Neu</value></data>
+  <data name="common.showAll" xml:space="preserve"><value>Alle anzeigen</value></data>
+  <data name="assets.title" xml:space="preserve"><value>Anlagen</value></data>
+  <data name="assets.emptyList" xml:space="preserve"><value>Noch keine Anlagen.</value></data>
+  <data name="assignmentRules.title" xml:space="preserve"><value>Zuweisungsregeln</value></data>
+  <data name="bookingCosts.title" xml:space="preserve"><value>Buchungskosten</value></data>
+  <data name="bookingGuests.title" xml:space="preserve"><value>Buchungsgäste</value></data>
+  <data name="bookings.preAuthMethod" xml:space="preserve"><value>Garantiemethode</value></data>
+  <data name="bookings.preAuthReference" xml:space="preserve"><value>Garantie / Vorautorisierung</value></data>
+  <data name="bookings.prepaidMethod" xml:space="preserve"><value>Methode der Vorauszahlung</value></data>
+  <data name="bookings.prepaidReference" xml:space="preserve"><value>Referenz der Vorauszahlung</value></data>
+  <data name="bookings.settlement" xml:space="preserve"><value>Abschluss / Folio</value></data>
+  <data name="cancelledBookings.title" xml:space="preserve"><value>Stornierte Buchungen</value></data>
+  <data name="cashRegisters.title" xml:space="preserve"><value>Kassen</value></data>
+  <data name="cashRegisters.emptyList" xml:space="preserve"><value>Keine Kassen festgelegt.</value></data>
+  <data name="contractTemplates.title" xml:space="preserve"><value>Vertragsvorlagen</value></data>
+  <data name="contractTemplates.fields" xml:space="preserve"><value>Wertfelder</value></data>
+  <data name="contractTemplates.fieldsHelp" xml:space="preserve"><value>Der Wortlaut des Schreibens gehört dem Haus. Ein Feld dorthin setzen, wo ein Wert aus dem Hotel erscheinen soll.</value></data>
+  <data name="contractTemplates.emptyList" xml:space="preserve"><value>Noch keine Vertragsvorlagen.</value></data>
+  <data name="contractTemplates.add" xml:space="preserve"><value>Vorlage hinzufügen</value></data>
+  <data name="contractTemplates.type" xml:space="preserve"><value>Art</value></data>
+  <data name="contractTemplates.typePlaceholder" xml:space="preserve"><value>zum Beispiel check-in</value></data>
+  <data name="contractTemplates.content" xml:space="preserve"><value>Inhalt</value></data>
+  <data name="contractTemplates.id" xml:space="preserve"><value>ID</value></data>
+  <data name="contractTemplates.number" xml:space="preserve"><value>Nummer</value></data>
+  <data name="contractTemplates.selectPrompt" xml:space="preserve"><value>Ein Schreiben wählen, um es zu sehen.</value></data>
+  <data name="contractTemplates.checkIn" xml:space="preserve"><value>Die Art check-in wird bereitgestellt, wenn der Gast als angekommen markiert wird. Der Wortlaut bleibt bearbeitbar.</value></data>
+  <data name="contractTemplates.deliverOnCheckIn" xml:space="preserve"><value>Dieses Schreiben bereitstellen, wenn der Gast als angekommen markiert wird</value></data>
+  <data name="contractTemplates.type.booking-confirmation" xml:space="preserve"><value>Buchungsbestätigung</value></data>
+  <data name="contractTemplates.type.invoice" xml:space="preserve"><value>Rechnung</value></data>
+  <data name="contractTemplates.type.rechnung" xml:space="preserve"><value>Rechnung</value></data>
+  <data name="contractTemplates.type.fattura" xml:space="preserve"><value>Fattura</value></data>
+  <data name="contractTemplates.type.factura" xml:space="preserve"><value>Factura</value></data>
+  <data name="contractTemplates.type.receipt" xml:space="preserve"><value>Quittung</value></data>
+  <data name="contractTemplates.type.quittung" xml:space="preserve"><value>Quittung</value></data>
+  <data name="contractTemplates.type.ricevuta" xml:space="preserve"><value>Ricevuta</value></data>
+  <data name="contractTemplates.type.recibo" xml:space="preserve"><value>Recibo</value></data>
+  <data name="contractTemplates.type.welcome-letter" xml:space="preserve"><value>Willkommensschreiben</value></data>
+  <data name="contractTemplates.type.email-confirmation" xml:space="preserve"><value>E-Mail-Bestätigung</value></data>
+  <data name="contractTemplates.type.email-de" xml:space="preserve"><value>E-Mail, Deutsch</value></data>
+  <data name="contractTemplates.type.email-it" xml:space="preserve"><value>E-Mail, Italienisch</value></data>
+  <data name="contractTemplates.type.email-es" xml:space="preserve"><value>E-Mail, Spanisch</value></data>
+  <data name="contractTemplates.type.registration" xml:space="preserve"><value>Meldekarte</value></data>
+  <data name="contractTemplates.type.registration-de" xml:space="preserve"><value>Meldeschein</value></data>
+  <data name="contractTemplates.type.registration-it" xml:space="preserve"><value>Meldekarte, Italienisch</value></data>
+  <data name="contractTemplates.type.registration-es" xml:space="preserve"><value>Meldekarte, Spanisch</value></data>
+  <data name="Dashboard.Reservations.UnknownRoom" xml:space="preserve"><value>Unbekanntes Zimmer</value></data>
+  <data name="expenses.title" xml:space="preserve"><value>Ausgaben</value></data>
+  <data name="export.title" xml:space="preserve"><value>Zimmerkonfiguration exportieren</value></data>
+  <data name="export.button" xml:space="preserve"><value>Jetzt exportieren</value></data>
+  <data name="export.description" xml:space="preserve"><value>Die Zimmerdaten als ZIP-Datei für Sicherung oder Umzug herunterladen</value></data>
+  <data name="export.downloadLink" xml:space="preserve"><value>Exportdatei herunterladen</value></data>
+  <data name="export.exporting" xml:space="preserve"><value>Export läuft…</value></data>
+  <data name="export.includeMetadata" xml:space="preserve"><value>Metadaten einschließen</value></data>
+  <data name="export.selectAll" xml:space="preserve"><value>Alle Zimmer exportieren</value></data>
+  <data name="export.selectCustom" xml:space="preserve"><value>Bestimmte Zimmer wählen</value></data>
+  <data name="export.selectRooms" xml:space="preserve"><value>Zu exportierende Zimmer:</value></data>
+  <data name="export.statusCompleted" xml:space="preserve"><value>Export abgeschlossen</value></data>
+  <data name="export.statusFailed" xml:space="preserve"><value>Export fehlgeschlagen. Bitte erneut versuchen.</value></data>
+  <data name="export.statusInProgress" xml:space="preserve"><value>Export läuft…</value></data>
+  <data name="extraCosts.title" xml:space="preserve"><value>Nebenkosten</value></data>
+  <data name="extraCosts.baseValueLabel" xml:space="preserve"><value>Grundwert</value></data>
+  <data name="extraCosts.categoryLabel" xml:space="preserve"><value>Kategorie</value></data>
+  <data name="extraCosts.costTypeLabel" xml:space="preserve"><value>Kostenart</value></data>
+  <data name="extraCosts.edit" xml:space="preserve"><value>Nebenkosten bearbeiten</value></data>
+  <data name="extraCosts.empty" xml:space="preserve"><value>Keine Nebenkosten</value></data>
+  <data name="extraCosts.nameLabel" xml:space="preserve"><value>Name der Nebenkosten</value></data>
+  <data name="extraCosts.new" xml:space="preserve"><value>Neue Nebenkosten</value></data>
+  <data name="extraCosts.numberLimitLabel" xml:space="preserve"><value>Zahlengrenze</value></data>
+  <data name="extraCosts.percentageValueLabel" xml:space="preserve"><value>Prozentwert</value></data>
+  <data name="extraCosts.taxPercentageLabel" xml:space="preserve"><value>Steuer %</value></data>
+  <data name="groupMemberships.title" xml:space="preserve"><value>Gruppenmitgliedschaften</value></data>
+  <data name="import.title" xml:space="preserve"><value>Zimmerkonfiguration importieren</value></data>
+  <data name="import.description" xml:space="preserve"><value>Eine ZIP-Datei mit Zimmerdaten zum Import hochladen</value></data>
+  <data name="import.dragDrop" xml:space="preserve"><value>Die ZIP-Datei hierher ziehen</value></data>
+  <data name="import.execute" xml:space="preserve"><value>Import ausführen</value></data>
+  <data name="import.fileSelected" xml:space="preserve"><value>Datei gewählt</value></data>
+  <data name="import.importedCount" xml:space="preserve"><value>Zimmer importiert</value></data>
+  <data name="import.selectFile" xml:space="preserve"><value>Eine ZIP-Datei zum Import wählen</value></data>
+  <data name="import.statusCompleted" xml:space="preserve"><value>Import abgeschlossen</value></data>
+  <data name="import.statusFailed" xml:space="preserve"><value>Import fehlgeschlagen. Bitte erneut versuchen.</value></data>
+  <data name="import.statusInProgress" xml:space="preserve"><value>Import läuft…</value></data>
+  <data name="import.updatedCount" xml:space="preserve"><value>Zimmer aktualisiert</value></data>
+  <data name="import.validate" xml:space="preserve"><value>Prüfen</value></data>
+  <data name="import.validating" xml:space="preserve"><value>Prüfung läuft…</value></data>
+  <data name="import.validationFailed" xml:space="preserve"><value>Prüfung fehlgeschlagen</value></data>
+  <data name="import.validationPassed" xml:space="preserve"><value>Prüfung bestanden</value></data>
+  <data name="language.preferenceTitle" xml:space="preserve"><value>Oberflächensprache</value></data>
+  <data name="language.preferenceDescription" xml:space="preserve"><value>Überschreibt die Browsersprache auf diesem Gerät.</value></data>
+  <data name="language.selectLanguage" xml:space="preserve"><value>Sprache wählen</value></data>
+  <data name="language.switcher" xml:space="preserve"><value>Sprache</value></data>
+  <data name="messages.title" xml:space="preserve"><value>Nachrichten</value></data>
+  <data name="messages.emptyList" xml:space="preserve"><value>Noch keine Nachrichten.</value></data>
+  <data name="messages.list" xml:space="preserve"><value>Desk-Notizen</value></data>
+  <data name="messages.compose" xml:space="preserve"><value>Schreiben</value></data>
+  <data name="messages.new" xml:space="preserve"><value>Neue Nachricht</value></data>
+  <data name="messages.sender" xml:space="preserve"><value>Von</value></data>
+  <data name="messages.body" xml:space="preserve"><value>Nachricht</value></data>
+  <data name="messages.type" xml:space="preserve"><value>Art</value></data>
+  <data name="messages.recipients" xml:space="preserve"><value>Empfänger</value></data>
+  <data name="messages.send" xml:space="preserve"><value>Senden</value></data>
+  <data name="messages.markRead" xml:space="preserve"><value>Als gelesen markieren</value></data>
+  <data name="messages.archive" xml:space="preserve"><value>Archivieren</value></data>
+  <data name="messages.selectPrompt" xml:space="preserve"><value>Eine Notiz wählen, um sie zu sehen.</value></data>
+  <data name="messages.id" xml:space="preserve"><value>ID</value></data>
+  <data name="messages.status" xml:space="preserve"><value>Status</value></data>
+  <data name="messages.sent" xml:space="preserve"><value>Gesendet</value></data>
+  <data name="messages.seen" xml:space="preserve"><value>Gesehen</value></data>
+  <data name="messages.status.unread" xml:space="preserve"><value>Ungelesen</value></data>
+  <data name="messages.status.read" xml:space="preserve"><value>Gelesen</value></data>
+  <data name="messages.status.archived" xml:space="preserve"><value>Archiviert</value></data>
+  <data name="messages.type.internal" xml:space="preserve"><value>Intern</value></data>
+  <data name="dispatch.title" xml:space="preserve"><value>Sammel Nachrichten</value></data>
+  <data name="dispatch.help" xml:space="preserve"><value>Die Maildatei öffnen, im eigenen Mailprogramm senden und danach als erledigt markieren. Ein Anschluss kann dieselbe Liste abarbeiten.</value></data>
+  <data name="dispatch.openEml" xml:space="preserve"><value>Mail öffnen</value></data>
+  <data name="dispatch.markProcessed" xml:space="preserve"><value>Als erledigt markieren</value></data>
+  <data name="dispatch.openFailed" xml:space="preserve"><value>Die Maildatei konnte nicht geöffnet werden.</value></data>
+  <data name="dispatch.markFailed" xml:space="preserve"><value>Die Nachricht wurde nicht als erledigt markiert.</value></data>
+  <data name="dispatch.empty" xml:space="preserve"><value>Nichts wartet auf den Versand.</value></data>
+  <data name="dispatch.channel" xml:space="preserve"><value>Kanal</value></data>
+  <data name="dispatch.to" xml:space="preserve"><value>An</value></data>
+  <data name="dispatch.subject" xml:space="preserve"><value>Betreff</value></data>
+  <data name="dispatch.due" xml:space="preserve"><value>Fällig</value></data>
+  <data name="dispatch.status" xml:space="preserve"><value>Status</value></data>
+  <data name="dispatch.channel.email" xml:space="preserve"><value>E-Mail</value></data>
+  <data name="dispatch.channel.whatsapp" xml:space="preserve"><value>WhatsApp</value></data>
+  <data name="dispatch.channel.sms" xml:space="preserve"><value>SMS</value></data>
+  <data name="dispatch.channel.post" xml:space="preserve"><value>Post</value></data>
+  <data name="dispatch.status.review" xml:space="preserve"><value>Zu prüfen</value></data>
+  <data name="dispatch.status.ready" xml:space="preserve"><value>Bereit zum Senden</value></data>
+  <data name="dispatch.status.relayed" xml:space="preserve"><value>Weitergegeben</value></data>
+  <data name="dispatch.status.confirmed" xml:space="preserve"><value>Bestätigt</value></data>
+  <data name="moneyHistory.title" xml:space="preserve"><value>Geldverlauf</value></data>
+  <data name="periods.title" xml:space="preserve"><value>Perioden</value></data>
+  <data name="rooms.room" xml:space="preserve"><value>Zimmer</value></data>
+  <data name="rooms.capacity" xml:space="preserve"><value>Kapazität</value></data>
+  <data name="rooms.description" xml:space="preserve"><value>Hotelzimmer ansehen und führen</value></data>
+  <data name="rooms.floor" xml:space="preserve"><value>Etage</value></data>
+  <data name="rooms.house" xml:space="preserve"><value>Haus</value></data>
+  <data name="settings.title" xml:space="preserve"><value>Einstellungen und Verwaltung</value></data>
+  <data name="settings.description" xml:space="preserve"><value>Zimmerkonfigurationen exportieren und importieren</value></data>
+  <data name="settings.export" xml:space="preserve"><value>Zimmer exportieren</value></data>
+  <data name="settings.import" xml:space="preserve"><value>Zimmer importieren</value></data>
+  <data name="userGroups.title" xml:space="preserve"><value>Benutzergruppen</value></data>
+  <data name="userGroups.emptyList" xml:space="preserve"><value>Keine Benutzergruppen festgelegt.</value></data>
+  <data name="userPrivileges.title" xml:space="preserve"><value>Benutzerrechte</value></data>
+  <data name="userRelations.title" xml:space="preserve"><value>Benutzereinstellungen</value></data>
+  <data name="users.title" xml:space="preserve"><value>Benutzer</value></data>
+  <data name="users.emptyList" xml:space="preserve"><value>Keine Benutzer festgelegt.</value></data>
+  <data name="userSettings.title" xml:space="preserve"><value>Einstellungen</value></data>
+  <data name="userSettings.addSetting" xml:space="preserve"><value>Einstellung hinzufügen</value></data>
+  <data name="userSettings.edit" xml:space="preserve"><value>Bearbeiten</value></data>
+  <data name="userSettings.emptyList" xml:space="preserve"><value>Keine Einstellungen festgelegt</value></data>
+  <data name="userSettings.filterByUserId" xml:space="preserve"><value>Nach Benutzer-ID filtern</value></data>
+  <data name="userSettings.key" xml:space="preserve"><value>Einstellungsschlüssel</value></data>
+  <data name="userSettings.keyRequired" xml:space="preserve"><value>Der Einstellungsschlüssel ist erforderlich.</value></data>
+  <data name="userSettings.newSetting" xml:space="preserve"><value>Neue Einstellung</value></data>
+  <data name="userSettings.numericValue" xml:space="preserve"><value>Zahlenwert</value></data>
+  <data name="userSettings.numericValueShort" xml:space="preserve"><value>Zahl</value></data>
+  <data name="userSettings.selectToView" xml:space="preserve"><value>Eine Einstellung wählen, um die Details zu sehen</value></data>
+  <data name="userSettings.stringValue" xml:space="preserve"><value>Wert</value></data>
+  <data name="userSettings.user" xml:space="preserve"><value>Benutzer</value></data>
+  <data name="userSettings.userId" xml:space="preserve"><value>Benutzer-ID</value></data>
+  <data name="warehouses.empty" xml:space="preserve"><value>Keine Lager vorhanden</value></data>
+  <data name="years.title" xml:space="preserve"><value>Jahre</value></data>
+  <data name="years.emptyList" xml:space="preserve"><value>Keine Jahre festgelegt</value></data>
+  <data name="chart.role.cash" xml:space="preserve"><value>Kasse</value></data>
+  <data name="chart.role.guest-ledger" xml:space="preserve"><value>Gastkonto</value></data>
+  <data name="chart.role.guest-deposits" xml:space="preserve"><value>Gästeanzahlungen</value></data>
+  <data name="chart.role.room-revenue" xml:space="preserve"><value>Zimmererlös</value></data>
+  <data name="chart.role.other-income" xml:space="preserve"><value>Sonstige Erträge</value></data>
+  <data name="chart.role.operating-expense" xml:space="preserve"><value>Betriebsaufwand</value></data>
+  <data name="chart.role.cash.use" xml:space="preserve"><value>Kassen und Hotelbestand.</value></data>
+  <data name="chart.role.guest-ledger.use" xml:space="preserve"><value>Beträge, die Gäste im Haus schulden. Eine Zahlung mindert diesen Saldo; sie erzeugt keinen Erlös.</value></data>
+  <data name="chart.role.guest-deposits.use" xml:space="preserve"><value>Anzahlungen, die gehalten werden, bis sie verdient oder verrechnet sind. Eine Anzahlung mindert den Zimmererlös nicht.</value></data>
+  <data name="chart.role.room-revenue.use" xml:space="preserve"><value>Verdiente Zimmerleistungen. Erfasst, wenn der Aufenthalt belastet wird, nicht wenn das Geld eingeht.</value></data>
+  <data name="chart.role.other-income.use" xml:space="preserve"><value>Verkäufe an Laufkundschaft, Extras und Kasseneinnahmen, die kein Zimmererlös sind.</value></data>
+  <data name="chart.role.operating-expense.use" xml:space="preserve"><value>Hoteleinkäufe und Kassenausgänge. Die Buchungsreferenz bleibt leer.</value></data>
+  <data name="chart.standard.usali" xml:space="preserve"><value>USALI</value></data>
+  <data name="chart.standard.ch-kmu" xml:space="preserve"><value>Schweiz (Kontenrahmen KMU)</value></data>
+  <data name="chart.standard.mx-sat" xml:space="preserve"><value>Mexiko (SAT código agrupador)</value></data>
+  <data name="chart.standard.es-pgc" xml:space="preserve"><value>Spanien (PGC)</value></data>
+  <data name="chart.standard.de-skr04" xml:space="preserve"><value>Deutschland (DATEV SKR 04)</value></data>
+  <data name="chart.standard.at-ekr" xml:space="preserve"><value>Österreich (Einheitskontenrahmen)</value></data>
+  <data name="chart.standard.custom" xml:space="preserve"><value>Benutzerdefiniert</value></data>
+  <data name="Setup.Accounting.Label" xml:space="preserve"><value>Kontenplan</value></data>
+  <data name="Setup.Accounting.Help" xml:space="preserve"><value>USALI ist der Beherbergungskontenplan. Die Schweiz nutzt den Kontenrahmen KMU, Deutschland DATEV SKR 04, Österreich den Einheitskontenrahmen, Mexiko den SAT código agrupador und Spanien den Plan General de Contabilidad. Kanada hat keine nationalen Kontonummern, und das italienische Zivilgesetz weist sie nicht zu; diese Häuser nutzen USALI oder einen eigenen Plan. Das Speichern schreibt eine Journalzeile, die die ab diesem Zeitpunkt geltenden Nummern nennt. Geschriebene Journale behalten die Nummern, mit denen sie erfasst wurden.</value></data>
+  <data name="Setup.Accounting.Numbers" xml:space="preserve"><value>Eimer-Nummern</value></data>
+  <data name="Setup.Accounting.MissingCode" xml:space="preserve"><value>Jeder Eimer braucht eine Kontonummer.</value></data>
+  <data name="Setup.Accounting.DuplicateCode" xml:space="preserve"><value>Jeder Eimer braucht seine eigene Kontonummer.</value></data>
+  <data name="Setup.Accounting.InvalidCode" xml:space="preserve"><value>Eine Kontonummer beginnt mit einem Buchstaben oder einer Ziffer und bleibt innerhalb von 16 Zeichen.</value></data>
+  <data name="Setup.Accounting.UnknownStandard" xml:space="preserve"><value>Dieser Kontenplan ist nicht verfügbar.</value></data>
+  <data name="bookings.reportingYear" xml:space="preserve"><value>Berichtsjahr {0}, genommen vom Anreisedatum.</value></data>
+  <data name="bookings.stayFrom" xml:space="preserve"><value>Von</value></data>
+  <data name="bookings.stayTo" xml:space="preserve"><value>Bis</value></data>
+  <data name="accounting.countsToward" xml:space="preserve"><value>Zählt zu</value></data>
+  <data name="accounting.countsTowardHelp" xml:space="preserve"><value>Leistung und Bücher nutzen dieses Jahr. Es beginnt als das Jahr des Datums und wird geändert, wenn das Papier zu einem anderen Jahr gehört. Eine Renovierungsrechnung vom Juli 2026 kann weiterhin auf 2025 zählen.</value></data>
+  <data name="accounting.invoiceDate" xml:space="preserve"><value>Rechnungsdatum</value></data>
+  <data name="accounting.cashDate" xml:space="preserve"><value>Kassendatum</value></data>
+  <data name="extras.validFrom" xml:space="preserve"><value>Gültig ab</value></data>
+  <data name="extras.validUntil" xml:space="preserve"><value>Gültig bis</value></data>
+  <data name="extras.datesHelp" xml:space="preserve"><value>Der Preis gilt an diesen Tagen. Eine Saison darf ins nächste Jahr reichen.</value></data>
+  <data name="periods.datesHelp" xml:space="preserve"><value>Diese Daten sind die Saison. Sie dürfen ins nächste Jahr reichen.</value></data>
+  <data name="Nav.Reports" xml:space="preserve"><value>Berichte</value></data>
+  <data name="reports.filterPlaceholder" xml:space="preserve"><value>Berichte filtern</value></data>
+  <data name="reports.filterEmpty" xml:space="preserve"><value>Kein Bericht entspricht dem Filter.</value></data>
+  <data name="reports.back" xml:space="preserve"><value>Alle Berichte</value></data>
+  <data name="reports.print" xml:space="preserve"><value>Drucken</value></data>
+  <data name="reports.date" xml:space="preserve"><value>Datum</value></data>
+  <data name="reports.loading" xml:space="preserve"><value>Das Blatt wird geladen…</value></data>
+  <data name="reports.missing" xml:space="preserve"><value>Dieser Bericht ist nicht in der Sammlung.</value></data>
+  <data name="reports.none" xml:space="preserve"><value>Nichts für dieses Datum.</value></data>
+  <data name="reports.arrivals.title" xml:space="preserve"><value>Anreisen</value></data>
+  <data name="reports.arrivals.blurb" xml:space="preserve"><value>Wer anreist, das Zimmer, der Tarif und was noch offen ist.</value></data>
+  <data name="reports.inhouse.title" xml:space="preserve"><value>Im Haus</value></data>
+  <data name="reports.inhouse.blurb" xml:space="preserve"><value>Wer heute Nacht bleibt.</value></data>
+  <data name="reports.departures.title" xml:space="preserve"><value>Abreisen</value></data>
+  <data name="reports.departures.blurb" xml:space="preserve"><value>Wer abreist, der noch einzuziehende Saldo und ein Feld zum Abhaken, wenn das Zimmer geprüft ist.</value></data>
+  <data name="reports.rooms.title" xml:space="preserve"><value>Zimmerstatus</value></data>
+  <data name="reports.rooms.blurb" xml:space="preserve"><value>Reinigung, Reparaturen, Vorbereitung der Anreise und Prüfung der Abreise für das Haus.</value></data>
+  <data name="reports.cashier.title" xml:space="preserve"><value>Kassenabschluss</value></data>
+  <data name="reports.cashier.blurb" xml:space="preserve"><value>Heute gebuchtes Geld, mit Zeilen für den Anfangsbestand und das gezählte Bargeld.</value></data>
+  <data name="reports.flash.title" xml:space="preserve"><value>Gestern</value></data>
+  <data name="reports.flash.blurb" xml:space="preserve"><value>Verkaufte Zimmer, Erlös, Extras, angenommenes Geld und was Abreisen noch schulden.</value></data>
+  <data name="reports.forecast.title" xml:space="preserve"><value>Nächste 14 Tage</value></data>
+  <data name="reports.forecast.blurb" xml:space="preserve"><value>Auslastung und Zimmererlös, die schon in den Büchern stehen, Nacht für Nacht.</value></data>
+  <data name="reports.balances.title" xml:space="preserve"><value>Salden und Anzahlungen</value></data>
+  <data name="reports.balances.blurb" xml:space="preserve"><value>Angesetzter Zimmerpreis, angenommene Anzahlung und der noch offene Betrag.</value></data>
+  <data name="reports.performance.title" xml:space="preserve"><value>Leistung</value></data>
+  <data name="reports.performance.blurb" xml:space="preserve"><value>Auslastung, Durchschnittspreis und Erlös je verfügbares Zimmer.</value></data>
+  <data name="reports.tax.title" xml:space="preserve"><value>Steuer</value></data>
+  <data name="reports.tax.blurb" xml:space="preserve"><value>Zimmer- und sonstiger Erlös des Monats. Das Journaldatum ist der Steuerzeitpunkt. Die Umsatzsteuer erscheint, wenn das Hotel einen Steuersatz hat.</value></data>
+  <data name="reports.statistics.title" xml:space="preserve"><value>Gätestatistik</value></data>
+  <data name="reports.statistics.blurb" xml:space="preserve"><value>Anreisen mit Staatsangehörigkeit und Dokumentdaten für die Statistikstelle und die Polizeiliste.</value></data>
+  <data name="reports.col.room" xml:space="preserve"><value>Zimmer</value></data>
+  <data name="reports.col.guest" xml:space="preserve"><value>Gast</value></data>
+  <data name="reports.col.guests" xml:space="preserve"><value>Gäste</value></data>
+  <data name="reports.col.nights" xml:space="preserve"><value>Nächte</value></data>
+  <data name="reports.col.rate" xml:space="preserve"><value>Zimmerpreis</value></data>
+  <data name="reports.col.due" xml:space="preserve"><value>Noch offen</value></data>
+  <data name="reports.col.notes" xml:space="preserve"><value>Notizen</value></data>
+  <data name="reports.col.departure" xml:space="preserve"><value>Abreise</value></data>
+  <data name="reports.col.deposit" xml:space="preserve"><value>Anzahlung</value></data>
+  <data name="reports.col.checked" xml:space="preserve"><value>Geprüft</value></data>
+  <data name="reports.col.condition" xml:space="preserve"><value>Zustand</value></data>
+  <data name="reports.col.work" xml:space="preserve"><value>Arbeit</value></data>
+  <data name="reports.col.clean" xml:space="preserve"><value>Rein</value></data>
+  <data name="reports.col.repair" xml:space="preserve"><value>Reparatur</value></data>
+  <data name="reports.col.ready" xml:space="preserve"><value>Bereit</value></data>
+  <data name="reports.col.register" xml:space="preserve"><value>Kasse</value></data>
+  <data name="reports.col.movement" xml:space="preserve"><value>Bewegung</value></data>
+  <data name="reports.col.detail" xml:space="preserve"><value>Detail</value></data>
+  <data name="reports.col.amount" xml:space="preserve"><value>Betrag</value></data>
+  <data name="reports.col.item" xml:space="preserve"><value>Posten</value></data>
+  <data name="reports.col.date" xml:space="preserve"><value>Datum</value></data>
+  <data name="reports.col.arrivals" xml:space="preserve"><value>Anreisen</value></data>
+  <data name="reports.col.departures" xml:space="preserve"><value>Abreisen</value></data>
+  <data name="reports.col.occupied" xml:space="preserve"><value>Belegt</value></data>
+  <data name="reports.col.occupancy" xml:space="preserve"><value>Auslastung</value></data>
+  <data name="reports.col.revenue" xml:space="preserve"><value>Zimmererlös</value></data>
+  <data name="reports.col.stay" xml:space="preserve"><value>Aufenthalt</value></data>
+  <data name="reports.col.nationality" xml:space="preserve"><value>Staatsangehörigkeit</value></data>
+  <data name="reports.col.document" xml:space="preserve"><value>Dokument</value></data>
+  <data name="reports.col.number" xml:space="preserve"><value>Nummer</value></data>
+  <data name="reports.col.born" xml:space="preserve"><value>Geboren</value></data>
+  <data name="reports.col.year" xml:space="preserve"><value>Jahr</value></data>
+  <data name="reports.col.adr" xml:space="preserve"><value>Durchschnittspreis</value></data>
+  <data name="reports.col.revpar" xml:space="preserve"><value>Erlös je Zimmer</value></data>
+  <data name="reports.col.other" xml:space="preserve"><value>Sonstige Erträge</value></data>
+  <data name="reports.col.expense" xml:space="preserve"><value>Ausgaben</value></data>
+  <data name="reports.col.account" xml:space="preserve"><value>Konto</value></data>
+  <data name="reports.col.description" xml:space="preserve"><value>Beschreibung</value></data>
+  <data name="reports.col.sold" xml:space="preserve"><value>Verkaufte Zimmer</value></data>
+  <data name="reports.col.sellable" xml:space="preserve"><value>Verkaufbar</value></data>
+  <data name="reports.section.arrivals" xml:space="preserve"><value>Anreisen</value></data>
+  <data name="reports.section.inhouse" xml:space="preserve"><value>Im Haus</value></data>
+  <data name="reports.section.departures" xml:space="preserve"><value>Abreisen</value></data>
+  <data name="reports.section.rooms" xml:space="preserve"><value>Zimmer</value></data>
+  <data name="reports.section.movements" xml:space="preserve"><value>Gebuchte Bewegungen</value></data>
+  <data name="reports.section.count" xml:space="preserve"><value>Anzahl</value></data>
+  <data name="reports.section.flash" xml:space="preserve"><value>Der Tag</value></data>
+  <data name="reports.section.forecast" xml:space="preserve"><value>In den Büchern</value></data>
+  <data name="reports.section.balances" xml:space="preserve"><value>Offene Salden</value></data>
+  <data name="reports.section.performance" xml:space="preserve"><value>Der Zeitraum</value></data>
+  <data name="reports.section.years" xml:space="preserve"><value>Nach Jahr</value></data>
+  <data name="reports.section.roomsEarned" xml:space="preserve"><value>Nach Zimmer</value></data>
+  <data name="reports.section.tax" xml:space="preserve"><value>Steuerbarer Erlös</value></data>
+  <data name="reports.section.statistics" xml:space="preserve"><value>Anreisen</value></data>
+  <data name="reports.work.repair" xml:space="preserve"><value>Reparatur</value></data>
+  <data name="reports.work.departure" xml:space="preserve"><value>Abreise prüfen, dann reinigen</value></data>
+  <data name="reports.work.arrival" xml:space="preserve"><value>Für die Anreise vorbereiten</value></data>
+  <data name="reports.work.turn" xml:space="preserve"><value>Abreise prüfen, reinigen und die Anreise vorbereiten</value></data>
+  <data name="reports.work.stayover" xml:space="preserve"><value>Service während des Aufenthalts</value></data>
+  <data name="reports.work.vacant" xml:space="preserve"><value>Leerstand prüfen</value></data>
+  <data name="reports.condition.outoforder" xml:space="preserve"><value>Außer Betrieb</value></data>
+  <data name="reports.condition.occupied" xml:space="preserve"><value>Belegt</value></data>
+  <data name="reports.condition.vacant" xml:space="preserve"><value>Leer</value></data>
+  <data name="reports.total.rooms" xml:space="preserve"><value>Zimmer</value></data>
+  <data name="reports.total.due" xml:space="preserve"><value>Noch offen</value></data>
+  <data name="reports.total.deposit" xml:space="preserve"><value>Anzahlungen</value></data>
+  <data name="reports.total.taken" xml:space="preserve"><value>Angenommen</value></data>
+  <data name="reports.total.base" xml:space="preserve"><value>Bemessungsgrundlage</value></data>
+  <data name="reports.total.output" xml:space="preserve"><value>Umsatzsteuer im Preis</value></data>
+  <data name="reports.total.posted" xml:space="preserve"><value>Gebucht</value></data>
+  <data name="reports.count.opening" xml:space="preserve"><value>Anfangsbestand</value></data>
+  <data name="reports.count.counted" xml:space="preserve"><value>Gezähltes Bargeld</value></data>
+  <data name="reports.register.desk" xml:space="preserve"><value>Desk</value></data>
+  <data name="reports.move.payment" xml:space="preserve"><value>Zahlung</value></data>
+  <data name="reports.move.deposit" xml:space="preserve"><value>Anzahlung</value></data>
+  <data name="reports.move.prepaid" xml:space="preserve"><value>Vorausbezahlt</value></data>
+  <data name="reports.move.refund" xml:space="preserve"><value>Erstattung</value></data>
+  <data name="reports.move.expense" xml:space="preserve"><value>Aufwand</value></data>
+  <data name="reports.account.rooms" xml:space="preserve"><value>Zimmer</value></data>
+  <data name="reports.account.other" xml:space="preserve"><value>Sonstige Erträge</value></data>
+  <data name="reports.roomBoard.title" xml:space="preserve"><value>Zimmerplan</value></data>
+  <data name="reports.roomBoard.blurb" xml:space="preserve"><value>Jedes Zimmer über den Monat, mit dem Gast und einer Farbe für belegt, frei, schmutzig, gesperrt und Instandhaltung.</value></data>
+  <data name="reports.roomBoard.section" xml:space="preserve"><value>Zimmer in diesem Monat</value></data>
+  <data name="reports.band.available" xml:space="preserve"><value>Frei</value></data>
+  <data name="reports.band.dirty" xml:space="preserve"><value>Schmutzig</value></data>
+  <data name="reports.band.blocked" xml:space="preserve"><value>Gesperrt</value></data>
+  <data name="reports.band.maintenance" xml:space="preserve"><value>Instandhaltung</value></data>
+  <data name="reports.band.occupied" xml:space="preserve"><value>Belegt</value></data>
+  <data name="rooms.conditionLabel" xml:space="preserve"><value>Zustand</value></data>
+  <data name="rooms.condition.clean" xml:space="preserve"><value>Rein</value></data>
+  <data name="rooms.condition.dirty" xml:space="preserve"><value>Schmutzig</value></data>
+  <data name="rooms.condition.blocked" xml:space="preserve"><value>Gesperrt</value></data>
+  <data name="rooms.condition.maintenance" xml:space="preserve"><value>Instandhaltung</value></data>
+  <data name="rooms.conditionHelp" xml:space="preserve"><value>Belegt und frei kommen aus den Aufenthalten. Dies für das Zimmer selbst verwenden.</value></data>
+  <data name="rooms.occupiedNow" xml:space="preserve"><value>In diesem Zimmer</value></data>
+  <data name="rooms.closedForMaintenance" xml:space="preserve"><value>Wegen Instandhaltung geschlossen</value></data>
+  <data name="rooms.closeForMaintenance" xml:space="preserve"><value>Wegen Instandhaltung schließen</value></data>
+  <data name="rooms.reopenRoom" xml:space="preserve"><value>Zimmer wieder öffnen</value></data>
+  <data name="rooms.cannotRemove" xml:space="preserve"><value>Dieses Zimmer hat noch eine Buchung und kann nicht entfernt werden.</value></data>
+  <data name="bookings.source" xml:space="preserve"><value>Quelle</value></data>
+  <data name="bookings.externalReference" xml:space="preserve"><value>Externe Referenz</value></data>
+  <data name="bookings.groupCode" xml:space="preserve"><value>Gruppe</value></data>
+  <data name="bookings.newGroup" xml:space="preserve"><value>Neue Gruppe</value></data>
+  <data name="bookings.groupHelp" xml:space="preserve"><value>Eine Gruppe ist eine Gesellschaft. Zimmer darin können an verschiedenen Tagen anreisen. Die Gesellschaft wählen, die schon im Hotel ist, oder eine neue beginnen. Derselbe Name später ist eine andere Gesellschaft.</value></data>
+  <data name="bookings.groupNamePlaceholder" xml:space="preserve"><value>Name der Gesellschaft</value></data>
+  <data name="bookings.groupNameRequired" xml:space="preserve"><value>Den Namen der Gesellschaft eingeben.</value></data>
+  <data name="bookings.groupCreateFailed" xml:space="preserve"><value>Die Gruppe konnte nicht begonnen werden.</value></data>
+  <data name="bookings.groupRemove" xml:space="preserve"><value>Entfernen</value></data>
+  <data name="bookings.groupWhen" xml:space="preserve"><value>{0} – {1} · {2} Zimmer</value></data>
+  <data name="bookings.assignRoom" xml:space="preserve"><value>Ein neues Zimmer zuweisen</value></data>
+  <data name="bookings.roomStaying" xml:space="preserve"><value>Dieser Gast ist in diesem Zimmer. Ein neues Zimmer zuweisen, um ihn ab einer späteren Nacht zu verlegen.</value></data>
+  <data name="bookings.roomStayingShort" xml:space="preserve"><value>Dieser Gast ist in diesem Zimmer.</value></data>
+  <data name="bookings.roomFixed" xml:space="preserve"><value>Zimmer auf Wunsch fest</value></data>
+  <data name="bookingFinance.emailInvoice" xml:space="preserve"><value>Rechnung senden</value></data>
+  <data name="bookingFinance.emailReceipt" xml:space="preserve"><value>Quittung senden</value></data>
+  <data name="bookingFinance.emailConfirmation" xml:space="preserve"><value>Bestätigung senden</value></data>
+  <data name="Nav.Received" xml:space="preserve"><value>Eingegangen</value></data>
+  <data name="Dashboard.Incoming.Title" xml:space="preserve"><value>Eingegangen</value></data>
+  <data name="Dashboard.Incoming.Subtitle" xml:space="preserve"><value>Reservierungen, die auf Annahme warten.</value></data>
+  <data name="Dashboard.Incoming.Count" xml:space="preserve"><value>{0} warten</value></data>
+  <data name="Dashboard.Incoming.Empty" xml:space="preserve"><value>Nichts wartet.</value></data>
+  <data name="Dashboard.Incoming.Button" xml:space="preserve"><value>Eingegangene öffnen</value></data>
+  <data name="Dashboard.Incoming.UnknownSource" xml:space="preserve"><value>Keine Quelle</value></data>
+  <data name="Dashboard.Widget.VisibleCount.Incoming" xml:space="preserve"><value>Anzuzeigende Eingänge</value></data>
+  <data name="received.title" xml:space="preserve"><value>Eingegangene Reservierungen</value></data>
+  <data name="received.subtitle" xml:space="preserve"><value>Ein Zimmer zuweisen und dann die ganze Gruppe bestätigen. Eine Gruppe gilt erst, wenn jedes Zimmer eines hat.</value></data>
+  <data name="received.empty" xml:space="preserve"><value>Keine Reservierungen warten.</value></data>
+  <data name="received.noRoom" xml:space="preserve"><value>Kein Zimmer</value></data>
+  <data name="received.roomAssigned" xml:space="preserve"><value>Zugewiesen</value></data>
+  <data name="received.open" xml:space="preserve"><value>Offen</value></data>
+  <data name="received.confirmGroup" xml:space="preserve"><value>Gruppe bestätigen</value></data>
+  <data name="received.confirmed" xml:space="preserve"><value>Gruppe {0} ist bestätigt.</value></data>
+  <data name="bookings.groupRoomsTitle" xml:space="preserve"><value>Weitere Zimmer in dieser Gruppe</value></data>
+  <data name="bookings.noGroupRooms" xml:space="preserve"><value>Keine weiteren Zimmer teilen diese Gruppe.</value></data>
+  <data name="reports.total.added" xml:space="preserve"><value>Steuer obenauf</value></data>
+  <data name="Nav.NightAudit" xml:space="preserve"><value>Nachtabschluss</value></data>
+  <data name="Nav.Taxes" xml:space="preserve"><value>Steuersätze</value></data>
+  <data name="nightAudit.title" xml:space="preserve"><value>Nachtabschluss</value></data>
+  <data name="nightAudit.previous" xml:space="preserve"><value>Zurück</value></data>
+  <data name="nightAudit.next" xml:space="preserve"><value>Weiter</value></data>
+  <data name="nightAudit.open" xml:space="preserve"><value>Nicht gezeichnet</value></data>
+  <data name="nightAudit.none" xml:space="preserve"><value>In diesem Monat ist kein Tag gezeichnet.</value></data>
+  <data name="nightAudit.signTitle" xml:space="preserve"><value>Abzeichnen</value></data>
+  <data name="nightAudit.sold" xml:space="preserve"><value>Verkaufte Zimmer</value></data>
+  <data name="nightAudit.occupancy" xml:space="preserve"><value>Auslastung</value></data>
+  <data name="nightAudit.revenue" xml:space="preserve"><value>Zimmererlös</value></data>
+  <data name="nightAudit.other" xml:space="preserve"><value>Sonstige Erträge</value></data>
+  <data name="nightAudit.taken" xml:space="preserve"><value>Angenommenes Bargeld</value></data>
+  <data name="nightAudit.due" xml:space="preserve"><value>Noch offen</value></data>
+  <data name="nightAudit.meaning" xml:space="preserve"><value>Das Zeichnen bedeutet, dass dieser Tag gesehen und die Zahlen angenommen wurden. Offene Salden bleiben offen.</value></data>
+  <data name="nightAudit.signed" xml:space="preserve"><value>Gezeichnet von {0} um {1}.</value></data>
+  <data name="nightAudit.cashSeen" xml:space="preserve"><value>Das gezählte Bargeld stimmt mit dem gebuchten Bargeld überein</value></data>
+  <data name="nightAudit.balancesSeen" xml:space="preserve"><value>Salden und Anzahlungen geprüft</value></data>
+  <data name="nightAudit.roomsSeen" xml:space="preserve"><value>Zimmerstatus gesehen</value></data>
+  <data name="nightAudit.sign" xml:space="preserve"><value>Zeichnen und stempeln</value></data>
+  <data name="nightAudit.done" xml:space="preserve"><value>{0} ist gezeichnet.</value></data>
+  <data name="nightAudit.reports" xml:space="preserve"><value>Berichte für diesen Tag</value></data>
+  <data name="taxes.title" xml:space="preserve"><value>Steuersätze</value></data>
+  <data name="taxes.help" xml:space="preserve"><value>Das Hotel arbeitet mit Preisen einschließlich Steuer, außer die Steuer wird obenauf gesetzt. Aufenthalt, Speisen, Dienstleistung und Ware haben jeweils ihren eigenen Satz. Die Ortstaxe steht getrennt vom Zimmererlös. Das Steuerblatt nutzt den Satz des Aufenthalts. Beherbergung in Deutschland ist 7 Prozent, viele Extras 19. Beherbergung in Österreich ist 10 Prozent, der Normalsatz 20. Ein Getränk zum Normalsatz ist eine Ware. Die örtliche Übernachtungsabgabe ist der Betrag der Ortstaxe, kein Umsatzsteuersatz.</value></data>
+  <data name="taxes.pricing" xml:space="preserve"><value>Preise</value></data>
+  <data name="taxes.inclusive" xml:space="preserve"><value>Steuer im Preis enthalten</value></data>
+  <data name="taxes.exclusive" xml:space="preserve"><value>Steuer obenauf</value></data>
+  <data name="taxes.stay" xml:space="preserve"><value>Aufenthalt %</value></data>
+  <data name="taxes.food" xml:space="preserve"><value>Speisen %</value></data>
+  <data name="taxes.service" xml:space="preserve"><value>Dienstleistung %</value></data>
+  <data name="taxes.product" xml:space="preserve"><value>Ware %</value></data>
+  <data name="taxes.cityBasis" xml:space="preserve"><value>Ortstaxe</value></data>
+  <data name="taxes.cityNone" xml:space="preserve"><value>Keine</value></data>
+  <data name="taxes.cityRoom" xml:space="preserve"><value>Je Zimmer und Nacht</value></data>
+  <data name="taxes.cityPerson" xml:space="preserve"><value>Je Person und Nacht</value></data>
+  <data name="taxes.cityAmount" xml:space="preserve"><value>Betrag der Ortstaxe</value></data>
+  <data name="taxes.save" xml:space="preserve"><value>Sätze speichern</value></data>
+  <data name="taxes.saved" xml:space="preserve"><value>Sätze gespeichert.</value></data>
+  <data name="reports.account.city" xml:space="preserve"><value>Ortstaxe</value></data>
+  <data name="bookings.moveTitle" xml:space="preserve"><value>Verlegen</value></data>
+  <data name="bookings.move" xml:space="preserve"><value>Verlegen</value></data>
+  <data name="bookings.moveHelp" xml:space="preserve"><value>Der Gast behält dieses Zimmer bis zu der Nacht, die Sie wählen. Diese Nacht kann morgen sein. Eine neue Buchung setzt den Aufenthalt fort, und bereits gezahltes Geld deckt zuerst dieses Zimmer.</value></data>
+  <data name="bookings.moveFrom" xml:space="preserve"><value>Ab Nacht</value></data>
+  <data name="bookings.moveRoom" xml:space="preserve"><value>Neues Zimmer</value></data>
+  <data name="bookings.moveChooseRoom" xml:space="preserve"><value>Ein Zimmer wählen</value></data>
+  <data name="bookings.moveReason" xml:space="preserve"><value>Grund</value></data>
+  <data name="bookings.moveMaintenance" xml:space="preserve"><value>Das Zimmer braucht Instandhaltung</value></data>
+  <data name="bookings.moveRelocate" xml:space="preserve"><value>Den Gast verlegen</value></data>
+  <data name="bookings.moveNote" xml:space="preserve"><value>Notiz</value></data>
+  <data name="bookings.moveConfirm" xml:space="preserve"><value>Verlegung bestätigen</value></data>
+  <data name="bookings.moveMissing" xml:space="preserve"><value>Die Nacht und das Zimmer wählen.</value></data>
+  <data name="bookings.continuedTitle" xml:space="preserve"><value>Fortgesetzter Aufenthalt</value></data>
+  <data name="bookings.continuedFrom" xml:space="preserve"><value>Fortgesetzt aus dem vorigen Zimmer</value></data>
+  <data name="bookings.continuedTo" xml:space="preserve"><value>Geht im nächsten Zimmer weiter</value></data>
+  <data name="setup.registration" xml:space="preserve"><value>Gästeanmeldung</value></data>
+  <data name="setup.registrationHelp" xml:space="preserve"><value>Legt fest, wie viele benannte Gäste ein Zimmer haben muss und welche Felder der Nachtabschluss prüft.</value></data>
+  <data name="setup.messageAutomation" xml:space="preserve"><value>Strukturierte Eingangsnachrichten automatisch verarbeiten</value></data>
+  <data name="setup.messageAutomationHelp" xml:space="preserve"><value>Ein: eine Anfrage mit Nachname, Anreise, Abreise und Zimmer kann beim nächsten Durchlauf der Eingänge eine Buchung werden. Aus: jede Anfrage wartet, bis jemand sie annimmt.</value></data>
+  <data name="setup.messageAutomationLink" xml:space="preserve"><value>Nachrichtenliste öffnen</value></data>
+  <data name="setup.askWhere" xml:space="preserve"><value>Sprachmodell</value></data>
+  <data name="setup.askOff" xml:space="preserve"><value>Nicht verwendet</value></data>
+  <data name="setup.askLocal" xml:space="preserve"><value>Auf diesem Computer</value></data>
+  <data name="setup.askRemote" xml:space="preserve"><value>Unter einer Adresse</value></data>
+  <data name="setup.askWhereHelp" xml:space="preserve"><value>Das Modell ist ein eigenes Programm. Der Datenordner des Hotels enthält es nicht. Wenn der Desk aufgeht, fragt die Leiste, was zu tun ist, ohne die Seite aufzuhalten.</value></data>
+  <data name="setup.askInterface" xml:space="preserve"><value>Schnittstelle</value></data>
+  <data name="setup.askOpenAi" xml:space="preserve"><value>OpenAI-kompatibel</value></data>
+  <data name="setup.askUrl" xml:space="preserve"><value>Adresse</value></data>
+  <data name="setup.askModel" xml:space="preserve"><value>Modellname</value></data>
+  <data name="setup.askModelHelp" xml:space="preserve"><value>Ein Name, den das Modellprogramm bereits hat. Dieser Desk wählt keinen für Sie.</value></data>
+  <data name="setup.askKey" xml:space="preserve"><value>API-Schlüssel</value></data>
+  <data name="setup.askKeyKept" xml:space="preserve"><value>Ein Schlüssel ist gespeichert. Leer lassen, um ihn zu behalten.</value></data>
+  <data name="setup.askEnabled" xml:space="preserve"><value>Die Frageleiste anzeigen</value></data>
+  <data name="setup.askSave" xml:space="preserve"><value>Sprachmodell speichern</value></data>
+  <data name="setup.askTest" xml:space="preserve"><value>Adresse prüfen</value></data>
+  <data name="setup.askSaved" xml:space="preserve"><value>Sprachmodell gespeichert. Den Desk neu laden, um die Frageleiste zu zeigen oder zu verbergen.</value></data>
+  <data name="setup.askReady" xml:space="preserve"><value>Das Modell hat geantwortet.</value></data>
+  <data name="ask.placeholder" xml:space="preserve"><value>Was muss ich erledigen?</value></data>
+  <data name="ask.looking" xml:space="preserve"><value>Wird nachgesehen…</value></data>
+  <data name="ask.submit" xml:space="preserve"><value>Fragen</value></data>
+  <data name="bookings.booker" xml:space="preserve"><value>Buchender</value></data>
+  <data name="bookings.bookerSearch" xml:space="preserve"><value>Wer die Rechnung erhält. Leer lassen, wenn der Gast der Buchende ist.</value></data>
+  <data name="bookings.bookerSame" xml:space="preserve"><value>Der Gast des Aufenthalts</value></data>
+  <data name="Nav.Bookers" xml:space="preserve"><value>Buchende</value></data>
+  <data name="bookers.title" xml:space="preserve"><value>Buchende</value></data>
+  <data name="bookers.help" xml:space="preserve"><value>Wer in diesem Zeitraum mehr als einen Aufenthalt gebucht hat. Eine Agentur oder eine Firma kann eine Provision behalten. Ein Rabatt wird zuerst vom Zimmerpreis abgezogen. Ein Gast, der nur einmal selbst gebucht hat, erscheint hier nicht.</value></data>
+  <data name="bookers.from" xml:space="preserve"><value>Von</value></data>
+  <data name="bookers.to" xml:space="preserve"><value>Bis</value></data>
+  <data name="bookers.show" xml:space="preserve"><value>Anzeigen</value></data>
+  <data name="bookers.loading" xml:space="preserve"><value>Wird geladen…</value></data>
+  <data name="bookers.empty" xml:space="preserve"><value>In diesem Zeitraum hat niemand mehr als einmal gebucht.</value></data>
+  <data name="bookers.stays" xml:space="preserve"><value>Aufenthalte</value></data>
+  <data name="bookers.revenue" xml:space="preserve"><value>Zimmerumsatz</value></data>
+  <data name="bookers.discount" xml:space="preserve"><value>Rabatt</value></data>
+  <data name="bookers.contribution" xml:space="preserve"><value>Beitrag</value></data>
+  <data name="bookers.commission" xml:space="preserve"><value>Provision</value></data>
+  <data name="clients.commission" xml:space="preserve"><value>Provision %</value></data>
+  <data name="clients.discount" xml:space="preserve"><value>Rabatt %</value></data>
+  <data name="clients.commissionHelp" xml:space="preserve"><value>Prozent, das eine Agentur oder eine Firma behält. Der Rabatt wird vorher vom Zimmerpreis abgezogen.</value></data>
+</root>

@@ -22,6 +22,56 @@ public class GuestRegistrationAndRolesTests
     }
 
     [Fact]
+    public void Germany_asks_a_foreign_guest_for_gender_birth_and_nationality()
+    {
+        var profile = GuestRegistration.BuiltIn(GuestRegistration.GermanyId);
+        Assert.Equal("foreign", profile.Scope);
+        Assert.Contains("gender", profile.LeadFields);
+
+        var foreign = GuestRegistration.Gaps(profile, new StayFacts
+        {
+            Label = "Room 101",
+            Arrived = true,
+            ActualGuests = 1,
+            Lead = new GuestFacts { LastName = "Hofmann", FirstName = "Klara", Nationality = "AT" }
+        });
+        Assert.Contains(foreign, gap => gap.Contains("gender"));
+        Assert.Contains(foreign, gap => gap.Contains("date of birth"));
+
+        var home = GuestRegistration.Gaps(profile, new StayFacts
+        {
+            Label = "Room 101",
+            Arrived = true,
+            ActualGuests = 1,
+            Lead = new GuestFacts { LastName = "Hofmann", FirstName = "Klara", Nationality = "DE" }
+        });
+        Assert.Empty(home);
+    }
+
+    [Fact]
+    public void Austria_asks_for_the_guest_sheet_and_a_foreign_travel_document()
+    {
+        var profile = GuestRegistration.BuiltIn(GuestRegistration.AustriaId);
+        var local = GuestRegistration.Gaps(profile, new StayFacts
+        {
+            Label = "Room 103",
+            Arrived = true,
+            ActualGuests = 1,
+            Lead = new GuestFacts { LastName = "Gruber", FirstName = "Anna", Gender = "female", DateOfBirth = new DateTime(1985, 4, 2), Nationality = "AT", City = "Wien" }
+        });
+        Assert.DoesNotContain(local, gap => gap.Contains("document"));
+
+        var foreign = GuestRegistration.Gaps(profile, new StayFacts
+        {
+            Label = "Room 103",
+            Arrived = true,
+            ActualGuests = 1,
+            Lead = new GuestFacts { LastName = "Meyer", FirstName = "Eva", Gender = "female", DateOfBirth = new DateTime(1988, 6, 1), Nationality = "DE", City = "München" }
+        });
+        Assert.Contains(foreign, gap => gap.Contains("document"));
+    }
+
+    [Fact]
     public void Dutch_register_keeps_one_name_on_the_room()
     {
         var profile = GuestRegistration.BuiltIn(GuestRegistration.NetherlandsId);

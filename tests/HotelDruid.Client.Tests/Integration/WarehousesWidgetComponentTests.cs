@@ -10,7 +10,7 @@ using HotelDruid.Client.Tests;
 
 namespace HotelDruid.Client.Tests.Integration.Components
 {
-    public class WarehousesWidgetComponentTests : TestContext
+    public class WarehousesWidgetComponentTests : BunitContext
     {
         private Mock<IWarehouseApiService> _mockService;
 

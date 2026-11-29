@@ -3,6 +3,7 @@
 @using HotelDruid.Shared
 @inject IMessageApiService MessageApi
 @inject HttpClient Http
+@inject IJSRuntime JS
 
 @inject IStringLocalizer<SharedResource> L
 
@@ -14,6 +15,11 @@
             <div class="card">
                 <div class="card-body">
                     <h5 class="card-title">@L["dispatch.title"]</h5>
+                    <p class="text-muted small mb-2">@L["dispatch.help", "Open the mail file, send it from your own mail program, then mark it processed. A connector can take the same list."]</p>
+                    @if (!string.IsNullOrWhiteSpace(notice))
+                    {
+                        <div class="alert alert-warning">@notice</div>
+                    }
                     @if (dispatch is null)
                     {
                         <div>@L["common.loading"]</div>
@@ -32,6 +38,7 @@
                                     <th>@L["dispatch.subject"]</th>
                                     <th>@L["dispatch.due"]</th>
                                     <th>@L["dispatch.status"]</th>
+                                    <th></th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -43,6 +50,15 @@
                                         <td>@row.Subject</td>
                                         <td>@(row.DeliverBy is null ? "—" : HotelTime.Display(row.DeliverBy.Value, HotelClock.ZoneId).ToString("g"))</td>
                                         <td>@Phrase("dispatch.status", row.Status)</td>
+                                        <td class="text-end text-nowrap">
+                                            <div class="d-inline-flex gap-2">
+                                                <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="() => OpenMail(row)">@L["dispatch.openEml", "Open mail"]</button>
+                                                @if (CanMark(row))
+                                                {
+                                                    <button type="button" class="btn btn-outline-dark btn-sm" disabled="@busy" @onclick="() => MarkProcessed(row)">@L["dispatch.markProcessed", "Mark processed"]</button>
+                                                }
+                                            </div>
+                                        </td>
                                     </tr>
                                 }
                             </tbody>
@@ -130,7 +146,7 @@
                     }
                     else
                     {
-                        <div class="text-muted">@L["messages.selectPrompt"]</div>
+                        <div class="text-muted">@L["messages.selectPrompt", "Select a desk note to see it."]</div>
                     }
                 </div>
             </div>
@@ -142,6 +158,8 @@
     private List<MessageApiDto>? items;
     private List<DispatchMessageDto>? dispatch;
     private MessageApiDto? selected;
+    private bool busy;
+    private string? notice;
     private string editSender = string.Empty;
     private string editBody = string.Empty;
     private string editType = "internal";
@@ -209,6 +227,45 @@
         await MessageApi.DeleteMessageAsync(selected.Id!);
         selected = null;
         await Load();
+    }
+
+    private static bool CanMark(DispatchMessageDto row)
+        => !string.Equals(row.Direction, "in", StringComparison.OrdinalIgnoreCase)
+           && string.Equals(row.Status, "ready", StringComparison.OrdinalIgnoreCase);
+
+    private async Task OpenMail(DispatchMessageDto row)
+    {
+        if (string.IsNullOrWhiteSpace(row.Id))
+            return;
+        notice = null;
+        var name = string.IsNullOrWhiteSpace(row.InvoiceNumber) ? row.Id : row.InvoiceNumber;
+        var opened = await JS.InvokeAsync<bool>("hotelDruidFiles.download", $"/api/dispatch/{Uri.EscapeDataString(row.Id)}/eml", $"{name}.eml");
+        if (!opened)
+            notice = L["dispatch.openFailed", "The mail file could not be opened."];
+    }
+
+    private async Task MarkProcessed(DispatchMessageDto row)
+    {
+        if (string.IsNullOrWhiteSpace(row.Id) || busy)
+            return;
+        busy = true;
+        notice = null;
+        try
+        {
+            var response = await Http.PostAsJsonAsync($"/api/dispatch/{Uri.EscapeDataString(row.Id)}/relayed", new { });
+            if (!response.IsSuccessStatusCode)
+                notice = L["dispatch.markFailed", "The message was not marked processed."];
+            else
+                await Load();
+        }
+        catch
+        {
+            notice = L["dispatch.markFailed", "The message was not marked processed."];
+        }
+        finally
+        {
+            busy = false;
+        }
     }
 
     private string Phrase(string group, string? value)

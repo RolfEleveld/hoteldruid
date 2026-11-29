@@ -58,7 +58,9 @@ namespace HotelDruid.Client.Services
         int? CreatedBy = null,
         List<string>? Phones = null,
         List<string>? Emails = null,
-        string? SecondNationality = null
+        string? SecondNationality = null,
+        decimal? CommissionPercent = null,
+        decimal? DiscountPercent = null
     );
 
     public class ClientApiService : IClientApiService

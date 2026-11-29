@@ -13,7 +13,7 @@ using Xunit;
 
 namespace HotelDruid.Client.Tests.Integration.Pages;
 
-public class BookingFinancePageIntegrationTests : TestContext
+public class BookingFinancePageIntegrationTests : BunitContext
 {
     private readonly Mock<IBookingApiService> bookingApi = new();
     private readonly Mock<IBookingFinanceApiService> financeApi = new();

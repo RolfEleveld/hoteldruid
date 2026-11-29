@@ -11,7 +11,7 @@ using Xunit;
 
 namespace HotelDruid.Client.Tests.Integration.Pages;
 
-public class InventoryPageIntegrationTests : TestContext
+public class InventoryPageIntegrationTests : BunitContext
 {
     private readonly Mock<IInventoryApiService> _inventoryApi = new();
     private readonly Mock<IAssetApiService> _assetApi = new();

@@ -21,6 +21,8 @@ public sealed class RegistrationProfile
     public bool AllowCoveredByLead { get; set; }
     public List<string> LeadFields { get; set; } = [];
     public List<string> AttachedFields { get; set; } = [];
+    /// <summary>Extra fields for a guest whose nationality is not the home code.</summary>
+    public List<string> ForeignFields { get; set; } = [];
 }
 
 public sealed class GuestFacts
@@ -73,6 +75,7 @@ public static class GuestRegistration
     public const string ItalyId = "it-alloggiati";
     public const string FranceId = "fr";
     public const string GermanyId = "de";
+    public const string AustriaId = "at";
     public const string SpainId = "es";
     public const string NetherlandsId = "nl";
     public const string MexicoCityId = "mx-cdmx";
@@ -86,6 +89,7 @@ public static class GuestRegistration
         (ItalyId, "Italy, Alloggiati"),
         (FranceId, "France"),
         (GermanyId, "Germany"),
+        (AustriaId, "Austria"),
         (SpainId, "Spain"),
         (NetherlandsId, "Netherlands"),
         (MexicoCityId, "Mexico City"),
@@ -158,8 +162,23 @@ public static class GuestRegistration
             HomeCode = "DE",
             PrintCard = true,
             ShowOnNightAudit = true,
-            LeadFields = ["name", "birthDate", "nationality", "address", "documentNumber"],
+            AllowCoveredByLead = true,
+            LeadFields = ["name", "gender", "birthDate", "nationality", "address", "documentNumber"],
             AttachedFields = ["name", "birthDate", "nationality"]
+        },
+        AustriaId => new RegistrationProfile
+        {
+            Id = AustriaId,
+            Name = "Austria",
+            OneNamePerRoom = false,
+            Scope = "all",
+            HomeCode = "AT",
+            PrintCard = true,
+            ShowOnNightAudit = true,
+            AllowCoveredByLead = true,
+            LeadFields = ["name", "gender", "birthDate", "nationality", "address"],
+            AttachedFields = ["name", "birthDate"],
+            ForeignFields = ["documentType", "documentNumber", "documentIssue"]
         },
         SpainId => new RegistrationProfile
         {
@@ -216,7 +235,11 @@ public static class GuestRegistration
 
         var leadFields = profile.LeadFields;
         if (stay.Lead is not null && InScope(profile, stay.Lead))
+        {
             gaps.AddRange(Missing(profile, stay.Label, stay.Lead, leadFields, isLead: true));
+            if (IsForeign(profile, stay.Lead))
+                gaps.AddRange(Missing(profile, stay.Label, stay.Lead, profile.ForeignFields, isLead: true));
+        }
 
         foreach (var guest in stay.Attached)
         {
@@ -229,6 +252,8 @@ public static class GuestRegistration
                 continue;
             }
             gaps.AddRange(Missing(profile, stay.Label, guest, profile.AttachedFields.Count > 0 ? profile.AttachedFields : leadFields, isLead: false));
+            if (IsForeign(profile, guest))
+                gaps.AddRange(Missing(profile, stay.Label, guest, profile.ForeignFields, isLead: false));
         }
 
         if (profile.LeadFields.Contains("entryTime") && stay.EntryTime is null && names.Count > 0)
@@ -254,6 +279,13 @@ public static class GuestRegistration
             names.Add(stay.Lead);
         names.AddRange(stay.Attached.Where(guest => !string.IsNullOrWhiteSpace(guest.LastName)));
         return names;
+    }
+
+    private static bool IsForeign(RegistrationProfile profile, GuestFacts guest)
+    {
+        if (string.IsNullOrWhiteSpace(profile.HomeCode) || string.IsNullOrWhiteSpace(guest.Nationality))
+            return false;
+        return !guest.Nationality.Trim().Equals(profile.HomeCode, StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool InScope(RegistrationProfile profile, GuestFacts guest)

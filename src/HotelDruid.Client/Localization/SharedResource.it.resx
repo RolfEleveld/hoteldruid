@@ -80,6 +80,7 @@
   <data name="clients.languageOption.Italian" xml:space="preserve"><value>Italiano</value></data>
   <data name="clients.languageOption.Spanish" xml:space="preserve"><value>Spagnolo</value></data>
   <data name="clients.languageOption.English" xml:space="preserve"><value>Inglese</value></data>
+  <data name="clients.languageOption.German" xml:space="preserve"><value>Deutsch</value></data>
   <data name="clients.languageRequired" xml:space="preserve"><value>La lingua è obbligatoria.</value></data>
   <data name="clients.phoneHint" xml:space="preserve"><value>Il numero deve usare il formato E.164, ad esempio +391234567890.</value></data>
   <data name="clients.emailHint" xml:space="preserve"><value>Inserisci un indirizzo email valido come user@example.com.</value></data>
@@ -128,7 +129,7 @@
   <data name="clients.selectPrompt" xml:space="preserve"><value>Seleziona un cliente dalla lista oppure aggiungine uno nuovo</value></data>
   <data name="clients.previewEmpty" xml:space="preserve"><value>I dettagli del cliente appariranno qui una volta selezionato o creato un record.</value></data>
   <data name="clients.lastNameRequired" xml:space="preserve"><value>Il cognome è obbligatorio.</value></data>
-  <data name="clients.languageInvalid" xml:space="preserve"><value>La lingua deve essere una di quelle supportate: it, es, en.</value></data>
+  <data name="clients.languageInvalid" xml:space="preserve"><value>La lingua deve essere una di quelle supportate: it, es, en, de.</value></data>
   <data name="clients.titleInvalid" xml:space="preserve"><value>Il titolo deve essere uno di quelli supportati.</value></data>
   <data name="clients.emailInvalid" xml:space="preserve"><value>L'email deve essere un indirizzo valido.</value></data>
   <data name="clients.phoneInvalid" xml:space="preserve"><value>I numeri di telefono devono essere in formato E.164, ad esempio +391234567890.</value></data>
@@ -728,6 +729,14 @@
   <data name="bookingFinance.when" xml:space="preserve"><value>Data</value></data>
   <data name="bookingFinance.record" xml:space="preserve"><value>Registra</value></data>
   <data name="bookingFinance.printInvoice" xml:space="preserve"><value>Fattura</value></data>
+  <data name="bookingFinance.eInvoice" xml:space="preserve"><value>Fattura elettronica</value></data>
+  <data name="setup.numberReceipts" xml:space="preserve"><value>Numerare ogni ricevuta</value></data>
+  <data name="setup.numberReceiptsHelp" xml:space="preserve"><value>Una fattura ha già un numero come 2026-00042. Se questo è attivo, una ricevuta ha un proprio numero, come 2026-R-00001. Spento, la ricevuta resta senza quel numero.</value></data>
+  <data name="setup.businessEInvoice" xml:space="preserve"><value>Fattura strutturata per un ospite azienda</value></data>
+  <data name="setup.businessEInvoiceHelp" xml:space="preserve"><value>Se l'ospite ha una partita IVA, Fattura elettronica scrive un file EN 16931 accanto alla fattura su carta. Un ospite privato tiene la fattura su carta. È la sintassi comune a Germania e Francia. Italia e Austria hanno ancora i propri file.</value></data>
+  <data name="taxes.presetGermany" xml:space="preserve"><value>Aliquote tedesche</value></data>
+  <data name="taxes.presetAustria" xml:space="preserve"><value>Aliquote austriache</value></data>
+  <data name="taxes.presetHelp" xml:space="preserve"><value>Queste riempiono le aliquote. Non sono salvate finché non si salva. Una bevanda all'aliquota ordinaria è un prodotto, non cibo. Una camera è tassata dove si trova l'hotel, anche con una fattura a un'impresa estera. La tassa locale resta nell'importo della tassa di soggiorno.</value></data>
   <data name="bookingFinance.printReceipt" xml:space="preserve"><value>Ricevuta</value></data>
   <data name="bookingFinance.stayTotal" xml:space="preserve"><value>Totale soggiorno</value></data>
   <data name="bookingFinance.payments" xml:space="preserve"><value>Pagamenti</value></data>
@@ -839,6 +848,33 @@
   <data name="contractTemplates.fields" xml:space="preserve"><value>Campi valore</value></data>
   <data name="contractTemplates.fieldsHelp" xml:space="preserve"><value>Il testo della lettera è vostro. Inserite un campo dove deve comparire un valore dell'hotel.</value></data>
   <data name="contractTemplates.emptyList" xml:space="preserve"><value>Nessun template di contratto.</value></data>
+  <data name="contractTemplates.add" xml:space="preserve"><value>Aggiungi lettera</value></data>
+  <data name="contractTemplates.type" xml:space="preserve"><value>Tipo</value></data>
+  <data name="contractTemplates.typePlaceholder" xml:space="preserve"><value>per esempio check-in</value></data>
+  <data name="contractTemplates.content" xml:space="preserve"><value>Contenuto</value></data>
+  <data name="contractTemplates.id" xml:space="preserve"><value>ID</value></data>
+  <data name="contractTemplates.number" xml:space="preserve"><value>Numero</value></data>
+  <data name="contractTemplates.selectPrompt" xml:space="preserve"><value>Seleziona una lettera per vederla.</value></data>
+  <data name="contractTemplates.checkIn" xml:space="preserve"><value>Il tipo check-in viene preparato quando l'ospite è segnato come arrivato. Il testo resta modificabile.</value></data>
+  <data name="contractTemplates.deliverOnCheckIn" xml:space="preserve"><value>Prepara questa lettera quando l'ospite è segnato come arrivato</value></data>
+  <data name="contractTemplates.type.booking-confirmation" xml:space="preserve"><value>Conferma di prenotazione</value></data>
+  <data name="contractTemplates.type.invoice" xml:space="preserve"><value>Fattura</value></data>
+  <data name="contractTemplates.type.rechnung" xml:space="preserve"><value>Rechnung</value></data>
+  <data name="contractTemplates.type.fattura" xml:space="preserve"><value>Fattura</value></data>
+  <data name="contractTemplates.type.factura" xml:space="preserve"><value>Factura</value></data>
+  <data name="contractTemplates.type.receipt" xml:space="preserve"><value>Ricevuta</value></data>
+  <data name="contractTemplates.type.quittung" xml:space="preserve"><value>Quittung</value></data>
+  <data name="contractTemplates.type.ricevuta" xml:space="preserve"><value>Ricevuta</value></data>
+  <data name="contractTemplates.type.recibo" xml:space="preserve"><value>Recibo</value></data>
+  <data name="contractTemplates.type.welcome-letter" xml:space="preserve"><value>Lettera di benvenuto</value></data>
+  <data name="contractTemplates.type.email-confirmation" xml:space="preserve"><value>Conferma e-mail</value></data>
+  <data name="contractTemplates.type.email-de" xml:space="preserve"><value>E-mail, tedesco</value></data>
+  <data name="contractTemplates.type.email-it" xml:space="preserve"><value>E-mail, italiano</value></data>
+  <data name="contractTemplates.type.email-es" xml:space="preserve"><value>E-mail, spagnolo</value></data>
+  <data name="contractTemplates.type.registration" xml:space="preserve"><value>Scheda di registrazione</value></data>
+  <data name="contractTemplates.type.registration-de" xml:space="preserve"><value>Scheda, tedesco</value></data>
+  <data name="contractTemplates.type.registration-it" xml:space="preserve"><value>Scheda, italiano</value></data>
+  <data name="contractTemplates.type.registration-es" xml:space="preserve"><value>Scheda, spagnolo</value></data>
   <data name="Dashboard.Reservations.UnknownRoom" xml:space="preserve"><value>Camera sconosciuta</value></data>
   <data name="expenses.title" xml:space="preserve"><value>Spese</value></data>
   <data name="export.title" xml:space="preserve"><value>Esporta configurazione camere</value></data>
@@ -896,7 +932,7 @@
   <data name="messages.send" xml:space="preserve"><value>Invia</value></data>
   <data name="messages.markRead" xml:space="preserve"><value>Segna come letto</value></data>
   <data name="messages.archive" xml:space="preserve"><value>Archivia</value></data>
-  <data name="messages.selectPrompt" xml:space="preserve"><value>Seleziona un messaggio per vederlo.</value></data>
+  <data name="messages.selectPrompt" xml:space="preserve"><value>Seleziona una nota per vederla.</value></data>
   <data name="messages.id" xml:space="preserve"><value>ID</value></data>
   <data name="messages.status" xml:space="preserve"><value>Stato</value></data>
   <data name="messages.sent" xml:space="preserve"><value>Inviato</value></data>
@@ -906,7 +942,12 @@
   <data name="messages.status.archived" xml:space="preserve"><value>Archiviato</value></data>
   <data name="messages.type.internal" xml:space="preserve"><value>Interno</value></data>
   <data name="dispatch.title" xml:space="preserve"><value>Messaggi in blocco</value></data>
-  <data name="dispatch.empty" xml:space="preserve"><value>Niente in attesa di inoltro.</value></data>
+  <data name="dispatch.help" xml:space="preserve"><value>Apri il file di posta, invialo dal tuo programma di posta e segnarlo come fatto. Un connettore può scorrere lo stesso elenco.</value></data>
+  <data name="dispatch.openEml" xml:space="preserve"><value>Apri la posta</value></data>
+  <data name="dispatch.markProcessed" xml:space="preserve"><value>Segna come fatto</value></data>
+  <data name="dispatch.openFailed" xml:space="preserve"><value>Il file di posta non si è aperto.</value></data>
+  <data name="dispatch.markFailed" xml:space="preserve"><value>Il messaggio non è stato segnato come fatto.</value></data>
+  <data name="dispatch.empty" xml:space="preserve"><value>Niente in attesa di invio.</value></data>
   <data name="dispatch.channel" xml:space="preserve"><value>Canale</value></data>
   <data name="dispatch.to" xml:space="preserve"><value>A</value></data>
   <data name="dispatch.subject" xml:space="preserve"><value>Oggetto</value></data>
@@ -970,9 +1011,11 @@
   <data name="chart.standard.ch-kmu" xml:space="preserve"><value>Svizzera (Kontenrahmen KMU)</value></data>
   <data name="chart.standard.mx-sat" xml:space="preserve"><value>Messico (codice raggruppato SAT)</value></data>
   <data name="chart.standard.es-pgc" xml:space="preserve"><value>Spagna (PGC)</value></data>
+  <data name="chart.standard.de-skr04" xml:space="preserve"><value>Germania (DATEV SKR 04)</value></data>
+  <data name="chart.standard.at-ekr" xml:space="preserve"><value>Austria (Einheitskontenrahmen)</value></data>
   <data name="chart.standard.custom" xml:space="preserve"><value>Personalizzato</value></data>
   <data name="Setup.Accounting.Label" xml:space="preserve"><value>Piano dei conti</value></data>
-  <data name="Setup.Accounting.Help" xml:space="preserve"><value>USALI è il piano alberghiero. La Svizzera usa il Kontenrahmen KMU, il Messico il codice raggruppato SAT e la Spagna il Plan General de Contabilidad. Il Canada non ha una numerazione nazionale e il codice civile italiano non assegna i numeri, quindi quegli hotel usano USALI o Personalizzato. Il salvataggio scrive nel libro mastro i numeri in vigore da quel momento. I giornali già scritti tengono i numeri con cui sono stati registrati.</value></data>
+  <data name="Setup.Accounting.Help" xml:space="preserve"><value>USALI è il piano alberghiero. La Svizzera usa il Kontenrahmen KMU, la Germania il DATEV SKR 04, l'Austria l'Einheitskontenrahmen, il Messico il codice raggruppato SAT e la Spagna il Plan General de Contabilidad. Il Canada non ha una numerazione nazionale e il codice civile italiano non assegna i numeri, quindi quegli hotel usano USALI o Personalizzato. Il salvataggio scrive nel libro mastro i numeri in vigore da quel momento. I giornali già scritti tengono i numeri con cui sono stati registrati.</value></data>
   <data name="Setup.Accounting.Numbers" xml:space="preserve"><value>Numeri dei conti</value></data>
   <data name="Setup.Accounting.MissingCode" xml:space="preserve"><value>Ogni conto ha bisogno di un numero.</value></data>
   <data name="Setup.Accounting.DuplicateCode" xml:space="preserve"><value>Ogni conto deve avere un numero proprio.</value></data>
@@ -1178,7 +1221,7 @@
   <data name="nightAudit.done" xml:space="preserve"><value>{0} è firmato.</value></data>
   <data name="nightAudit.reports" xml:space="preserve"><value>Report di questo giorno</value></data>
   <data name="taxes.title" xml:space="preserve"><value>Aliquote</value></data>
-  <data name="taxes.help" xml:space="preserve"><value>L'hotel lavora con imposta inclusa, salvo scelta di aggiungerla. Soggiorno, cibo, servizio e prodotto hanno ciascuno la propria aliquota. La tassa di soggiorno è separata dal ricavo camera. Il foglio imposte usa l'aliquota del soggiorno.</value></data>
+  <data name="taxes.help" xml:space="preserve"><value>L'hotel lavora con imposta inclusa, salvo scelta di aggiungerla. Soggiorno, cibo, servizio e prodotto hanno ciascuno la propria aliquota. La tassa di soggiorno è separata dal ricavo camera. Il foglio imposte usa l'aliquota del soggiorno. L'alloggio in Germania è al 7 percento e molti extra al 19. L'alloggio in Austria è al 10 percento e l'aliquota ordinaria è 20. Una bevanda all'aliquota ordinaria è un prodotto. La tassa locale di soggiorno è l'importo della tassa di soggiorno, non un'aliquota IVA.</value></data>
   <data name="taxes.pricing" xml:space="preserve"><value>Prezzi</value></data>
   <data name="taxes.inclusive" xml:space="preserve"><value>Imposta inclusa nel prezzo</value></data>
   <data name="taxes.exclusive" xml:space="preserve"><value>Imposta aggiunta</value></data>
@@ -1194,8 +1237,6 @@
   <data name="taxes.save" xml:space="preserve"><value>Salva aliquote</value></data>
   <data name="taxes.saved" xml:space="preserve"><value>Aliquote salvate.</value></data>
   <data name="reports.account.city" xml:space="preserve"><value>Tassa di soggiorno</value></data>
-  <data name="bookingFinance.printRechnung" xml:space="preserve"><value>Rechnung</value></data>
-  <data name="bookingFinance.emailRechnung" xml:space="preserve"><value>Invia Rechnung</value></data>
   <data name="bookings.moveTitle" xml:space="preserve"><value>Spostamento</value></data>
   <data name="bookings.move" xml:space="preserve"><value>Sposta</value></data>
   <data name="bookings.moveHelp" xml:space="preserve"><value>L'ospite resta in questa camera fino alla notte scelta. Può essere domani. Una nuova prenotazione continua il soggiorno, e il denaro già pagato copre prima questa camera.</value></data>
@@ -1214,5 +1255,26 @@
   <data name="setup.registration" xml:space="preserve"><value>Registrazione degli ospiti</value></data>
   <data name="setup.registrationHelp" xml:space="preserve"><value>Sceglie quanti ospiti con nome deve avere una camera e quali dati controlla l'audit notturno.</value></data>
   <data name="setup.messageAutomation" xml:space="preserve"><value>Elabora automaticamente i messaggi strutturati in arrivo</value></data>
+  <data name="setup.messageAutomationHelp" xml:space="preserve"><value>Attivo: una richiesta che ha già cognome, arrivo, partenza e camera può diventare una prenotazione al passaggio successivo della posta in arrivo. Spento: ogni richiesta aspetta che qualcuno la accetti.</value></data>
+  <data name="setup.messageAutomationLink" xml:space="preserve"><value>Apri l'elenco dei messaggi</value></data>
   <data name="ask.placeholder" xml:space="preserve"><value>Di cosa devo occuparmi?</value></data>
+  <data name="bookings.booker" xml:space="preserve"><value>Chi prenota</value></data>
+  <data name="bookings.bookerSearch" xml:space="preserve"><value>Chi riceve la fattura. Lasciare vuoto se l'ospite è chi prenota.</value></data>
+  <data name="bookings.bookerSame" xml:space="preserve"><value>L'ospite del soggiorno</value></data>
+  <data name="Nav.Bookers" xml:space="preserve"><value>Chi prenota</value></data>
+  <data name="bookers.title" xml:space="preserve"><value>Chi prenota</value></data>
+  <data name="bookers.help" xml:space="preserve"><value>Chi ha prenotato più di un soggiorno in questo periodo. Un'agenzia o un'azienda può trattenere una commissione. Lo sconto si toglie prima dal prezzo della camera. Un ospite che ha prenotato una sola volta per sé non compare.</value></data>
+  <data name="bookers.from" xml:space="preserve"><value>Dal</value></data>
+  <data name="bookers.to" xml:space="preserve"><value>Al</value></data>
+  <data name="bookers.show" xml:space="preserve"><value>Mostra</value></data>
+  <data name="bookers.loading" xml:space="preserve"><value>Caricamento…</value></data>
+  <data name="bookers.empty" xml:space="preserve"><value>In questo periodo nessuno ha prenotato più di una volta.</value></data>
+  <data name="bookers.stays" xml:space="preserve"><value>Soggiorni</value></data>
+  <data name="bookers.revenue" xml:space="preserve"><value>Ricavo camere</value></data>
+  <data name="bookers.discount" xml:space="preserve"><value>Sconto</value></data>
+  <data name="bookers.contribution" xml:space="preserve"><value>Contributo</value></data>
+  <data name="bookers.commission" xml:space="preserve"><value>Commissione</value></data>
+  <data name="clients.commission" xml:space="preserve"><value>Commissione %</value></data>
+  <data name="clients.discount" xml:space="preserve"><value>Sconto %</value></data>
+  <data name="clients.commissionHelp" xml:space="preserve"><value>Percentuale trattenuta da un'agenzia o da un'azienda. Lo sconto si toglie prima dal prezzo della camera.</value></data>
 </root>

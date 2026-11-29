@@ -26,12 +26,22 @@
     <tr><td class="label">Anreise</td><td>{{Booking.ArrivalDate}}</td></tr>
     <tr><td class="label">Abreise</td><td>{{Booking.DepartureDate}}</td></tr>
     <tr><td class="label">Nächte</td><td>{{Booking.Nights}}</td></tr>
+    <tr><td class="label">Geschlecht</td><td>{{Client.Gender}}</td></tr>
+    <tr><td class="label">Geburtsdatum</td><td>{{Client.DateOfBirth}}</td></tr>
+    <tr><td class="label">Staatsangehörigkeit</td><td>{{Client.Nationality}}</td></tr>
+    <tr><td class="label">Ausweisnummer</td><td>{{Client.DocumentNumber}}</td></tr>
   </table>
   <div class="sign">
     <div>Datum {{Document.Today}}</div>
     <div class="line"></div>
-    <div>Unterschrift</div>
+    <div>Unterschrift des Gastes</div>
   </div>
+  <div class="sign">
+    <div>Prüfung durch den Empfang</div>
+    <div class="line"></div>
+    <div>Der Empfang hat Name, Geschlecht, Geburtsdatum, Staatsangehörigkeit und Ausweisnummer mit dem Ausweis verglichen.</div>
+  </div>
+  <div>{{Document.FileUntilNote}}</div>
 </div>
 </body>
 </html>

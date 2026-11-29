@@ -105,7 +105,9 @@ public class AccountingStandardApiTests : IAsyncLifetime
 
         var first = await LinesOn(today);
         var adoption = first.Where(line => line.EntryType == "chart_of_accounts").ToList();
-        Assert.Equal(6, adoption.Count);
+        Assert.Equal(8, adoption.Count);
+        Assert.Contains(adoption, line => line.AccountCode == "477");
+        Assert.Contains(adoption, line => line.AccountCode == "475");
         Assert.Single(adoption.Select(line => line.JournalId).Distinct());
         Assert.Contains(adoption, line => line.AccountCode == "570" && line.Debit == 0 && line.Credit == 0);
         Assert.Contains(adoption, line => line.AccountCode == "705");
@@ -132,8 +134,10 @@ public class AccountingStandardApiTests : IAsyncLifetime
         });
         Assert.Equal(HttpStatusCode.OK, usali.StatusCode);
         var changed = (await LinesOn(today)).Where(line => line.EntryType == "chart_of_accounts" && line.Description!.Contains("changed from", StringComparison.Ordinal)).ToList();
-        Assert.Equal(6, changed.Count);
+        Assert.Equal(8, changed.Count);
         Assert.Contains(changed, line => line.AccountCode == "1000");
+        Assert.Contains(changed, line => line.AccountCode == "2300");
+        Assert.Contains(changed, line => line.AccountCode == "2500");
         Assert.Contains(changed, line => line.Description!.Contains("570", StringComparison.Ordinal));
 
         var created = await _client.PostAsJsonAsync("/api/money-history", new

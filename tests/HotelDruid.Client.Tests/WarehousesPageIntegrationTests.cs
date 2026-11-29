@@ -7,7 +7,7 @@ using Xunit;
 
 namespace HotelDruid.Client.Tests.Integration.Pages;
 
-public class WarehousesPageIntegrationTests : TestContext
+public class WarehousesPageIntegrationTests : BunitContext
 {
     public WarehousesPageIntegrationTests()
     {

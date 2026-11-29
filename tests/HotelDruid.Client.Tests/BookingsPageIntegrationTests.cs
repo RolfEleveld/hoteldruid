@@ -12,7 +12,7 @@ using Xunit;
 
 namespace HotelDruid.Client.Tests.Integration.Pages;
 
-public class BookingsPageIntegrationTests : TestContext
+public class BookingsPageIntegrationTests : BunitContext
 {
     private readonly Mock<IBookingApiService> bookingApi = new();
     private readonly Mock<IClientApiService> clientApi = new();
@@ -214,7 +214,7 @@ public class BookingsPageIntegrationTests : TestContext
     public void BookingsPage_SelectedId_ShouldHighlightThatStayAndUseItsDates()
     {
         var navigation = Services.GetRequiredService<NavigationManager>();
-        navigation.NavigateTo("/bookings?selectedId=b-0");
+        navigation.NavigateTo(BookingReference.Href("b-0"));
 
         var component = Render<Bookings>();
 

@@ -265,6 +265,9 @@
                                     <div class="row g-2">
                                         <div class="col-md-4"><label class="form-label">@L["clients.taxCodeLabel", "Tax Code"]</label><input type="text" class="form-control" @bind="editModel.TaxCode" @bind:event="oninput" /></div>
                                         <div class="col-md-4"><label class="form-label">@L["clients.vatNumberLabel", "VAT Number"]</label><input type="text" class="form-control" @bind="editModel.VatNumber" @bind:event="oninput" /></div>
+                                        <div class="col-md-4"><label class="form-label">@L["clients.commission", "Commission %"]</label><input type="number" min="0" max="100" step="0.01" class="form-control" @bind="editModel.CommissionPercent" /></div>
+                                        <div class="col-md-4"><label class="form-label">@L["clients.discount", "Discount %"]</label><input type="number" min="0" max="100" step="0.01" class="form-control" @bind="editModel.DiscountPercent" /></div>
+                                        <div class="col-12"><small class="form-text text-muted">@L["clients.commissionHelp", "Percent an agency or a company keeps. The discount comes off the room total first."]</small></div>
                                         <div class="col-md-4"><label class="form-label">@L["clients.maxOrderLabel", "Max Order Number"]</label><input type="number" min="0" class="form-control" @bind="editModel.MaxOrderNumber" /></div>
                                         <div class="col-md-6"><label class="form-label">@L["clients.companionIdsLabel", "Companion IDs"]</label><input type="text" class="form-control" @bind="editModel.CompanionIds" @bind:event="oninput" /></div>
                                         <div class="col-md-6"><label class="form-label">@L["clients.documentsSentLabel", "Documents Sent"]</label><input type="text" class="form-control" @bind="editModel.DocumentsSent" @bind:event="oninput" /></div>
@@ -458,7 +461,8 @@
     {
         ("it", "clients.languageOption.Italian"),
         ("es", "clients.languageOption.Spanish"),
-        ("en", "clients.languageOption.English")
+        ("en", "clients.languageOption.English"),
+        ("de", "clients.languageOption.German")
     };
 
     private static readonly string[] TitleOptions = new[] { "Mr", "Mrs", "Ms", "Dr", "Prof", "Mx" };
@@ -1342,7 +1346,9 @@
             || !string.IsNullOrWhiteSpace(model.VatNumber)
             || model.MaxOrderNumber.HasValue
             || !string.IsNullOrWhiteSpace(model.CompanionIds)
-            || !string.IsNullOrWhiteSpace(model.DocumentsSent);
+            || !string.IsNullOrWhiteSpace(model.DocumentsSent)
+            || model.CommissionPercent is > 0
+            || model.DiscountPercent is > 0;
 
     private void ShowContactSection()
     {
@@ -1541,6 +1547,8 @@
         public string? Email3 { get; set; }
         public string? TaxCode { get; set; }
         public string? VatNumber { get; set; }
+        public decimal? CommissionPercent { get; set; }
+        public decimal? DiscountPercent { get; set; }
         public string? Notes { get; set; }
         public int? MaxOrderNumber { get; set; }
         public string? CompanionIds { get; set; }
@@ -1560,7 +1568,9 @@
             CreatedAt, HostCreated, CreatedBy,
             Phones: new List<string>(Phones.Where(phone => !string.IsNullOrWhiteSpace(phone)).Select(phone => phone!.Trim())),
             Emails: new List<string>(Emails.Where(email => !string.IsNullOrWhiteSpace(email)).Select(email => email!.Trim())),
-            SecondNationality: SecondNationality);
+            SecondNationality: SecondNationality,
+            CommissionPercent: CommissionPercent,
+            DiscountPercent: DiscountPercent);
 
         public ClientEditModel CloneForDuplicate() => new()
         {
@@ -1597,6 +1607,8 @@
             Email3 = Email3,
             TaxCode = TaxCode,
             VatNumber = VatNumber,
+            CommissionPercent = CommissionPercent,
+            DiscountPercent = DiscountPercent,
             Notes = Notes,
             MaxOrderNumber = MaxOrderNumber,
             CompanionIds = CompanionIds,
@@ -1648,6 +1660,8 @@
             Email3 = dto.Email3 ?? dto.Emails?.ElementAtOrDefault(2),
             TaxCode = dto.TaxCode,
             VatNumber = dto.VatNumber,
+            CommissionPercent = dto.CommissionPercent,
+            DiscountPercent = dto.DiscountPercent,
             Notes = dto.Notes,
             MaxOrderNumber = dto.MaxOrderNumber,
             CompanionIds = dto.CompanionIds,

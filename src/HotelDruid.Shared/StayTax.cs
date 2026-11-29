@@ -106,3 +106,18 @@ public sealed record TaxPolicy(
             : null;
     }
 }
+
+/// <summary>Starter value-added tax for a house. An existing city-tax basis is left as the house set it.</summary>
+public sealed record TaxPreset(string Pricing, decimal Stay, decimal Food, decimal Service, decimal Product, string CityBasis);
+
+public static class TaxPresets
+{
+    public static TaxPreset Germany(string? cityBasis)
+        => new("Inclusive", 7, 7, 19, 19, KeepCity(cityBasis));
+
+    public static TaxPreset Austria(string? cityBasis)
+        => new("Inclusive", 10, 10, 20, 20, KeepCity(cityBasis));
+
+    private static string KeepCity(string? cityBasis)
+        => cityBasis is "RoomNight" or "PersonNight" ? cityBasis : "PersonNight";
+}

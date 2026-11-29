@@ -350,7 +350,7 @@ static string HotelDruidInformational()
         .GetCustomAttribute<AssemblyInformationalVersionAttribute>()
         ?.InformationalVersion;
     if (string.IsNullOrWhiteSpace(informational))
-        return "4.10.2";
+        return "4.10.4";
     var plus = informational.IndexOf('+', StringComparison.Ordinal);
     return plus >= 0 ? informational[..plus] : informational;
 }
@@ -1810,7 +1810,7 @@ ClientFullDto ToClientFullDto(string id, ClientStorageModel s)
         s.Email ?? emails.ElementAtOrDefault(0), s.Email2 ?? emails.ElementAtOrDefault(1), s.Email3 ?? emails.ElementAtOrDefault(2),
         s.TaxCode, s.VatNumber, s.Notes, s.MaxOrderNumber, s.CompanionIds, s.DocumentsSent,
         s.CreatedAt, s.HostCreated, s.CreatedBy,
-        phones, emails, s.SecondNationality);
+        phones, emails, s.SecondNationality, s.CommissionPercent, s.DiscountPercent);
 }
 
 static List<string> GetCanonicalContactList(IEnumerable<string?>? values, params string?[] legacyValues)
@@ -1851,6 +1851,7 @@ app.MapPost("/api/clients", async (ClientFullDto request, IKeyValueStore store) 
         Phone = request.Phone ?? phones.ElementAtOrDefault(0), Phone2 = request.Phone2 ?? phones.ElementAtOrDefault(1), Phone3 = request.Phone3 ?? phones.ElementAtOrDefault(2),
         Email = request.Email ?? emails.ElementAtOrDefault(0), Email2 = request.Email2 ?? emails.ElementAtOrDefault(1), Email3 = request.Email3 ?? emails.ElementAtOrDefault(2),
         TaxCode = request.TaxCode, VatNumber = request.VatNumber, Notes = request.Notes,
+        CommissionPercent = request.CommissionPercent, DiscountPercent = request.DiscountPercent,
         MaxOrderNumber = request.MaxOrderNumber, CompanionIds = request.CompanionIds,
         DocumentsSent = request.DocumentsSent, SecondNationality = request.SecondNationality,
         CreatedAt = request.CreatedAt ?? DateTime.UtcNow,
@@ -1899,6 +1900,46 @@ app.MapGet("/api/clients", async (IKeyValueStore store, string? lastName, DateOn
     }
     return Results.Ok(result);
 }).WithName("ListClients");
+
+app.MapGet("/api/bookers/cycle", async (DateOnly from, DateOnly to, IKeyValueStore store) =>
+{
+    var stays = new List<BookerStay>();
+    var bookings = await store.GetIndexAsync("bookings");
+    foreach (var kvp in bookings)
+    {
+        var booking = await store.GetAsync<BookingStorageModel>("bookings", kvp.Value);
+        if (booking is null || booking.DeletedAt.HasValue)
+            continue;
+        stays.Add(new BookerStay(booking.BookerId, booking.ClientId, booking.DepartureDate, booking.ActualDepartureDate, booking.Status, booking.TariffTotalPrice));
+    }
+
+    var terms = new Dictionary<string, BookerTerms>(StringComparer.OrdinalIgnoreCase);
+    var names = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+    var clients = await store.GetIndexAsync("clients");
+    foreach (var kvp in clients)
+    {
+        var client = await store.GetAsync<ClientStorageModel>("clients", kvp.Value);
+        if (client is null)
+            continue;
+        var name = string.Join(" ", new[] { client.FirstName, client.LastName }.Where(part => !string.IsNullOrWhiteSpace(part)));
+        names[kvp.Value] = name;
+        if (client.CommissionPercent is not null || client.DiscountPercent is not null)
+            terms[kvp.Value] = new BookerTerms(client.CommissionPercent ?? 0, client.DiscountPercent ?? 0);
+    }
+
+    var rows = BookerCycle.Close(stays, terms, from, to)
+        .Select(line => new BookerCycleRow(
+            line.BookerId,
+            names.TryGetValue(line.BookerId, out var name) && name.Length > 0 ? name : line.BookerId,
+            line.Stays,
+            line.RoomRevenue,
+            line.DiscountPercent,
+            line.Discount,
+            line.Contribution,
+            line.CommissionPercent,
+            line.Commission));
+    return Results.Ok(rows);
+}).WithName("BookerCycle");
 
 static bool ClientMatchesLastName(ClientStorageModel client, string? lastName)
     => string.IsNullOrEmpty(lastName)
@@ -1979,6 +2020,7 @@ app.MapPut("/api/clients/{id}", async (string id, ClientFullDto request, IKeyVal
         Phone = request.Phone ?? phones.ElementAtOrDefault(0), Phone2 = request.Phone2 ?? phones.ElementAtOrDefault(1), Phone3 = request.Phone3 ?? phones.ElementAtOrDefault(2),
         Email = request.Email ?? emails.ElementAtOrDefault(0), Email2 = request.Email2 ?? emails.ElementAtOrDefault(1), Email3 = request.Email3 ?? emails.ElementAtOrDefault(2),
         TaxCode = request.TaxCode, VatNumber = request.VatNumber, Notes = request.Notes,
+        CommissionPercent = request.CommissionPercent, DiscountPercent = request.DiscountPercent,
         MaxOrderNumber = request.MaxOrderNumber, CompanionIds = request.CompanionIds,
         DocumentsSent = request.DocumentsSent,
         SecondNationality = request.SecondNationality,
@@ -2495,7 +2537,8 @@ BookingDto ToBookingDto(string id, BookingStorageModel s) => new(
     s.PrintedInvoiceNumber,
     s.IssuedInvoiceNumber,
     s.GuestFileStatus,
-    s.GuestFileReceipt);
+    s.GuestFileReceipt,
+    BookerId: s.BookerId);
 
 async Task ResolveAndApplyTariffAsync(BookingStorageModel storage, ITariffResolutionService resolver)
 {
@@ -2842,6 +2885,7 @@ app.MapPost("/api/bookings", async (BookingDto request, IKeyValueStore store, IE
     {
         Year = request.Year,
         ClientId = request.ClientId,
+        BookerId = BlankToNull(request.BookerId),
         RoomId = request.RoomId,
         ArrivalDate = request.ArrivalDate,
         DepartureDate = request.DepartureDate,
@@ -2913,6 +2957,7 @@ app.MapPut("/api/bookings/{year:int}/{id}", async (int year, string id, BookingD
     {
         Year = year,
         ClientId = request.ClientId,
+        BookerId = BlankToNull(request.BookerId),
         RoomId = request.RoomId,
         ArrivalDate = request.ArrivalDate,
         DepartureDate = request.DepartureDate,
@@ -2938,6 +2983,7 @@ app.MapPut("/api/bookings/{year:int}/{id}", async (int year, string id, BookingD
         EntryTime = request.EntryTime ?? b.EntryTime,
         PrintedInvoiceNumber = b.PrintedInvoiceNumber,
         IssuedInvoiceNumber = b.IssuedInvoiceNumber,
+        IssuedReceiptNumber = b.IssuedReceiptNumber,
         GuestFileStatus = request.GuestFileStatus ?? b.GuestFileStatus,
         GuestFileReceipt = request.GuestFileReceipt ?? b.GuestFileReceipt
     };
@@ -3132,6 +3178,7 @@ app.MapPost("/api/bookings/{year:int}/{id}/move", async (
     {
         Year = from.Year,
         ClientId = origin.ClientId,
+        BookerId = origin.BookerId,
         RoomId = request.RoomId,
         ArrivalDate = from,
         DepartureDate = origin.DepartureDate,
@@ -4604,6 +4651,15 @@ app.MapGet("/api/guest-files", async (DateOnly date, IKeyValueStore store, ISyst
 app.MapGet("/api/dispatch", async (string? status, string? channel, string? direction, DispatchService dispatch) =>
     Results.Ok(await dispatch.ListAsync(status, channel, direction))).WithName("ListDispatch");
 
+app.MapGet("/api/dispatch/{id}/eml", async (string id, DispatchService dispatch) =>
+{
+    var message = await dispatch.FindAsync(id);
+    if (message is null)
+        return Results.NotFound();
+    var bytes = System.Text.Encoding.UTF8.GetBytes(DispatchService.MailFile(message));
+    return Results.File(bytes, "message/rfc822", DispatchService.MailFileName(id, message));
+}).WithName("DispatchMailFile");
+
 app.MapPost("/api/dispatch", async (DispatchMessageDto request, DispatchService dispatch) =>
 {
     var topic = string.Equals(request.Direction, "in", StringComparison.OrdinalIgnoreCase)
@@ -4697,6 +4753,16 @@ app.MapGet("/api/documents/render/{type}/{number:int}",
         if (context is null) return Results.NotFound();
 
         var html = renderer.RenderHtml(template.Content ?? string.Empty, context);
+        if (string.Equals(format, "einvoice", StringComparison.OrdinalIgnoreCase)
+            && context.BusinessEInvoice
+            && !string.IsNullOrWhiteSpace(context.ClientVatNumber)
+            && InvoiceSeries.IsInvoice(type))
+        {
+            var xml = En16931Invoice.Write(context);
+            var xmlName = $"invoice-{(string.IsNullOrWhiteSpace(context.InvoiceNumber) ? bookingId : context.InvoiceNumber)}.xml";
+            return Results.File(System.Text.Encoding.UTF8.GetBytes(xml), "application/xml", xmlName);
+        }
+
         var docFormat = (format?.ToLowerInvariant()) switch
         {
             "print" => DocumentFormat.Print,

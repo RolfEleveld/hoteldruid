@@ -223,6 +223,10 @@ public class ClientStorageModel
     public string? Email3 { get; set; }
     public string? TaxCode { get; set; }
     public string? VatNumber { get; set; }
+    /// <summary>Percent an agency or company keeps. Empty means no commission. This is the PHP commissioni field.</summary>
+    public decimal? CommissionPercent { get; set; }
+    /// <summary>Percent taken off the room total before the commission is worked out.</summary>
+    public decimal? DiscountPercent { get; set; }
     public string? Notes { get; set; }
     public int? MaxOrderNumber { get; set; }
     public string? CompanionIds { get; set; }
@@ -280,7 +284,7 @@ public class GroupMembershipStorageModel
     public int? CreatedBy { get; set; }
 }
 
-public record ClientFullDto(string? Id, string? LastName, string? FirstName, string? Nickname, string? Gender, string? Title, string? Language, DateTime? DateOfBirth, string? BirthCity, string? BirthRegion, string? BirthNation, string? DocumentNumber, DateTime? DocumentExpiry, string? DocumentType, string? DocumentCity, string? DocumentRegion, string? DocumentNation, string? Nationality, string? Nation, string? Region, string? City, string? Street, string? StreetNumber, string? PostalCode, string? Phone, string? Phone2, string? Phone3, string? Email, string? Email2, string? Email3, string? TaxCode, string? VatNumber, string? Notes, int? MaxOrderNumber, string? CompanionIds, string? DocumentsSent, DateTime? CreatedAt, string? HostCreated, int? CreatedBy, List<string>? Phones = null, List<string>? Emails = null, string? SecondNationality = null);
+public record ClientFullDto(string? Id, string? LastName, string? FirstName, string? Nickname, string? Gender, string? Title, string? Language, DateTime? DateOfBirth, string? BirthCity, string? BirthRegion, string? BirthNation, string? DocumentNumber, DateTime? DocumentExpiry, string? DocumentType, string? DocumentCity, string? DocumentRegion, string? DocumentNation, string? Nationality, string? Nation, string? Region, string? City, string? Street, string? StreetNumber, string? PostalCode, string? Phone, string? Phone2, string? Phone3, string? Email, string? Email2, string? Email3, string? TaxCode, string? VatNumber, string? Notes, int? MaxOrderNumber, string? CompanionIds, string? DocumentsSent, DateTime? CreatedAt, string? HostCreated, int? CreatedBy, List<string>? Phones = null, List<string>? Emails = null, string? SecondNationality = null, decimal? CommissionPercent = null, decimal? DiscountPercent = null);
 
 public record UserPrivilegeDto(string? Id, int? UserId, int? Year, string? AllowedRules, string? AllowedTariffs, string? AllowedExtraCosts, string? AllowedContracts, string? AllowedCashRegisters, string? PaymentCashRegister, string? BookingInsertPriv, string? BookingModifyPriv, string? PersonalSettingsPriv, string? ClientInsertPriv, string? ClientPrefix, string? CostInsertPriv, string? ViewTablePriv, string? TariffInsertPriv, string? RuleInsertPriv, string? MessagePriv, string? InventoryPriv);
 
@@ -394,6 +398,8 @@ public class BookingStorageModel
 {
     public int Year { get; set; }
     public string? ClientId { get; set; }
+    /// <summary>Who receives the invoice. Empty means the guest on the stay.</summary>
+    public string? BookerId { get; set; }
     public string? RoomId { get; set; }
     public DateOnly? ArrivalDate { get; set; }
     public DateOnly? DepartureDate { get; set; }
@@ -434,6 +440,8 @@ public class BookingStorageModel
     public string? PrintedInvoiceNumber { get; set; }
     /// <summary>Invoice number issued by a print made here.</summary>
     public string? IssuedInvoiceNumber { get; set; }
+    /// <summary>Receipt number issued here, when the house numbers receipts.</summary>
+    public string? IssuedReceiptNumber { get; set; }
     public string? GuestFileStatus { get; set; }
     public string? GuestFileReceipt { get; set; }
 }

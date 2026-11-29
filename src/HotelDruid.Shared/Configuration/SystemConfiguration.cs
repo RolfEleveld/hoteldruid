@@ -20,6 +20,10 @@ namespace HotelDruid.Shared.Configuration
         public RegistrationProfile? RegistrationCustom { get; set; }
         public bool MessageAutomation { get; set; }
         public Dictionary<string, int>? InvoiceSequence { get; set; }
+        /// <summary>Receipts take a number of their own. Invoices already do. Off leaves a receipt without that number.</summary>
+        public bool NumberReceipts { get; set; }
+        /// <summary>A guest with a VAT number can be given an EN 16931 invoice beside the paper bill.</summary>
+        public bool BusinessEInvoice { get; set; }
         public List<string>? AdminEmails { get; set; }
         public Dictionary<string, string>? Settings { get; set; }
         // Add more configuration fields as needed

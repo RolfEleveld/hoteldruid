@@ -8,7 +8,7 @@ It uses the 34 desk tools and nothing else. The hotel API remains the system of 
 
 The old bar waited for a sentence and then tried to carry it out. A pass is the clerk moving through the desk, answering the question for the selection, and also asking something else.
 
-A reply is in the language of the clerk. English, Spanish, and Italian are the languages to try.
+A reply is in the language of the clerk. English, Spanish, Italian, and German are the languages to try.
 
 ## How it speaks
 

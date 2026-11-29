@@ -9,7 +9,7 @@
 3. Place a value field where a figure or a name should appear: the guest, the dates, the room, the amount due.
 4. Save.
 
-The desk language in [House settings](03-house.md) does not choose which letter prints. The button the clerk presses does. Print the copy written in the hotel's language.
+The invoice button and the receipt button print the copy for the language on screen. In German that invoice is the Rechnung, and the receipt is the Quittung. They are the same documents as Invoice and Receipt. A registration card is still the language button the clerk presses.
 
 A registration card is filled the same way and opened from [Arrivals](07-arrivals.md). An invoice number is given to the invoice copies. A receipt does not take that number.
 

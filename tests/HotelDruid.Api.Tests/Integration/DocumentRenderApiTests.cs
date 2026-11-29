@@ -299,4 +299,59 @@ public class DocumentRenderApiTests : IAsyncLifetime
         Assert.DoesNotContain("{{Client.FullName}}", body);
         Assert.DoesNotContain("{{Booking.Id}}", body);
     }
+
+    [Fact]
+    public async Task EInvoice_IsWrittenOnlyWhenTheSettingIsOnAndTheClientHasAVatNumber()
+    {
+        var company = await CreateClientAsync("Hofmann", "ATU87654321");
+        var companyStay = await CreateStayAsync(company);
+        var guest = await CreateClientAsync("Klara", null);
+        var guestStay = await CreateStayAsync(guest);
+
+        var closed = await _client.GetAsync(InvoiceUrl(companyStay, "einvoice"));
+        Assert.Equal(HttpStatusCode.OK, closed.StatusCode);
+        Assert.Equal("text/html", closed.Content.Headers.ContentType?.MediaType);
+
+        var saved = await _client.PutAsync("/api/system/configuration", Json(new { Id = "system", BusinessEInvoice = true }));
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+
+        var xml = await _client.GetAsync(InvoiceUrl(companyStay, "einvoice"));
+        Assert.Equal(HttpStatusCode.OK, xml.StatusCode);
+        Assert.Equal("application/xml", xml.Content.Headers.ContentType?.MediaType);
+        var invoice = await xml.Content.ReadAsStringAsync();
+        Assert.Contains("CrossIndustryInvoice", invoice);
+        Assert.Contains("ATU87654321", invoice);
+        Assert.Contains("Hofmann", invoice);
+
+        var mail = await _client.GetAsync(InvoiceUrl(companyStay, "eml"));
+        var message = await mail.Content.ReadAsStringAsync();
+        Assert.Contains("Content-Disposition: attachment", message);
+        Assert.Contains(".xml", message);
+
+        var paper = await _client.GetAsync(InvoiceUrl(guestStay, "einvoice"));
+        Assert.Equal("text/html", paper.Content.Headers.ContentType?.MediaType);
+        Assert.DoesNotContain("CrossIndustryInvoice", await paper.Content.ReadAsStringAsync());
+    }
+
+    private static string InvoiceUrl(string bookingId, string format)
+        => $"/api/documents/render/invoice/1?bookingId={bookingId}&year=2026&format={format}";
+
+    private async Task<string> CreateClientAsync(string lastName, string? vatNumber)
+    {
+        var response = await _client.PostAsync("/api/clients",
+            Json(new { LastName = lastName, VatNumber = vatNumber, Email = $"{lastName}@example.com" }));
+        Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
+        return (await ReadAs<ClientDto>(response))!.Id!;
+    }
+
+    private async Task<string> CreateStayAsync(string clientId)
+    {
+        var room = await _client.PostAsync("/api/rooms", Json(new { Name = $"Room-{Guid.NewGuid():N}", Capacity = 2 }));
+        Assert.True(room.IsSuccessStatusCode, await room.Content.ReadAsStringAsync());
+        var roomId = (await ReadAs<RoomDto>(room))!.Id;
+        var booking = await _client.PostAsync("/api/bookings",
+            Json(new { Year = 2026, ClientId = clientId, RoomId = roomId, ArrivalDate = "2026-06-10", DepartureDate = "2026-06-13", Status = "Confirmed" }));
+        Assert.True(booking.IsSuccessStatusCode, await booking.Content.ReadAsStringAsync());
+        return (await ReadAs<BookingDto>(booking))!.Id!;
+    }
 }

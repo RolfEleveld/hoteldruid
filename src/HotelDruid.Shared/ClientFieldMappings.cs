@@ -26,7 +26,12 @@ public static class ClientFieldMappings
         ["espanol"] = "es",
         ["en"] = "en",
         ["eng"] = "en",
-        ["english"] = "en"
+        ["english"] = "en",
+        ["de"] = "de",
+        ["deu"] = "de",
+        ["ger"] = "de",
+        ["german"] = "de",
+        ["deutsch"] = "de"
     };
 
     public static string? GetCanonicalGender(string? raw)
@@ -65,6 +70,7 @@ public static class ClientFieldMappings
         return string.Equals(normalized, "it", StringComparison.OrdinalIgnoreCase)
             || string.Equals(normalized, "es", StringComparison.OrdinalIgnoreCase)
             || string.Equals(normalized, "en", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(normalized, "de", StringComparison.OrdinalIgnoreCase)
             ? normalized.ToLowerInvariant()
             : null;
     }
@@ -76,5 +82,5 @@ public static class ClientFieldMappings
         => GetCanonicalLanguage(raw) is not null;
 
     public static IReadOnlyList<string> SupportedGenderValues { get; } = new[] { "male", "female", "diverse" };
-    public static IReadOnlyList<string> SupportedLanguageValues { get; } = new[] { "it", "es", "en" };
+    public static IReadOnlyList<string> SupportedLanguageValues { get; } = new[] { "it", "es", "en", "de" };
 }

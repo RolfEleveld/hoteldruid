@@ -14,7 +14,7 @@
             <div class="card">
                 <div class="card-body">
                     <h5 class="card-title">@L["contractTemplates.title", "Contract Templates"]</h5>
-                    <button class="btn btn-success btn-sm w-100 mb-2" @onclick="AddNew"><span class="bi bi-plus"></span> Add Template</button>
+                    <button class="btn btn-success btn-sm w-100 mb-2" @onclick="AddNew"><span class="bi bi-plus"></span> @L["contractTemplates.add", "Add letter"]</button>
                     @if (items == null)
                     {
                         <div>@L["common.loading", "Loading..."]</div>
@@ -29,7 +29,7 @@
                             @foreach (var item in items)
                             {
                                 <a class="list-group-item list-group-item-action @(selected?.Id == item.Id ? "active" : "")" @onclick="() => Select(item)">
-                                    @item.Type / #@item.Number
+                                    @TypeName(item.Type) / #@item.Number
                                 </a>
                             }
                         </div>
@@ -43,8 +43,8 @@
                 <div class="card-body">
                     <h5 class="card-title">@L["contractTemplates.title", "Contract Templates"]</h5>
                     <div class="mb-3">
-                        <label class="form-label">Type</label>
-                        <input class="form-control" @bind="editType" placeholder="check-in" />
+                        <label class="form-label">@L["contractTemplates.type", "Type"]</label>
+                        <input class="form-control" @bind="editType" placeholder="@L["contractTemplates.typePlaceholder", "for example check-in"]" />
                         <div class="form-text">@L["contractTemplates.checkIn", "Type check-in is queued when the guest is marked arrived. The wording stays editable."]</div>
                     </div>
                     <div class="mb-3 form-check">
@@ -62,7 +62,7 @@
                         </div>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label">Content</label>
+                        <label class="form-label">@L["contractTemplates.content", "Content"]</label>
                         <textarea @ref="contentBox" class="form-control font-monospace" rows="18" @bind="editContent" @bind:event="oninput"></textarea>
                     </div>
                     <div class="d-flex gap-2">
@@ -83,14 +83,14 @@
                     @if (selected != null)
                     {
                         <dl class="row">
-                            <dt class="col-4">ID</dt><dd class="col-8">@selected.Id</dd>
-                            <dt class="col-4">Type</dt><dd class="col-8">@selected.Type</dd>
-                            <dt class="col-4">Number</dt><dd class="col-8">@selected.Number</dd>
+                            <dt class="col-4">@L["contractTemplates.id", "ID"]</dt><dd class="col-8">@selected.Id</dd>
+                            <dt class="col-4">@L["contractTemplates.type", "Type"]</dt><dd class="col-8">@TypeName(selected.Type)</dd>
+                            <dt class="col-4">@L["contractTemplates.number", "Number"]</dt><dd class="col-8">@selected.Number</dd>
                         </dl>
                     }
                     else
                     {
-                        <div class="text-muted">Select a template to view details</div>
+                        <div class="text-muted">@L["contractTemplates.selectPrompt", "Select a letter to see it."]</div>
                     }
                 </div>
             </div>
@@ -105,6 +105,14 @@
     private string editContent = string.Empty;
     private bool editDeliverOnCheckIn;
     private ElementReference contentBox;
+
+    private string TypeName(string? type)
+    {
+        if (string.IsNullOrWhiteSpace(type))
+            return string.Empty;
+        var text = L[$"contractTemplates.type.{type}"];
+        return text.ResourceNotFound || text.Value == text.Name ? type : text.Value;
+    }
 
     private static readonly string[] ValueFields =
     [

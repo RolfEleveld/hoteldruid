@@ -8,7 +8,7 @@ On Home, **Set your name**, or open **Profile**. That name is written on ledger 
 
 ## Screen language
 
-**Settings** changes the menus for this browser. English, Spanish, or Italian. It does not change [letters](15-letters.md) and it does not change another person's browser.
+**Settings** changes the menus for this browser. English, Spanish, Italian, or German. It does not change [letters](15-letters.md) and it does not change another person's browser.
 
 ## When sign-in is on
 

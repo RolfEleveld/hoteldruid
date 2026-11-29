@@ -383,6 +383,39 @@
                                     </div>
                                 </div>
                             }
+
+                            <div class="col-12 mt-3"><h6 class="text-muted mb-1">@L["bookings.booker", "Booker"]</h6></div>
+                            <div class="col-12">
+                                <input class="form-control" value="@bookerSearch"
+                                       placeholder="@L["bookings.bookerSearch", "Who receives the invoice. Leave empty when the guest is the booker."]"
+                                       @oninput="OnBookerSearchChanged" />
+                            </div>
+                            @if (bookerMatches.Count > 0)
+                            {
+                                <div class="col-12">
+                                    <div class="list-group">
+                                        @foreach (var client in bookerMatches)
+                                        {
+                                            <button type="button" class="list-group-item list-group-item-action" @onclick="() => SelectBooker(client)">
+                                                <div class="fw-semibold">@ClientDisplayName(client)</div>
+                                                <small class="text-muted">@client.Email</small>
+                                            </button>
+                                        }
+                                    </div>
+                                </div>
+                            }
+                            @if (selectedBooker is not null)
+                            {
+                                <div class="col-12">
+                                    <div class="border rounded p-2 bg-light-subtle d-flex justify-content-between align-items-center">
+                                        <div>
+                                            <div class="fw-semibold">@ClientDisplayName(selectedBooker)</div>
+                                            <small class="text-muted">@selectedBooker.Email</small>
+                                        </div>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="ClearBooker">@L["bookings.clearSelection", "Clear"]</button>
+                                    </div>
+                                </div>
+                            }
                         </div>
                     </div>
                     <div class="panel-footer">
@@ -392,8 +425,8 @@
                             @if (selected is not null && !isNew && !string.IsNullOrWhiteSpace(selected.Id))
                             {
                                 <a class="btn btn-outline-secondary flex-grow-1" href="@GetInvoiceUrl(selected)" target="_blank">@L["bookingFinance.printInvoice", "Invoice"]</a>
+                                <a class="btn btn-outline-secondary flex-grow-1" href="@GetEInvoiceUrl(selected)" target="_blank">@L["bookingFinance.eInvoice", "E-invoice"]</a>
                                 <button type="button" class="btn btn-outline-secondary flex-grow-1" @onclick="() => DownloadInvoiceMail(selected)">@L["bookingFinance.emailInvoice", "Email invoice"]</button>
-                                <a class="btn btn-outline-secondary flex-grow-1" href="@GetDocumentUrl(selected, "rechnung")" target="_blank">@L["bookingFinance.printRechnung", "Rechnung"]</a>
                             }
                             @if (CanMarkArrivedSelected)
                             {
@@ -437,6 +470,17 @@
 
                         <dl class="booking-detail-grid mt-3">
                             <dt>@L["bookings.year", "Year"]</dt><dd>@selected.Year</dd>
+                            <dt>@L["bookings.booker", "Booker"]</dt>
+                            <dd>
+                                @if (!string.IsNullOrWhiteSpace(selected.BookerId))
+                                {
+                                    <a href="/clients?selectedId=@selected.BookerId">@GetClientDisplayName(selected.BookerId)</a>
+                                }
+                                else
+                                {
+                                    @L["bookings.bookerSame", "The guest on the stay"]
+                                }
+                            </dd>
                             <dt>@L["bookings.client", "Client"]</dt>
                             <dd>
                                 @if (!string.IsNullOrWhiteSpace(selected.ClientId))
@@ -687,6 +731,7 @@
     private List<BookingTransactionDto>? selectedPayments;
     private bool isPaymentsLoading;
     private List<ClientRecord> clientMatches = new();
+    private List<ClientRecord> bookerMatches = new();
     private List<RoomRecord> roomMatches = new();
     private List<BookingDto>? selectedGuestBookings;
     private List<BookingDto>? selectedGroupBookings;
@@ -703,9 +748,11 @@
     private string? moveError;
     private bool isGroupLoading;
     private ClientRecord? selectedClient;
+    private ClientRecord? selectedBooker;
     private RoomRecord? selectedRoom;
     private bool creatingNewClient;
     private string clientSearch = string.Empty;
+    private string bookerSearch = string.Empty;
     private string roomSearch = string.Empty;
     private bool editing, isNew;
     private bool isGuestHistoryLoading;
@@ -1048,6 +1095,7 @@
         {
             Year = selected.Year,
             ClientId = selected.ClientId,
+            BookerId = selected.BookerId,
             RoomId = selected.RoomId,
             Status = selected.Status,
             ArrivalDate = selected.ArrivalDate,
@@ -1255,7 +1303,8 @@
             form.RoomFixed,
             null,
             null,
-            form.GroupName);
+            form.GroupName,
+            BookerId: string.IsNullOrWhiteSpace(form.BookerId) || string.Equals(form.BookerId, bookingClientId, StringComparison.OrdinalIgnoreCase) ? null : form.BookerId);
         try
         {
             if (isNew) await BookingApi.CreateAsync(dto);
@@ -1553,6 +1602,43 @@
             .ToList();
     }
 
+    private async Task OnBookerSearchChanged(ChangeEventArgs args)
+    {
+        bookerSearch = args.Value?.ToString() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(bookerSearch))
+        {
+            bookerMatches.Clear();
+            if (selectedBooker is null)
+                form.BookerId = null;
+            return;
+        }
+
+        var term = bookerSearch.Trim();
+        bookerMatches = knownClients
+            .Where(c => ContainsClientSearch(c, term))
+            .OrderBy(c => c.LastName, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(c => c.FirstName, StringComparer.OrdinalIgnoreCase)
+            .Take(8)
+            .ToList();
+        await Task.CompletedTask;
+    }
+
+    private void SelectBooker(ClientRecord client)
+    {
+        selectedBooker = client;
+        form.BookerId = client.Id;
+        bookerSearch = ClientDisplayName(client);
+        bookerMatches.Clear();
+    }
+
+    private void ClearBooker()
+    {
+        selectedBooker = null;
+        form.BookerId = null;
+        bookerSearch = string.Empty;
+        bookerMatches.Clear();
+    }
+
     private void SelectClient(ClientRecord client)
     {
         selectedClient = client;
@@ -1633,25 +1719,36 @@
         clientMatches.Clear();
         clientSearch = string.Empty;
 
-        if (string.IsNullOrWhiteSpace(form.ClientId))
+        if (!string.IsNullOrWhiteSpace(form.ClientId))
         {
-            return;
-        }
-
-        selectedClient = knownClients.FirstOrDefault(c => string.Equals(c.Id, form.ClientId, StringComparison.OrdinalIgnoreCase));
-        if (selectedClient is null)
-        {
-            selectedClient = await ClientApi.GetByIdAsync(form.ClientId);
-            if (selectedClient is not null)
+            selectedClient = knownClients.FirstOrDefault(c => string.Equals(c.Id, form.ClientId, StringComparison.OrdinalIgnoreCase));
+            if (selectedClient is null)
             {
-                knownClients.Add(selectedClient);
+                selectedClient = await ClientApi.GetByIdAsync(form.ClientId);
+                if (selectedClient is not null)
+                    knownClients.Add(selectedClient);
             }
+
+            if (selectedClient is not null)
+                clientSearch = ClientDisplayName(selectedClient);
         }
 
-        if (selectedClient is not null)
+        selectedBooker = null;
+        bookerSearch = string.Empty;
+        bookerMatches.Clear();
+        if (string.IsNullOrWhiteSpace(form.BookerId))
+            return;
+
+        selectedBooker = knownClients.FirstOrDefault(c => string.Equals(c.Id, form.BookerId, StringComparison.OrdinalIgnoreCase));
+        if (selectedBooker is null)
         {
-            clientSearch = ClientDisplayName(selectedClient);
+            selectedBooker = await ClientApi.GetByIdAsync(form.BookerId);
+            if (selectedBooker is not null)
+                knownClients.Add(selectedBooker);
         }
+
+        if (selectedBooker is not null)
+            bookerSearch = ClientDisplayName(selectedBooker);
     }
 
     private void InitializeRoomSelectionForCurrentForm()
@@ -1771,6 +1868,9 @@
     private void ResetClientSelection()
     {
         selectedClient = null;
+        selectedBooker = null;
+        bookerSearch = string.Empty;
+        bookerMatches.Clear();
         creatingNewClient = false;
         clientSearch = string.Empty;
         clientMatches.Clear();
@@ -1921,7 +2021,10 @@
         => $"/booking-finance?selectedId={Uri.EscapeDataString(booking.Id!)}&year={booking.Year}";
 
     private string GetInvoiceUrl(BookingDto booking, string format = "print")
-        => GetDocumentUrl(booking, "invoice", format);
+        => GetDocumentUrl(booking, DeskDocuments.Invoice(), format);
+
+    private string GetEInvoiceUrl(BookingDto booking)
+        => GetInvoiceUrl(booking, "einvoice");
 
     private string GetDocumentUrl(BookingDto booking, string type, string format = "print")
         => string.IsNullOrWhiteSpace(booking.Id) ? "#" : FinanceApi.GetDocumentUrl(booking.Year, booking.Id, type, format);
@@ -1930,7 +2033,7 @@
     {
         if (string.IsNullOrWhiteSpace(booking.Id))
             return;
-        var queued = await FinanceApi.QueueDocumentAsync(booking.Year, booking.Id, "invoice");
+        var queued = await FinanceApi.QueueDocumentAsync(booking.Year, booking.Id, DeskDocuments.Invoice());
         errorMsg = queued ? L["dispatch.queued", "The invoice is on the ready-to-send list."] : L["dispatch.queueFailed", "The invoice could not be queued."];
     }
 
@@ -2231,6 +2334,7 @@
     {
         public int Year { get; set; }
         public string? ClientId { get; set; }
+        public string? BookerId { get; set; }
         public string? RoomId { get; set; }
         public string? Status { get; set; }
         public DateOnly? ArrivalDate { get; set; }

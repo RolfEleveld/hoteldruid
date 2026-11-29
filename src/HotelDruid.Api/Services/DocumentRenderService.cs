@@ -55,9 +55,14 @@ public sealed class DocumentRenderService : IDocumentRenderService
             return null;
 
         // 2. Load primary client
-        ClientStorageModel? client = null;
+        ClientStorageModel? guest = null;
         if (!string.IsNullOrWhiteSpace(booking.ClientId))
-            client = await _store.GetAsync<ClientStorageModel>("clients", booking.ClientId);
+            guest = await _store.GetAsync<ClientStorageModel>("clients", booking.ClientId);
+        var bookerId = BookingBill.RecipientId(booking.BookerId, booking.ClientId, templateType);
+        var client = guest;
+        if (!string.IsNullOrWhiteSpace(bookerId)
+            && !string.Equals(bookerId, booking.ClientId, StringComparison.OrdinalIgnoreCase))
+            client = await _store.GetAsync<ClientStorageModel>("clients", bookerId) ?? guest;
 
         // 3. Load room
         RoomStorageModel? room = null;
@@ -99,7 +104,23 @@ public sealed class DocumentRenderService : IDocumentRenderService
             nights = (booking.DepartureDate.Value.ToDateTime(TimeOnly.MinValue)
                       - booking.ArrivalDate.Value.ToDateTime(TimeOnly.MinValue)).Days;
 
-        var invoiceNumber = await InvoiceSeries.EnsureIssuedAsync(_store, _configStore, bookingId, booking, templateType);
+        string invoiceNumber;
+        string receiptNumber;
+        if (InvoiceSeries.IsReceipt(templateType))
+        {
+            receiptNumber = await InvoiceSeries.EnsureIssuedAsync(_store, _configStore, bookingId, booking, templateType);
+            invoiceNumber = booking.IssuedInvoiceNumber ?? booking.PrintedInvoiceNumber ?? "";
+        }
+        else
+        {
+            invoiceNumber = await InvoiceSeries.EnsureIssuedAsync(_store, _configStore, bookingId, booking, templateType);
+            receiptNumber = "";
+        }
+        var today = HotelTime.Today(chartConfig?.TimeZoneId);
+        var cardLanguage = templateType.EndsWith("-de", StringComparison.OrdinalIgnoreCase) ? "de"
+            : templateType.EndsWith("-it", StringComparison.OrdinalIgnoreCase) ? "it"
+            : templateType.EndsWith("-es", StringComparison.OrdinalIgnoreCase) ? "es"
+            : "en";
         // The guest ledger still carries the charges while the room deposit sits on the deposit account.
         // The bill states what is still to take for the whole stay. A deposit larger than that balance is not a negative bill.
         var due = Math.Max(0, totals.TotalDue - totals.DepositsHeld).ToString("F2", CultureInfo.InvariantCulture);
@@ -126,6 +147,7 @@ public sealed class DocumentRenderService : IDocumentRenderService
             BookingReference = BuildBookingReference(booking.ArrivalDate, room?.Name),
             BookingQrCode = BuildBookingQrCode(bookingId, year, booking.ArrivalDate, room?.Name),
             InvoiceNumber = invoiceNumber,
+            ReceiptNumber = string.IsNullOrWhiteSpace(receiptNumber) ? "" : " | " + receiptNumber,
             InvoiceQrCode = BuildQr($"hoteldruid:invoice|{invoiceNumber}|{bookingId}|{year}"),
             PaymentQrCode = BuildQr($"hoteldruid:pay|{invoiceNumber}|{due}|{currency}|{bookingId}"),
 
@@ -144,6 +166,10 @@ public sealed class DocumentRenderService : IDocumentRenderService
             ClientNation = client?.Nation ?? string.Empty,
             ClientTaxCode = client?.TaxCode ?? string.Empty,
             ClientVatNumber = client?.VatNumber ?? string.Empty,
+            ClientGender = client?.Gender ?? string.Empty,
+            ClientDateOfBirth = client?.DateOfBirth?.ToString("yyyy-MM-dd") ?? string.Empty,
+            ClientNationality = client?.Nationality ?? string.Empty,
+            ClientDocumentNumber = client?.DocumentNumber ?? string.Empty,
 
             // Room
             RoomName = room?.Name ?? string.Empty,
@@ -163,8 +189,10 @@ public sealed class DocumentRenderService : IDocumentRenderService
             TaxNoticeDe = presented.NoticeDe,
 
             // Meta
-            DocumentToday = HotelTime.Today(chartConfig?.TimeZoneId).ToString("yyyy-MM-dd"),
+            DocumentToday = today.ToString("yyyy-MM-dd"),
             DocumentTemplateType = templateType,
+            DocumentFileUntilNote = FilingRetention.Note(config.RegistrationStandard, booking.DepartureDate, today, cardLanguage),
+            BusinessEInvoice = config.BusinessEInvoice,
 
             // Lists
             Guests = guests,
@@ -408,7 +436,7 @@ public sealed class DocumentRenderService : IDocumentRenderService
             DocumentFormat.Doc => (renderedHtml, "application/msword",
                 $"{safeType}-{safeId}.doc"),
 
-            DocumentFormat.Eml => (BuildEml(renderedHtml, ctx), "message/rfc822",
+            DocumentFormat.Eml => (DeskMail.Build(renderedHtml, ctx), "message/rfc822",
                 $"{safeType}-{safeId}.eml"),
 
             _ => (renderedHtml, "text/html; charset=utf-8", $"{safeType}-{safeId}.html")
@@ -434,6 +462,7 @@ public sealed class DocumentRenderService : IDocumentRenderService
             .Replace("{{Booking.Reference}}", Encode(ctx.BookingReference))
             .Replace("{{Booking.QrCode}}", ctx.BookingQrCode)
             .Replace("{{Invoice.Number}}", Encode(ctx.InvoiceNumber))
+            .Replace("{{Receipt.Number}}", Encode(ctx.ReceiptNumber))
             .Replace("{{Invoice.QrCode}}", ctx.InvoiceQrCode)
             .Replace("{{Payment.QrCode}}", ctx.PaymentQrCode)
             .Replace("{{Booking.Id}}", Encode(ctx.BookingId))
@@ -458,6 +487,10 @@ public sealed class DocumentRenderService : IDocumentRenderService
             .Replace("{{Client.Nation}}", Encode(ctx.ClientNation))
             .Replace("{{Client.TaxCode}}", Encode(ctx.ClientTaxCode))
             .Replace("{{Client.VatNumber}}", Encode(ctx.ClientVatNumber))
+            .Replace("{{Client.Gender}}", Encode(ctx.ClientGender))
+            .Replace("{{Client.DateOfBirth}}", Encode(ctx.ClientDateOfBirth))
+            .Replace("{{Client.Nationality}}", Encode(ctx.ClientNationality))
+            .Replace("{{Client.DocumentNumber}}", Encode(ctx.ClientDocumentNumber))
             // Room
             .Replace("{{Invoice.PrepaidAmount}}", Encode(ctx.InvoicePrepaidAmount))
             .Replace("{{Invoice.PaymentsTotal}}", Encode(ctx.InvoicePaymentsTotal))
@@ -475,6 +508,7 @@ public sealed class DocumentRenderService : IDocumentRenderService
             .Replace("{{Tax.NoticeDe}}", Encode(ctx.TaxNoticeDe))
             // Meta
             .Replace("{{Document.Today}}", Encode(ctx.DocumentToday))
+            .Replace("{{Document.FileUntilNote}}", Encode(ctx.DocumentFileUntilNote))
             .Replace("{{Document.TemplateType}}", Encode(ctx.DocumentTemplateType));
     }
 
@@ -570,32 +604,6 @@ public sealed class DocumentRenderService : IDocumentRenderService
             : html + script;
     }
 
-    private static string BuildEml(string htmlBody, DocumentContext ctx)
-    {
-        var subject = $"Booking {ctx.BookingId} – {ctx.DocumentTemplateType.Replace('-', ' ')}";
-        var toAddress = ctx.ClientEmail;
-        var fromAddress = ctx.HotelEmail.Length > 0 ? ctx.HotelEmail : "noreply@hoteldruid.local";
-        var boundary = $"=_{Guid.NewGuid():N}";
-
-        var sb = new StringBuilder();
-        sb.AppendLine($"MIME-Version: 1.0");
-        sb.AppendLine($"Date: {DateTime.UtcNow:R}");
-        sb.AppendLine($"From: {ctx.HotelName} <{fromAddress}>");
-        if (!string.IsNullOrWhiteSpace(toAddress))
-            sb.AppendLine($"To: {ctx.ClientFullName} <{toAddress}>");
-        if (ctx.HotelEmail.Length > 0)
-            sb.AppendLine($"Reply-To: {ctx.HotelName} <{fromAddress}>");
-        sb.AppendLine($"Subject: {subject}");
-        sb.AppendLine($"Content-Type: multipart/alternative; boundary=\"{boundary}\"");
-        sb.AppendLine();
-        sb.AppendLine($"--{boundary}");
-        sb.AppendLine("Content-Type: text/html; charset=utf-8");
-        sb.AppendLine("Content-Transfer-Encoding: base64");
-        sb.AppendLine();
-        sb.AppendLine(Convert.ToBase64String(Encoding.UTF8.GetBytes(htmlBody)));
-        sb.AppendLine($"--{boundary}--");
-        return sb.ToString();
-    }
 
     // -----------------------------------------------------------------------
     // Private utilities

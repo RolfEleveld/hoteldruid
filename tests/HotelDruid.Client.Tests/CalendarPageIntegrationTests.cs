@@ -64,7 +64,7 @@ internal sealed class CalendarPageMockHandler : HttpMessageHandler
     }
 }
 
-public class CalendarPageIntegrationTests : TestContext
+public class CalendarPageIntegrationTests : BunitContext
 {
     private readonly Mock<IActiveYearService> activeYearService = new();
 

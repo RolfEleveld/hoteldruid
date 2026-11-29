@@ -76,6 +76,22 @@ public class AccountChartTests
         Assert.Equal("705", AccountChart.SpainPgc.RoomRevenue);
         Assert.Equal("759", AccountChart.SpainPgc.OtherIncome);
         Assert.Equal("629", AccountChart.SpainPgc.OperatingExpense);
+
+        Assert.Equal("1600", AccountChart.GermanySkr04.Cash);
+        Assert.Equal("1200", AccountChart.GermanySkr04.GuestLedger);
+        Assert.Equal("3280", AccountChart.GermanySkr04.GuestDeposits);
+        Assert.Equal("4300", AccountChart.GermanySkr04.RoomRevenue);
+        Assert.Equal("4400", AccountChart.GermanySkr04.OtherIncome);
+        Assert.Equal("6300", AccountChart.GermanySkr04.OperatingExpense);
+        Assert.Equal("3806", AccountChart.GermanySkr04.OutputTax);
+        Assert.Equal("1590", AccountChart.GermanySkr04.CityTax);
+
+        Assert.Equal("2700", AccountChart.AustriaEkr.Cash);
+        Assert.Equal("2000", AccountChart.AustriaEkr.GuestLedger);
+        Assert.Equal("3200", AccountChart.AustriaEkr.GuestDeposits);
+        Assert.Equal("4000", AccountChart.AustriaEkr.RoomRevenue);
+        Assert.Equal("3500", AccountChart.AustriaEkr.OutputTax);
+        Assert.Equal("3590", AccountChart.AustriaEkr.CityTax);
     }
 
     [Fact]

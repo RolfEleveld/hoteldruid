@@ -26,12 +26,22 @@
     <tr><td class="label">Llegada</td><td>{{Booking.ArrivalDate}}</td></tr>
     <tr><td class="label">Salida</td><td>{{Booking.DepartureDate}}</td></tr>
     <tr><td class="label">Noches</td><td>{{Booking.Nights}}</td></tr>
+    <tr><td class="label">Sexo</td><td>{{Client.Gender}}</td></tr>
+    <tr><td class="label">Fecha de nacimiento</td><td>{{Client.DateOfBirth}}</td></tr>
+    <tr><td class="label">Nacionalidad</td><td>{{Client.Nationality}}</td></tr>
+    <tr><td class="label">Documento</td><td>{{Client.DocumentNumber}}</td></tr>
   </table>
   <div class="sign">
     <div>Fecha {{Document.Today}}</div>
     <div class="line"></div>
-    <div>Firma</div>
+    <div>Firma del huésped</div>
   </div>
+  <div class="sign">
+    <div>Comprobación de recepción</div>
+    <div class="line"></div>
+    <div>Recepción comparó el nombre, el sexo, la fecha de nacimiento, la nacionalidad y el número del documento con el documento.</div>
+  </div>
+  <div>{{Document.FileUntilNote}}</div>
 </div>
 </body>
 </html>

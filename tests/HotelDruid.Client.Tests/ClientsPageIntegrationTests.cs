@@ -13,7 +13,7 @@ using Xunit;
 
 namespace HotelDruid.Client.Tests.Integration.Pages;
 
-public class ClientsPageIntegrationTests : TestContext
+public class ClientsPageIntegrationTests : BunitContext
 {
     private readonly Mock<IClientApiService> clientApi = new();
     private readonly Mock<IRoomApiService> roomApi = new();

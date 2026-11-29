@@ -1208,7 +1208,7 @@ Implemented regression tests cover:
 
 **Features** (Phases 2+):
 - Export/import ZIP packages (canonical format)
-- i18n (en, es, it)
+- i18n (en, es, it, de)
 - Advanced billing logic
 - Integration APIs
 
@@ -1235,7 +1235,7 @@ For this project, **CycloneDX JSON** is a practical format to embed in documenta
     "component": {
       "type": "application",
       "name": "HotelDruid",
-      "version": "4.10.2",
+      "version": "4.10.4",
       "description": "Blazor WebAssembly frontend with ASP.NET Core API backend for hotel management.",
       "components": [
         {
@@ -1262,10 +1262,10 @@ For this project, **CycloneDX JSON** is a practical format to embed in documenta
   "components": [
     {
       "type": "application",
-      "bom-ref": "pkg:generic/hoteldruid.api@4.10.2",
+      "bom-ref": "pkg:generic/hoteldruid.api@4.10.4",
       "name": "HotelDruid.Api",
-      "version": "4.10.2",
-      "purl": "pkg:generic/hoteldruid.api@4.10.2",
+      "version": "4.10.4",
+      "purl": "pkg:generic/hoteldruid.api@4.10.4",
       "properties": [
         {
           "name": "targetFramework",
@@ -1275,10 +1275,10 @@ For this project, **CycloneDX JSON** is a practical format to embed in documenta
     },
     {
       "type": "application",
-      "bom-ref": "pkg:generic/hoteldruid.client@4.10.2",
+      "bom-ref": "pkg:generic/hoteldruid.client@4.10.4",
       "name": "HotelDruid.Client",
-      "version": "4.10.2",
-      "purl": "pkg:generic/hoteldruid.client@4.10.2",
+      "version": "4.10.4",
+      "purl": "pkg:generic/hoteldruid.client@4.10.4",
       "properties": [
         {
           "name": "targetFramework",
@@ -1288,10 +1288,10 @@ For this project, **CycloneDX JSON** is a practical format to embed in documenta
     },
     {
       "type": "library",
-      "bom-ref": "pkg:generic/hoteldruid.shared@4.10.2",
+      "bom-ref": "pkg:generic/hoteldruid.shared@4.10.4",
       "name": "HotelDruid.Shared",
-      "version": "4.10.2",
-      "purl": "pkg:generic/hoteldruid.shared@4.10.2",
+      "version": "4.10.4",
+      "purl": "pkg:generic/hoteldruid.shared@4.10.4",
       "properties": [
         {
           "name": "targetFramework",
@@ -1330,23 +1330,23 @@ For this project, **CycloneDX JSON** is a practical format to embed in documenta
   ],
   "dependencies": [
     {
-      "ref": "pkg:generic/hoteldruid.api@4.10.2",
+      "ref": "pkg:generic/hoteldruid.api@4.10.4",
       "dependsOn": [
-        "pkg:generic/hoteldruid.shared@4.10.2",
+        "pkg:generic/hoteldruid.shared@4.10.4",
         "pkg:nuget/Microsoft.AspNetCore.OpenApi@10.0.2"
       ]
     },
     {
-      "ref": "pkg:generic/hoteldruid.client@4.10.2",
+      "ref": "pkg:generic/hoteldruid.client@4.10.4",
       "dependsOn": [
-        "pkg:generic/hoteldruid.shared@4.10.2",
+        "pkg:generic/hoteldruid.shared@4.10.4",
         "pkg:nuget/Microsoft.AspNetCore.Components.WebAssembly@10.0.2",
         "pkg:nuget/Microsoft.AspNetCore.Components.WebAssembly.DevServer@10.0.2",
         "pkg:nuget/Microsoft.Extensions.Localization@10.0.0"
       ]
     },
     {
-      "ref": "pkg:generic/hoteldruid.shared@4.10.2",
+      "ref": "pkg:generic/hoteldruid.shared@4.10.4",
       "dependsOn": []
     }
   ]
