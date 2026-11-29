@@ -482,7 +482,7 @@ app.MapPost("/api/system/ask/query", async (AskQueryRequest request, AskSettings
         return Results.BadRequest(new { error = "The question bar is off." });
     try
     {
-        return Results.Ok(await desk.AnswerAsync(settings, request.Text.Trim(), request.History, cancellationToken));
+        return Results.Ok(await desk.AnswerAsync(settings, request.Text.Trim(), request.History, cancellationToken, request.Page, request.BookingId));
     }
     catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
     {
@@ -2857,7 +2857,7 @@ app.MapPost("/api/bookings", async (BookingDto request, IKeyValueStore store, IE
         RoomFixed = request.RoomFixed,
         ContinuedFromId = BlankToNull(request.ContinuedFromId),
         ContinuedToId = BlankToNull(request.ContinuedToId),
-        EntryTime = request.EntryTime
+        EntryTime = request.EntryTime ?? DateTime.UtcNow
     };
     await ResolveAndApplyTariffAsync(storage, resolver);
     var id = await store.CreateAsync("bookings", key, storage);

@@ -1216,7 +1216,7 @@
   <data name="setup.askOff" xml:space="preserve"><value>Not used</value></data>
   <data name="setup.askLocal" xml:space="preserve"><value>On this computer</value></data>
   <data name="setup.askRemote" xml:space="preserve"><value>At an address</value></data>
-  <data name="setup.askWhereHelp" xml:space="preserve"><value>The model is a separate program. The hotel data folder does not contain it. The question bar follows this choice and does not contact the model when a page opens.</value></data>
+  <data name="setup.askWhereHelp" xml:space="preserve"><value>The model is a separate program. The hotel data folder does not contain it. When the desk opens, the bar asks what to attend to without holding up the page.</value></data>
   <data name="setup.askInterface" xml:space="preserve"><value>Interface</value></data>
   <data name="setup.askOpenAi" xml:space="preserve"><value>OpenAI-compatible</value></data>
   <data name="setup.askUrl" xml:space="preserve"><value>Address</value></data>
@@ -1229,7 +1229,7 @@
   <data name="setup.askTest" xml:space="preserve"><value>Test address</value></data>
   <data name="setup.askSaved" xml:space="preserve"><value>Language model saved. Reload the desk to show or hide the question bar.</value></data>
   <data name="setup.askReady" xml:space="preserve"><value>The model answered.</value></data>
-  <data name="ask.placeholder" xml:space="preserve"><value>Ask the desk in Spanish, Italian, or English</value></data>
+  <data name="ask.placeholder" xml:space="preserve"><value>What do I need to attend to?</value></data>
   <data name="ask.looking" xml:space="preserve"><value>Looking…</value></data>
   <data name="ask.submit" xml:space="preserve"><value>Ask</value></data>
 </root>

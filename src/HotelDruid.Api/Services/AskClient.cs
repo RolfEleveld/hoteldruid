@@ -30,16 +30,26 @@ public sealed class AskClient
     /// One short call that may name a single read-only desk tool. Thinking stays off.
     /// </summary>
     public Task<AskPlan> PlanAsync(AskFile settings, string userText, DateOnly hotelToday, IReadOnlyList<AskMemoryTurn>? history, CancellationToken cancellationToken)
-        => StepAsync(settings, Open(hotelToday, history, userText), cancellationToken);
+        => StepAsync(settings, Open(hotelToday, history, userText, null), cancellationToken);
 
     /// <summary>
-    /// The chat so far. The desk appends each tool result and calls <see cref="StepAsync"/> again.
+    /// The chat so far. Hints name the open screen and the stay that was already read.
+    /// A larger model uses the same hints and the same tools, and answers from what they return.
     /// </summary>
-    public List<object> Open(DateOnly hotelToday, IReadOnlyList<AskMemoryTurn>? history, string userText)
+    public List<object> Open(DateOnly hotelToday, IReadOnlyList<AskMemoryTurn>? history, string userText, string? hints)
     {
         var yesterday = hotelToday.AddDays(-1).ToString("yyyy-MM-dd");
         var tomorrow = hotelToday.AddDays(1).ToString("yyyy-MM-dd");
-        var system = $"Today at this hotel is {hotelToday:yyyy-MM-dd}. Yesterday is {yesterday}. Tomorrow is {tomorrow}. You are the language interface for this hotel. Call a tool to read the hotel, then you may call another tool after you see the result. Use a name or a booking id from earlier rows when the question refers to them. Pass yesterday or tomorrow when the question names that day. Omit a date only when the question means today. When the clerk asks to record a payment or a deposit, call take_payment with the booking id, the amount, kind payment or deposit, the method, and the confirmation code as reference. Do not refund, cancel, or sign the night. Do not state a guest, a room, a date, an amount, or an amenity unless a tool returned it. If no tool fits, stop.";
+        var system = $"Today at this hotel is {hotelToday:yyyy-MM-dd}. Yesterday is {yesterday}. Tomorrow is {tomorrow}. "
+            + "You stand beside the clerk. You choose the steps and call the tools. Read before you answer. "
+            + "A question does not change the hotel. When the clerk tells you to do a step, call the tool. "
+            + "The rows a tool returns are the hotel object. Reply in the clerk's language, in one or two sentences, and name the screen those rows open, so the clerk can correct the object or do the step there. "
+            + "Use only a guest, a room, a date, or an amount that a tool returned or that the clerk typed. "
+            + "Still to collect is the stay total minus deposits already held, and it is never below zero. A held deposit is not collected again. "
+            + "What to attend to is today's arrivals, who is in house, and who leaves: call read_desk and do not change those stays. "
+            + "When no stay is open and more than one guest matches, name each stay and ask which one. "
+            + "After a check-in, the arrival form is the clerk's screen. If the guests on that form are not the number expected, say the stay is checked in and the form still needs those guests. The clerk fills the form. "
+            + (string.IsNullOrWhiteSpace(hints) ? "" : hints.Trim());
         return Transcript(system, history, userText).ToList();
     }
 
@@ -258,12 +268,22 @@ public sealed class AskClient
             Field("bookingId", "Booking id from an earlier row.")),
         Tool("read_booking_account", "Read charges, payments, deposits, and the amount due for one stay.",
             Field("bookingId", "Booking id from an earlier row.")),
-        Tool("take_payment", "Record a payment or a deposit on a stay. A deposit is held until checkout. This does not refund.",
-            Field("bookingId", "Booking id from an earlier row."),
-            Field("amount", "Amount greater than zero, without the currency symbol."),
+        Tool("take_payment", "Record a payment or a deposit the clerk told you to record. A question about whether money covers a stay is read_booking_account, not this tool.",
+            Field("bookingId", "Booking id from the open stay or from a row you read."),
+            Field("amount", "The amount the clerk typed, without the currency symbol."),
             Field("kind", "payment or deposit."),
             Field("method", "How it was taken, such as cash or AMEX."),
-            Field("reference", "Confirmation or authorisation code.")),
+            Field("reference", "Confirmation code the clerk typed. Required for a card or a transfer.")),
+        Tool("check_in", "Check in the stay the clerk told you to check in. The guest count is the number expected on the stay unless the clerk names a different number.",
+            Field("bookingId", "Booking id from the open stay or from a row you read."),
+            Field("arrival", "Actual arrival yyyy-MM-dd from the stay."),
+            Field("guestCount", "People who arrived. Omit this to use the number expected on the stay.")),
+        Tool("check_out", "Check out the stay the clerk told you to check out.",
+            Field("bookingId", "Booking id from the open stay or from a row you read."),
+            Field("departure", "Actual departure yyyy-MM-dd from the stay.")),
+        Tool("issue_document", "Issue the invoice, receipt, or confirmation the clerk asked for. This does not send it.",
+            Field("bookingId", "Booking id from the open stay or from a row you read."),
+            Field("documentType", "invoice, receipt, or confirmation.")),
         Tool("read_guest", "Read one guest record.",
             Field("guestId", "Guest id.")),
         Tool("read_ledger", "Read ledger lines between two dates, or for one booking.",

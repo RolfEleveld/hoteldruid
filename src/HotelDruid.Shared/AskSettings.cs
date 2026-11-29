@@ -21,6 +21,12 @@ public sealed class AskQueryRequest
 
     /// <summary>Earlier questions and the rows the hotel showed, kept in the browser.</summary>
     public List<AskMemoryTurn> History { get; set; } = [];
+
+    /// <summary>The screen the clerk has open, such as /bookings.</summary>
+    public string? Page { get; set; }
+
+    /// <summary>The stay selected on that screen. This is where the question looks first.</summary>
+    public string? BookingId { get; set; }
 }
 
 /// <summary>

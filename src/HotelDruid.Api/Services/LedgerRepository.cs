@@ -394,7 +394,7 @@ public class LedgerRepository : ILedgerRepository, IDisposable
 
     private static int GetNextSequenceFromDisk(string partitionDir)
     {
-        var highest = 0;
+        var highest = SnapshotSequence(partitionDir);
         foreach (var file in Directory.EnumerateFiles(
             partitionDir, $"{SeqFilePrefix}*{SeqFileSuffix}"))
         {
@@ -404,6 +404,29 @@ public class LedgerRepository : ILedgerRepository, IDisposable
                 highest = n;
         }
         return highest + 1;
+    }
+
+    /// <summary>
+    /// A day that was already consolidated keeps its last sequence on the snapshot.
+    /// The next line has to follow that, or the account never sees it.
+    /// </summary>
+    private static int SnapshotSequence(string partitionDir)
+    {
+        var path = Path.Combine(partitionDir, SnapshotFileName);
+        if (!File.Exists(path))
+            return 0;
+        try
+        {
+            using var document = JsonDocument.Parse(File.ReadAllText(path));
+            if (document.RootElement.TryGetProperty("sequenceAt", out var sequence) && sequence.TryGetInt32(out var value))
+                return value;
+        }
+        catch (JsonException)
+        {
+            return 0;
+        }
+
+        return 0;
     }
 
     private SemaphoreSlim GetLock(DateTime date)

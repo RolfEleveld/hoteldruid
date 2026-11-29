@@ -6,11 +6,12 @@ using HotelDruid.Shared;
 namespace HotelDruid.Api.Services;
 
 /// <summary>
-/// One question from the bar. The model may read the hotel, then record a payment or a deposit the clerk asked for.
-/// A sentence with no hotel record is not shown. Refunds, cancellations, and the night close stay outside the bar.
+/// One question from the bar. The open screen says where to look. The model chooses the steps and the tools.
+/// A reply is kept when its figures and names are in what the hotel returned. A larger model keeps more of its own words.
 /// </summary>
 public sealed class AskDesk(AskClient client, HotelClient hotel)
 {
+    private StayForm? form;
     private static readonly HashSet<string> Allowed = new(StringComparer.Ordinal)
     {
         "read_desk",
@@ -19,6 +20,9 @@ public sealed class AskDesk(AskClient client, HotelClient hotel)
         "read_booking",
         "read_booking_account",
         "take_payment",
+        "check_in",
+        "check_out",
+        "issue_document",
         "read_guest",
         "read_ledger",
         "read_night",
@@ -26,102 +30,371 @@ public sealed class AskDesk(AskClient client, HotelClient hotel)
         "read_registration"
     };
 
-    public async Task<AskQueryResult> AnswerAsync(AskFile settings, string text, IReadOnlyList<AskMemoryTurn>? history, CancellationToken cancellationToken)
+    public async Task<AskQueryResult> AnswerAsync(AskFile settings, string text, IReadOnlyList<AskMemoryTurn>? history, CancellationToken cancellationToken, string? page = null, string? bookingId = null)
     {
         var today = await hotel.TodayAsync(cancellationToken);
-        var asked = AskedDay(text, today);
-        var order = ReadMoneyOrder(text);
-        var acted = await PerformClerkAsync(order, text, today, cancellationToken);
-        if (acted is not null)
-            return acted;
-        var named = await OneStayAsync(text, cancellationToken);
-        if (named is not null)
-            return named;
-        var messages = client.Open(today, history, text);
+        var evidence = new System.Text.StringBuilder();
+        evidence.AppendLine(text);
+        evidence.AppendLine(today.ToString("yyyy-MM-dd"));
+        if (history is not null)
+        {
+            foreach (var turn in history.TakeLast(6))
+            {
+                evidence.AppendLine(turn.Question);
+                evidence.AppendLine(turn.Reply);
+                foreach (var line in turn.Lines ?? [])
+                    evidence.AppendLine(line);
+            }
+        }
+
         var sections = new List<AskResultSection>();
-        string? hotelLine = null;
-        string? moneyReply = null;
-        var moneyDone = false;
-        var refusedChange = false;
-        for (var round = 0; round < 3; round++)
+        var openFacts = await ReadOpenStayAsync(bookingId, evidence, sections, cancellationToken);
+        if (!string.IsNullOrWhiteSpace(bookingId))
+            evidence.AppendLine(bookingId);
+        var hints = new System.Text.StringBuilder();
+        if (!string.IsNullOrWhiteSpace(page))
+            hints.Append("The clerk is on ").Append(page.Trim()).Append(". ");
+        hints.Append(string.IsNullOrWhiteSpace(openFacts)
+            ? "No stay is open."
+            : "The open stay was read from the hotel. It is the subject. " + openFacts);
+        var messages = client.Open(today, history, text, hints.ToString());
+        string? spoken = null;
+        var changed = false;
+        var checkedIn = false;
+        var asked = AskedDay(text, today);
+        for (var round = 0; round < 4; round++)
         {
             var plan = await client.StepAsync(settings, messages, cancellationToken);
             if (string.IsNullOrWhiteSpace(plan.Tool))
                 plan = NarratedTool(plan, text);
-            if (round == 0 && order is null && ListQuestion(text) && plan.Tool is not "read_desk")
-                plan = new AskPlan(null, "read_desk", null, plan.CallId);
             if (string.IsNullOrWhiteSpace(plan.Tool))
+            {
+                var kept = AskGrounding.Keep(plan.Reply, evidence.ToString());
+                if (kept == AskGrounding.Ungrounded && round < 3 && sections.Count == 0 && string.IsNullOrWhiteSpace(openFacts))
+                {
+                    messages.Add(new Dictionary<string, string>
+                    {
+                        ["role"] = "user",
+                        ["content"] = "That was not in the hotel record. Call a tool, then answer only from what it returns."
+                    });
+                    continue;
+                }
+
+                spoken = kept == AskGrounding.Ungrounded ? null : kept;
+                if (!string.IsNullOrWhiteSpace(bookingId) && spoken is not null && AsksWhichStay(spoken))
+                    spoken = null;
+                if (!changed && ClaimsChange(spoken) && round < 3)
+                {
+                    messages.Add(new Dictionary<string, string>
+                    {
+                        ["role"] = "user",
+                        ["content"] = "Nothing was changed. Call the tool for this instruction and use the open booking id."
+                    });
+                    spoken = null;
+                    continue;
+                }
+
                 break;
+            }
+
             if (!Allowed.Contains(plan.Tool))
             {
-                refusedChange = true;
-                AskClient.PushTool(messages, plan, "The question bar does not change the hotel. Nothing was recorded.");
+                var screen = ScreenFor(plan.Tool, bookingId);
+                AddSections(sections, screen.Sections);
+                AskClient.PushTool(messages, plan, screen.Reply + " Nothing was changed.");
                 continue;
             }
 
-            var arguments = ArgumentsFor(plan.Tool, plan.Arguments, text);
-            if (order is not null && plan.Tool == "take_payment")
+            var arguments = WithBooking(ArgumentsFor(plan.Tool, plan.Arguments, text), plan.Tool, bookingId);
+            if (Writes(plan.Tool) && !ChangeAllowed(text, arguments, evidence.ToString()))
             {
-                var attempt = await RecordMoneyAsync(order.Value, Text(arguments, "bookingId"), text, plan, messages, cancellationToken);
-                moneyReply = attempt.Reply;
-                if (attempt.Done)
-                {
-                    sections.Clear();
-                    sections.AddRange(attempt.Sections);
-                    moneyDone = true;
-                    break;
-                }
-
-                if (attempt.Stop)
-                    break;
+                AskClient.PushTool(messages, plan, "Nothing was changed. The clerk asked a question, or that stay was not read. Answer from the hotel rows.");
                 continue;
             }
 
             if (plan.Tool == "read_desk" && asked is not null && asked.Value != today)
             {
                 var dated = await DatedDeskAsync(asked.Value, DeskList(text) ?? DeskList(Text(arguments, "list")), cancellationToken);
-                sections.AddRange(dated.Sections);
-                hotelLine = dated.Reply ?? hotelLine;
-                AskClient.PushTool(messages, plan, dated.Sections.Count == 0 ? "Nothing is on that list." : string.Join("\n", dated.Sections.SelectMany(section => section.Rows.Select(row => section.Title + " " + row.Label + " " + row.Detail))));
-                break;
+                Remember(evidence, sections, dated);
+                AskClient.PushTool(messages, plan, ToolText(dated));
+                continue;
             }
 
             if (plan.Tool == "read_desk" && Text(arguments, "date") is null)
             {
                 var day = await ClerkDayAsync(text, null, cancellationToken);
-                sections.AddRange(day.Sections);
-                hotelLine = day.Reply ?? hotelLine;
-                AskClient.PushTool(messages, plan, day.Sections.Count == 0 ? "Nothing is on that list." : string.Join("\n", day.Sections.SelectMany(section => section.Rows.Select(row => section.Title + " " + row.Label + " " + row.Detail))));
-                break;
+                Remember(evidence, sections, day);
+                AskClient.PushTool(messages, plan, ToolText(day));
+                continue;
             }
 
             var reply = await RunAsync(plan.Tool, arguments, cancellationToken);
-            var shown = Present(plan.Tool, reply);
-            sections.AddRange(shown.Sections);
-            if (shown.Sections.Count == 0 && !string.IsNullOrWhiteSpace(shown.Reply))
-                hotelLine = shown.Reply;
+            if (Writes(plan.Tool) && reply.Ok)
+                changed = true;
+            if (plan.Tool == "check_in" && reply.Ok)
+            {
+                checkedIn = true;
+                NoteCheckIn(reply);
+            }
+            var shown = Present(plan.Tool == "check_in" || plan.Tool == "check_out" ? "read_booking" : plan.Tool, reply);
+            if (plan.Tool == "issue_document")
+                shown.Sections.Add(DocumentRow(Text(arguments, "bookingId"), reply));
+            Remember(evidence, sections, shown, reply);
             var recorded = reply.Summary;
             if (reply.Data is not null)
             {
                 var raw = reply.Data.ToJsonString();
-                if (raw.Length > 800)
-                    raw = raw[..800];
+                if (raw.Length > 4000)
+                    raw = raw[..4000];
                 recorded = reply.Summary + "\n" + raw;
             }
+
             AskClient.PushTool(messages, plan, string.IsNullOrWhiteSpace(recorded) ? "No record." : recorded);
         }
 
-        if (order is not null && !moneyDone)
-            return new AskQueryResult { Reply = moneyReply ?? "Nothing was recorded." };
-        if (moneyDone)
-            return new AskQueryResult { Reply = moneyReply, Sections = sections.Take(4).ToList() };
-        if (sections.Count > 0)
-            return new AskQueryResult { Sections = sections.Take(4).ToList() };
-        if (!string.IsNullOrWhiteSpace(hotelLine))
-            return new AskQueryResult { Reply = hotelLine };
-        if (refusedChange)
-            return new AskQueryResult { Reply = "The bar does not change the hotel. Nothing was recorded." };
-        return new AskQueryResult { Reply = "The hotel has no record for that." };
+        if (!changed)
+        {
+            var posted = await PostNamedCashAsync(text, bookingId, evidence, sections, cancellationToken);
+            if (!string.IsNullOrWhiteSpace(posted))
+                spoken = posted;
+        }
+
+        if (!string.IsNullOrWhiteSpace(openFacts) && !AskGrounding.Uses(spoken, openFacts))
+            spoken = openFacts;
+        else if (string.IsNullOrWhiteSpace(spoken))
+            spoken = openFacts;
+        else if (string.IsNullOrWhiteSpace(bookingId))
+            spoken = WhichStayReply(spoken, sections, text);
+        if (string.IsNullOrWhiteSpace(spoken) && sections.Count == 0)
+            spoken = "The hotel was not read for that.";
+        spoken = ApplyArrivalForm(spoken, sections, form, checkedIn);
+        return new AskQueryResult { Reply = spoken, Sections = sections.Take(4).ToList() };
+    }
+
+    /// <summary>
+    /// The stay on the screen is read before the model speaks, so the figures it uses are already the hotel's.
+    /// </summary>
+    private async Task<string?> ReadOpenStayAsync(string? bookingId, System.Text.StringBuilder evidence, List<AskResultSection> sections, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(bookingId))
+            return null;
+        var read = await new ReservationTools(hotel).Read(bookingId, cancellationToken);
+        if (!read.Ok || read.Data?["booking"] is not JsonObject booking)
+            return null;
+        Remember(evidence, sections, Present("read_booking", read), read);
+        var guest = booking["guest"]?.ToString();
+        var room = booking["room"]?.ToString();
+        var arrival = booking["arrival"]?.ToString();
+        var departure = booking["departure"]?.ToString();
+        var status = booking["status"]?.ToString();
+        var account = read.Data?["account"];
+        var due = AccountMoney(account, "TotalDue");
+        var held = AccountMoney(account, "DepositsHeld");
+        var still = Math.Max(0, due - held);
+        if (account is not null)
+        {
+            var money = PresentAccount(booking["id"]?.ToString() ?? bookingId, new HotelReply(true, read.Summary, new JsonObject { ["account"] = account.DeepClone() }, null));
+            Remember(evidence, sections, money);
+        }
+
+        form = new StayForm(
+            guest,
+            room,
+            NodeInt(booking["year"]),
+            booking["id"]?.ToString() ?? bookingId,
+            status,
+            NodeInt(booking["expectedGuests"]),
+            NodeInt(booking["actualGuests"]));
+        var facts = string.Join(" ", new[]
+        {
+            string.IsNullOrWhiteSpace(guest) ? null : guest,
+            string.IsNullOrWhiteSpace(room) ? null : "room " + room,
+            string.IsNullOrWhiteSpace(arrival) ? null : arrival + " to " + departure,
+            status,
+            "Still to collect EUR " + still.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + ".",
+            "Deposits held EUR " + held.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + "."
+        }.Where(part => !string.IsNullOrWhiteSpace(part)));
+        evidence.AppendLine(facts);
+        return facts;
+    }
+
+    private static bool AsksWhichStay(string spoken)
+    {
+        var value = spoken.ToLowerInvariant();
+        return value.Contains("which stay") || value.Contains("which guest") || value.Contains("cuál") || value.Contains("cual estancia") || value.Contains("quale soggiorno");
+    }
+
+    private static bool Writes(string tool)
+        => tool is "take_payment" or "check_in" or "check_out" or "issue_document";
+
+    private static bool ClaimsChange(string? spoken)
+    {
+        if (string.IsNullOrWhiteSpace(spoken))
+            return false;
+        var value = spoken.ToLowerInvariant();
+        return value.Contains("recorded") || value.Contains("checked in") || value.Contains("issued");
+    }
+
+    /// <summary>
+    /// The clerk named a cash amount on the open stay and the model did not post it.
+    /// A larger model posts through the tool, and this step does not run.
+    /// </summary>
+    private async Task<string?> PostNamedCashAsync(string text, string? bookingId, System.Text.StringBuilder evidence, List<AskResultSection> sections, CancellationToken cancellationToken)
+    {
+        if (!AskGrounding.MayChange(text) || !AskGrounding.IdWasRead(bookingId, evidence.ToString()))
+            return null;
+        var order = ReadMoneyOrder(text);
+        if (order is null || order.Value.Amount <= 0 || order.Value.Kind is not ("payment" or "deposit"))
+            return null;
+        if (order.Value.Method is not null && !order.Value.Method.Equals("cash", StringComparison.OrdinalIgnoreCase))
+            return null;
+        var reply = await new FinanceTools(hotel).Pay(bookingId!, order.Value.Amount, order.Value.Kind, order.Value.Kind, null, "cash", null, cancellationToken);
+        if (!reply.Ok)
+            return null;
+        var shown = Present("take_payment", reply);
+        Remember(evidence, sections, shown, reply);
+        return shown.Reply;
+    }
+
+    private static bool ChangeAllowed(string text, JsonElement arguments, string evidence)
+    {
+        if (!AskGrounding.MayChange(text) || !AskGrounding.IdWasRead(Text(arguments, "bookingId"), evidence))
+            return false;
+        var method = Text(arguments, "method");
+        var reference = Text(arguments, "reference");
+        if (!string.IsNullOrWhiteSpace(method) && !method.Equals("cash", StringComparison.OrdinalIgnoreCase)
+            && (string.IsNullOrWhiteSpace(reference) || !text.Contains(reference, StringComparison.OrdinalIgnoreCase)))
+            return false;
+        if (arguments.ValueKind == JsonValueKind.Object && arguments.TryGetProperty("amount", out _))
+            return AskGrounding.AmountWasSaid(text, Amount(arguments).ToString(System.Globalization.CultureInfo.InvariantCulture));
+        return true;
+    }
+
+    private static void Remember(System.Text.StringBuilder evidence, List<AskResultSection> sections, AskQueryResult shown, HotelReply? reply = null)
+    {
+        if (!string.IsNullOrWhiteSpace(shown.Reply))
+            evidence.AppendLine(shown.Reply);
+        if (!string.IsNullOrWhiteSpace(reply?.Summary))
+            evidence.AppendLine(reply.Summary);
+        foreach (var section in shown.Sections)
+        {
+            evidence.AppendLine(section.Title);
+            foreach (var row in section.Rows)
+                evidence.AppendLine(string.Join(" ", new[] { row.Label, row.Detail, row.Href }.Where(part => !string.IsNullOrWhiteSpace(part))));
+        }
+
+        if (reply?.Data is not null)
+        {
+            var raw = reply.Data.ToJsonString();
+            evidence.AppendLine(raw.Length > 4000 ? raw[..4000] : raw);
+        }
+
+        AddSections(sections, shown.Sections);
+    }
+
+    private static void AddSections(List<AskResultSection> sections, IEnumerable<AskResultSection> extra)
+    {
+        foreach (var section in extra)
+        {
+            var href = section.Href ?? section.Rows.FirstOrDefault()?.Href;
+            if (href is not null && sections.Any(existing => string.Equals(existing.Href, href, StringComparison.Ordinal) && existing.Title == section.Title))
+                continue;
+            sections.Add(section);
+        }
+    }
+
+    private static string ToolText(AskQueryResult shown)
+    {
+        if (shown.Sections.Count == 0)
+            return string.IsNullOrWhiteSpace(shown.Reply) ? "Nothing is on that list." : shown.Reply;
+        return string.Join("\n", shown.Sections.SelectMany(section => section.Rows.Select(row => section.Title + " " + row.Label + " " + row.Detail)));
+    }
+
+    private static AskResultSection DocumentRow(string? bookingId, HotelReply reply)
+    {
+        var href = string.IsNullOrWhiteSpace(bookingId) ? "/bookings" : "/bookings?selectedId=" + Uri.EscapeDataString(bookingId) + "&edit=true";
+        var number = reply.Data?["invoiceNumber"]?.ToString();
+        return new AskResultSection
+        {
+            Title = "Document",
+            Href = href,
+            Rows = [new AskResultRow { Label = string.IsNullOrWhiteSpace(number) ? "Document" : number, Detail = reply.Summary, Href = href }]
+        };
+    }
+
+    private static AskQueryResult ScreenFor(string tool, string? bookingId)
+    {
+        var stay = string.IsNullOrWhiteSpace(bookingId) ? "/bookings" : "/bookings?selectedId=" + Uri.EscapeDataString(bookingId) + "&edit=true";
+        var account = string.IsNullOrWhiteSpace(bookingId) ? "/booking-finance" : "/booking-finance?selectedId=" + Uri.EscapeDataString(bookingId);
+        var (title, href) = tool switch
+        {
+            "refund_payment" or "sell_at_desk" or "record_expense" or "record_drawer" => ("Account", account),
+            "sign_night" => ("Night", "/night-audit"),
+            "cancel_reservation" or "mark_no_show" or "create_reservation" or "change_reservation" or "move_room" => ("Booking", stay),
+            "list_messages" or "queue_message" or "mark_message_relayed" or "submit_channel_request" or "confirm_channel_request" or "process_channel_inbox" => ("Messages", "/messages"),
+            "save_guest" or "attach_guest" => ("Guests", "/clients"),
+            "read_report" => ("Reports", "/reports"),
+            _ => ("Desk", string.IsNullOrWhiteSpace(bookingId) ? "/" : stay)
+        };
+        return new AskQueryResult
+        {
+            Reply = "That step is on the " + title.ToLowerInvariant() + " screen.",
+            Sections =
+            [
+                new AskResultSection
+                {
+                    Title = title,
+                    Href = href,
+                    Rows = [new AskResultRow { Label = title, Detail = "Open this screen to do the step or to correct it.", Href = href }]
+                }
+            ]
+        };
+    }
+
+    private static JsonElement WithBooking(JsonElement arguments, string tool, string? bookingId)
+    {
+        if (string.IsNullOrWhiteSpace(bookingId) || tool is not ("read_booking" or "read_booking_account" or "take_payment" or "check_in" or "check_out" or "issue_document"))
+            return arguments;
+        if (!string.IsNullOrWhiteSpace(Text(arguments, "bookingId")))
+            return arguments;
+        var node = arguments.ValueKind == JsonValueKind.Object
+            ? JsonNode.Parse(arguments.GetRawText()) as JsonObject ?? new JsonObject()
+            : new JsonObject();
+        node["bookingId"] = bookingId;
+        return JsonDocument.Parse(node.ToJsonString()).RootElement.Clone();
+    }
+
+    private static decimal AccountMoney(JsonNode? account, string name)
+    {
+        var node = account?[name];
+        return node is not null && decimal.TryParse(node.ToString(), System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var amount) ? amount : 0;
+    }
+
+    private string? WhichStayReply(string spoken, List<AskResultSection> sections, string question)
+    {
+        var labels = sections.SelectMany(section => section.Rows).Select(row => row.Label).Where(label => !string.IsNullOrWhiteSpace(label) && label is not ("Guest" or "Room" or "Extras" or "Charges" or "Payments" or "Refunds" or "Deposits held" or "Amount due")).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var tokens = System.Text.RegularExpressions.Regex.Matches(question, @"[\p{L}]{5,}").Select(match => match.Value).ToList();
+        var hits = new List<string>();
+        foreach (var label in labels)
+        {
+            var parts = label!.Split([',', ' '], StringSplitOptions.RemoveEmptyEntries);
+            if (tokens.Any(token => parts.Any(part => part.Length >= 4 && EditDistance(Fold(token), Fold(part)) <= 1)))
+                hits.Add(label!);
+        }
+
+        if (hits.Count < 2)
+            return spoken;
+        foreach (var hit in hits)
+        {
+            var parts = hit.Split([',', ' '], StringSplitOptions.RemoveEmptyEntries).Where(part => part.Length >= 4).ToList();
+            var distinctive = parts.Where(part => hits.Count(other => other.Contains(part, StringComparison.OrdinalIgnoreCase)) == 1).ToList();
+            if (distinctive.Count == 0)
+                continue;
+            if (!distinctive.Any(part => spoken.Contains(part, StringComparison.OrdinalIgnoreCase)))
+                return hits.Count + " guests match. Which stay is this about?";
+        }
+
+        return spoken;
     }
 
     /// <summary>
@@ -440,6 +713,9 @@ public sealed class AskDesk(AskClient client, HotelClient hotel)
                 cancellationToken),
             "read_booking" => await new ReservationTools(hotel).Read(Text(arguments, "bookingId") ?? "", cancellationToken),
             "read_booking_account" => await new FinanceTools(hotel).Account(Text(arguments, "bookingId") ?? "", cancellationToken),
+            "check_in" => await new ReservationTools(hotel).CheckIn(Text(arguments, "bookingId") ?? "", Text(arguments, "arrival") ?? "", GuestsForCheckIn(arguments), cancellationToken),
+            "check_out" => await new ReservationTools(hotel).CheckOut(Text(arguments, "bookingId") ?? "", Text(arguments, "departure") ?? "", cancellationToken),
+            "issue_document" => await new FinanceTools(hotel).Issue(Text(arguments, "bookingId") ?? "", Text(arguments, "documentType"), 1, cancellationToken),
             "take_payment" => await new FinanceTools(hotel).Pay(
                 Text(arguments, "bookingId") ?? "",
                 Amount(arguments),
@@ -650,8 +926,117 @@ public sealed class AskDesk(AskClient client, HotelClient hotel)
         if (value.StartsWith("book ") || value.Contains("book room") || value.Contains("reserva ") || value.StartsWith("reserva") || value.Contains("prenota"))
             return await BookNamedAsync(text, cancellationToken);
         if (order is not null)
+        {
+            var matches = await DeskMatchesAsync(text, cancellationToken);
+            if (matches.Count > 1)
+                return WhichStay(text, matches);
+            if (AsksWhetherCovered(text))
+                return await CoverStayAsync(order.Value, matches, cancellationToken);
             return await PayNamedAsync(text, order.Value, cancellationToken);
+        }
         return null;
+    }
+
+    private sealed record DeskMatch(string Id, string Name, string Detail, string Href);
+
+    private async Task<List<DeskMatch>> DeskMatchesAsync(string text, CancellationToken cancellationToken)
+    {
+        var names = await BookingView.RoomNamesAsync(hotel, cancellationToken);
+        var found = new Dictionary<string, DeskMatch>(StringComparer.Ordinal);
+        foreach (var path in new[] { "api/bookings/arrivals?lookAheadDays=0", "api/bookings/stays", "api/bookings/departures" })
+        {
+            foreach (var stay in await hotel.ArrayAsync(path, cancellationToken))
+            {
+                var id = HotelClient.JsonText(stay, "Id");
+                if (string.IsNullOrWhiteSpace(id) || found.ContainsKey(id))
+                    continue;
+                var guest = await ClerkNameAsync(HotelClient.JsonText(stay, "ClientId"), cancellationToken);
+                if (!GuestClose(text, guest))
+                    continue;
+                var roomId = HotelClient.JsonText(stay, "RoomId");
+                var room = roomId is not null && names.TryGetValue(roomId, out var roomName) ? roomName : roomId;
+                var arrival = HotelClient.JsonText(stay, "ArrivalDate");
+                var detail = string.IsNullOrWhiteSpace(room) ? arrival ?? "" : string.IsNullOrWhiteSpace(arrival) ? room! : arrival + " · " + room;
+                found[id] = new DeskMatch(id, guest, detail, "/bookings?selectedId=" + Uri.EscapeDataString(id) + "&edit=true");
+            }
+        }
+
+        return found.Values.ToList();
+    }
+
+    private static AskQueryResult WhichStay(string text, IReadOnlyList<DeskMatch> matches)
+    {
+        var heard = HeardName(text, matches.Select(match => match.Name));
+        var section = new AskResultSection { Title = "Which stay?" };
+        foreach (var match in matches)
+            section.Rows.Add(new AskResultRow { Label = match.Name, Detail = match.Detail, Href = match.Href });
+        var who = string.IsNullOrWhiteSpace(heard) ? "that name" : heard;
+        return new AskQueryResult
+        {
+            Reply = matches.Count + " guests on the desk match " + who + ". Which stay is this about? Nothing was recorded.",
+            Sections = [section]
+        };
+    }
+
+    private async Task<AskQueryResult> CoverStayAsync(MoneyOrder order, IReadOnlyList<DeskMatch> matches, CancellationToken cancellationToken)
+    {
+        if (matches.Count != 1)
+            return new AskQueryResult { Reply = "Nothing was recorded. Name one guest." };
+        var stay = matches[0];
+        var account = await new FinanceTools(hotel).Account(stay.Id, cancellationToken);
+        var due = MoneyField(account, "TotalDue");
+        var held = MoneyField(account, "DepositsHeld");
+        var still = Math.Max(0, due - held);
+        var shown = Present("read_booking_account", account);
+        var amount = order.Amount.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+        var remains = still.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+        var heldText = held.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+        var method = string.IsNullOrWhiteSpace(order.Method) ? "deposit" : order.Method + " deposit";
+        var verdict = order.Amount >= still
+            ? "A " + method + " of EUR " + amount + " covers the EUR " + remains + " still to collect."
+            : "A " + method + " of EUR " + amount + " does not cover the stay. EUR " + (still - order.Amount).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " would remain, after EUR " + heldText + " already held.";
+        shown.Reply = "Nothing was recorded. " + stay.Name + " still has EUR " + remains + " to collect. " + verdict;
+        return shown;
+    }
+
+    private static bool AsksWhetherCovered(string text)
+    {
+        var value = text.ToLowerInvariant();
+        var asking = value.Contains('?') || value.Contains("check if") || value.Contains("can ") || value.Contains("could ") || value.Contains("would ");
+        var cover = value.Contains("cover") || value.Contains("cubre") || value.Contains("copre") || value.Contains("basta") || value.Contains("reicht");
+        return asking && cover;
+    }
+
+    private static string? HeardName(string text, IEnumerable<string> guests)
+    {
+        var parts = guests.SelectMany(guest => guest.Split([',', ' '], StringSplitOptions.RemoveEmptyEntries)).ToList();
+        string? heard = null;
+        var best = int.MaxValue;
+        var word = new System.Text.StringBuilder();
+        foreach (var ch in text + " ")
+        {
+            if (char.IsLetter(ch))
+            {
+                word.Append(ch);
+                continue;
+            }
+
+            var token = word.ToString();
+            word.Clear();
+            if (token.Length < 5 || StopName(token))
+                continue;
+            foreach (var part in parts)
+            {
+                var distance = EditDistance(token, part);
+                if (distance < best)
+                {
+                    best = distance;
+                    heard = token;
+                }
+            }
+        }
+
+        return best <= 1 ? heard : null;
     }
 
     private static bool AsksForBill(string text)
@@ -1246,6 +1631,104 @@ public sealed class AskDesk(AskClient client, HotelClient hotel)
             });
         }
         return section;
+    }
+
+    /// <summary>
+    /// The arrival form is what the clerk checks. Expected guests come from the reservation.
+    /// Guests on arrival are what the form holds after check-in. The clerk still fills the people.
+    /// </summary>
+    public static string? ArrivalFormLine(string? guest, string? room, int expected, int onForm)
+    {
+        if (expected <= 1 || onForm <= 0 || expected == onForm)
+            return null;
+        var who = string.IsNullOrWhiteSpace(guest) ? "The stay" : guest.Trim();
+        var where = string.IsNullOrWhiteSpace(room) ? "" : ", room " + room.Trim();
+        return who + " is checked in" + where + ". The arrival form still needs the guest count: "
+            + expected.ToString(System.Globalization.CultureInfo.InvariantCulture) + " were expected and the form has "
+            + onForm.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".";
+    }
+
+    private static string? ApplyArrivalForm(string? spoken, List<AskResultSection> sections, StayForm? stay, bool checkedInThisTurn)
+    {
+        if (stay is null || stay.Year <= 0 || string.IsNullOrWhiteSpace(stay.Id))
+            return spoken;
+        if (!string.Equals(stay.Status, "CheckedIn", StringComparison.OrdinalIgnoreCase))
+            return spoken;
+        var line = ArrivalFormLine(stay.Guest, stay.Room, stay.Expected, stay.Actual);
+        if (checkedInThisTurn && line is null)
+            line = (string.IsNullOrWhiteSpace(stay.Guest) ? "The stay" : stay.Guest.Trim())
+                + (string.IsNullOrWhiteSpace(stay.Room) ? "" : ", room " + stay.Room.Trim())
+                + " is checked in. The arrival form has "
+                + stay.Actual.ToString(System.Globalization.CultureInfo.InvariantCulture) + " guests.";
+        if (line is null)
+            return spoken;
+        if (checkedInThisTurn || spoken is null || !spoken.Contains("still needs the guest count", StringComparison.OrdinalIgnoreCase))
+            spoken = checkedInThisTurn || string.IsNullOrWhiteSpace(spoken) ? line : spoken.TrimEnd() + " " + line;
+        var href = "/arrival/" + stay.Year.ToString(System.Globalization.CultureInfo.InvariantCulture) + "/" + Uri.EscapeDataString(stay.Id);
+        sections.Insert(0, new AskResultSection
+        {
+            Title = "Arrival form",
+            Href = href,
+            Rows =
+            [
+                new AskResultRow
+                {
+                    Label = string.IsNullOrWhiteSpace(stay.Guest) ? "Arrival" : stay.Guest,
+                    Detail = "Guests on arrival " + stay.Actual.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                        + " of " + stay.Expected.ToString(System.Globalization.CultureInfo.InvariantCulture) + " expected",
+                    Href = href
+                }
+            ]
+        });
+        return spoken;
+    }
+
+    private void NoteCheckIn(HotelReply reply)
+    {
+        if (reply.Data?["booking"] is not JsonObject booking)
+        {
+            if (form is not null)
+                form = form with { Status = "CheckedIn" };
+            return;
+        }
+        var guest = booking["guest"]?.ToString();
+        var room = booking["room"]?.ToString();
+        var id = booking["id"]?.ToString();
+        var year = NodeInt(booking["year"]);
+        var expected = NodeInt(booking["expectedGuests"]);
+        var actual = NodeInt(booking["actualGuests"]);
+        form = new StayForm(
+            string.IsNullOrWhiteSpace(guest) ? form?.Guest : guest,
+            string.IsNullOrWhiteSpace(room) ? form?.Room : room,
+            year > 0 ? year : form?.Year ?? 0,
+            string.IsNullOrWhiteSpace(id) ? form?.Id ?? "" : id,
+            booking["status"]?.ToString() ?? "CheckedIn",
+            expected > 0 ? expected : form?.Expected ?? 0,
+            actual > 0 ? actual : form?.Actual ?? 0);
+    }
+
+    /// <summary>
+    /// A count the clerk did not type is the number already on the stay, which is what the arrival form shows.
+    /// </summary>
+    private int GuestsForCheckIn(JsonElement arguments)
+    {
+        if (arguments.ValueKind == JsonValueKind.Object && arguments.TryGetProperty("guestCount", out _))
+            return CountOf(arguments, "guestCount");
+        return form?.Expected is > 0 ? form.Expected : 1;
+    }
+
+    private static int NodeInt(JsonNode? node)
+        => node is not null && int.TryParse(node.ToString(), out var number) ? number : 0;
+
+    private sealed record StayForm(string? Guest, string? Room, int Year, string Id, string? Status, int Expected, int Actual);
+
+    private static int CountOf(JsonElement arguments, string name)
+    {
+        if (arguments.ValueKind != JsonValueKind.Object || !arguments.TryGetProperty(name, out var value))
+            return 1;
+        if (value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var number))
+            return number;
+        return int.TryParse(value.ToString(), out var parsed) ? parsed : 1;
     }
 
     private static decimal Amount(JsonElement arguments)

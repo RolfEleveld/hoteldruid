@@ -10,6 +10,7 @@
 @inject IDeskUserService DeskUser
 @inject HotelClock Clock
 @inject IJSRuntime JS
+@inject NavigationManager Navigation
 @using System.Text.Json
 
 <div class="page">
@@ -24,7 +25,7 @@
         @if (askEnabled)
         {
             <form class="app-ask-bar px-4" @onsubmit="AskAsync" @onsubmit:preventDefault>
-                <input class="form-control" @bind="askText" @bind:event="oninput" placeholder="@L["ask.placeholder", "Ask the desk in Spanish, Italian, or English"]" />
+                <input class="form-control" @bind="askText" @bind:event="oninput" placeholder="@DefaultQuestion()" disabled="@askBusy" />
                 <button class="btn btn-primary" type="submit" disabled="@askBusy">@(askBusy ? L["ask.looking"] : L["ask.submit", "Ask"])</button>
                 @if (askSections.Count > 0)
                 {
@@ -108,6 +109,7 @@
     private string? askReply;
     private List<AskResultSection> askSections = [];
     private bool askBusy;
+    private bool askedOnOpen;
     private readonly List<AskMemoryTurn> askMemory = [];
     private static readonly JsonSerializerOptions MemoryJson = new(JsonSerializerDefaults.Web);
     private const string MemoryKey = "hoteldruid.ask.memory";
@@ -173,39 +175,54 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender || !askEnabled)
+        _ = firstRender;
+        if (!askEnabled || askedOnOpen)
             return;
+        askedOnOpen = true;
         try
         {
             var json = await JS.InvokeAsync<string?>("localStorage.getItem", MemoryKey);
-            if (string.IsNullOrWhiteSpace(json))
-                return;
-            var stored = JsonSerializer.Deserialize<List<AskMemoryTurn>>(json, MemoryJson);
-            if (stored is null)
-                return;
-            askMemory.Clear();
-            askMemory.AddRange(stored.TakeLast(MemoryTurns));
+            if (!string.IsNullOrWhiteSpace(json))
+            {
+                var stored = JsonSerializer.Deserialize<List<AskMemoryTurn>>(json, MemoryJson);
+                if (stored is not null)
+                {
+                    askMemory.Clear();
+                    askMemory.AddRange(stored.TakeLast(MemoryTurns));
+                }
+            }
         }
         catch
         {
             askMemory.Clear();
         }
+
+        _ = AskAsync();
+    }
+
+    private string DefaultQuestion()
+    {
+        var text = L["ask.placeholder"].Value;
+        return string.IsNullOrWhiteSpace(text) ? "What do I need to attend to?" : text;
     }
 
     private async Task AskAsync()
     {
-        if (string.IsNullOrWhiteSpace(askText))
+        if (askBusy)
             return;
         askBusy = true;
         askReply = null;
         askSections = [];
-        var question = askText.Trim();
+        var question = string.IsNullOrWhiteSpace(askText) ? DefaultQuestion() : askText.Trim();
+        await InvokeAsync(StateHasChanged);
         try
         {
             var response = await Http.PostAsJsonAsync("/api/system/ask/query", new AskQueryRequest
             {
                 Text = question,
-                History = askMemory.TakeLast(MemoryTurns).ToList()
+                History = askMemory.TakeLast(MemoryTurns).ToList(),
+                Page = PageOf(Navigation.Uri),
+                BookingId = IdFrom(Navigation.Uri)
             });
             if (!response.IsSuccessStatusCode)
             {
@@ -240,6 +257,7 @@
         finally
         {
             askBusy = false;
+            await InvokeAsync(StateHasChanged);
         }
     }
 
@@ -263,6 +281,13 @@
             }
         }
         return lines;
+    }
+
+    private static string PageOf(string uri)
+    {
+        if (!Uri.TryCreate(uri, UriKind.Absolute, out var parsed))
+            return uri;
+        return parsed.AbsolutePath;
     }
 
     private static string? IdFrom(string? href)

@@ -9,7 +9,7 @@ public static class HotelPrompts
     [McpServerPrompt(Name = "front_desk_morning", Title = "Open the desk")]
     [Description("Read today and say who is arriving, who is in house, who is leaving, and which outside requests are waiting.")]
     public static string Morning()
-        => "Call read_desk with no date. Summarise arrivals, in-house guests, departures, and waiting channel requests in plain sentences. Do not change any stay.";
+        => "Call read_desk with no date. Say arrivals, in-house guests, departures, waiting requests, and registration gaps in plain sentences. Empty departures are said. Then ask one question: the first waiting outside request, otherwise the first arrival not yet in house, otherwise the first departure still due today. Change nothing until the clerk says yes.";
 
     [McpServerPrompt(Name = "take_a_reservation", Title = "Take a reservation")]
     [Description("Find a free room and create the reservation.")]

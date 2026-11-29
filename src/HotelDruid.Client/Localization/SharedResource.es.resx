@@ -1204,4 +1204,5 @@
   <data name="setup.registration" xml:space="preserve"><value>Registro de huéspedes</value></data>
   <data name="setup.registrationHelp" xml:space="preserve"><value>Elige cuántos huéspedes con nombre debe tener una habitación y qué datos comprueba la auditoría de noche.</value></data>
   <data name="setup.messageAutomation" xml:space="preserve"><value>Procesar automáticamente los mensajes estructurados de la bandeja de entrada</value></data>
+  <data name="ask.placeholder" xml:space="preserve"><value>Qué tengo que atender?</value></data>
 </root>
