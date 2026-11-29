@@ -217,8 +217,12 @@
                             <dt>@L["bookings.prepaidAmount", "Prepaid Amount"]</dt><dd>@FormatMoney(summary?.PrepaidAmount)</dd>
                             <dt>@L["bookingFinance.payments", "Payments"]</dt><dd>@FormatMoney(summary?.PaymentsTotal)</dd>
                             <dt>@L["bookingFinance.refunds", "Refunds"]</dt><dd>@FormatMoney(summary?.RefundsTotal)</dd>
-                            <dt>@L["bookingFinance.depositsHeld", "Deposits held"]</dt><dd>@FormatMoney(summary?.DepositsHeld)</dd>
-                            <dt>@L["bookingFinance.totalDue", "Total due"]</dt><dd class="fw-semibold">@FormatMoney(summary?.TotalDue)</dd>
+                            <dt>@L["bookingFinance.depositsHeld", "Deposit on the rate"]</dt><dd>@FormatMoney(summary?.DepositsHeld)</dd>
+                            <dt>@L["bookingFinance.totalDue", "Total due"]</dt>
+                            <dd class="fw-semibold">
+                                @FormatMoney(StillToTake())
+                                <div class="small text-muted fw-normal">@L["bookingFinance.totalDueHint", "Room and extras for the whole stay, minus payments and this deposit. Total due is 0 when they cover the stay. The deposit stays on the booking until checkout."]</div>
+                            </dd>
                         </dl>
                     }
                 </div>
@@ -466,6 +470,13 @@
         "adjustment" => L["bookingFinance.adjustment", "Adjustment"],
         _ => type ?? "-"
     };
+
+    private decimal StillToTake()
+    {
+        if (summary is null) return 0;
+        var owed = summary.TotalDue - summary.DepositsHeld;
+        return owed < 0 ? 0 : owed;
+    }
 
     private string FormatMoney(decimal? amount)
         => $"{amount.GetValueOrDefault():0.00} {summary?.Currency ?? "EUR"}";

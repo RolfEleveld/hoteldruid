@@ -177,6 +177,24 @@
   border-color: #f1d2d8;
 }
 
+.booking-open-due {
+  box-shadow: inset 4px 0 0 #c2410c;
+  background-color: #fff7ed;
+}
+
+.list-group-item.active.booking-open-due {
+  box-shadow: inset 4px 0 0 #fdba74;
+}
+
+.booking-open-due-label {
+  color: #9a3412;
+  font-weight: 600;
+}
+
+.list-group-item.active .booking-open-due-label {
+  color: inherit;
+}
+
 /* Responsive tweaks */
 @media (max-width: 576px) {
   .quick-actions .quick-action { flex: 1 1 auto; }

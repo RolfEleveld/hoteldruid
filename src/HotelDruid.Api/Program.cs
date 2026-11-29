@@ -2659,7 +2659,7 @@ app.MapGet("/api/bookings", async (IKeyValueStore store, IEndpointQueryCache que
     return Results.Ok(result);
 }).WithName("ListBookings");
 
-app.MapGet("/api/bookings/stays", async (IKeyValueStore store, IEndpointQueryCache queryCache, ISystemConfigurationStore configurationStore, int? year) =>
+app.MapGet("/api/bookings/stays", async (IKeyValueStore store, IEndpointQueryCache queryCache, ISystemConfigurationStore configurationStore, ILedgerRepository ledger, IBookingLedgerIndexRepository indexRepo, IAccountChart accountChart, int? year) =>
 {
     var today = HotelTime.Today((await configurationStore.GetAsync())?.TimeZoneId);
     var key = year.HasValue ? $"bookings:stays:year:{year.Value}:day:{today:yyyy-MM-dd}" : $"bookings:stays:all:day:{today:yyyy-MM-dd}";
@@ -2687,7 +2687,7 @@ app.MapGet("/api/bookings/stays", async (IKeyValueStore store, IEndpointQueryCac
         return computed;
     });
 
-    return Results.Ok(result);
+    return Results.Ok(await WithOpenDueAsync(result, ledger, indexRepo, accountChart));
 }).WithName("ListBookingStays");
 
 app.MapGet("/api/bookings/reservations", async (IKeyValueStore store, IEndpointQueryCache queryCache, int? year) =>
@@ -2720,7 +2720,7 @@ app.MapGet("/api/bookings/reservations", async (IKeyValueStore store, IEndpointQ
     return Results.Ok(result);
 }).WithName("ListBookingReservations");
 
-app.MapGet("/api/bookings/arrivals", async (IKeyValueStore store, IEndpointQueryCache queryCache, ISystemConfigurationStore configurationStore, int? year, int? lookAheadDays) =>
+app.MapGet("/api/bookings/arrivals", async (IKeyValueStore store, IEndpointQueryCache queryCache, ISystemConfigurationStore configurationStore, ILedgerRepository ledger, IBookingLedgerIndexRepository indexRepo, IAccountChart accountChart, int? year, int? lookAheadDays) =>
 {
     var effectiveLookAheadDays = Math.Max(0, lookAheadDays ?? 0);
     var today = HotelTime.Today((await configurationStore.GetAsync())?.TimeZoneId);
@@ -2752,10 +2752,10 @@ app.MapGet("/api/bookings/arrivals", async (IKeyValueStore store, IEndpointQuery
         return computed;
     });
 
-    return Results.Ok(result);
+    return Results.Ok(await WithOpenDueAsync(result, ledger, indexRepo, accountChart));
 }).WithName("ListBookingArrivals");
 
-app.MapGet("/api/bookings/departures", async (IKeyValueStore store, IEndpointQueryCache queryCache, ISystemConfigurationStore configurationStore, int? year) =>
+app.MapGet("/api/bookings/departures", async (IKeyValueStore store, IEndpointQueryCache queryCache, ISystemConfigurationStore configurationStore, ILedgerRepository ledger, IBookingLedgerIndexRepository indexRepo, IAccountChart accountChart, int? year) =>
 {
     var today = HotelTime.Today((await configurationStore.GetAsync())?.TimeZoneId);
     var key = year.HasValue ? $"bookings:departures:year:{year.Value}:day:{today:yyyy-MM-dd}" : $"bookings:departures:all:day:{today:yyyy-MM-dd}";
@@ -2783,8 +2783,31 @@ app.MapGet("/api/bookings/departures", async (IKeyValueStore store, IEndpointQue
         return computed;
     });
 
-    return Results.Ok(result);
+    return Results.Ok(await WithOpenDueAsync(result, ledger, indexRepo, accountChart));
 }).WithName("ListBookingDepartures");
+
+static async Task<List<BookingDto>> WithOpenDueAsync(
+    IReadOnlyList<BookingDto> bookings,
+    ILedgerRepository ledger,
+    IBookingLedgerIndexRepository index,
+    IAccountChart charts)
+{
+    var chart = await charts.CurrentAsync();
+    var stamped = new List<BookingDto>(bookings.Count);
+    foreach (var booking in bookings)
+    {
+        if (string.IsNullOrWhiteSpace(booking.Id))
+        {
+            stamped.Add(booking);
+            continue;
+        }
+
+        var lines = await BookingTransactionProjection.LoadAsync(ledger, index, booking.Id, DateTime.MinValue, DateTime.MaxValue);
+        stamped.Add(booking with { OpenDue = BookingLedgerTotals.From(lines, chart).OpenDue });
+    }
+
+    return stamped;
+}
 
 app.MapGet("/api/bookings/by-id/{id}", async (string id, IKeyValueStore store) =>
 {

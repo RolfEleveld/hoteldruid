@@ -34,8 +34,8 @@ public class ClientsPageIntegrationTests : TestContext
         clientApi.Setup(x => x.GetByIdAsync(It.IsAny<string>()))
             .ReturnsAsync((string id) => knownClients.FirstOrDefault(client => string.Equals(client.Id, id, StringComparison.OrdinalIgnoreCase)));
         roomApi.Setup(x => x.GetRoomsAsync()).ReturnsAsync(new List<RoomDto>());
-        bookingApi.Setup(x => x.ListAsync(It.IsAny<int?>(), It.IsAny<bool>(), It.IsAny<DateOnly?>(), It.IsAny<DateOnly?>(), It.IsAny<string?>()))
-            .ReturnsAsync((int? year, bool includeDeleted, DateOnly? from, DateOnly? to, string? clientId) =>
+        bookingApi.Setup(x => x.ListAsync(It.IsAny<int?>(), It.IsAny<bool>(), It.IsAny<DateOnly?>(), It.IsAny<DateOnly?>(), It.IsAny<string?>(), It.IsAny<string?>()))
+            .ReturnsAsync((int? year, bool includeDeleted, DateOnly? from, DateOnly? to, string? clientId, string? groupCode) =>
                 string.Equals(clientId, "c-1", StringComparison.OrdinalIgnoreCase)
                     ? new List<HotelDruid.Shared.BookingDto> { new("b-anna", 2026, "c-1", "room-1", new DateOnly(2026, 5, 1), new DateOnly(2026, 5, 3), "Confirmed") }
                     : new List<HotelDruid.Shared.BookingDto>());

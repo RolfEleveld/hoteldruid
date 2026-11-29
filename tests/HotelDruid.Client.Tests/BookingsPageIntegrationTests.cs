@@ -37,15 +37,15 @@ public class BookingsPageIntegrationTests : TestContext
         activeYearService.Setup(x => x.InitializeAsync()).Returns(Task.CompletedTask);
         activeYearService.Setup(x => x.SetActiveYearAsync(It.IsAny<int>(), It.IsAny<bool>())).Returns(Task.CompletedTask);
 
-        bookingApi.Setup(x => x.ListAsync(It.IsAny<int?>(), It.IsAny<bool>(), It.IsAny<DateOnly?>(), It.IsAny<DateOnly?>(), It.IsAny<string?>()))
-            .ReturnsAsync((int? year, bool includeDeleted, DateOnly? from, DateOnly? to, string? clientId) =>
+        bookingApi.Setup(x => x.ListAsync(It.IsAny<int?>(), It.IsAny<bool>(), It.IsAny<DateOnly?>(), It.IsAny<DateOnly?>(), It.IsAny<string?>(), It.IsAny<string?>()))
+            .ReturnsAsync((int? year, bool includeDeleted, DateOnly? from, DateOnly? to, string? clientId, string? groupCode) =>
                 FilterBookings(year, from, to, clientId));
         bookingApi.Setup(x => x.GetByIdAsync(It.IsAny<string>()))
             .ReturnsAsync((string id) => sampleBookings.FirstOrDefault(booking => string.Equals(booking.Id, id, StringComparison.OrdinalIgnoreCase)));
 
         bookingApi.Setup(x => x.ListStaysAsync(It.IsAny<int?>())).ReturnsAsync(new List<BookingDto>
         {
-            new("stay-1", 2026, "client-1", "room-1", new DateOnly(2026, 8, 6), new DateOnly(2026, 8, 10), "Confirmed", "Checked in", new DateOnly(2026, 8, 6), 2)
+            new("stay-1", 2026, "client-1", "room-1", new DateOnly(2026, 8, 6), new DateOnly(2026, 8, 10), "Confirmed", "Checked in", new DateOnly(2026, 8, 6), 2, OpenDue: 15m)
         });
 
         bookingApi.Setup(x => x.ListReservationsAsync(It.IsAny<int?>())).ReturnsAsync(new List<BookingDto>
@@ -55,12 +55,12 @@ public class BookingsPageIntegrationTests : TestContext
 
         bookingApi.Setup(x => x.ListArrivalsAsync(It.IsAny<int?>(), It.IsAny<int?>())).ReturnsAsync(new List<BookingDto>
         {
-            new("arr-1", 2026, "client-2", "room-2", new DateOnly(2026, 8, 8), new DateOnly(2026, 8, 10), "Confirmed", "Arrival expected")
+            new("arr-1", 2026, "client-2", "room-2", new DateOnly(2026, 8, 8), new DateOnly(2026, 8, 10), "Confirmed", "Arrival expected", OpenDue: 40m)
         });
 
         bookingApi.Setup(x => x.ListDeparturesAsync(It.IsAny<int?>())).ReturnsAsync(new List<BookingDto>
         {
-            new("dep-1", 2026, "client-1", "room-1", new DateOnly(2026, 8, 6), new DateOnly(2026, 8, 8), "Confirmed", "Departure", new DateOnly(2026, 8, 6), 2, null, null, null, new DateOnly(2026, 8, 8), null, null, null, null, null)
+            new("dep-1", 2026, "client-1", "room-1", new DateOnly(2026, 8, 6), new DateOnly(2026, 8, 8), "Confirmed", "Departure", new DateOnly(2026, 8, 6), 2, null, null, null, new DateOnly(2026, 8, 8), null, null, null, null, null, OpenDue: 0m)
         });
 
         clientApi.Setup(x => x.GetAllAsync(It.IsAny<string?>())).ReturnsAsync(new List<HotelDruid.Client.Services.ClientDto>
@@ -236,6 +236,36 @@ public class BookingsPageIntegrationTests : TestContext
         });
 
         bookingApi.Verify(x => x.ListArrivalsAsync(null, 2), Times.AtLeastOnce);
+        component.Find(".booking-open-due").TextContent.Should().Contain("40.00");
+    }
+
+    [Fact]
+    public void BookingsPage_ViewStays_ShowsOpenDueOnTheRow()
+    {
+        var navigation = Services.GetRequiredService<NavigationManager>();
+        navigation.NavigateTo("/bookings?view=stays");
+
+        var component = Render<Bookings>();
+
+        component.WaitForAssertion(() =>
+        {
+            component.Find(".booking-open-due").TextContent.Should().Contain("15.00");
+        });
+    }
+
+    [Fact]
+    public void BookingsPage_ViewDepartures_HidesTheBandWhenNothingIsOpen()
+    {
+        var navigation = Services.GetRequiredService<NavigationManager>();
+        navigation.NavigateTo("/bookings?view=departures");
+
+        var component = Render<Bookings>();
+
+        component.WaitForAssertion(() =>
+        {
+            component.FindAll(".list-group-item").Should().HaveCount(1);
+            component.FindAll(".booking-open-due").Should().BeEmpty();
+        });
     }
 
     [Fact]

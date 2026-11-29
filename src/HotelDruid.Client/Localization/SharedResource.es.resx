@@ -732,9 +732,11 @@
   <data name="bookingFinance.stayTotal" xml:space="preserve"><value>Total de la estancia</value></data>
   <data name="bookingFinance.payments" xml:space="preserve"><value>Pagos</value></data>
   <data name="bookingFinance.refunds" xml:space="preserve"><value>Reembolsos</value></data>
-  <data name="bookingFinance.depositsHeld" xml:space="preserve"><value>Depósitos retenidos</value></data>
+  <data name="bookingFinance.depositsHeld" xml:space="preserve"><value>Depósito sobre la tarifa</value></data>
   <data name="bookingFinance.totalDue" xml:space="preserve"><value>Total a pagar</value></data>
-  <data name="bookingFinance.totalDueHint" xml:space="preserve"><value>Precio de la estancia más extras, menos el importe prepagado y los pagos registrados.</value></data>
+  <data name="bookingFinance.totalDueHint" xml:space="preserve"><value>Habitación y extras de toda la estancia, menos los pagos y este depósito. El total a pagar es 0 cuando cubren la estancia. El depósito sigue en la reserva hasta la salida.</value></data>
+  <data name="bookingFinance.balanceLine" xml:space="preserve"><value>Habitación y extras {0}. Pagos {1}. Depósito sobre la tarifa {2}.</value></data>
+  <data name="bookings.openDue" xml:space="preserve"><value>Por cobrar {0}</value></data>
   <data name="bookingFinance.openBooking" xml:space="preserve"><value>Abrir reserva</value></data>
   <data name="bookingFinance.amountRequired" xml:space="preserve"><value>Introduzca un importe mayor que cero.</value></data>
   <data name="ledger.title" xml:space="preserve"><value>Libro mayor</value></data>

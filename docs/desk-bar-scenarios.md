@@ -58,7 +58,7 @@ Home with nothing selected is the only place the companion walks the day on its 
 2. Ask for a missing document field. Save only the words the clerk reads from the document. Do not ask to scan it.
 3. An extra person in the room is a question to attach them.
 4. Ask to check the guest in.
-5. Read the account. Still to collect is the guest ledger minus deposits held, and not below zero. Ask to take that amount. A deposit already held is not collected again.
+5. Read the account. Open due is the guest ledger minus the deposit already taken against the rate, and not below zero. That is the amount the desk shows on the stay and on arrivals, guests in house, and departures. Ask to take that amount. A deposit already held is not collected again. When payments and that deposit cover the stay, open due is 0.
 6. Card and transfer wait for a confirmation code that contains a letter and a digit. Cash needs no code. Without the code, record nothing.
 7. Ask to queue the invoice once. The hotel does not send it. A later yes reuses the same number and issues nothing new.
 
@@ -253,8 +253,7 @@ The amounts are whatever the account read returns. The shape of the exchange is 
 ## Still open on the hotel
 
 1. **Unpriced reservation.** A new stay can be saved as confirmed when the rack rate is not on the room. The companion must say it is saved and is not finished, and the price on the booking must be empty.
-2. **One balance figure.** The card has labeled the guest ledger "Amount due". Still to collect subtracts deposits held. The question and the card use the still-to-collect figure, so a deposit is not taken twice.
-3. **Clerk name.** Payments, deposits, and desk sales have to carry the signed-in clerk as `CreatedBy`.
-4. **Olivia's folio.** Repair it before her Spanish deposit question is asked again.
-5. **Language.** Spanish and Italian change what is done. The reply follows the clerk. Until that is true, a pass in those languages still answers in English, and that is a miss.
-6. **Install check.** `deploy.ps1` fails its HTTPS probe on port 5001 under Windows PowerShell 5.1. The API can still be healthy on `http://127.0.0.1:5000/health`. The certificate in this setup is trusted for the current user only.
+2. **Clerk name.** Payments, deposits, and desk sales have to carry the signed-in clerk as `CreatedBy`.
+3. **Olivia's folio.** Repair it before her Spanish deposit question is asked again.
+4. **Language.** Spanish and Italian change what is done. The reply follows the clerk. Until that is true, a pass in those languages still answers in English, and that is a miss.
+5. **Install check.** `deploy.ps1` fails its HTTPS probe on port 5001 under Windows PowerShell 5.1. The API can still be healthy on `http://127.0.0.1:5000/health`. The certificate in this setup is trusted for the current user only.

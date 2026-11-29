@@ -26,6 +26,26 @@ public class BookingLedgerTotalsTests
         Assert.Equal(30m, totals.PaymentsTotal);
         Assert.Equal(5m, totals.RefundsTotal);
         Assert.Equal(300m, totals.TotalDue);
+        Assert.Equal(260m, totals.OpenDue);
+    }
+
+    [Fact]
+    public void OpenDue_IsZeroWhenTheDepositOnTheRateCoversTheStay()
+    {
+        var lines = new[]
+        {
+            Pair("stay", "booking", "booking_stay_charge", HotelAccounts.GuestLedger, HotelAccounts.RoomRevenue, 981.70m, "Stay"),
+            Pair("extra", "booking-cost", "booking_extra_charge", HotelAccounts.GuestLedger, HotelAccounts.OtherIncome, 72m, "Extras"),
+            Pair("pay", "booking-payment", "booking_payment", HotelAccounts.Cash, HotelAccounts.GuestLedger, 759.19m, "Cash"),
+            Pair("hold", "booking", "booking_prepaid", HotelAccounts.Cash, HotelAccounts.GuestDeposits, 294.51m, "Hold"),
+            Pair("extra-hold", "booking-transaction", "booking_deposit", HotelAccounts.Cash, HotelAccounts.GuestDeposits, 40m, "Extras deposit")
+        }.SelectMany(pair => pair);
+
+        var totals = BookingLedgerTotals.From(lines);
+
+        Assert.Equal(294.51m, totals.TotalDue);
+        Assert.Equal(334.51m, totals.DepositsHeld);
+        Assert.Equal(0m, totals.OpenDue);
     }
 
     [Fact]

@@ -57,10 +57,14 @@
                         <div class="list-group">
                             @foreach (var r in FilteredRecords)
                             {
-                                <button type="button" class="list-group-item list-group-item-action @(selected?.Id == r.Id ? "active" : "")"
+                                <button type="button" class="list-group-item list-group-item-action @(selected?.Id == r.Id ? "active" : "") @(r.OpenDue is > 0 ? "booking-open-due" : "")"
                                         @onclick="() => SelectRecordAndEdit(r)">
                                     <div class="fw-semibold">@GetClientDisplayName(r.ClientId)</div>
                                     <small class="text-muted">@DescribeBooking(r)@StatusSuffix(r)</small>
+                                    @if (r.OpenDue is > 0)
+                                    {
+                                        <div class="small booking-open-due-label">@L["bookings.openDue", r.OpenDue.Value.ToString("0.00")]</div>
+                                    }
                                 </button>
                             }
                         </div>
@@ -113,7 +117,8 @@
                                 <button type="button" class="form-control text-start" @onclick="OpenFinance" disabled="@(selected is null || isNew)">
                                     @FormatMoney(GetDisplayedTotalDue())
                                 </button>
-                                <div class="form-text">@L["bookingFinance.totalDueHint", "Stay price plus extras, minus prepaid amount and recorded payments."]</div>
+                                <div class="form-text">@BalanceLine()</div>
+                                <div class="form-text">@L["bookingFinance.totalDueHint", "Room and extras for the whole stay, minus payments and this deposit. Total due is 0 when they cover the stay. The deposit stays on the booking until checkout."]</div>
                             </div>
                              <div class="col-12"><label class="form-label">@L["bookings.notes", "Notes"]</label><input class="form-control" @bind="form.Notes" /></div>
                              <div class="col-6"><label class="form-label">@L["bookings.source", "Source"]</label><input class="form-control" @bind="form.Source" placeholder="desk, phone, email, homepage, Booking.com" /></div>
@@ -499,8 +504,9 @@
                                 }
                                 else
                                 {
-                                    @FormatMoney(financeSummary?.TotalDue)
+                                    @FormatMoney(GetDisplayedTotalDue())
                                 }
+                                <div class="small text-muted">@BalanceLine()</div>
                             </dd>
                             <dt>@L["bookings.notes", "Notes"]</dt><dd>@selected.Notes</dd>
                             @if (selected.DeletedAt.HasValue)
@@ -1855,7 +1861,7 @@
         {
             isPaymentsLoading = true;
             financeSummary = await FinanceApi.GetSummaryAsync(selected.Year, selected.Id);
-            var rows = await FinanceApi.ListTransactionsAsync(selected.Year, selected.Id);
+            var rows = await FinanceApi.ListTransactionsAsync(selected.Year, selected.Id) ?? [];
             selectedPayments = rows
                 .Where(IsMoneyMovement)
                 .OrderByDescending(row => row.Timestamp)
@@ -1916,9 +1922,29 @@
     private decimal? GetDisplayedTotalDue()
     {
         if (financeSummary is null) return null;
+        var owed = financeSummary.TotalDue - DepositOnTheRate();
+        return owed < 0 ? 0 : owed;
+    }
+
+    /// <summary>
+    /// The deposit taken against the room rate is already the guest's money on this stay.
+    /// An unsaved change to the prepaid amount previews the balance the clerk is about to save.
+    /// </summary>
+    private decimal DepositOnTheRate()
+    {
+        if (financeSummary is null) return 0;
         var savedPrepaid = (decimal)(selected?.PrepaidAmount ?? 0);
         var editedPrepaid = (decimal)(form.PrepaidAmount ?? 0);
-        return financeSummary.TotalDue + savedPrepaid - editedPrepaid;
+        return financeSummary.DepositsHeld - savedPrepaid + editedPrepaid;
+    }
+
+    private string BalanceLine()
+    {
+        if (financeSummary is null) return "";
+        return L["bookingFinance.balanceLine",
+            FormatMoney(financeSummary.ChargesTotal),
+            FormatMoney(financeSummary.PaymentsTotal),
+            FormatMoney(DepositOnTheRate())].Value;
     }
 
     private void GoToTariff(string? tariffId)

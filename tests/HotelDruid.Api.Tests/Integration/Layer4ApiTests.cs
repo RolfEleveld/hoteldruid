@@ -207,6 +207,7 @@ public class Layer4ApiTests : IAsyncLifetime
         Assert.Equal(40m, open.DepositsHeld);
         Assert.Equal(30m, open.PaymentsTotal);
         Assert.Equal(70m, open.TotalDue);
+        Assert.Equal(30m, Math.Max(0m, open.TotalDue - open.DepositsHeld));
 
         var history = await ReadAs<List<BookingTransactionDto>>(await _client.GetAsync($"/api/bookings/2026/{created.Id}/transactions"));
         Assert.Contains(history!, row => row.Type == "extra_charge" && row.Amount == 100m);
@@ -218,6 +219,7 @@ public class Layer4ApiTests : IAsyncLifetime
         var closed = await ReadAs<BookingFinanceSummaryDto>(await _client.GetAsync($"/api/bookings/2026/{created.Id}/finance"));
         Assert.Equal(0m, closed!.DepositsHeld);
         Assert.Equal(30m, closed.TotalDue);
+        Assert.Equal(30m, Math.Max(0m, closed.TotalDue - closed.DepositsHeld));
         Assert.Equal(100m, closed.ChargesTotal);
 
         var lines = await LedgerLines(created.Id!);

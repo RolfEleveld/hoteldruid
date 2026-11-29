@@ -100,9 +100,9 @@ public sealed class DocumentRenderService : IDocumentRenderService
                       - booking.ArrivalDate.Value.ToDateTime(TimeOnly.MinValue)).Days;
 
         var invoiceNumber = await InvoiceSeries.EnsureIssuedAsync(_store, _configStore, bookingId, booking, templateType);
-        // The guest ledger still carries the full charges while a deposit sits on the deposit account.
-        // The bill states what the guest still has to pay. Checkout applies the deposit and clears it, so it is not subtracted twice.
-        var due = (totals.TotalDue - totals.DepositsHeld).ToString("F2", CultureInfo.InvariantCulture);
+        // The guest ledger still carries the charges while the room deposit sits on the deposit account.
+        // The bill states what is still to take for the whole stay. A deposit larger than that balance is not a negative bill.
+        var due = Math.Max(0, totals.TotalDue - totals.DepositsHeld).ToString("F2", CultureInfo.InvariantCulture);
 
         return new DocumentContext
         {

@@ -16,6 +16,11 @@ public readonly record struct BookingLedgerTotals(
     decimal DepositsHeld,
     decimal TotalDue)
 {
+    /// <summary>
+    /// What the desk still takes for the whole stay. The deposit already taken against the rate is on this balance, and the figure is never below zero.
+    /// </summary>
+    public decimal OpenDue => TotalDue - DepositsHeld < 0 ? 0 : TotalDue - DepositsHeld;
+
     public static BookingLedgerTotals From(IEnumerable<LedgerEntry> lines)
         => From(lines, AccountChart.Usali);
 

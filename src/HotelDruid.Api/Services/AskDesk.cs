@@ -211,8 +211,8 @@ public sealed class AskDesk(AskClient client, HotelClient hotel)
             string.IsNullOrWhiteSpace(room) ? null : "room " + room,
             string.IsNullOrWhiteSpace(arrival) ? null : arrival + " to " + departure,
             status,
-            "Still to collect EUR " + still.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + ".",
-            "Deposits held EUR " + held.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + "."
+            "Total due EUR " + still.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + ".",
+            "Deposit on the rate EUR " + held.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " is already on the balance."
         }.Where(part => !string.IsNullOrWhiteSpace(part)));
         evidence.AppendLine(facts);
         return facts;
@@ -509,6 +509,7 @@ public sealed class AskDesk(AskClient client, HotelClient hotel)
         string Figure(string name) => currency + " " + (account[name]?.ToString() ?? "0");
         decimal Read(string name) => account[name] is not null && decimal.TryParse(account[name]!.ToString(), System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var amount) ? amount : 0;
         var href = "/booking-finance?selectedId=" + Uri.EscapeDataString(bookingId) + "&year=" + (account["Year"]?.ToString() ?? "");
+        var still = Math.Max(0, Read("TotalDue") - Read("DepositsHeld"));
         var balance = new AskResultSection
         {
             Title = "Balance",
@@ -520,8 +521,8 @@ public sealed class AskDesk(AskClient client, HotelClient hotel)
                 new AskResultRow { Label = "Charges", Detail = Figure("ChargesTotal"), Href = href },
                 new AskResultRow { Label = "Payments", Detail = Figure("PaymentsTotal"), Href = href },
                 new AskResultRow { Label = "Refunds", Detail = Figure("RefundsTotal"), Href = href },
-                new AskResultRow { Label = "Deposits held", Detail = Figure("DepositsHeld"), Href = href },
-                new AskResultRow { Label = "Amount due", Detail = Figure("TotalDue"), Href = href }
+                new AskResultRow { Label = "Deposit on the rate", Detail = Figure("DepositsHeld"), Href = href },
+                new AskResultRow { Label = "Amount due", Detail = currency + " " + still.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture), Href = href }
             ]
         };
         var payments = new AskResultSection { Title = "History", Href = href };
@@ -544,11 +545,10 @@ public sealed class AskDesk(AskClient client, HotelClient hotel)
             }
         }
 
-        var still = Math.Max(0, Read("TotalDue") - Read("DepositsHeld"));
         var sections = payments.Rows.Count == 0 ? new List<AskResultSection> { balance } : new List<AskResultSection> { balance, payments };
         return new AskQueryResult
         {
-            Reply = $"Still to collect is {currency} {still.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)}. The guest ledger is {Figure("TotalDue")}. Payments of {Figure("PaymentsTotal")} reduce it and refunds of {Figure("RefundsTotal")} increase it. Deposits held of {Figure("DepositsHeld")} are not collected again. Room revenue is {Figure("StayTotal")} and extras are {Figure("ExtraTotal")}.",
+            Reply = $"The stay is {Figure("StayTotal")} and extras are {Figure("ExtraTotal")}. Payments of {Figure("PaymentsTotal")} and the deposit on the rate of {Figure("DepositsHeld")} are already on the balance. Total due is {currency} {still.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)}.",
             Sections = sections
         };
     }
