@@ -45,7 +45,7 @@ public class BookingsPageIntegrationTests : TestContext
 
         bookingApi.Setup(x => x.ListStaysAsync(It.IsAny<int?>())).ReturnsAsync(new List<BookingDto>
         {
-            new("stay-1", 2026, "client-1", "room-1", new DateOnly(2026, 8, 6), new DateOnly(2026, 8, 10), "Confirmed", "Checked in", new DateOnly(2026, 8, 6), 2, OpenDue: 15m)
+            new("stay-1", 2026, "client-1", "room-1", new DateOnly(2026, 8, 6), new DateOnly(2026, 8, 10), "Confirmed", "Checked in", new DateOnly(2026, 8, 6), 2, ExpectedGuestCount: 3, OpenDue: 15m)
         });
 
         bookingApi.Setup(x => x.ListReservationsAsync(It.IsAny<int?>())).ReturnsAsync(new List<BookingDto>
@@ -82,11 +82,15 @@ public class BookingsPageIntegrationTests : TestContext
             .Returns((int year, string bookingId, string documentType, string format) =>
                 $"/api/documents/render/{documentType}/1?bookingId={bookingId}&year={year}&format={format}");
 
+        var deskUser = new Mock<IDeskUserService>();
+        deskUser.SetupGet(service => service.Name).Returns("Claire Pettite");
+
         Services.AddScoped(_ => bookingApi.Object);
         Services.AddScoped(_ => clientApi.Object);
         Services.AddScoped(_ => roomApi.Object);
         Services.AddScoped(_ => activeYearService.Object);
         Services.AddScoped(_ => financeApi.Object);
+        Services.AddScoped(_ => deskUser.Object);
     }
 
     [Fact]
@@ -119,6 +123,50 @@ public class BookingsPageIntegrationTests : TestContext
         component.Markup.Should().Contain("Guest Details");
         component.Markup.Should().Contain("Other Bookings");
         component.Markup.Should().Contain("/clients?selectedId=client-1");
+    }
+
+    [Fact]
+    public void BookingsPage_TakePayment_PostsTheOpenStay()
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        financeApi.Setup(x => x.AppendTransactionAsync(It.IsAny<int>(), It.IsAny<string>(), It.IsAny<BookingTransactionWriteDto>()))
+            .ReturnsAsync(new BookingTransactionDto("b-today", 1, DateTime.UtcNow, "payment", 96m, "cash", "stay_balance", "Claire Pettite", "cash", null));
+        financeApi.Setup(x => x.ListTransactionsAsync(It.IsAny<int>(), It.IsAny<string>()))
+            .ReturnsAsync(new List<BookingTransactionDto>());
+
+        var component = Render<Bookings>();
+        component.WaitForAssertion(() => component.FindAll(".list-group-item").Should().NotBeEmpty());
+        component.FindAll(".list-group-item")[0].Click();
+
+        IRenderedComponent<Bookings> page = component;
+        page.WaitForAssertion(() => page.Find(".take-money .btn-primary").TextContent.Should().Contain("96.00"));
+        page.Find(".take-money .btn-primary").Click();
+
+        page.WaitForAssertion(() =>
+            financeApi.Verify(x => x.AppendTransactionAsync(
+                today.Year,
+                "b-today",
+                It.Is<BookingTransactionWriteDto>(dto => dto.Type == "payment" && dto.Amount == 96m && dto.AppliedTo == "stay_balance")),
+                Times.Once));
+        page.Markup.Should().Contain("Recorded.");
+        page.Markup.Should().NotContain("selected.Id");
+    }
+
+    [Fact]
+    public void BookingsPage_TakePayment_KeepsAFailedPostInClerkWords()
+    {
+        financeApi.Setup(x => x.AppendTransactionAsync(It.IsAny<int>(), It.IsAny<string>(), It.IsAny<BookingTransactionWriteDto>()))
+            .ThrowsAsync(new HttpRequestException("H_tip_arrange_api_account_invalid_email_do_not_reuse"));
+
+        var component = Render<Bookings>();
+        component.WaitForAssertion(() => component.FindAll(".list-group-item").Should().NotBeEmpty());
+        component.FindAll(".list-group-item")[0].Click();
+
+        component.WaitForAssertion(() => component.Find(".take-money .btn-primary").TextContent.Should().Contain("96.00"));
+        component.Find(".take-money .btn-primary").Click();
+
+        component.WaitForAssertion(() => component.Markup.Should().Contain("The payment was not recorded."));
+        component.Markup.Should().NotContain("H_tip_arrange_api_account_invalid_email_do_not_reuse");
     }
 
     [Fact]
@@ -236,7 +284,7 @@ public class BookingsPageIntegrationTests : TestContext
         });
 
         bookingApi.Verify(x => x.ListArrivalsAsync(null, 2), Times.AtLeastOnce);
-        component.Find(".booking-open-due").TextContent.Should().Contain("40.00");
+        component.Find(".booking-mark-due").TextContent.Should().Contain("40.00");
     }
 
     [Fact]
@@ -249,7 +297,8 @@ public class BookingsPageIntegrationTests : TestContext
 
         component.WaitForAssertion(() =>
         {
-            component.Find(".booking-open-due").TextContent.Should().Contain("15.00");
+            component.Find(".booking-mark-due").TextContent.Should().Contain("15.00");
+            component.Find(".booking-mark-guests").TextContent.Should().Contain("2/3");
         });
     }
 
@@ -264,7 +313,7 @@ public class BookingsPageIntegrationTests : TestContext
         component.WaitForAssertion(() =>
         {
             component.FindAll(".list-group-item").Should().HaveCount(1);
-            component.FindAll(".booking-open-due").Should().BeEmpty();
+            component.FindAll(".booking-mark").Should().BeEmpty();
         });
     }
 

@@ -43,6 +43,7 @@
                                 <a class="list-group-item list-group-item-action @(listed.Id == booking?.Id ? "active" : "")"
                                    href="@GetGuestBookingUrl(listed)">
                                     <div class="fw-semibold">@DescribeBooking(listed)</div>
+                                    <BookingMarks OpenDue="listed.OpenDue" ExpectedGuests="listed.ExpectedGuestCount" ActualGuests="listed.ActualGuestCount" />
                                     <small>@GetClientName(listed.ClientId)</small>
                                 </a>
                             }
@@ -66,6 +67,7 @@
                 <div class="panel panel-default h-100 d-flex flex-column">
                     <div class="panel-heading">
                         <h3 class="panel-title mb-0">@GetBookingTitle()</h3>
+                        <BookingMarks OpenDue="summary is null ? null : StillToTake()" ExpectedGuests="booking.ExpectedGuestCount" ActualGuests="booking.ActualGuestCount" />
                         <small class="text-muted">@L["bookingFinance.adjust", "Record a payment, deposit, refund, or extra charge"]</small>
                         @if (!string.IsNullOrWhiteSpace(errorMsg))
                         {
@@ -73,7 +75,8 @@
                         }
                     </div>
                     <div class="panel-body flex-grow-1 overflow-auto">
-                        <div class="row g-2">
+                        <TakeMoney Year="booking.Year" BookingId="@booking.Id" OpenDue="@(summary is null ? null : StillToTake())" OnRecorded="ReloadFinanceAsync" />
+                        <div class="row g-2 mt-2">
                             <div class="col-6">
                                 <label class="form-label">@L["bookingFinance.type", "Type"]</label>
                                 <select class="form-select" @bind="entryType">
@@ -364,6 +367,15 @@
         summary = await FinanceApi.GetSummaryAsync(booking.Year, booking.Id);
         transactions = await FinanceApi.ListTransactionsAsync(booking.Year, booking.Id);
         selectedTransaction = null;
+        if (listedBookings is not null)
+        {
+            var due = StillToTake();
+            for (var i = 0; i < listedBookings.Count; i++)
+            {
+                if (listedBookings[i].Id == booking.Id)
+                    listedBookings[i] = listedBookings[i] with { OpenDue = due };
+            }
+        }
     }
 
     private async Task SaveTransaction()

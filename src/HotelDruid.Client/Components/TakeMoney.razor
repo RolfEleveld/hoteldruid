@@ -1,0 +1,150 @@
+@using HotelDruid.Client.Services
+@using HotelDruid.Shared
+@inject IBookingFinanceApiService FinanceApi
+@inject IDeskUserService DeskUser
+@inject IStringLocalizer<SharedResource> L
+
+<div class="take-money @(HasDue ? "take-money-due" : "")">
+    <div class="d-flex justify-content-between align-items-center gap-2">
+        <h6 class="mb-0">@L["bookings.takeMoney", "Take money"]</h6>
+        @if (HasDue)
+        {
+            <span class="booking-mark booking-mark-due" title="@DueTitle">@OpenDue!.Value.ToString("0.00")</span>
+        }
+    </div>
+    <p class="text-muted small mb-2">@(HasDue ? DueHelp : QuietHelp)</p>
+    <div class="row g-2">
+        <div class="col-4">
+            <label class="form-label">@L["bookingFinance.amount", "Amount"]</label>
+            <input class="form-control" type="number" min="0.01" step="0.01" @bind="amount" />
+        </div>
+        <div class="col-4">
+            <label class="form-label">@L["arrival.method", "Form"]</label>
+            <select class="form-select" @bind="method">
+                <option value="cash">@L["arrival.cash", "Cash"]</option>
+                <option value="card">@L["arrival.card", "Card"]</option>
+                <option value="transfer">@L["arrival.transfer", "Transfer"]</option>
+            </select>
+        </div>
+        <div class="col-4">
+            <label class="form-label">@L["arrival.reference", "Payment code"]</label>
+            <input class="form-control" @bind="reference" />
+        </div>
+    </div>
+    <div class="d-flex flex-wrap gap-2 mt-3">
+        <button type="button" class="btn btn-primary" disabled="@busy" @onclick="TakePayment">@PaymentLabel</button>
+        <button type="button" class="btn btn-outline-primary" disabled="@busy" @onclick="TakeDeposit">@L["bookings.takeDeposit", "Take deposit"]</button>
+    </div>
+    @if (!string.IsNullOrWhiteSpace(error))
+    {
+        <div class="text-danger small mt-2">@error</div>
+    }
+    @if (!string.IsNullOrWhiteSpace(saved))
+    {
+        <div class="text-success small mt-2">@saved</div>
+    }
+</div>
+
+@code {
+    [Parameter] public int Year { get; set; }
+    [Parameter] public string? BookingId { get; set; }
+    [Parameter] public decimal? OpenDue { get; set; }
+    [Parameter] public EventCallback OnRecorded { get; set; }
+
+    private decimal amount;
+    private string method = "cash";
+    private string reference = "";
+    private string? trackedId;
+    private decimal? trackedDue;
+    private bool busy;
+    private string error = "";
+    private string saved = "";
+
+    private bool HasDue => OpenDue is > 0;
+
+    private string DueTitle => L["bookings.openDue", OpenDue!.Value.ToString("0.00")];
+
+    private string DueHelp => L["bookings.takeMoneyDue", OpenDue!.Value.ToString("0.00")];
+
+    private string QuietHelp => L["bookings.takeMoneyQuiet", "Take a payment for the stay, or a deposit held on the rate. A long stay can pay the next week from here."];
+
+    private string PaymentLabel
+        => HasDue && amount == OpenDue
+            ? L["bookings.takePaymentAmount", OpenDue!.Value.ToString("0.00")]
+            : L["bookings.takePayment", "Take payment"];
+
+    protected override void OnParametersSet()
+    {
+        if (trackedId == BookingId && trackedDue == OpenDue)
+            return;
+
+        trackedId = BookingId;
+        trackedDue = OpenDue;
+        amount = OpenDue is > 0 ? OpenDue.Value : 0;
+        reference = "";
+        saved = "";
+        error = "";
+    }
+
+    private Task TakePayment() => RecordAsync("payment");
+
+    private Task TakeDeposit() => RecordAsync("deposit");
+
+    private async Task RecordAsync(string kind)
+    {
+        if (busy || string.IsNullOrWhiteSpace(BookingId))
+            return;
+
+        error = "";
+        saved = "";
+        if (amount <= 0)
+        {
+            error = L["arrival.amountRequired", "Enter the amount taken."];
+            return;
+        }
+
+        if (method is "card" or "transfer" && string.IsNullOrWhiteSpace(reference))
+        {
+            error = L["arrival.referenceRequired", "Enter the payment code from the slip or the transfer."];
+            return;
+        }
+
+        busy = true;
+        try
+        {
+            var savedRow = await FinanceApi.AppendTransactionAsync(Year, BookingId, new BookingTransactionWriteDto(
+                kind,
+                amount,
+                Description: method,
+                AppliedTo: kind == "deposit" ? "deposit" : "stay_balance",
+                CreatedBy: DeskUser.Name,
+                Timestamp: DateTime.UtcNow,
+                Method: method,
+                Reference: string.IsNullOrWhiteSpace(reference) ? null : reference.Trim()));
+            if (savedRow is null)
+            {
+                error = L["arrival.paymentFailed", "The payment was not recorded."];
+                return;
+            }
+
+            reference = "";
+            saved = L["bookings.moneySaved", "Recorded."];
+            try
+            {
+                await OnRecorded.InvokeAsync();
+            }
+            catch (Exception)
+            {
+                // The payment is already in the book. A later refresh must not look like a failed payment.
+            }
+        }
+        catch (Exception)
+        {
+            error = L["arrival.paymentFailed", "The payment was not recorded."];
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+}

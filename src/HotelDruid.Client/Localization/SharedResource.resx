@@ -757,6 +757,14 @@
   <data name="bookingFinance.totalDueHint" xml:space="preserve"><value>Room and extras for the whole stay, minus payments and this deposit. Total due is 0 when they cover the stay. The deposit stays on the booking until checkout.</value></data>
   <data name="bookingFinance.balanceLine" xml:space="preserve"><value>Room and extras {0}. Payments {1}. Deposit on the rate {2}.</value></data>
   <data name="bookings.openDue" xml:space="preserve"><value>To collect {0}</value></data>
+  <data name="bookings.guestGap" xml:space="preserve"><value>Guests on arrival {0}, expected {1}</value></data>
+  <data name="bookings.takeMoney" xml:space="preserve"><value>Take money</value></data>
+  <data name="bookings.takeMoneyDue" xml:space="preserve"><value>Still to collect {0}. Take that payment, or type another amount.</value></data>
+  <data name="bookings.takeMoneyQuiet" xml:space="preserve"><value>Take a payment for the stay, or a deposit held on the rate. A long stay can pay the next week from here.</value></data>
+  <data name="bookings.takePayment" xml:space="preserve"><value>Take payment</value></data>
+  <data name="bookings.takePaymentAmount" xml:space="preserve"><value>Take payment {0}</value></data>
+  <data name="bookings.takeDeposit" xml:space="preserve"><value>Take deposit</value></data>
+  <data name="bookings.moneySaved" xml:space="preserve"><value>Recorded.</value></data>
   <data name="bookingFinance.openBooking" xml:space="preserve"><value>Open booking</value></data>
   <data name="bookingFinance.amountRequired" xml:space="preserve"><value>Enter an amount greater than zero.</value></data>
   <data name="ledger.title" xml:space="preserve"><value>General ledger</value></data>

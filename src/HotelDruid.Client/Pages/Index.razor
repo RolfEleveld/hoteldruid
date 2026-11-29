@@ -82,6 +82,7 @@
                             <div>
                               <div class="fw-semibold reservation-link">@GetBookingClientDisplayName(booking)</div>
                               <div class="text-muted small">@GetReservationReference(booking, includeRoom: true)</div>
+                              <BookingMarks OpenDue="booking.OpenDue" ExpectedGuests="booking.ExpectedGuestCount" ActualGuests="booking.ActualGuestCount" />
                             </div>
                             <span class="badge text-bg-light reservation-status">@GetBookingStatusLabel(booking)</span>
                           </div>
@@ -139,7 +140,7 @@
               <ul class="list-group list-group-flush mb-3 reservation-widget-list">
                 @foreach (var arrival in GetPendingArrivals())
                 {
-                  <li class="list-group-item px-0 py-2 reservation-widget-item @(OpenDueClass(arrival))">
+                  <li class="list-group-item px-0 py-2 reservation-widget-item">
                     <div class="d-flex justify-content-between align-items-start gap-2 reservation-row-header">
                       <button type="button" class="btn btn-link p-0 text-start reservation-details-link" @onclick="() => GoToBooking(arrival.Id, arrival.Year, edit: true)">
                         <div class="reservation-card-main">
@@ -147,7 +148,7 @@
                             <div>
                               <div class="fw-semibold reservation-link">@GetBookingClientDisplayName(arrival)</div>
                               <div class="text-muted small">@GetReservationReference(arrival, includeRoom: true)</div>
-                              @OpenDueLabel(arrival)
+                              <BookingMarks OpenDue="arrival.OpenDue" ExpectedGuests="arrival.ExpectedGuestCount" ActualGuests="arrival.ActualGuestCount" />
                             </div>
                             <span class="badge text-bg-warning-subtle">@L["Dashboard.Arrivals.Badge"]</span>
                           </div>
@@ -200,7 +201,7 @@
               <ul class="list-group list-group-flush mb-3 reservation-widget-list">
                 @foreach (var stay in GetCurrentStays())
                 {
-                  <li class="list-group-item px-0 py-2 reservation-widget-item stay-widget-item @(OpenDueClass(stay))">
+                  <li class="list-group-item px-0 py-2 reservation-widget-item stay-widget-item">
                     <div class="d-flex justify-content-between align-items-start gap-2 reservation-row-header">
                       <button type="button" class="btn btn-link p-0 text-start reservation-details-link" @onclick="() => GoToBooking(stay.Id, stay.Year, edit: true)">
                         <div class="reservation-card-main">
@@ -212,7 +213,7 @@
                             <span class="badge text-bg-danger-subtle">@L["Dashboard.Stays.ActiveBadge"]</span>
                           </div>
                           <div class="small text-muted mt-1">@GetReservationReference(stay, includeRoom: false)</div>
-                          @OpenDueLabel(stay)
+                          <BookingMarks OpenDue="stay.OpenDue" ExpectedGuests="stay.ExpectedGuestCount" ActualGuests="stay.ActualGuestCount" />
                         </div>
                       </button>
 
@@ -261,7 +262,7 @@
               <ul class="list-group list-group-flush mb-3 reservation-widget-list">
                 @foreach (var departure in GetPendingDepartures())
                 {
-                  <li class="list-group-item px-0 py-2 reservation-widget-item stay-widget-item @(OpenDueClass(departure))">
+                  <li class="list-group-item px-0 py-2 reservation-widget-item stay-widget-item">
                     <div class="d-flex justify-content-between align-items-start gap-2 reservation-row-header">
                       <button type="button" class="btn btn-link p-0 text-start reservation-details-link" @onclick="() => GoToBooking(departure.Id, departure.Year, edit: true)">
                         <div class="reservation-card-main">
@@ -273,7 +274,7 @@
                             <span class="badge text-bg-secondary-subtle">@L["Dashboard.Departures.Badge"]</span>
                           </div>
                           <div class="small text-muted mt-1">@GetReservationReference(departure, includeRoom: false)</div>
-                          @OpenDueLabel(departure)
+                          <BookingMarks OpenDue="departure.OpenDue" ExpectedGuests="departure.ExpectedGuestCount" ActualGuests="departure.ActualGuestCount" />
                         </div>
                       </button>
 
@@ -326,6 +327,7 @@
                     <button type="button" class="btn btn-link p-0 text-start" @onclick="() => GoToBooking(item.Id, item.Year, edit: true)">
                       <div class="fw-semibold">@GetBookingClientDisplayName(item)</div>
                       <div class="small text-muted">@item.ArrivalDate · @(string.IsNullOrWhiteSpace(item.Source) ? L["Dashboard.Incoming.UnknownSource"] : item.Source)@(string.IsNullOrWhiteSpace(item.GroupName) && string.IsNullOrWhiteSpace(item.GroupCode) ? "" : " · " + (string.IsNullOrWhiteSpace(item.GroupName) ? item.GroupCode : item.GroupName))</div>
+                      <BookingMarks OpenDue="item.OpenDue" ExpectedGuests="item.ExpectedGuestCount" ActualGuests="item.ActualGuestCount" />
                     </button>
                   </li>
                 }
@@ -1539,14 +1541,6 @@
         .ToList();
     }
 
-    private static string OpenDueClass(BookingDto booking)
-      => booking.OpenDue is > 0 ? "booking-open-due" : "";
-
-    private RenderFragment OpenDueLabel(BookingDto booking)
-      => booking.OpenDue is > 0
-        ? @<div class="small booking-open-due-label">@L["bookings.openDue", booking.OpenDue.Value.ToString("0.00")]</div>
-        : @<span></span>;
-
     private List<BookingDto> GetPendingArrivals()
     {
       if (arrivals is null)
@@ -2506,6 +2500,7 @@
       public string? ActualArrivalDate { get; set; }
       public string? ActualDepartureDate { get; set; }
       public int? ActualGuestCount { get; set; }
+      public int? ExpectedGuestCount { get; set; }
       public double? PrepaidAmount { get; set; }
       public string? Source { get; set; }
       public string? ExternalReference { get; set; }

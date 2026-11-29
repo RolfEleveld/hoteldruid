@@ -7,34 +7,45 @@ using Xunit;
 namespace HotelDruid.Api.Tests.Unit.ExportImport;
 
 /// <summary>
-/// Regression tests guarding the booking contract.
-/// The build once broke because <see cref="BookingDto"/> gained ActualDepartureDate
-/// while <see cref="BookingStorageModel"/> did not, breaking export/import.
-/// These tests fail fast if the DTO and the persisted model drift apart again.
+/// The stored booking and the desk booking are not the same object.
+/// A checkout date is stored and must survive export. Open due is calculated
+/// for the desk from the ledger, so it stays off the stored booking and the export.
 /// </summary>
 public class BookingStorageModelParityTests
 {
     [Fact]
-    public void BookingDto_Properties_ExistOnStorageModel()
+    public void OpenDue_StaysOffTheStoredBooking_AndOffTheExport()
     {
-        var dtoProperties = typeof(BookingDto)
-            .GetProperties(BindingFlags.Public | BindingFlags.Instance)
-            .Select(p => p.Name)
-            .ToHashSet(StringComparer.Ordinal);
+        Assert.Null(typeof(BookingStorageModel).GetProperty(nameof(BookingDto.OpenDue)));
 
-        var storageProperties = typeof(BookingStorageModel)
-            .GetProperties(BindingFlags.Public | BindingFlags.Instance)
-            .Select(p => p.Name)
-            .ToHashSet(StringComparer.Ordinal);
+        var mapper = new CanonicalMapper(LoggingHelper.CreateLogger<CanonicalMapper>());
+        var booking = new BookingDto(
+            Id: "b1",
+            Year: 2026,
+            ClientId: "c1",
+            RoomId: "r1",
+            ArrivalDate: new DateOnly(2026, 8, 1),
+            DepartureDate: new DateOnly(2026, 8, 5),
+            Status: "CheckedIn",
+            ActualArrivalDate: new DateOnly(2026, 8, 1),
+            ActualGuestCount: 2,
+            PrepaidAmount: 50.0,
+            ActualDepartureDate: new DateOnly(2026, 8, 4),
+            OpenDue: 40m);
 
-        var missing = dtoProperties
-            .Where(name => !string.Equals(name, nameof(BookingDto.Id), StringComparison.Ordinal))
-            .Where(name => !storageProperties.Contains(name))
-            .OrderBy(name => name, StringComparer.Ordinal)
-            .ToList();
+        var canonical = mapper.ToCanonicalBookings([booking]);
+        var row = Assert.Single(canonical.Rows);
 
-        Assert.True(missing.Count == 0,
-            "BookingDto properties missing from BookingStorageModel: " + string.Join(", ", missing));
+        Assert.DoesNotContain(canonical.Columns, column => column.Name is "open_due" or "openDue");
+        Assert.False(row.ContainsKey("open_due"));
+        Assert.False(row.ContainsKey("openDue"));
+        Assert.Equal("2026-08-04", row["actual_departure_date"]);
+        Assert.Equal(50.0, row["prepaid_amount"]);
+
+        var roundTripped = Assert.Single(mapper.FromCanonicalBookings(canonical));
+        Assert.Null(roundTripped.OpenDue);
+        Assert.Equal(booking.ActualDepartureDate, roundTripped.ActualDepartureDate);
+        Assert.Equal(booking.PrepaidAmount, roundTripped.PrepaidAmount);
     }
 
     [Fact]

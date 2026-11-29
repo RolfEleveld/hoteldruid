@@ -257,3 +257,4 @@ The amounts are whatever the account read returns. The shape of the exchange is 
 3. **Olivia's folio.** Repair it before her Spanish deposit question is asked again.
 4. **Language.** Spanish and Italian change what is done. The reply follows the clerk. Until that is true, a pass in those languages still answers in English, and that is a miss.
 5. **Install check.** `deploy.ps1` fails its HTTPS probe on port 5001 under Windows PowerShell 5.1. The API can still be healthy on `http://127.0.0.1:5000/health`. The certificate in this setup is trusted for the current user only.
+6. **Available rooms.** Each room on the desk widget shows how many nights it is free, counted from the hotel date. Rooms without beds stay off that list unless the clerk asks to include them. The clerk can limit the list to rooms free for at least a chosen number of nights, and to rooms whose maximum occupancy is at least the party size.

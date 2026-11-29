@@ -1,0 +1,36 @@
+@inject IStringLocalizer<SharedResource> L
+
+@if (HasDue || HasGuestGap)
+{
+    <span class="booking-marks">
+        @if (HasDue)
+        {
+            <span class="booking-mark booking-mark-due" title="@DueTitle" aria-label="@DueTitle">
+                <i class="bi bi-cash-coin" aria-hidden="true"></i>
+                <span>@OpenDue!.Value.ToString("0.00")</span>
+            </span>
+        }
+        @if (HasGuestGap)
+        {
+            <span class="booking-mark booking-mark-guests" title="@GuestTitle" aria-label="@GuestTitle">
+                <i class="bi bi-people" aria-hidden="true"></i>
+                <span>@ActualGuests/@ExpectedGuests</span>
+            </span>
+        }
+    </span>
+}
+
+@code {
+    [Parameter] public decimal? OpenDue { get; set; }
+    [Parameter] public int? ExpectedGuests { get; set; }
+    [Parameter] public int? ActualGuests { get; set; }
+
+    private bool HasDue => OpenDue is > 0;
+
+    private bool HasGuestGap
+        => ExpectedGuests is > 0 && ActualGuests is > 0 && ExpectedGuests != ActualGuests;
+
+    private string DueTitle => L["bookings.openDue", OpenDue!.Value.ToString("0.00")];
+
+    private string GuestTitle => L["bookings.guestGap", ActualGuests!.Value, ExpectedGuests!.Value];
+}

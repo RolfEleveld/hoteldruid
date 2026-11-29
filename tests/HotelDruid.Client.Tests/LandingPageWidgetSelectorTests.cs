@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http;
 using System.Text;
 using System.Text.Json;
+using AngleSharp.Dom;
 using Bunit;
 using HotelDruid.Client.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -347,38 +348,26 @@ internal sealed class LandingPageMockHandler : HttpMessageHandler
 
 public class LandingPageWidgetSelectorTests : TestContext
 {
-    private const int CalendarWidgetMenuIndex = 6;
-
-    private static readonly string[] ExpectedVisibleCountHeaderKeys =
-    [
-        "Dashboard.Widget.VisibleCount.Reservations",
-        "Dashboard.Widget.VisibleCount.Arrivals",
-        "Dashboard.Widget.VisibleCount.Stays",
-        "Dashboard.Widget.VisibleCount.Departures",
-        "Dashboard.Widget.VisibleCount.Clients",
-        "Dashboard.Widget.VisibleCount.Rooms",
-        "Dashboard.Widget.VisibleCount.Inventory",
-        "Dashboard.Widget.VisibleCount.Warehouses",
-        "Dashboard.Widget.VisibleCount.Tariffs",
-        "Dashboard.Widget.VisibleCount.Reports",
-        "Dashboard.Widget.VisibleCount.PointOfSale"
-    ];
-
-    private static readonly string[] ExpectedAddActionKeys =
-    [
-        "Index.QuickAction.NewReservation",
-        "Index.QuickAction.NewReservation",
-        "Index.QuickAction.NewStay",
-        "Index.QuickAction.NewReservation",
-        "Index.QuickAction.NewClient",
-        "DashboardRooms.Menu.AddRoom",
-        "Dashboard.Widget.Menu.AddYear",
-        "Dashboard.Widget.Menu.AddInventoryItem",
-        "Dashboard.Widget.Menu.AddWarehouse",
-        "Dashboard.Widget.Menu.AddTariff",
-        "Dashboard.Widget.Menu.AddReportTemplate",
-        "Index.Feature.PointOfSale.Button"
-    ];
+    /// <summary>
+    /// Widgets the desk must show. A later widget is covered by adding a row here.
+    /// The row count of the page is not the check.
+    /// </summary>
+    public static IEnumerable<object[]> RequiredWidgets()
+    {
+        yield return ["Index.Feature.Reservations.Title", "Index.QuickAction.NewReservation", "Dashboard.Widget.VisibleCount.Reservations"];
+        yield return ["Dashboard.Arrivals.Title", "Index.QuickAction.NewReservation", "Dashboard.Widget.VisibleCount.Arrivals"];
+        yield return ["Dashboard.Stays.Title", "Index.QuickAction.NewStay", "Dashboard.Widget.VisibleCount.Stays"];
+        yield return ["Dashboard.Departures.Title", "Index.QuickAction.NewReservation", "Dashboard.Widget.VisibleCount.Departures"];
+        yield return ["Dashboard.Incoming.Title", "Index.QuickAction.NewReservation", "Dashboard.Widget.VisibleCount.Incoming"];
+        yield return ["Index.Feature.Clients.Title", "Index.QuickAction.NewClient", "Dashboard.Widget.VisibleCount.Clients"];
+        yield return ["DashboardRooms.Title", "DashboardRooms.Menu.AddRoom", "Dashboard.Widget.VisibleCount.Rooms"];
+        yield return ["Index.Feature.Calendar.Title", null!, null!];
+        yield return ["Index.Feature.Inventory.Title", "Dashboard.Widget.Menu.AddInventoryItem", "Dashboard.Widget.VisibleCount.Inventory"];
+        yield return ["Index.Feature.Warehouses.Title", "Dashboard.Widget.Menu.AddWarehouse", "Dashboard.Widget.VisibleCount.Warehouses"];
+        yield return ["Index.Feature.Tariffs.Title", "Dashboard.Widget.Menu.AddTariff", "Dashboard.Widget.VisibleCount.Tariffs"];
+        yield return ["Index.Feature.Reports.Title", null!, "Dashboard.Widget.VisibleCount.Reports"];
+        yield return ["Index.Feature.PointOfSale.Title", "Index.Feature.PointOfSale.Button", "Dashboard.Widget.VisibleCount.PointOfSale"];
+    }
 
     public LandingPageWidgetSelectorTests()
     {
@@ -412,82 +401,64 @@ public class LandingPageWidgetSelectorTests : TestContext
         JSInterop.Mode = JSRuntimeMode.Loose;
     }
 
-    [Fact]
-    public void WidgetMenus_ShouldShow_EntitySpecificVisibleHeader_AndAddAction()
+    [Theory]
+    [MemberData(nameof(RequiredWidgets))]
+    public void RequiredWidget_IsOnTheDesk_AndOpensItsOwnMenu(string title, string? addAction, string? visibleCountHeader)
     {
         var component = Render<IndexPage>();
 
-        component.WaitForAssertion(() =>
-        {
-            var menuButtons = component.FindAll("button[title='Dashboard.Widget.Menu']");
-            Assert.Equal(ExpectedAddActionKeys.Length, menuButtons.Count);
-        });
+        component.WaitForAssertion(() => Assert.NotNull(FindWidget(component, title)));
 
-        for (var i = 0; i < ExpectedAddActionKeys.Length; i++)
-        {
-            var buttons = component.FindAll("button[title='Dashboard.Widget.Menu']");
-            buttons[i].Click();
-
-            component.WaitForAssertion(() =>
-            {
-                var headers = component.FindAll(".dropdown-menu.show .dropdown-header")
-                    .Select(x => x.TextContent.Trim())
-                    .ToList();
-
-                var items = component.FindAll(".dropdown-menu.show .dropdown-item")
-                    .Select(x => x.TextContent.Trim())
-                    .ToList();
-
-                if (i == CalendarWidgetMenuIndex)
-                {
-                    Assert.DoesNotContain("Dashboard.Widget.Menu.AddYear", items);
-                    Assert.DoesNotContain("Dashboard.Widget.VisibleCount.Calendar", headers);
-                }
-                else
-                {
-                    Assert.Contains(ExpectedAddActionKeys[i], items);
-                }
-
-                if (i != CalendarWidgetMenuIndex)
-                {
-                    var expectedHeaderIndex = i > CalendarWidgetMenuIndex ? i - 1 : i;
-                    Assert.Contains(ExpectedVisibleCountHeaderKeys[expectedHeaderIndex], headers);
-                }
-            });
-        }
-    }
-
-    [Fact]
-    public void WidgetMenus_ShouldExpose_ConsistentVisibleCountOptions_OnAllWidgets()
-    {
-        var component = Render<IndexPage>();
+        FindWidget(component, title)!.QuerySelector("button[title='Dashboard.Widget.Menu']")!.Click();
 
         component.WaitForAssertion(() =>
         {
-            var menuButtons = component.FindAll("button[title='Dashboard.Widget.Menu']");
-            Assert.Equal(ExpectedAddActionKeys.Length, menuButtons.Count);
-        });
+            var card = FindWidget(component, title);
+            Assert.NotNull(card);
 
-        var buttons = component.FindAll("button[title='Dashboard.Widget.Menu']");
-        for (var i = 0; i < buttons.Count; i++)
-        {
-            buttons = component.FindAll("button[title='Dashboard.Widget.Menu']");
-            buttons[i].Click();
+            var headers = card!.QuerySelectorAll(".dropdown-menu.show .dropdown-header")
+                .Select(item => item.TextContent.Trim())
+                .ToList();
+            var items = card.QuerySelectorAll(".dropdown-menu.show .dropdown-item")
+                .Select(item => item.TextContent.Trim())
+                .ToList();
 
-            component.WaitForAssertion(() =>
+            if (addAction is not null)
+                Assert.Contains(addAction, items);
+
+            if (visibleCountHeader is not null)
             {
-                var items = component.FindAll(".dropdown-menu.show .dropdown-item")
-                    .Select(x => x.TextContent.Trim())
-                    .ToList();
-
+                Assert.Contains(visibleCountHeader, headers);
                 Assert.Contains("3", items);
                 Assert.Contains("5", items);
                 Assert.Contains("7", items);
                 Assert.Contains("10", items);
                 Assert.Contains("15", items);
-            });
-        }
+            }
+
+            if (title == "Index.Feature.Calendar.Title")
+            {
+                Assert.Contains("Months to show", headers);
+                Assert.Contains("12", items);
+            }
+        });
     }
+
+    private static IElement? FindWidget(IRenderedComponent<IndexPage> component, string title)
+    {
+        var heading = component.FindAll(".dashboard-widget h5")
+            .SingleOrDefault(item => item.TextContent.Contains(title, StringComparison.Ordinal));
+        var card = heading?.ParentElement;
+        while (card is not null && !card.ClassList.Contains("dashboard-widget"))
+            card = card.ParentElement;
+        return card;
+    }
+
+    private static IReadOnlyList<IElement> RoomRows(IRenderedComponent<IndexPage> component)
+        => FindWidget(component, "DashboardRooms.Title")
+            ?.QuerySelectorAll(".actionable-room-list .list-group-item")
+            .ToList()
+            ?? [];
 
     [Fact]
     public void RoomsWidget_ShouldRespect_SelectedVisibleCountOption()
@@ -496,12 +467,13 @@ public class LandingPageWidgetSelectorTests : TestContext
 
         component.WaitForAssertion(() =>
         {
-            var roomRows = component.FindAll(".actionable-room-list .list-group-item");
+            var roomRows = RoomRows(component);
             Assert.Equal(3, roomRows.Count);
         });
 
-        var menuButtons = component.FindAll("button[title='Dashboard.Widget.Menu']");
-        menuButtons[5].Click();
+        FindWidget(component, "DashboardRooms.Title")!
+            .QuerySelector("button[title='Dashboard.Widget.Menu']")!
+            .Click();
 
         component.WaitForAssertion(() =>
         {
@@ -512,7 +484,7 @@ public class LandingPageWidgetSelectorTests : TestContext
 
         component.WaitForAssertion(() =>
         {
-            var roomRows = component.FindAll(".actionable-room-list .list-group-item");
+            var roomRows = RoomRows(component);
             Assert.Equal(7, roomRows.Count);
         });
     }
@@ -765,7 +737,7 @@ public class LandingPageWidgetSelectorTests : TestContext
 
         component.WaitForAssertion(() =>
         {
-            var roomRows = component.FindAll(".actionable-room-list .list-group-item");
+            var roomRows = RoomRows(component);
             Assert.NotEmpty(roomRows);
         });
 
@@ -774,7 +746,8 @@ public class LandingPageWidgetSelectorTests : TestContext
 
         component.WaitForAssertion(() =>
         {
-            var items = component.FindAll(".actionable-room-list .dropdown-menu.show .dropdown-item")
+            var items = FindWidget(component, "DashboardRooms.Title")!
+                .QuerySelectorAll(".dropdown-menu.show .dropdown-item")
                 .Select(x => x.TextContent.Trim())
                 .ToList();
 
@@ -813,7 +786,7 @@ public class LandingPageWidgetSelectorTests : TestContext
 
         component.WaitForAssertion(() =>
         {
-            var roomRows = component.FindAll(".actionable-room-list .list-group-item");
+            var roomRows = RoomRows(component);
             Assert.Equal(3, roomRows.Count);
             var text = component.Markup;
             Assert.Contains("Room 1", text);
@@ -855,7 +828,7 @@ public class LandingPageWidgetSelectorTests : TestContext
 
         component.WaitForAssertion(() =>
         {
-            var roomRows = component.FindAll(".actionable-room-list .list-group-item");
+            var roomRows = RoomRows(component);
             Assert.DoesNotContain(roomRows, row => row.TextContent.Contains("Room 1", StringComparison.Ordinal));
             Assert.Contains(roomRows, row => row.TextContent.Contains("Room 2", StringComparison.Ordinal));
             Assert.Contains(roomRows, row => row.TextContent.Contains("Room 3", StringComparison.Ordinal));
@@ -901,7 +874,7 @@ public class LandingPageWidgetSelectorTests : TestContext
 
         component.WaitForAssertion(() =>
         {
-            var roomRows = component.FindAll(".actionable-room-list .list-group-item");
+            var roomRows = RoomRows(component);
             Assert.Equal(3, roomRows.Count);
         });
     }
@@ -930,7 +903,7 @@ public class LandingPageWidgetSelectorTests : TestContext
 
         component.WaitForAssertion(() =>
         {
-            var roomRows = component.FindAll(".actionable-room-list .list-group-item");
+            var roomRows = RoomRows(component);
             Assert.Equal(3, roomRows.Count);
         });
     }

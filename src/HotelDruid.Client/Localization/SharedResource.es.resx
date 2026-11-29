@@ -737,6 +737,14 @@
   <data name="bookingFinance.totalDueHint" xml:space="preserve"><value>Habitación y extras de toda la estancia, menos los pagos y este depósito. El total a pagar es 0 cuando cubren la estancia. El depósito sigue en la reserva hasta la salida.</value></data>
   <data name="bookingFinance.balanceLine" xml:space="preserve"><value>Habitación y extras {0}. Pagos {1}. Depósito sobre la tarifa {2}.</value></data>
   <data name="bookings.openDue" xml:space="preserve"><value>Por cobrar {0}</value></data>
+  <data name="bookings.guestGap" xml:space="preserve"><value>Huéspedes a la llegada {0}, previstos {1}</value></data>
+  <data name="bookings.takeMoney" xml:space="preserve"><value>Cobrar</value></data>
+  <data name="bookings.takeMoneyDue" xml:space="preserve"><value>Quedan {0} por cobrar. Cobra ese importe o escribe otro.</value></data>
+  <data name="bookings.takeMoneyQuiet" xml:space="preserve"><value>Cobra un pago de la estancia o una caparra sobre la tarifa. Una estancia larga puede pagar la semana siguiente desde aquí.</value></data>
+  <data name="bookings.takePayment" xml:space="preserve"><value>Cobrar pago</value></data>
+  <data name="bookings.takePaymentAmount" xml:space="preserve"><value>Cobrar pago {0}</value></data>
+  <data name="bookings.takeDeposit" xml:space="preserve"><value>Cobrar caparra</value></data>
+  <data name="bookings.moneySaved" xml:space="preserve"><value>Registrado.</value></data>
   <data name="bookingFinance.openBooking" xml:space="preserve"><value>Abrir reserva</value></data>
   <data name="bookingFinance.amountRequired" xml:space="preserve"><value>Introduzca un importe mayor que cero.</value></data>
   <data name="ledger.title" xml:space="preserve"><value>Libro mayor</value></data>

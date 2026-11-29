@@ -737,6 +737,14 @@
   <data name="bookingFinance.totalDueHint" xml:space="preserve"><value>Camera ed extra per l'intero soggiorno, meno i pagamenti e questa caparra. Il totale dovuto è 0 quando coprono il soggiorno. La caparra resta sulla prenotazione fino al check-out.</value></data>
   <data name="bookingFinance.balanceLine" xml:space="preserve"><value>Camera ed extra {0}. Pagamenti {1}. Caparra sulla tariffa {2}.</value></data>
   <data name="bookings.openDue" xml:space="preserve"><value>Da incassare {0}</value></data>
+  <data name="bookings.guestGap" xml:space="preserve"><value>Ospiti all'arrivo {0}, previsti {1}</value></data>
+  <data name="bookings.takeMoney" xml:space="preserve"><value>Incassa</value></data>
+  <data name="bookings.takeMoneyDue" xml:space="preserve"><value>Restano {0} da incassare. Incassa quell'importo, oppure scrivine un altro.</value></data>
+  <data name="bookings.takeMoneyQuiet" xml:space="preserve"><value>Incassa un pagamento del soggiorno o una caparra sulla tariffa. Un soggiorno lungo può pagare la settimana successiva da qui.</value></data>
+  <data name="bookings.takePayment" xml:space="preserve"><value>Incassa pagamento</value></data>
+  <data name="bookings.takePaymentAmount" xml:space="preserve"><value>Incassa pagamento {0}</value></data>
+  <data name="bookings.takeDeposit" xml:space="preserve"><value>Incassa caparra</value></data>
+  <data name="bookings.moneySaved" xml:space="preserve"><value>Registrato.</value></data>
   <data name="bookingFinance.openBooking" xml:space="preserve"><value>Apri prenotazione</value></data>
   <data name="bookingFinance.amountRequired" xml:space="preserve"><value>Inserisci un importo maggiore di zero.</value></data>
   <data name="ledger.title" xml:space="preserve"><value>Libro mastro</value></data>

@@ -29,6 +29,7 @@
                     else
                     {
                         <div class="fw-semibold">@GuestName</div>
+                        <BookingMarks OpenDue="finance is null ? null : StillDue" ExpectedGuests="booking.ExpectedGuestCount" ActualGuests="booking.ActualGuestCount" />
                         <div>@RoomName(booking.RoomId)</div>
                         <div class="text-muted">@booking.ArrivalDate?.ToString("yyyy-MM-dd") – @booking.DepartureDate?.ToString("yyyy-MM-dd")</div>
                         <div class="mt-2">@booking.Status</div>

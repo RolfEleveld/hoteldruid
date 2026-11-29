@@ -177,22 +177,44 @@
   border-color: #f1d2d8;
 }
 
-.booking-open-due {
-  box-shadow: inset 4px 0 0 #c2410c;
-  background-color: #fff7ed;
+.booking-marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-top: 0.25rem;
 }
 
-.list-group-item.active.booking-open-due {
-  box-shadow: inset 4px 0 0 #fdba74;
-}
-
-.booking-open-due-label {
-  color: #9a3412;
+.booking-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  border-radius: 999px;
+  padding: 0.05rem 0.4rem;
+  font-size: 0.75rem;
   font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
 }
 
-.list-group-item.active .booking-open-due-label {
-  color: inherit;
+.booking-mark-due {
+  color: #9a3412;
+  background: #ffedd5;
+}
+
+.booking-mark-guests {
+  color: #1e3a8a;
+  background: #dbeafe;
+}
+
+.take-money {
+  border: 1px solid #e7e5e4;
+  border-radius: 0.5rem;
+  padding: 0.75rem;
+}
+
+.take-money-due {
+  border-color: #fdba74;
+  background: #fff7ed;
 }
 
 /* Responsive tweaks */
