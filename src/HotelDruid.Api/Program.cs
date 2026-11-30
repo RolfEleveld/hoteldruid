@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Reflection;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using System.Security.Cryptography.X509Certificates;
 using System.Security.Cryptography;
 using System.Net;
@@ -92,12 +93,11 @@ if (!string.IsNullOrEmpty(certThumbprint))
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
 builder.Services.AddLogging();
+builder.Logging.ClearProviders();
+builder.Logging.AddConsole();
 var hotelLogDirectory = Environment.GetEnvironmentVariable("HOTELDRUID_LOGDIR");
 if (!string.IsNullOrWhiteSpace(hotelLogDirectory))
-{
-    builder.Logging.ClearProviders();
     builder.Logging.AddProvider(new HotelDruid.Api.Services.DailyFileLoggerProvider(hotelLogDirectory));
-}
 
 // Configure JSON serialization for API responses
 builder.Services.ConfigureHttpJsonOptions(options =>
@@ -198,6 +198,29 @@ builder.Services.AddHttpClient<IIdentityFrontProbe, IdentityFrontProbe>((sp, cli
     var seconds = sp.GetRequiredService<IConfiguration>().GetValue("Identity:ProbeTimeoutSeconds", 2);
     client.Timeout = TimeSpan.FromSeconds(Math.Clamp(seconds, 1, 10));
 });
+if (DeskAccessGate.Enforced(builder.Configuration))
+{
+    var internalIssuer = builder.Configuration["Identity:Issuer"]!.Trim().TrimEnd('/');
+    var browserIssuer = builder.Configuration["Identity:BrowserIssuer"]?.Trim().TrimEnd('/');
+    if (string.IsNullOrWhiteSpace(browserIssuer))
+        browserIssuer = internalIssuer;
+
+    builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+        .AddJwtBearer(options =>
+        {
+            options.Authority = browserIssuer;
+            options.RequireHttpsMetadata = browserIssuer.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
+            options.MapInboundClaims = false;
+            options.TokenValidationParameters.ValidateAudience = false;
+            options.TokenValidationParameters.ValidIssuer = browserIssuer;
+            options.TokenValidationParameters.NameClaimType = "preferred_username";
+            if (!string.Equals(browserIssuer, internalIssuer, StringComparison.OrdinalIgnoreCase))
+            {
+                options.Backchannel = new HttpClient(new IssuerRewriteHandler(browserIssuer, internalIssuer));
+            }
+        });
+}
+
 var trustProxy = string.Equals(Environment.GetEnvironmentVariable("HOTELDRUID_TRUST_PROXY"), "true", StringComparison.OrdinalIgnoreCase);
 if (trustProxy)
 {
@@ -219,10 +242,19 @@ builder.Services.AddSingleton<IEndpointQueryCache>(sp =>
 });
 
 var app = builder.Build();
+app.Logger.LogInformation(
+    "HotelDruid {Version} is writing its log to the console. Data root is {DataRoot} ({Source}).",
+    HotelDruidVersion(),
+    resolvedDataRoot,
+    resolvedDataRootSource);
 if (trustProxy)
 {
     app.UseForwardedHeaders();
 }
+
+if (DeskAccessGate.Enforced(app.Configuration))
+    app.UseAuthentication();
+app.UseMiddleware<DeskAccessMiddleware>();
 
 var configuredMinCacheHours = builder.Configuration.GetValue<int>("StaticAssetCaching:MinHours", 8);
 var configuredMaxCacheHours = builder.Configuration.GetValue<int>("StaticAssetCaching:MaxHours", 20);
@@ -370,7 +402,7 @@ static string HotelDruidInformational()
         .GetCustomAttribute<AssemblyInformationalVersionAttribute>()
         ?.InformationalVersion;
     if (string.IsNullOrWhiteSpace(informational))
-        return "4.10.6";
+        return "4.10.7";
     var plus = informational.IndexOf('+', StringComparison.Ordinal);
     return plus >= 0 ? informational[..plus] : informational;
 }
@@ -530,13 +562,13 @@ app.MapDelete("/api/system/configuration", async (ISystemConfigurationStore conf
 app.MapGet("/api/system/setup/status", async (
     HttpContext httpContext,
     ISystemConfigurationStore configurationStore,
-    bool? configure,
-    bool? adminMode) =>
+    bool? configure) =>
 {
     var config = await configurationStore.GetAsync();
     var remoteIp = httpContext.Connection.RemoteIpAddress;
     var isLocalRequest = remoteIp is null || IPAddress.IsLoopback(remoteIp);
-    var isAdmin = adminMode == true || isLocalRequest;
+    var enforced = DeskAccessGate.Enforced(httpContext.RequestServices.GetRequiredService<IConfiguration>());
+    var isAdmin = !enforced || DeskAccess.Allows("/api/system/configuration", "GET", DeskAccessGate.RolesOf(httpContext.User));
     var configurationMissing = config is null;
     var explicitConfigure = configure == true;
     var requiresSetup = isAdmin && (configurationMissing || explicitConfigure);

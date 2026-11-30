@@ -19,7 +19,8 @@ public sealed record IdentityFrontStatus(
     string? Issuer,
     string? Realm,
     string? AdminConsoleUrl,
-    string? AccountUrl);
+    string? AccountUrl,
+    string? BrowserIssuer);
 
 public sealed class IdentityFrontProbe : IIdentityFrontProbe
 {
@@ -36,13 +37,15 @@ public sealed class IdentityFrontProbe : IIdentityFrontProbe
     {
         var provider = _configuration["Identity:Provider"]?.Trim();
         var issuer = TryAbsoluteHttp(_configuration["Identity:Issuer"]);
+        var browser = TryAbsoluteHttp(_configuration["Identity:BrowserIssuer"]) ?? issuer;
         var admin = TryAbsoluteHttp(_configuration["Identity:AdminConsoleUrl"]);
         var isKeycloak = string.Equals(provider, "keycloak", StringComparison.OrdinalIgnoreCase);
         var configured = isKeycloak && issuer is not null;
         var reportedProvider = string.IsNullOrWhiteSpace(provider) ? null : provider;
+        var browserIssuer = browser?.ToString();
 
         if (!configured)
-            return new IdentityFrontStatus(false, false, false, reportedProvider, issuer?.ToString(), null, admin?.ToString(), null);
+            return new IdentityFrontStatus(false, false, false, reportedProvider, issuer?.ToString(), null, admin?.ToString(), null, browserIssuer);
 
         var realm = RealmFromIssuer(issuer!);
         var account = AccountUrl(admin, realm);
@@ -51,18 +54,18 @@ public sealed class IdentityFrontProbe : IIdentityFrontProbe
             var discovery = new Uri(issuer!.ToString().TrimEnd('/') + "/.well-known/openid-configuration");
             using var response = await _http.GetAsync(discovery, cancellationToken);
             if (!response.IsSuccessStatusCode)
-                return new IdentityFrontStatus(true, false, false, "keycloak", issuer!.ToString(), realm, admin?.ToString(), account);
+                return new IdentityFrontStatus(true, false, false, "keycloak", issuer!.ToString(), realm, admin?.ToString(), account, browserIssuer);
 
             await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
             using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
             var reachable = document.RootElement.TryGetProperty("issuer", out var issuerElement)
                 && issuerElement.ValueKind == JsonValueKind.String
                 && !string.IsNullOrWhiteSpace(issuerElement.GetString());
-            return new IdentityFrontStatus(true, reachable, reachable, "keycloak", issuer!.ToString(), realm, admin?.ToString(), account);
+            return new IdentityFrontStatus(true, reachable, reachable, "keycloak", issuer!.ToString(), realm, admin?.ToString(), account, browserIssuer);
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
         {
-            return new IdentityFrontStatus(true, false, false, "keycloak", issuer!.ToString(), realm, admin?.ToString(), account);
+            return new IdentityFrontStatus(true, false, false, "keycloak", issuer!.ToString(), realm, admin?.ToString(), account, browserIssuer);
         }
     }
 

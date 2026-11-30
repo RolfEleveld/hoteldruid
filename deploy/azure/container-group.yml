@@ -52,6 +52,8 @@ properties:
             value: "keycloak"
           - name: Identity__Issuer
             value: "http://localhost:8081/realms/HotelDruid"
+          - name: Identity__BrowserIssuer
+            value: "https://<AUTH_DOMAIN>/realms/HotelDruid"
           - name: Identity__AdminConsoleUrl
             value: "https://<AUTH_DOMAIN>/admin/HotelDruid/console"
         volumeMounts:
@@ -95,6 +97,8 @@ properties:
             value: "true"
           - name: KC_HOSTNAME_STRICT
             value: "false"
+          - name: KC_HOSTNAME_BACKCHANNEL_DYNAMIC
+            value: "true"
         volumeMounts:
           - name: keycloak-import
             mountPath: /opt/keycloak/data/import

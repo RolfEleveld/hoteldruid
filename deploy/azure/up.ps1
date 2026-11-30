@@ -62,10 +62,15 @@ function New-HotelRealmFile {
     $source = Join-Path $PSScriptRoot '..\container\keycloak\hoteldruid-realm.json'
     $realm = Get-Content -Raw $source | ConvertFrom-Json
     foreach ($client in $realm.clients) {
-        if ($client.clientId -ne 'HotelDruid-api') { continue }
-        $redirect = "https://$($env:APP_DOMAIN)/*"
-        if ($client.redirectUris -notcontains $redirect) {
-            $client.redirectUris = @($client.redirectUris) + $redirect
+        if ($client.clientId -ne 'HotelDruid-api' -and $client.clientId -ne 'HotelDruid-desk') { continue }
+        $redirects = @("https://$($env:APP_DOMAIN)/*")
+        if ($client.clientId -eq 'HotelDruid-desk') {
+            $redirects += "https://$($env:APP_DOMAIN)/authentication/login-callback"
+        }
+        foreach ($redirect in $redirects) {
+            if ($client.redirectUris -notcontains $redirect) {
+                $client.redirectUris = @($client.redirectUris) + $redirect
+            }
         }
     }
     $user = [ordered]@{

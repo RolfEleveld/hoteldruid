@@ -3,6 +3,7 @@
 @using Microsoft.Extensions.Localization
 @inject IStringLocalizer<SharedResource> L
 @inject HttpClient Http
+@using HotelDruid.Shared
 
 <div class="drawer-shell">
     <div class="drawer-title">@L["Nav.Toggle", "Navigation menu"]</div>
@@ -11,185 +12,245 @@
         <div class="nav-item px-3">
             <div class="nav-section">@L["Nav.Section.Desk"]</div>
         </div>
+@if (Can("")) {
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
                 @L["Nav.Home"]
             </NavLink>
         </div>
+        }
+@if (Can("rooms")) {
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="rooms">
                 @L["Nav.Rooms"]
             </NavLink>
         </div>
+        }
+@if (Can("calendar")) {
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="calendar">
                 @L["Nav.Calendar"]
             </NavLink>
         </div>
+        }
+@if (Can("bookings")) {
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="bookings">
                 @L["Nav.Bookings"]
             </NavLink>
         </div>
+        }
+@if (Can("received")) {
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="received">
                 @L["Nav.Received"]
             </NavLink>
         </div>
+        }
+@if (Can("night-audit")) {
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="night-audit">
                 @L["Nav.NightAudit"]
             </NavLink>
         </div>
+        }
 
         <div class="nav-item px-3">
             <div class="nav-section">@L["Nav.Section.Guests"]</div>
         </div>
+@if (Can("clients")) {
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="clients">
                 @L["Nav.Clients"]
             </NavLink>
         </div>
+        }
+@if (Can("bookers")) {
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="bookers">
                 @L["Nav.Bookers"]
             </NavLink>
         </div>
+        }
+@if (Can("booking-guests")) {
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="booking-guests">
                 @L["Nav.BookingGuests"]
             </NavLink>
         </div>
+        }
+@if (Can("cancelled-bookings")) {
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="cancelled-bookings">
                 @L["Nav.CancelledBookings"]
             </NavLink>
         </div>
+        }
 
         <div class="nav-item px-3">
             <div class="nav-section">@L["Nav.Section.Rates"]</div>
         </div>
+@if (Can("tariffs")) {
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="tariffs">
                 @L["Nav.Tariffs"]
             </NavLink>
         </div>
+        }
+@if (Can("extra-costs")) {
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="extra-costs">
                 @L["Nav.ExtraCosts"]
             </NavLink>
         </div>
+        }
+@if (Can("assignment-rules")) {
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="assignment-rules">
                 @L["Nav.AssignmentRules"]
             </NavLink>
         </div>
+        }
+@if (Can("booking-costs")) {
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="booking-costs">
                 @L["Nav.BookingCosts"]
             </NavLink>
         </div>
+        }
 
         <div class="nav-item px-3">
             <div class="nav-section">@L["Nav.Section.Cash"]</div>
         </div>
+@if (Can("point-of-sale")) {
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="point-of-sale">
                 @L["Nav.PointOfSale"]
             </NavLink>
         </div>
+        }
+@if (Can("cash-registers")) {
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="cash-registers">
                 @L["Nav.CashRegisters"]
             </NavLink>
         </div>
+        }
+@if (Can("expenses")) {
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="expenses">
                 @L["Nav.Expenses"]
             </NavLink>
         </div>
+        }
+@if (Can("money-history")) {
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="money-history">
                 @L["Nav.MoneyHistory"]
             </NavLink>
         </div>
+        }
 
         <div class="nav-item px-3">
             <div class="nav-section">@L["Nav.Section.Accounts"]</div>
         </div>
+@if (Can("ledger")) {
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="ledger">
                 @L["Nav.Ledger"]
             </NavLink>
         </div>
+        }
+@if (Can("chart-of-accounts")) {
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="chart-of-accounts">
                 @L["Nav.ChartOfAccounts"]
             </NavLink>
         </div>
+        }
+@if (Can("taxes")) {
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="taxes">
                 @L["Nav.Taxes"]
             </NavLink>
         </div>
+        }
+@if (Can("reports")) {
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="reports">
                 @L["Nav.Reports"]
             </NavLink>
         </div>
+        }
 
         <div class="nav-item px-3">
             <div class="nav-section">@L["Nav.Section.Property"]</div>
         </div>
+@if (Can("assets")) {
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="assets">
                 @L["Nav.Assets"]
             </NavLink>
         </div>
+        }
+@if (Can("warehouses")) {
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="warehouses">
                 @L["Nav.Warehouses"]
             </NavLink>
         </div>
+        }
+@if (Can("inventory")) {
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="inventory">
                 @L["Nav.Inventory"]
             </NavLink>
         </div>
+        }
 
         <div class="nav-item px-3">
             <div class="nav-section">@L["Nav.Section.Messages"]</div>
         </div>
+@if (Can("messages")) {
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="messages">
                 @L["Nav.Messages"]
             </NavLink>
         </div>
+        }
+@if (Can("contract-templates")) {
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="contract-templates">
                 @L["Nav.ContractTemplates"]
             </NavLink>
         </div>
+        }
 
         <div class="nav-item px-3">
             <div class="nav-section">@L["Nav.Section.Setup"]</div>
         </div>
+@if (Can("setup")) {
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="setup">
                 @L["Nav.Setup"]
             </NavLink>
         </div>
+        }
+@if (Can("settings")) {
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="settings">
                 @L["Nav.Settings"]
             </NavLink>
         </div>
+        }
+@if (Can("profile")) {
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="profile">
                 @L["Nav.Profile"]
             </NavLink>
         </div>
-        @if (identityIsFront)
+        }
+        @if (identityIsFront && Can("users"))
         {
             <div class="nav-item px-3">
                 <div class="nav-section">@L["Nav.Section.UserManagement"]</div>
@@ -233,7 +294,25 @@
     [Parameter]
     public EventCallback OnNavigate { get; set; }
 
+    [Parameter]
+    public bool Enforced { get; set; }
+
+    [Parameter]
+    public IReadOnlyCollection<string>? Roles { get; set; }
+
     private bool identityIsFront;
+
+    private bool Can(string href)
+    {
+        if (!Enforced)
+            return true;
+
+        var path = string.IsNullOrEmpty(href) ? "/" : href.StartsWith('/') ? href : "/" + href;
+        var query = path.IndexOf('?');
+        if (query >= 0)
+            path = path[..query];
+        return DeskAccess.AllowsPage(path, Roles);
+    }
 
     protected override async Task OnInitializedAsync()
     {

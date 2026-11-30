@@ -1,0 +1,43 @@
+using HotelDruid.Shared;
+
+namespace HotelDruid.Api.Tests;
+
+public class DeskAccessTests
+{
+    [Theory]
+    [InlineData("/api/bookings", "GET", DeskAccess.Clerk, true)]
+    [InlineData("/api/bookings/1/2", "POST", DeskAccess.RoomService, true)]
+    [InlineData("/api/system/configuration", "GET", DeskAccess.Clerk, false)]
+    [InlineData("/api/users", "DELETE", DeskAccess.Clerk, false)]
+    [InlineData("/api/export/create", "POST", DeskAccess.Clerk, false)]
+    [InlineData("/api/messages", "POST", DeskAccess.Messages, true)]
+    [InlineData("/api/bookings", "GET", DeskAccess.Messages, false)]
+    [InlineData("/api/ledger/lines", "GET", DeskAccess.Reports, true)]
+    [InlineData("/api/ledger/lines", "POST", DeskAccess.Reports, false)]
+    [InlineData("/api/reports/desk/arrivals", "GET", DeskAccess.Reports, true)]
+    [InlineData("/api/inventory", "GET", DeskAccess.RoomService, true)]
+    [InlineData("/api/rooms", "PUT", DeskAccess.Administrator, true)]
+    public void Folder_follows_the_role(string path, string method, string role, bool allowed)
+    {
+        Assert.Equal(allowed, DeskAccess.Allows(path, method, [role]));
+    }
+
+    [Fact]
+    public void Page_uses_the_same_folder_as_the_api()
+    {
+        Assert.True(DeskAccess.AllowsPage("/bookings", [DeskAccess.Clerk]));
+        Assert.False(DeskAccess.AllowsPage("/setup", [DeskAccess.Clerk]));
+        Assert.True(DeskAccess.AllowsPage("/money-history", [DeskAccess.Reports]));
+        Assert.False(DeskAccess.AllowsPage("/", [DeskAccess.Reports]));
+        Assert.True(DeskAccess.AllowsPage("/setup", [DeskAccess.Administrator]));
+    }
+
+    [Fact]
+    public void Health_and_the_identity_front_stay_open()
+    {
+        Assert.True(DeskAccess.IsOpen("/health"));
+        Assert.True(DeskAccess.IsOpen("/api/system/identity-front"));
+        Assert.False(DeskAccess.IsGuarded("/health"));
+        Assert.True(DeskAccess.IsGuarded("/api/rooms"));
+    }
+}

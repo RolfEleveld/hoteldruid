@@ -11,7 +11,12 @@
 @inject HotelClock Clock
 @inject IJSRuntime JS
 @inject NavigationManager Navigation
+@inject AccessMode Access
+@inject AuthenticationStateProvider Auth
+@using Microsoft.AspNetCore.Components.Authorization
+@using System.Security.Claims
 @using System.Text.Json
+@using Microsoft.AspNetCore.Components.WebAssembly.Authentication
 
 <div class="page">
     <header class="app-header">
@@ -23,8 +28,16 @@
             <a class="desk-name" href="@NameHref" title="@NameTitle">@HeaderName()</a>
         </div>
         <nav class="app-shortcuts px-4" aria-label="@L["desk.shortcuts", "Desk actions"]">
-            <a class="app-shortcut" href="/bookings/new">@L["desk.linkReservation", "Reservation"]</a>
-            <a class="app-shortcut" href="/clients/new">@L["desk.linkGuest", "Guest"]</a>
+            @if (Can("/bookings/new"))
+            {
+                <a class="app-shortcut" href="/bookings/new">@L["desk.linkReservation", "Reservation"]</a>
+            }
+            @if (Can("/clients/new"))
+            {
+                <a class="app-shortcut" href="/clients/new">@L["desk.linkGuest", "Guest"]</a>
+            }
+            @if (Can("/bookings"))
+            {
             <a class="app-shortcut" href="/bookings?view=arrivals">
                 @L["desk.linkCheckIn", "Check-in"]
                 @if (arrivalCount > 0)
@@ -32,6 +45,9 @@
                     <span class="app-shortcut-badge">@arrivalCount</span>
                 }
             </a>
+            }
+            @if (Can("/bookings"))
+            {
             <a class="app-shortcut" href="/bookings?view=departures">
                 @L["desk.linkCheckOut", "Check-out"]
                 @if (departureCount > 0)
@@ -39,7 +55,11 @@
                     <span class="app-shortcut-badge">@departureCount</span>
                 }
             </a>
-            <a class="app-shortcut" href="/point-of-sale">@L["desk.linkSale", "Sale"]</a>
+            }
+            @if (Can("/point-of-sale"))
+            {
+                <a class="app-shortcut" href="/point-of-sale">@L["desk.linkSale", "Sale"]</a>
+            }
         </nav>
         @if (status?.SandboxDemo == true)
         {
@@ -102,15 +122,19 @@
     <div class="app-drawer-backdrop @(isNavOpen ? "app-drawer-backdrop-visible" : string.Empty)" @onclick="CloseNav"></div>
 
     <aside class="app-drawer @(isNavOpen ? "app-drawer-open" : string.Empty)" @onclick:stopPropagation="true">
-        <NavMenu OnNavigate="CloseNav" />
+        <NavMenu OnNavigate="CloseNav" Enforced="Access.Enforced" Roles="roles" />
     </aside>
 
     <div class="page-body">
         <main>
             <article class="content px-4">
-                @if (clockReady)
+                @if (clockReady && pageAllowed)
                 {
                     @Body
+                }
+                else if (clockReady)
+                {
+                    <p role="status">@L["access.refused", "This page is not in your role."]</p>
                 }
             </article>
             <footer class="global-footer px-4 d-flex flex-wrap gap-3 align-items-center">
@@ -142,14 +166,30 @@
     private int arrivalCount;
     private int departureCount;
     private int messageCount;
+    private IReadOnlyCollection<string> roles = [];
+    private bool pageAllowed = true;
 
     protected override void OnInitialized()
     {
         DeskUser.Changed += OnDeskUserChanged;
+        Navigation.LocationChanged += OnLocationChanged;
     }
 
     protected override async Task OnInitializedAsync()
     {
+        if (Access.Enforced)
+        {
+            var state = await Auth.GetAuthenticationStateAsync();
+            var signedIn = state.User.Identity?.IsAuthenticated == true;
+            roles = ReadRoles(state.User);
+            if (!signedIn && !IsAuthenticationPath(PagePath()))
+            {
+                Navigation.NavigateToLogin("authentication/login");
+                return;
+            }
+        }
+
+        pageAllowed = Can(PagePath());
         await Clock.EnsureAsync();
         clockReady = true;
 
@@ -352,9 +392,39 @@
         _ = InvokeAsync(StateHasChanged);
     }
 
+    private bool Can(string href) =>
+        !Access.Enforced || IsAuthenticationPath(href) || DeskAccess.AllowsPage(href, roles);
+
+    private static bool IsAuthenticationPath(string href) =>
+        href.StartsWith("/authentication", StringComparison.OrdinalIgnoreCase);
+
+    private string PagePath()
+    {
+        var path = Navigation.ToAbsoluteUri(Navigation.Uri).AbsolutePath;
+        return path.Length > 1 ? path.TrimEnd('/') : path;
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs args)
+    {
+        pageAllowed = Can(PagePath());
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private static IReadOnlyCollection<string> ReadRoles(ClaimsPrincipal user)
+    {
+        var found = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var claim in user.FindAll("hoteldruid_roles").Concat(user.FindAll("role")))
+        {
+            if (!string.IsNullOrWhiteSpace(claim.Value))
+                found.Add(claim.Value.Trim());
+        }
+        return found;
+    }
+
     public void Dispose()
     {
         DeskUser.Changed -= OnDeskUserChanged;
+        Navigation.LocationChanged -= OnLocationChanged;
         badgeStop?.Cancel();
         badgeStop?.Dispose();
     }

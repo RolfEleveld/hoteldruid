@@ -1235,7 +1235,7 @@ For this project, **CycloneDX JSON** is a practical format to embed in documenta
     "component": {
       "type": "application",
       "name": "HotelDruid",
-      "version": "4.10.6",
+      "version": "4.10.7",
       "description": "Blazor WebAssembly frontend with ASP.NET Core API backend for hotel management.",
       "components": [
         {
@@ -1262,10 +1262,10 @@ For this project, **CycloneDX JSON** is a practical format to embed in documenta
   "components": [
     {
       "type": "application",
-      "bom-ref": "pkg:generic/hoteldruid.api@4.10.6",
+      "bom-ref": "pkg:generic/hoteldruid.api@4.10.7",
       "name": "HotelDruid.Api",
-      "version": "4.10.6",
-      "purl": "pkg:generic/hoteldruid.api@4.10.6",
+      "version": "4.10.7",
+      "purl": "pkg:generic/hoteldruid.api@4.10.7",
       "properties": [
         {
           "name": "targetFramework",
@@ -1275,10 +1275,10 @@ For this project, **CycloneDX JSON** is a practical format to embed in documenta
     },
     {
       "type": "application",
-      "bom-ref": "pkg:generic/hoteldruid.client@4.10.6",
+      "bom-ref": "pkg:generic/hoteldruid.client@4.10.7",
       "name": "HotelDruid.Client",
-      "version": "4.10.6",
-      "purl": "pkg:generic/hoteldruid.client@4.10.6",
+      "version": "4.10.7",
+      "purl": "pkg:generic/hoteldruid.client@4.10.7",
       "properties": [
         {
           "name": "targetFramework",
@@ -1288,10 +1288,10 @@ For this project, **CycloneDX JSON** is a practical format to embed in documenta
     },
     {
       "type": "library",
-      "bom-ref": "pkg:generic/hoteldruid.shared@4.10.6",
+      "bom-ref": "pkg:generic/hoteldruid.shared@4.10.7",
       "name": "HotelDruid.Shared",
-      "version": "4.10.6",
-      "purl": "pkg:generic/hoteldruid.shared@4.10.6",
+      "version": "4.10.7",
+      "purl": "pkg:generic/hoteldruid.shared@4.10.7",
       "properties": [
         {
           "name": "targetFramework",
@@ -1330,23 +1330,23 @@ For this project, **CycloneDX JSON** is a practical format to embed in documenta
   ],
   "dependencies": [
     {
-      "ref": "pkg:generic/hoteldruid.api@4.10.6",
+      "ref": "pkg:generic/hoteldruid.api@4.10.7",
       "dependsOn": [
-        "pkg:generic/hoteldruid.shared@4.10.6",
+        "pkg:generic/hoteldruid.shared@4.10.7",
         "pkg:nuget/Microsoft.AspNetCore.OpenApi@10.0.2"
       ]
     },
     {
-      "ref": "pkg:generic/hoteldruid.client@4.10.6",
+      "ref": "pkg:generic/hoteldruid.client@4.10.7",
       "dependsOn": [
-        "pkg:generic/hoteldruid.shared@4.10.6",
+        "pkg:generic/hoteldruid.shared@4.10.7",
         "pkg:nuget/Microsoft.AspNetCore.Components.WebAssembly@10.0.2",
         "pkg:nuget/Microsoft.AspNetCore.Components.WebAssembly.DevServer@10.0.2",
         "pkg:nuget/Microsoft.Extensions.Localization@10.0.0"
       ]
     },
     {
-      "ref": "pkg:generic/hoteldruid.shared@4.10.6",
+      "ref": "pkg:generic/hoteldruid.shared@4.10.7",
       "dependsOn": []
     }
   ]
@@ -1453,9 +1453,9 @@ The staff register is the old list of people who worked the desk. It is not a se
 | `reports` | Reports only |
 | `messages` | The batch inbox, the outbox, and the message cursor. Not a person at the desk |
 
-A person is placed in a group, or given the role directly. More than one role keeps every matching area. The hotel does not narrow the desk from this claim until a signed-in token reaches it. Until then the desk stays open.
+A person is placed in a group, or given the role directly. More than one role keeps every matching area. When `Identity:Provider` is `keycloak`, the hotel allows an API folder only when `hoteldruid_roles` contains a role for that folder. The same rule hides the matching page. A call does not grant `administrator`. When the provider is absent, the calls are allowed and no claim is written. Localhost does not decide this.
 
-When `isFront` is true, the drawer shows Identity plus the staff-register pages (Users, User Groups, and User Management). Those pages edit the register. They do not write to Keycloak. The probe does not sign a desk user in. Requiring a token stays with the reverse proxy.
+When `isFront` is true, the drawer shows Identity plus the staff-register pages for a person whose role includes them. Those pages edit the register. They do not write to Keycloak. The probe does not sign a desk user in. The hotel checks the token.
 
 When Keycloak is absent, or the probe fails, that whole segment stays out of the drawer. The desk is open: every other menu remains. An operator can still open `/identity` and see that no front is deployed.
 
@@ -1487,7 +1487,7 @@ Resource keys used by the screens exist in English, Italian, and Spanish. A numb
 
 The desk backup is a scheduled call to `POST /api/export/create`, then a download of that zip. The task is `HotelDruid Backup`. It runs as the Windows user who configured it, and only while that user is signed in, so the destination can be a OneDrive folder or a network share. The service account writes the working zip under `C:\ProgramData\HotelDruid\exports` and does not need rights to the destination. How to set the folder, the time, and the retention, and which log files to prune, is the Deploy chapter of [docs/manual](docs/manual/chapters/01-deploy.md).
 
-Application logs are one file per calendar day, `api-yyyyMMdd.log`, in the directory named by `HOTELDRUID_LOGDIR`. The process console before that logger starts is `api-startup.log`. Each export attempt appends one line to `backup.log`.
+Application logs are written to the process console. When `HOTELDRUID_LOGDIR` is set, the same lines are also one file per calendar day, `api-yyyyMMdd.log`, in that directory. On the installed desk the console is redirected to `api-startup.log`. A container group has no log directory, so `az container logs` is the console. Each export attempt appends one line to `backup.log`.
 
 ## References
 
