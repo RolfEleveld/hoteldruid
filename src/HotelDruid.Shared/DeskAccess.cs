@@ -25,6 +25,10 @@ public static class DeskAccess
         ("/api/ledger/lines", ClerkAndReports),
         ("/api/rooms", ClerkAndHouse),
         ("/api/bookings", ClerkAndHouse),
+        ("/api/booking-guests", ClerkAndHouse),
+        ("/api/cancelled-bookings", ClerkAndHouse),
+        ("/api/stay-groups", ClerkAndHouse),
+        ("/api/guest-files", ClerkAndHouse),
         ("/api/inventory", HouseOnly),
         ("/api/clients", ClerkOnly),
         ("/api/bookers", ClerkOnly),
@@ -69,12 +73,23 @@ public static class DeskAccess
         if (value == "/mcp" || value.StartsWith("/mcp/", StringComparison.Ordinal))
             return Has(roles, Clerk) || Has(roles, RoomService);
 
-        if (value == "/api/ledger/lines" || value.StartsWith("/api/ledger/lines/", StringComparison.Ordinal))
+        if (IsUnder(value, "/api/ledger/lines") || IsUnder(value, "/api/money-history"))
         {
             if (IsRead(method))
                 return Has(roles, Clerk) || Has(roles, Reports);
             return Has(roles, Clerk);
         }
+
+        if (IsUnder(value, "/api/dispatch"))
+        {
+            if (IsRead(method))
+                return Has(roles, Clerk) || Has(roles, RoomService) || Has(roles, Reports) || Has(roles, Messages);
+            return Has(roles, Clerk) || Has(roles, Messages);
+        }
+
+        if (IsUnder(value, "/api/system/ask/query")
+            || (value == "/api/system/ask" && IsRead(method)))
+            return Has(roles, Clerk) || Has(roles, RoomService) || Has(roles, Reports);
 
         foreach (var folder in Folders)
         {
@@ -120,9 +135,11 @@ public static class DeskAccess
         };
     }
 
-    private static bool Matches(string path, string prefix)
+    private static bool IsUnder(string path, string prefix)
         => path.Equals(prefix, StringComparison.OrdinalIgnoreCase)
             || path.StartsWith(prefix + "/", StringComparison.OrdinalIgnoreCase);
+
+    private static bool Matches(string path, string prefix) => IsUnder(path, prefix);
 
     private static bool IsRead(string? method)
         => string.Equals(method, "GET", StringComparison.OrdinalIgnoreCase)

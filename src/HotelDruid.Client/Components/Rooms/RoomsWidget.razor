@@ -67,9 +67,8 @@
             RoomsLoading = true;
             Rooms = await RoomApiService.GetRoomsAsync();
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            Console.Error.WriteLine($"Error loading rooms: {ex.Message}");
         }
         finally
         {

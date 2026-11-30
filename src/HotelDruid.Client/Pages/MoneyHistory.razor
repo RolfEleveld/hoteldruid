@@ -1,6 +1,11 @@
 @page "/money-history"
 @using HotelDruid.Client.Services
+@using HotelDruid.Shared
 @inject IMoneyHistoryApiService MoneyHistoryApi
+@inject AccessMode Access
+@inject AuthenticationStateProvider Auth
+@using Microsoft.AspNetCore.Components.Authorization
+@using System.Security.Claims
 
 @inject IStringLocalizer<SharedResource> L
 
@@ -16,7 +21,10 @@
     </div>
     <div class="row">
         <div class="col-md-3 border-end">
-            <button class="btn btn-sm btn-primary mb-2" @onclick="NewRecord">+ New Entry</button>
+            @if (canWrite)
+            {
+                <button class="btn btn-sm btn-primary mb-2" @onclick="NewRecord">+ New Entry</button>
+            }
             @if (records is null) { <p><em>@L["common.loading", "Loading..."]</em></p> }
             else if (records.Count == 0) { <p class="text-muted">No money history</p> }
             else
@@ -83,7 +91,10 @@
                 }
                 else
                 {
-                    <button class="btn btn-sm btn-outline-danger" @onclick="ReverseSelected">Reverse</button>
+                    @if (canWrite)
+                    {
+                        <button class="btn btn-sm btn-outline-danger" @onclick="ReverseSelected">Reverse</button>
+                    }
                 }
             }
         </div>
@@ -99,8 +110,21 @@
     private DateOnly rangeFrom = new(HotelClock.BusinessToday.Year, 1, 1);
     private DateOnly rangeTo = new(HotelClock.BusinessToday.Year, 12, 31);
     private FormModel form = new();
+    private bool canWrite = true;
 
-    protected override async Task OnInitializedAsync() => await LoadAll();
+    protected override async Task OnInitializedAsync()
+    {
+        if (Access.Enforced)
+        {
+            var state = await Auth.GetAuthenticationStateAsync();
+            var held = state.User.FindAll("hoteldruid_roles").Concat(state.User.FindAll("role"))
+                .Select(claim => claim.Value)
+                .Where(value => !string.IsNullOrWhiteSpace(value));
+            canWrite = DeskAccess.Allows("/api/money-history", "POST", held);
+        }
+
+        await LoadAll();
+    }
 
     private async Task LoadAll()
     {

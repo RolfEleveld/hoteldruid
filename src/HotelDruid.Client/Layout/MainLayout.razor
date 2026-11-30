@@ -25,7 +25,13 @@
                 <span class="hamburger-icon" aria-hidden="true"></span>
             </button>
             <a class="hotel-brand" href="/">@hotelName</a>
-            <a class="desk-name" href="@NameHref" title="@NameTitle">@HeaderName()</a>
+            <div class="desk-identity">
+                <a class="desk-name" href="@NameHref" title="@NameTitle">@HeaderName()</a>
+                @if (Access.Enforced)
+                {
+                    <span class="desk-role">@RoleLine()</span>
+                }
+            </div>
         </div>
         <nav class="app-shortcuts px-4" aria-label="@L["desk.shortcuts", "Desk actions"]">
             @if (Can("/bookings/new"))
@@ -512,6 +518,13 @@
         {
             return null;
         }
+    }
+
+    private string RoleLine()
+    {
+        if (roles.Count == 0)
+            return L["access.noRole", "No role"];
+        return L["access.role", string.Join(", ", roles.OrderBy(role => role, StringComparer.OrdinalIgnoreCase))];
     }
 
     private string HeaderName()

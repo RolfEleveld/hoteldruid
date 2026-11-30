@@ -195,6 +195,8 @@
   <data name="profile.setName" xml:space="preserve"><value>Set your name</value></data>
   <data name="profile.using" xml:space="preserve"><value>Your name: {0}</value></data>
   <data name="profile.workingAs" xml:space="preserve"><value>Working as {0}</value></data>
+  <data name="access.role" xml:space="preserve"><value>Role: {0}</value></data>
+  <data name="access.noRole" xml:space="preserve"><value>No role</value></data>
   <data name="profile.signInOut" xml:space="preserve"><value>Sign out or sign in</value></data>
   <data name="profile.invalid" xml:space="preserve"><value>That name cannot be stored. Use letters, digits, spaces, apostrophes, dots, or hyphens.</value></data>
   <data name="ledger.recordedBy" xml:space="preserve"><value>Recorded by</value></data>

@@ -266,6 +266,8 @@
   <data name="profile.setName" xml:space="preserve"><value>Imposta il tuo nome</value></data>
   <data name="profile.using" xml:space="preserve"><value>Il tuo nome: {0}</value></data>
   <data name="profile.workingAs" xml:space="preserve"><value>In servizio come {0}</value></data>
+  <data name="access.role" xml:space="preserve"><value>Ruolo: {0}</value></data>
+  <data name="access.noRole" xml:space="preserve"><value>Nessun ruolo</value></data>
   <data name="profile.signInOut" xml:space="preserve"><value>Esci o accedi</value></data>
   <data name="profile.invalid" xml:space="preserve"><value>Quel nome non si può salvare. Usa lettere, cifre, spazi, apostrofi, punti o trattini.</value></data>
   <data name="ledger.recordedBy" xml:space="preserve"><value>Registrato da</value></data>

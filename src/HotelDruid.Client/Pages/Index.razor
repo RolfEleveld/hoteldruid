@@ -944,7 +944,7 @@
     {
         try
         {
-            clients = await TryGetFromJsonAsync<List<ClientDto>>("/api/clients") ?? new();
+            clients = await TryGetFromJsonAsync<List<ClientDto>>("/api/clients", "clients") ?? new();
         }
         finally
         {
@@ -957,7 +957,7 @@
     {
         try
         {
-            bookings = await TryGetFromJsonAsync<List<BookingDto>>("/api/bookings") ?? new();
+            bookings = await TryGetFromJsonAsync<List<BookingDto>>("/api/bookings", BookingWidgets) ?? new();
         }
         finally
         {
@@ -970,7 +970,7 @@
     {
         try
         {
-            reservations = await TryGetFromJsonAsync<List<BookingDto>>("/api/bookings/reservations") ?? new();
+            reservations = await TryGetFromJsonAsync<List<BookingDto>>("/api/bookings/reservations", BookingWidgets) ?? new();
         }
         finally
         {
@@ -983,7 +983,7 @@
     {
         try
         {
-            arrivals = await TryGetFromJsonAsync<List<BookingDto>>($"/api/bookings/arrivals?lookAheadDays={Math.Max(0, arrivalsLookAheadDays)}") ?? new();
+            arrivals = await TryGetFromJsonAsync<List<BookingDto>>($"/api/bookings/arrivals?lookAheadDays={Math.Max(0, arrivalsLookAheadDays)}", BookingWidgets) ?? new();
         }
         finally
         {
@@ -996,7 +996,7 @@
     {
         try
         {
-            currentStays = await TryGetFromJsonAsync<List<BookingDto>>("/api/bookings/stays") ?? new();
+            currentStays = await TryGetFromJsonAsync<List<BookingDto>>("/api/bookings/stays", BookingWidgets) ?? new();
         }
         finally
         {
@@ -1009,7 +1009,7 @@
     {
         try
         {
-            departures = await TryGetFromJsonAsync<List<BookingDto>>("/api/bookings/departures") ?? new();
+            departures = await TryGetFromJsonAsync<List<BookingDto>>("/api/bookings/departures", BookingWidgets) ?? new();
         }
         finally
         {
@@ -1020,16 +1020,28 @@
 
     private void Notify() => _ = InvokeAsync(StateHasChanged);
 
-    private async Task<T?> TryGetFromJsonAsync<T>(string requestUri)
+    private static readonly string[] BookingWidgets = ["reservations", "arrivals", "stays", "departures", "incoming"];
+    private readonly HashSet<string> withheld = new(StringComparer.OrdinalIgnoreCase);
+
+    private async Task<T?> TryGetFromJsonAsync<T>(string requestUri, params string[] widgets)
     {
-      try
-      {
-        return await Http.GetFromJsonAsync<T>(requestUri);
-      }
-      catch
-      {
-        return default;
-      }
+        var read = await DeskRead.GetAsync<T>(Http, requestUri);
+        if (read.Outcome == DeskReadOutcome.Refused)
+        {
+            foreach (var widget in widgets)
+                withheld.Add(widget);
+        }
+
+        return read.Outcome == DeskReadOutcome.Ok ? read.Value : default;
+    }
+
+    private async Task<bool> RefusedAsync(string uri, string widget)
+    {
+        var read = await DeskRead.GetAsync<JsonElement>(Http, uri);
+        if (read.Outcome != DeskReadOutcome.Refused)
+            return false;
+        withheld.Add(widget);
+        return true;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -1268,6 +1280,9 @@
 
     private string GetWidgetColumnClass(string widgetId)
     {
+      if (withheld.Contains(widgetId))
+        return "d-none";
+
       var size = widgetSizes.TryGetValue(widgetId, out var value) ? value : "1x1";
       return size switch
       {
@@ -1810,6 +1825,11 @@
       try
       {
         roomsLoading = true;
+        if (await RefusedAsync("/api/rooms", "rooms"))
+        {
+          availableRooms = [];
+          return;
+        }
         var rooms = await RoomApiService.GetRoomsAsync();
         availableRooms = rooms
           .OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase)
@@ -1827,6 +1847,11 @@
       try
       {
         inventoryLoading = true;
+        if (await RefusedAsync("/api/inventory", "inventory"))
+        {
+          availableInventory = [];
+          return;
+        }
         var assetsTask = AssetApiService.GetAssetsAsync();
         var inventoryTask = InventoryApiService.GetInventoryAsync();
         await Task.WhenAll(assetsTask, inventoryTask);
@@ -1848,6 +1873,11 @@
       try
       {
         warehousesLoading = true;
+        if (await RefusedAsync("/api/warehouses", "warehouses"))
+        {
+          availableWarehouses = [];
+          return;
+        }
         var warehouses = await WarehouseApiService.GetWarehousesAsync();
         availableWarehouses = warehouses
           .OrderBy(w => w.Name, StringComparer.OrdinalIgnoreCase)
@@ -1865,6 +1895,11 @@
       try
       {
         tariffsLoading = true;
+        if (await RefusedAsync("/api/tariffs", "tariffs"))
+        {
+          availableTariffs = [];
+          return;
+        }
         var tariffs = await TariffApiService.GetTariffsAsync();
         availableTariffs = tariffs
           .OrderBy(t => t.Name, StringComparer.OrdinalIgnoreCase)

@@ -169,6 +169,21 @@
     white-space: nowrap;
 }
 
+.desk-identity {
+    justify-self: end;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.desk-role {
+    color: #64748b;
+    font-size: 0.75rem;
+    line-height: 1.1;
+}
+
 .desk-name {
     justify-self: end;
     min-width: 0;

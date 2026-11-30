@@ -98,11 +98,10 @@
             ExportStatus = L["export.statusCompleted", "Export completed successfully"].Value;
             DownloadUrl = "/api/export/download"; // This would be the actual download URL
         }
-        catch (Exception ex)
+        catch (Exception)
         {
             ExportStatus = L["export.statusFailed", "Export failed. Please try again."].Value;
             ExportError = true;
-            Console.Error.WriteLine($"Export error: {ex.Message}");
         }
         finally
         {

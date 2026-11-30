@@ -17,6 +17,19 @@ public class DeskAccessTests
     [InlineData("/api/reports/desk/arrivals", "GET", DeskAccess.Reports, true)]
     [InlineData("/api/inventory", "GET", DeskAccess.RoomService, true)]
     [InlineData("/api/rooms", "PUT", DeskAccess.Administrator, true)]
+    [InlineData("/api/booking-guests", "GET", DeskAccess.Clerk, true)]
+    [InlineData("/api/cancelled-bookings", "DELETE", DeskAccess.RoomService, true)]
+    [InlineData("/api/stay-groups", "POST", DeskAccess.Reports, false)]
+    [InlineData("/api/money-history", "GET", DeskAccess.Reports, true)]
+    [InlineData("/api/money-history", "POST", DeskAccess.Reports, false)]
+    [InlineData("/api/guest-files", "GET", DeskAccess.RoomService, true)]
+    [InlineData("/api/dispatch", "GET", DeskAccess.Reports, true)]
+    [InlineData("/api/dispatch", "POST", DeskAccess.Reports, false)]
+    [InlineData("/api/dispatch", "POST", DeskAccess.Messages, true)]
+    [InlineData("/api/system/ask", "GET", DeskAccess.Clerk, true)]
+    [InlineData("/api/system/ask", "PUT", DeskAccess.Clerk, false)]
+    [InlineData("/api/system/ask/query", "POST", DeskAccess.Reports, true)]
+    [InlineData("/api/system/ask/test", "POST", DeskAccess.Clerk, false)]
     public void Folder_follows_the_role(string path, string method, string role, bool allowed)
     {
         Assert.Equal(allowed, DeskAccess.Allows(path, method, [role]));
