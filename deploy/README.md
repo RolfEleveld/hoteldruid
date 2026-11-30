@@ -6,6 +6,7 @@ Everything used to put HotelDruid on a computer is in this folder.
 | --- | --- |
 | [build](build/README.md) | Scripts that build the package, install a development copy, run tests, and refresh the manual. |
 | [container](container/README.md) | The hotel image, and the plain, Keycloak, proxy, and public scenarios. |
+| [azure](azure/README.md) | One Azure Container Instance group. Two names on one address, the hotel on a file share. |
 | [winget](winget/HotelDruid.HotelDruid.yaml) | The Windows Package Manager manifest. The GitHub build fills the zip hash. |
 
 A desk computer does not need this folder. The install command is in the root [README](../README.md). That install opens `https://localhost:5001/` on the same computer.

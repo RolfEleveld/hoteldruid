@@ -344,16 +344,35 @@ function Register-DeskTask([string]$CommandPath) {
     }
 }
 
+function Get-DetectedHostName {
+    try {
+        $detected = [System.Net.Dns]::GetHostName()
+        if (-not [string]::IsNullOrWhiteSpace($detected)) { return $detected.Trim().TrimEnd('.') }
+    }
+    catch { }
+    return [Environment]::MachineName
+}
+
+function Get-DeskDnsNames {
+    $hostName = Get-DetectedHostName
+    $names = New-Object System.Collections.Generic.List[string]
+    foreach ($name in @('localhost', $hostName)) {
+        if ($name -and -not $names.Contains($name)) { $names.Add($name) }
+    }
+    return @($names)
+}
+
 function Test-LocalhostCertificate([System.Security.Cryptography.X509Certificates.X509Certificate2]$Certificate) {
     if (-not $Certificate.HasPrivateKey -or $Certificate.NotAfter -le (Get-Date)) { return $false }
-    if ($Certificate.Subject -like '*CN=localhost*') { return $true }
+    $present = New-Object System.Collections.Generic.List[string]
     foreach ($name in @($Certificate.DnsNameList)) {
         $value = [string]$name
-        if ($name.PSObject.Properties.Name -contains 'Unicode') { $value = [string]$name.Unicode }
-        elseif ($name.PSObject.Properties.Name -contains 'Value') { $value = [string]$name.Value }
-        if ($value -eq 'localhost') { return $true }
+        if ($value) { $present.Add($value) }
     }
-    return $false
+    foreach ($required in @(Get-DeskDnsNames)) {
+        if (-not $present.Contains($required)) { return $false }
+    }
+    return $true
 }
 
 function Find-CertificateInStore([string]$StoreName, [string]$StoreLocation) {
@@ -419,7 +438,7 @@ function Get-OrCreateMachineCert {
 
     Write-Host 'Creating a localhost certificate for this computer...' -ForegroundColor Cyan
     $createdCert = New-SelfSignedCertificate `
-        -DnsName 'localhost' `
+        -DnsName (Get-DeskDnsNames) `
         -CertStoreLocation 'Cert:\LocalMachine\My' `
         -FriendlyName $CertFriendlyName `
         -NotAfter (Get-Date).AddYears(5) `
@@ -434,7 +453,7 @@ function Get-OrCreateUserCert {
     $existing = Find-CertificateInStore -StoreName 'My' -StoreLocation 'CurrentUser'
     if ($existing) { return $existing.Thumbprint }
     $createdCert = New-SelfSignedCertificate `
-        -DnsName 'localhost' `
+        -DnsName (Get-DeskDnsNames) `
         -CertStoreLocation 'Cert:\CurrentUser\My' `
         -FriendlyName 'HotelDruid CurrentUser Localhost' `
         -NotAfter (Get-Date).AddYears(2) `

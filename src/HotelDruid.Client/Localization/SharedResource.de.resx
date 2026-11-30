@@ -964,6 +964,7 @@
   <data name="desk.linkCheckIn" xml:space="preserve"><value>Einchecken</value></data>
   <data name="desk.linkCheckOut" xml:space="preserve"><value>Auschecken</value></data>
   <data name="desk.linkSale" xml:space="preserve"><value>Verkauf</value></data>
+  <data name="sandbox.demoNote" xml:space="preserve"><value>Installieren Sie HotelDruid-sandbox.cer aus {3} auf dem Telefon, bevor Sie diesen Empfang öffnen. Das Testskript ist {0}. Öffnen Sie danach https://{1}:{2}/.</value></data>
   <data name="dispatch.empty" xml:space="preserve"><value>Nichts wartet auf den Versand.</value></data>
   <data name="dispatch.channel" xml:space="preserve"><value>Kanal</value></data>
   <data name="dispatch.to" xml:space="preserve"><value>An</value></data>

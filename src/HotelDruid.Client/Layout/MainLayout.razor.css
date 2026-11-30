@@ -36,6 +36,15 @@
     text-decoration: none;
 }
 
+.sandbox-demo-note {
+    margin: 0;
+    padding-top: 0.45rem;
+    padding-bottom: 0.7rem;
+    background: #fff4d6;
+    color: #5c4300;
+    font-weight: 600;
+}
+
 .app-shortcuts {
     display: flex;
     flex-wrap: wrap;

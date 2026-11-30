@@ -39,7 +39,6 @@ function Get-CertificateNames([System.Security.Cryptography.X509Certificates.X50
     $names = New-Object System.Collections.Generic.List[string]
     foreach ($entry in @($Certificate.DnsNameList)) {
         $value = [string]$entry
-        if ($entry.PSObject.Properties.Name -contains 'Unicode') { $value = [string]$entry.Unicode }
         if ($value) { $names.Add($value) }
     }
     return $names
@@ -174,7 +173,7 @@ function Update-InstalledDesk([string]$Thumbprint, [bool]$Created) {
 
     $meta.thumbprint = $Thumbprint
     $meta.certCreatedByHotelDruid = $Created -or (($meta.PSObject.Properties.Name -contains 'certCreatedByHotelDruid') -and [bool]$meta.certCreatedByHotelDruid)
-    $meta.url = "https://$($env:COMPUTERNAME):$httpsPort/"
+    $meta.url = "https://${ComputerName}:$httpsPort/"
     $meta | ConvertTo-Json -Depth 5 | Set-Content -Path $MetaPath -Encoding UTF8
 
     $ruleName = 'HotelDruid'
@@ -196,10 +195,17 @@ function Update-InstalledDesk([string]$Thumbprint, [bool]$Created) {
         Start-ScheduledTask -TaskName $TaskName
     }
 
-    Write-Host "Other computers can open https://$($env:COMPUTERNAME):$httpsPort/" -ForegroundColor Green
+    Write-Host "Other computers can open https://${ComputerName}:$httpsPort/" -ForegroundColor Green
 }
 
-$computerName = $env:COMPUTERNAME
+try {
+    $computerName = [System.Net.Dns]::GetHostName()
+}
+catch {
+    $computerName = ''
+}
+if ([string]::IsNullOrWhiteSpace($computerName)) { $computerName = [Environment]::MachineName }
+$computerName = $computerName.Trim().TrimEnd('.')
 $publicFiles = @(Get-ChildItem -Path $PSScriptRoot -Filter '*.cer' -File -ErrorAction SilentlyContinue)
 $forThisComputer = @($publicFiles | Where-Object {
     $parsed = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2 $_.FullName

@@ -1,0 +1,130 @@
+# One Azure Container Instance group for HotelDruid.
+# Containers share localhost. Only 80 and 443 are on the public address.
+# Fill the <placeholders>, or run deploy/azure/up.ps1 with the environment variables.
+# The group size is the sum of the requests below: 3.25 vCPU and 6.5 GB.
+# The hotel has no database. Its files are the hotel-data share, mounted at /data.
+# Keycloak keeps its own users in a separate database (KC_DB). That database is not the hotel.
+apiVersion: 2021-03-01
+location: <LOCATION>
+name: <ACI_NAME>
+properties:
+  containers:
+    - name: proxy
+      properties:
+        image: <PROXY_IMAGE>
+        resources:
+          requests:
+            cpu: 0.25
+            memoryInGb: 0.5
+        ports:
+          - port: 80
+            protocol: tcp
+          - port: 443
+            protocol: tcp
+        environmentVariables:
+          - name: APP_DOMAIN
+            value: "<APP_DOMAIN>"
+          - name: AUTH_DOMAIN
+            value: "<AUTH_DOMAIN>"
+          - name: CERTBOT_EMAIL
+            value: "<CERTBOT_EMAIL>"
+          - name: ADMIN_ALLOW_CIDR
+            value: "<ADMIN_ALLOW_CIDR>"
+        volumeMounts:
+          - name: certs
+            mountPath: /cert-backup
+    - name: api
+      properties:
+        image: <HOTELDRUID_IMAGE>
+        resources:
+          requests:
+            cpu: 1
+            memoryInGb: 2
+        ports:
+          - port: 8080
+            protocol: tcp
+        environmentVariables:
+          - name: ASPNETCORE_ENVIRONMENT
+            value: "Production"
+          - name: HOTELDRUID_DATAROOT
+            value: "/data"
+          - name: Identity__Provider
+            value: "keycloak"
+          - name: Identity__Issuer
+            value: "http://localhost:8081/realms/HotelDruid"
+          - name: Identity__AdminConsoleUrl
+            value: "https://<AUTH_DOMAIN>/admin/HotelDruid/console"
+        volumeMounts:
+          - name: hotel-data
+            mountPath: /data
+    - name: keycloak
+      properties:
+        image: quay.io/keycloak/keycloak:26.1
+        resources:
+          requests:
+            cpu: 2
+            memoryInGb: 4
+        command:
+          - start
+          - --import-realm
+        ports:
+          - port: 8081
+            protocol: tcp
+        environmentVariables:
+          - name: KC_BOOTSTRAP_ADMIN_USERNAME
+            secureValue: "<KEYCLOAK_ADMIN_USER>"
+          - name: KC_BOOTSTRAP_ADMIN_PASSWORD
+            secureValue: "<KEYCLOAK_ADMIN_PASSWORD>"
+          - name: KC_DB
+            value: "<KC_DB>"
+          - name: KC_DB_URL
+            secureValue: "<KC_DB_URL>"
+          - name: KC_DB_USERNAME
+            secureValue: "<KC_DB_USERNAME>"
+          - name: KC_DB_PASSWORD
+            secureValue: "<KC_DB_PASSWORD>"
+          - name: KC_HOSTNAME
+            value: "https://<AUTH_DOMAIN>"
+          - name: KC_HTTP_ENABLED
+            value: "true"
+          - name: KC_HTTP_PORT
+            value: "8081"
+          - name: KC_PROXY_HEADERS
+            value: "xforwarded"
+          - name: KC_HEALTH_ENABLED
+            value: "true"
+          - name: KC_HOSTNAME_STRICT
+            value: "false"
+        volumeMounts:
+          - name: keycloak-import
+            mountPath: /opt/keycloak/data/import
+  imageRegistryCredentials:
+    - server: <REGISTRY>
+      username: <REGISTRY_USERNAME>
+      password: <REGISTRY_PASSWORD>
+  osType: Linux
+  restartPolicy: Always
+  ipAddress:
+    type: Public
+    dnsNameLabel: <ACI_DNS_LABEL>
+    ports:
+      - protocol: tcp
+        port: 80
+      - protocol: tcp
+        port: 443
+  volumes:
+    - name: hotel-data
+      azureFile:
+        shareName: <HOTEL_DATA_SHARE>
+        storageAccountName: <STORAGE_ACCOUNT>
+        storageAccountKey: <STORAGE_KEY>
+    - name: certs
+      azureFile:
+        shareName: <CERTS_SHARE>
+        storageAccountName: <STORAGE_ACCOUNT>
+        storageAccountKey: <STORAGE_KEY>
+    - name: keycloak-import
+      azureFile:
+        shareName: <KEYCLOAK_IMPORT_SHARE>
+        storageAccountName: <STORAGE_ACCOUNT>
+        storageAccountKey: <STORAGE_KEY>

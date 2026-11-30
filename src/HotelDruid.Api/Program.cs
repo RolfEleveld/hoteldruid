@@ -370,7 +370,7 @@ static string HotelDruidInformational()
         .GetCustomAttribute<AssemblyInformationalVersionAttribute>()
         ?.InformationalVersion;
     if (string.IsNullOrWhiteSpace(informational))
-        return "4.10.5";
+        return "4.10.6";
     var plus = informational.IndexOf('+', StringComparison.Ordinal);
     return plus >= 0 ? informational[..plus] : informational;
 }
@@ -405,7 +405,12 @@ app.MapGet("/api/status", (HttpContext httpContext) =>
         Authenticated = RequestActor.IsAuthenticated(httpContext),
         Version = $"HotelDruid {HotelDruidVersion()}",
         VersionLabel = $"HotelDruid {HotelDruidVersion()}. Blazor",
-        BuildNumber = HotelDruidBuildNumber()
+        BuildNumber = HotelDruidBuildNumber(),
+        SandboxDemo = string.Equals(Environment.GetEnvironmentVariable("HOTELDRUID_SANDBOX_DEMO"), "true", StringComparison.OrdinalIgnoreCase),
+        SandboxHost = Environment.GetEnvironmentVariable("HOTELDRUID_SANDBOX_HOST"),
+        SandboxPort = Environment.GetEnvironmentVariable("HOTELDRUID_SANDBOX_PORT"),
+        SandboxScript = Environment.GetEnvironmentVariable("HOTELDRUID_SANDBOX_SCRIPT"),
+        SandboxDownloads = Environment.GetEnvironmentVariable("HOTELDRUID_SANDBOX_DOWNLOADS")
     });
 });
 

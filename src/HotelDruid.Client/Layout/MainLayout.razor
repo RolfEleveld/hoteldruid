@@ -41,6 +41,10 @@
             </a>
             <a class="app-shortcut" href="/point-of-sale">@L["desk.linkSale", "Sale"]</a>
         </nav>
+        @if (status?.SandboxDemo == true)
+        {
+            <p class="sandbox-demo-note px-4" role="note">@L["sandbox.demoNote", status.SandboxScript, status.SandboxHost, status.SandboxPort, status.SandboxDownloads]</p>
+        }
         @if (askEnabled)
         {
             <form class="app-ask-bar px-4" @onsubmit="AskAsync" @onsubmit:preventDefault>
@@ -472,6 +476,11 @@
         public string? BuildNumber { get; set; }
         public string? User { get; set; }
         public bool Authenticated { get; set; }
+        public bool SandboxDemo { get; set; }
+        public string? SandboxHost { get; set; }
+        public string? SandboxPort { get; set; }
+        public string? SandboxScript { get; set; }
+        public string? SandboxDownloads { get; set; }
     }
 
     private sealed class SystemConfigurationDto

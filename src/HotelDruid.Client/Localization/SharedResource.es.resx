@@ -956,6 +956,7 @@
   <data name="desk.linkCheckIn" xml:space="preserve"><value>Check-in</value></data>
   <data name="desk.linkCheckOut" xml:space="preserve"><value>Check-out</value></data>
   <data name="desk.linkSale" xml:space="preserve"><value>Venta</value></data>
+  <data name="sandbox.demoNote" xml:space="preserve"><value>Instala HotelDruid-sandbox.cer desde {3} en el teléfono antes de abrir este mostrador. El script de prueba es {0}. Después abre https://{1}:{2}/.</value></data>
   <data name="dispatch.empty" xml:space="preserve"><value>No hay nada pendiente de envío.</value></data>
   <data name="dispatch.channel" xml:space="preserve"><value>Canal</value></data>
   <data name="dispatch.to" xml:space="preserve"><value>Para</value></data>

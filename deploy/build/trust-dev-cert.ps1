@@ -50,13 +50,42 @@ function Get-DotnetDevCertCandidates {
     return @()
 }
 
+function Get-DetectedHostName {
+    try {
+        $detected = [System.Net.Dns]::GetHostName()
+        if (-not [string]::IsNullOrWhiteSpace($detected)) { return $detected.Trim().TrimEnd('.') }
+    }
+    catch { }
+    return [Environment]::MachineName
+}
+
+function Get-DeskDnsNames {
+    $hostName = Get-DetectedHostName
+    $names = New-Object System.Collections.Generic.List[string]
+    foreach ($name in @('localhost', $hostName)) {
+        if ($name -and -not $names.Contains($name)) { $names.Add($name) }
+    }
+    return @($names)
+}
+
+function Test-DeskCertificateNames([System.Security.Cryptography.X509Certificates.X509Certificate2]$Certificate) {
+    $present = New-Object System.Collections.Generic.List[string]
+    foreach ($entry in @($Certificate.DnsNameList)) {
+        $value = [string]$entry
+        if ($value) { $present.Add($value) }
+    }
+    foreach ($name in @(Get-DeskDnsNames)) {
+        if (-not $present.Contains($name)) { return $false }
+    }
+    return $true
+}
+
 function Find-CurrentUserLocalhostCert {
     $store = New-Object System.Security.Cryptography.X509Certificates.X509Store('My', 'CurrentUser')
     $store.Open([System.Security.Cryptography.X509Certificates.OpenFlags]::ReadOnly)
     try {
         return $store.Certificates |
-            Where-Object { $_.Subject -like '*CN=localhost*' -or $_.DnsNameList.Value -contains 'localhost' } |
-            Where-Object { $_.NotAfter -gt (Get-Date) } |
+            Where-Object { $_.NotAfter -gt (Get-Date) -and (Test-DeskCertificateNames $_) } |
             Sort-Object NotAfter -Descending |
             Select-Object -First 1
     }
@@ -70,8 +99,7 @@ function Find-LocalMachineLocalhostCert {
     $store.Open([System.Security.Cryptography.X509Certificates.OpenFlags]::ReadOnly)
     try {
         return $store.Certificates |
-            Where-Object { $_.Subject -like '*CN=localhost*' -or $_.DnsNameList.Value -contains 'localhost' } |
-            Where-Object { $_.NotAfter -gt (Get-Date) -and $_.HasPrivateKey } |
+            Where-Object { $_.NotAfter -gt (Get-Date) -and $_.HasPrivateKey -and (Test-DeskCertificateNames $_) } |
             Sort-Object NotAfter -Descending |
             Select-Object -First 1
     }
@@ -82,11 +110,7 @@ function Find-LocalMachineLocalhostCert {
 
 function New-LocalMachineLocalhostCert {
     Write-Host 'No localhost certificate found in LocalMachine\\My. Creating one...' -ForegroundColor Cyan
-    $createdCert = New-SelfSignedCertificate \
-        -DnsName 'localhost' \
-        -CertStoreLocation 'Cert:\LocalMachine\My' \
-        -FriendlyName 'HotelDruid LocalMachine Localhost' \
-        -NotAfter (Get-Date).AddYears(2)
+    $createdCert = New-SelfSignedCertificate -DnsName (Get-DeskDnsNames) -CertStoreLocation 'Cert:\LocalMachine\My' -FriendlyName 'HotelDruid LocalMachine Localhost' -NotAfter (Get-Date).AddYears(2)
 
     if (-not $createdCert) {
         throw 'Failed to create localhost certificate in LocalMachine\\My.'
