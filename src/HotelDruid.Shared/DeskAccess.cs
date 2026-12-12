@@ -53,7 +53,18 @@ public static class DeskAccess
         return value == "/health"
             || value.StartsWith("/health/", StringComparison.Ordinal)
             || value == "/api/status"
-            || value == "/api/system/identity-front";
+            || value == "/api/system/identity-front"
+            || IsLinkChannel(value);
+    }
+
+    /// <summary>
+    /// The publisher's channel. Callers send the shared secret, not a desk login.
+    /// A subscriber is not reachable, so these are the only routes it calls.
+    /// </summary>
+    public static bool IsLinkChannel(string? path)
+    {
+        var value = Normalize(path);
+        return value is "/api/link/push" or "/api/link/feed" or "/api/link/heartbeat" or "/api/link/log";
     }
 
     public static bool IsGuarded(string? path)

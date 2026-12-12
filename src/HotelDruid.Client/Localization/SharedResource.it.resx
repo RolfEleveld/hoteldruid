@@ -282,6 +282,38 @@
   <data name="Nav.Users" xml:space="preserve"><value>Utenti</value></data>
   <data name="Nav.Settings" xml:space="preserve"><value>Impostazioni</value></data>
   <data name="Nav.Setup" xml:space="preserve"><value>Setup</value></data>
+  <data name="Nav.Link" xml:space="preserve"><value>Collegamento</value></data>
+  <data name="Link.PageTitle" xml:space="preserve"><value>Collegamento</value></data>
+  <data name="Link.Header" xml:space="preserve"><value>Collegamento</value></data>
+  <data name="Link.Lead" xml:space="preserve"><value>Un editore tiene l'ordine. Ogni altro banco lo chiama. Un banco non deve essere raggiungibile.</value></data>
+  <data name="Link.Enabled" xml:space="preserve"><value>Collegamento attivo</value></data>
+  <data name="Link.Role" xml:space="preserve"><value>Ruolo</value></data>
+  <data name="Link.RoleOff" xml:space="preserve"><value>Spento</value></data>
+  <data name="Link.RolePublisher" xml:space="preserve"><value>Editore</value></data>
+  <data name="Link.RoleSubscriber" xml:space="preserve"><value>Abbonato</value></data>
+  <data name="Link.NodeId" xml:space="preserve"><value>Questo banco</value></data>
+  <data name="Link.PublisherUrl" xml:space="preserve"><value>Indirizzo dell'editore</value></data>
+  <data name="Link.Token" xml:space="preserve"><value>Segreto condiviso</value></data>
+  <data name="Link.Houses" xml:space="preserve"><value>Edifici</value></data>
+  <data name="Link.HousesHelp" xml:space="preserve"><value>Numeri di casa che questo banco tiene, separati da virgole. Lasciare vuoto sull'editore e su un banco che tiene ogni edificio.</value></data>
+  <data name="Link.AckTimeout" xml:space="preserve"><value>Secondi di attesa per la conferma</value></data>
+  <data name="Link.Save" xml:space="preserve"><value>Salva</value></data>
+  <data name="Link.Saved" xml:space="preserve"><value>Collegamento salvato.</value></data>
+  <data name="Link.Connection" xml:space="preserve"><value>Collegamento</value></data>
+  <data name="Link.ToneLive" xml:space="preserve"><value>Attivo</value></data>
+  <data name="Link.ToneQuiet" xml:space="preserve"><value>Quieto</value></data>
+  <data name="Link.ToneDown" xml:space="preserve"><value>Spento</value></data>
+  <data name="Link.ToneWaiting" xml:space="preserve"><value>In attesa</value></data>
+  <data name="Link.Sent" xml:space="preserve"><value>Inviati nell'ultimo minuto</value></data>
+  <data name="Link.Received" xml:space="preserve"><value>Ricevuti nell'ultimo minuto</value></data>
+  <data name="Link.QuietNote" xml:space="preserve"><value>Nessun movimento nell'ultimo minuto. Il collegamento è attivo.</value></data>
+  <data name="Link.PublisherReached" xml:space="preserve"><value>Editore raggiunto</value></data>
+  <data name="Link.PublisherNotReached" xml:space="preserve"><value>Editore non raggiunto</value></data>
+  <data name="Link.Subscribers" xml:space="preserve"><value>Abbonati</value></data>
+  <data name="Link.NoSubscribers" xml:space="preserve"><value>Nessun abbonato è collegato.</value></data>
+  <data name="Link.Pending" xml:space="preserve"><value>In attesa di conferma</value></data>
+  <data name="Link.Conflicts" xml:space="preserve"><value>Conflitti</value></data>
+  <data name="Link.LastError" xml:space="preserve"><value>Ultimo errore</value></data>
   <data name="Nav.UserPrivileges" xml:space="preserve"><value>Privilegi utente</value></data>
   <data name="Nav.UserPreferences" xml:space="preserve"><value>Preferenze utente</value></data>
   <data name="Nav.GroupMemberships" xml:space="preserve"><value>Appartenenze ai gruppi</value></data>

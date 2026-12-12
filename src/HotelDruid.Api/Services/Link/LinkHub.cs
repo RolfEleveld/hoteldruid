@@ -1,0 +1,707 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using HotelDruid.Api.Models;
+using HotelDruid.Shared;
+
+namespace HotelDruid.Api.Services.Link;
+
+/// <summary>
+/// Moves hotel records between a publisher and the desks that call it.
+/// The publisher orders the feed. A subscriber treats its own transaction coming back as the acknowledgement.
+/// </summary>
+public sealed class LinkHub
+{
+    private static readonly HashSet<string> Replicated = new(StringComparer.Ordinal)
+    {
+        "rooms", "bookings", "clients", "money_history"
+    };
+
+    private static readonly JsonSerializerOptions BodyJson = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        PropertyNameCaseInsensitive = true,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
+    };
+
+    private readonly LinkSettingsStore _settings;
+    private readonly LinkJournal _journal;
+    private readonly IServiceProvider _services;
+    private readonly ILogger<LinkHub> _logger;
+    private readonly HttpClient _http;
+    private readonly object _countGate = new();
+    private readonly Queue<DateTimeOffset> _sent = new();
+    private readonly Queue<DateTimeOffset> _received = new();
+    private TaskCompletionSource<long> _pulse = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private DateTimeOffset? _lastContact;
+    private string? _lastError;
+
+    public LinkHub(LinkSettingsStore settings, LinkJournal journal, IServiceProvider services, ILogger<LinkHub> logger)
+    {
+        _settings = settings;
+        _journal = journal;
+        _services = services;
+        _logger = logger;
+        _http = new HttpClient(new SocketsHttpHandler { AutomaticDecompression = DecompressionMethods.GZip })
+        {
+            Timeout = TimeSpan.FromSeconds(40)
+        };
+    }
+
+    public async Task NoteDocumentAsync(string collection, string id, string kind, object? document, string? indexKey = null)
+    {
+        if (LinkApply.Active || !Replicated.Contains(collection))
+            return;
+        try
+        {
+            var settings = await _settings.ReadAsync();
+            if (!settings.Enabled || settings.Role is not ("publisher" or "subscriber"))
+                return;
+
+            var (scope, house) = await ScopeForAsync(collection, document);
+            var envelope = NewEnvelope(settings, kind, scope, house);
+            envelope.Collection = collection;
+            envelope.DocumentId = id;
+            envelope.IndexKey = indexKey;
+            if (document is not null && kind != "delete")
+                envelope.Body = JsonSerializer.Serialize(document, BodyJson);
+            await PublishOrQueueAsync(settings, envelope);
+        }
+        catch (Exception ex)
+        {
+            _lastError = ex.Message;
+            _logger.LogWarning(ex, "Link did not queue {Collection}/{Id}", collection, id);
+        }
+    }
+
+    public async Task NoteLedgerAsync(DateTime date, LedgerEntry entry)
+    {
+        if (LinkApply.Active || entry.Id is null)
+            return;
+        try
+        {
+            var settings = await _settings.ReadAsync();
+            if (!settings.Enabled || settings.Role is not ("publisher" or "subscriber"))
+                return;
+
+            var (scope, house) = await ScopeForBookingAsync(entry.BookingId);
+            var envelope = NewEnvelope(settings, "ledger", scope, house);
+            envelope.DocumentId = entry.Id;
+            envelope.LedgerDate = date.ToString("yyyy-MM-dd");
+            envelope.Body = JsonSerializer.Serialize(entry, BodyJson);
+            await PublishOrQueueAsync(settings, envelope);
+        }
+        catch (Exception ex)
+        {
+            _lastError = ex.Message;
+            _logger.LogWarning(ex, "Link did not queue ledger {Id}", entry.Id);
+        }
+    }
+
+    public async Task NoteLogAsync(string? source, string? text)
+    {
+        var settings = await _settings.ReadAsync();
+        if (!settings.Enabled || settings.Role is not ("publisher" or "subscriber"))
+            throw new InvalidOperationException("The link is off.");
+        var envelope = NewEnvelope(settings, "log", "shared", null);
+        envelope.Body = JsonSerializer.Serialize(new LinkLogLine { Source = source, Text = text }, BodyJson);
+        await PublishOrQueueAsync(settings, envelope);
+        if (settings.Role == "publisher")
+            await _journal.FileSiemAsync(envelope);
+    }
+
+    public async Task<IReadOnlyList<LinkEnvelope>> AcceptPushAsync(IReadOnlyList<LinkEnvelope> batch)
+    {
+        var accepted = new List<LinkEnvelope>(batch.Count);
+        foreach (var incoming in batch)
+        {
+            if (string.IsNullOrWhiteSpace(incoming.TxId) || string.IsNullOrWhiteSpace(incoming.Origin))
+                continue;
+            var existing = await _journal.FindCommitAsync(incoming.Origin, incoming.TxId);
+            if (existing is not null)
+            {
+                accepted.Add(existing);
+                continue;
+            }
+
+            var refusal = await RefuseAsync(incoming);
+            if (refusal is not null)
+            {
+                var resolution = new LinkEnvelope
+                {
+                    TxId = incoming.TxId,
+                    Origin = incoming.Origin,
+                    Kind = "resolution",
+                    Scope = incoming.Scope,
+                    House = incoming.House,
+                    Collection = incoming.Collection,
+                    DocumentId = incoming.DocumentId,
+                    RefOrigin = incoming.Origin,
+                    RefTx = incoming.TxId,
+                    Accepted = false,
+                    Reason = refusal.Value.Reason,
+                    WinnerId = refusal.Value.WinnerId,
+                    At = DateTimeOffset.UtcNow
+                };
+                var stored = await _journal.AppendAsync(resolution);
+                await _journal.AddConflictAsync(ToConflict(stored));
+                Pulse(stored.Seq);
+                accepted.Add(stored);
+                _logger.LogInformation("Link refused {Origin}/{Tx}: {Reason}", incoming.Origin, incoming.TxId, refusal.Value.Reason);
+                continue;
+            }
+
+            if (incoming.Kind == "log")
+            {
+                var logged = await _journal.AppendAsync(incoming);
+                await _journal.FileSiemAsync(logged);
+                Pulse(logged.Seq);
+                accepted.Add(logged);
+                continue;
+            }
+
+            await ApplyAsync(incoming);
+            var committed = await _journal.AppendAsync(incoming);
+            Pulse(committed.Seq);
+            accepted.Add(committed);
+        }
+
+        return accepted;
+    }
+
+    public async Task TouchAsync(string? nodeId)
+    {
+        if (!string.IsNullOrWhiteSpace(nodeId))
+            await _journal.TouchPeerAsync(nodeId);
+    }
+
+    public async Task<LinkFeedPage> ReadFeedAsync(long after, IReadOnlyCollection<string> houses, string? node, int limit = 200)
+    {
+        var head = await _journal.HeadAsync();
+        var raw = await _journal.ReadAfterAsync(after, 500);
+        var visible = raw.Where(entry => Visible(entry, houses, node)).Take(limit).ToList();
+        long covered;
+        if (visible.Count == limit && visible.Count > 0)
+            covered = visible[^1].Seq;
+        else if (raw.Count >= 500 && raw.Count > 0)
+            covered = raw[^1].Seq;
+        else
+            covered = head;
+        return new LinkFeedPage { Head = head, Covered = covered, Entries = visible };
+    }
+
+    public async Task WaitForFeedAsync(long after, TimeSpan wait, CancellationToken cancellationToken)
+    {
+        if (await _journal.HeadAsync() > after || wait <= TimeSpan.Zero)
+            return;
+        var pulse = _pulse;
+        await Task.WhenAny(pulse.Task, Task.Delay(wait, cancellationToken));
+    }
+
+    public async Task SyncAsync(CancellationToken cancellationToken)
+    {
+        var settings = await _settings.ReadAsync();
+        if (!settings.Enabled || settings.Role != "subscriber")
+            return;
+        try
+        {
+            await HeartbeatAsync(settings, cancellationToken);
+            await PushDueAsync(settings, cancellationToken);
+            await PullAsync(settings, waitSeconds: 0, cancellationToken);
+            _lastContact = DateTimeOffset.UtcNow;
+            _lastError = null;
+        }
+        catch (Exception ex)
+        {
+            _lastContact = null;
+            _lastError = ex.Message;
+            _logger.LogWarning(ex, "Link sync failed for {Node}", settings.NodeId);
+            throw;
+        }
+    }
+
+    public async Task RunSubscriberOnceAsync(CancellationToken cancellationToken)
+    {
+        var settings = await _settings.ReadAsync();
+        if (!settings.Enabled || settings.Role != "subscriber")
+            return;
+        try
+        {
+            await HeartbeatAsync(settings, cancellationToken);
+            await PushDueAsync(settings, cancellationToken);
+            var wait = Math.Min(20, Math.Max(1, settings.PollSeconds));
+            await PullAsync(settings, wait, cancellationToken);
+            _lastContact = DateTimeOffset.UtcNow;
+            _lastError = null;
+        }
+        catch (Exception ex)
+        {
+            _lastError = ex.Message;
+            _logger.LogWarning(ex, "Link subscriber {Node} could not reach the publisher", settings.NodeId);
+        }
+    }
+
+    public async Task<LinkStatus> StatusAsync()
+    {
+        var settings = await _settings.ReadAsync();
+        var now = DateTimeOffset.UtcNow;
+        var window = TimeSpan.FromSeconds(Math.Max(5, settings.AliveWindowSeconds));
+        var peers = await _journal.ReadPeersAsync();
+        var subscribers = peers
+            .Select(pair => new LinkPeer
+            {
+                NodeId = pair.Key,
+                LastSeen = pair.Value,
+                Alive = now - pair.Value <= window
+            })
+            .OrderBy(peer => peer.NodeId, StringComparer.Ordinal)
+            .ToList();
+        var sent = Count(_sent, now);
+        var received = Count(_received, now);
+        var reachable = settings.Role == "publisher" || (_lastContact is not null && now - _lastContact.Value <= window);
+        var tone = Tone(settings, subscribers, reachable, sent + received);
+        return new LinkStatus
+        {
+            Enabled = settings.Enabled,
+            Role = settings.Role,
+            NodeId = settings.NodeId,
+            Tone = tone,
+            PublisherReachable = reachable,
+            Subscribers = subscribers,
+            SentLastMinute = sent,
+            ReceivedLastMinute = received,
+            Pending = (await _journal.ListOutboxAsync()).Count,
+            Head = await _journal.HeadAsync(),
+            LastError = _lastError,
+            Conflicts = await _journal.ReadConflictsAsync()
+        };
+    }
+
+    public static bool TokenMatches(string expected, string? presented)
+    {
+        if (string.IsNullOrEmpty(expected) || string.IsNullOrEmpty(presented))
+            return false;
+        var left = SHA256.HashData(Encoding.UTF8.GetBytes(expected));
+        var right = SHA256.HashData(Encoding.UTF8.GetBytes(presented));
+        return CryptographicOperations.FixedTimeEquals(left, right);
+    }
+
+    private async Task PublishOrQueueAsync(LinkSettings settings, LinkEnvelope envelope)
+    {
+        if (settings.Role == "publisher")
+        {
+            var stored = await _journal.AppendAsync(envelope);
+            Pulse(stored.Seq);
+            Note(_sent, 1);
+            return;
+        }
+
+        await _journal.SaveOutboxAsync(new LinkOutboxItem { Envelope = envelope });
+    }
+
+    private async Task PushDueAsync(LinkSettings settings, CancellationToken cancellationToken)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var timeout = TimeSpan.FromSeconds(settings.AckTimeoutSeconds);
+        var due = (await _journal.ListOutboxAsync())
+            .Where(item => item.LastAttemptAt is null || now - item.LastAttemptAt.Value >= timeout)
+            .Take(100)
+            .ToList();
+        if (due.Count == 0)
+            return;
+
+        List<LinkEnvelope> echoed;
+        try
+        {
+            echoed = await PostAsync<List<LinkEnvelope>>(settings, "/api/link/push", due.Select(item => item.Envelope).ToList(), cancellationToken)
+                ?? new List<LinkEnvelope>();
+        }
+        catch
+        {
+            throw;
+        }
+
+        Note(_sent, due.Count);
+        Note(_received, echoed.Count);
+        foreach (var entry in echoed)
+            await ProcessAsync(entry, settings);
+
+        var echoedIds = echoed.Select(entry => entry.TxId).ToHashSet(StringComparer.Ordinal);
+        foreach (var item in due)
+        {
+            if (echoedIds.Contains(item.Envelope.TxId))
+                continue;
+            item.LastAttemptAt = now;
+            await _journal.SaveOutboxAsync(item);
+        }
+    }
+
+    private async Task PullAsync(LinkSettings settings, int waitSeconds, CancellationToken cancellationToken)
+    {
+        var cursor = await _journal.ReadCursorAsync();
+        var houses = string.Join(',', settings.Houses);
+        var path = $"/api/link/feed?after={cursor}&houses={Uri.EscapeDataString(houses)}&node={Uri.EscapeDataString(settings.NodeId)}&wait={waitSeconds}";
+        var page = await GetAsync<LinkFeedPage>(settings, path, cancellationToken) ?? new LinkFeedPage();
+        Note(_received, page.Entries.Count);
+        foreach (var entry in page.Entries.OrderBy(item => item.Seq))
+        {
+            if (entry.Seq <= cursor)
+                continue;
+            await ProcessAsync(entry, settings);
+            cursor = entry.Seq;
+            await _journal.WriteCursorAsync(cursor);
+        }
+
+        if (page.Covered > cursor)
+            await _journal.WriteCursorAsync(page.Covered);
+    }
+
+    private async Task HeartbeatAsync(LinkSettings settings, CancellationToken cancellationToken)
+    {
+        await PostAsync<LinkPeer>(settings, "/api/link/heartbeat", new LinkPeer { NodeId = settings.NodeId }, cancellationToken);
+    }
+
+    private async Task ProcessAsync(LinkEnvelope entry, LinkSettings settings)
+    {
+        if (entry.Kind == "log")
+        {
+            await _journal.FileSiemAsync(entry);
+            if (entry.Origin == settings.NodeId)
+                await _journal.RemoveOutboxAsync(entry.TxId);
+            return;
+        }
+
+        if (entry.Origin == settings.NodeId)
+        {
+            if (entry.Kind == "resolution")
+                await _journal.AddConflictAsync(ToConflict(entry));
+            await _journal.RemoveOutboxAsync(entry.TxId);
+            return;
+        }
+
+        if (entry.Kind == "resolution")
+            return;
+
+        await ApplyAsync(entry);
+    }
+
+    private async Task ApplyAsync(LinkEnvelope entry)
+    {
+        using var _ = LinkApply.Enter();
+        var store = _services.GetRequiredService<IKeyValueStore>();
+        var cache = _services.GetService<IEndpointQueryCache>();
+        switch (entry.Kind)
+        {
+            case "upsert" when entry.Collection is not null && entry.DocumentId is not null && entry.Body is not null:
+                await PutDocumentAsync(store, entry);
+                cache?.InvalidateTag(entry.Collection);
+                break;
+            case "delete" when entry.Collection is not null && entry.DocumentId is not null:
+                try
+                {
+                    await store.DeleteAsync(entry.Collection, entry.DocumentId);
+                }
+                catch (FileNotFoundException)
+                {
+                }
+                cache?.InvalidateTag(entry.Collection);
+                break;
+            case "ledger" when entry.Body is not null:
+                await AppendLedgerAsync(entry);
+                cache?.InvalidateTag("ledger");
+                break;
+        }
+    }
+
+    private async Task PutDocumentAsync(IKeyValueStore store, LinkEnvelope entry)
+    {
+        var collection = entry.Collection!;
+        var id = entry.DocumentId!;
+        var body = entry.Body!;
+        switch (collection)
+        {
+            case "rooms":
+                await store.PutAsync(collection, id, JsonSerializer.Deserialize<RoomStorageModel>(body, BodyJson) ?? new RoomStorageModel(), entry.IndexKey);
+                break;
+            case "bookings":
+                await store.PutAsync(collection, id, JsonSerializer.Deserialize<BookingStorageModel>(body, BodyJson) ?? new BookingStorageModel(), entry.IndexKey);
+                break;
+            case "clients":
+                await store.PutAsync(collection, id, JsonSerializer.Deserialize<ClientStorageModel>(body, BodyJson) ?? new ClientStorageModel(), entry.IndexKey);
+                break;
+            case "money_history":
+                await store.PutAsync(collection, id, JsonSerializer.Deserialize<MoneyHistoryStorageModel>(body, BodyJson) ?? new MoneyHistoryStorageModel(), entry.IndexKey);
+                break;
+        }
+    }
+
+    private async Task AppendLedgerAsync(LinkEnvelope entry)
+    {
+        var ledger = _services.GetRequiredService<ILedgerRepository>();
+        var line = JsonSerializer.Deserialize<LedgerEntry>(entry.Body!, BodyJson);
+        if (line?.Id is null)
+            return;
+        var existing = await ledger.GetEntriesByIdsAsync(new[] { line.Id });
+        if (existing.Count > 0)
+            return;
+        var date = DateTime.TryParse(entry.LedgerDate, out var parsed)
+            ? DateTime.SpecifyKind(parsed.Date, DateTimeKind.Utc)
+            : DateTime.SpecifyKind(line.Timestamp.Date, DateTimeKind.Utc);
+        await ledger.AppendEntryAsync(date, line);
+    }
+
+    private async Task<(string? Reason, string? WinnerId)?> RefuseAsync(LinkEnvelope incoming)
+    {
+        if (incoming.Kind == "upsert" && incoming.Collection == "rooms" && incoming.Body is not null)
+        {
+            var room = JsonSerializer.Deserialize<RoomStorageModel>(incoming.Body, BodyJson);
+            if (room is null || string.IsNullOrWhiteSpace(room.Name))
+                return null;
+            foreach (var (id, existing) in await ListAsync<RoomStorageModel>("rooms"))
+            {
+                if (id == incoming.DocumentId)
+                    continue;
+                if (Same(existing.Name, room.Name) && Same(existing.HouseNumber, room.HouseNumber))
+                    return ("room-place-taken", id);
+            }
+        }
+
+        if (incoming.Kind == "upsert" && incoming.Collection == "bookings" && incoming.Body is not null)
+        {
+            var booking = JsonSerializer.Deserialize<BookingStorageModel>(incoming.Body, BodyJson);
+            if (booking is null || string.IsNullOrWhiteSpace(booking.RoomId) || Occupies(booking) == false)
+                return null;
+            foreach (var (id, existing) in await ListAsync<BookingStorageModel>("bookings"))
+            {
+                if (id == incoming.DocumentId || !Occupies(existing) || !Same(existing.RoomId, booking.RoomId))
+                    continue;
+                if (Overlaps(booking, existing))
+                    return ("booking-overlap", id);
+            }
+        }
+
+        if (incoming.Kind == "ledger" && incoming.Body is not null)
+        {
+            var line = JsonSerializer.Deserialize<LedgerEntry>(incoming.Body, BodyJson);
+            if (line?.Id is not null)
+            {
+                var ledger = _services.GetRequiredService<ILedgerRepository>();
+                var existing = await ledger.GetEntriesByIdsAsync(new[] { line.Id });
+                if (existing.Count > 0)
+                    return null;
+            }
+
+            if (!string.IsNullOrWhiteSpace(line?.BookingId))
+            {
+                var store = _services.GetRequiredService<IKeyValueStore>();
+                if (!await store.ExistsAsync("bookings", line.BookingId))
+                    return ("booking-rejected", line.BookingId);
+            }
+        }
+
+        return null;
+    }
+
+    private async Task<(string Scope, string? House)> ScopeForAsync(string collection, object? document)
+    {
+        switch (collection)
+        {
+            case "clients":
+            case "money_history":
+                return ("shared", null);
+            case "rooms" when document is RoomStorageModel room:
+                return string.IsNullOrWhiteSpace(room.HouseNumber)
+                    ? ("shared", null)
+                    : ("house", room.HouseNumber.Trim());
+            case "bookings" when document is BookingStorageModel booking:
+                return await ScopeForBookingAsync(booking.RoomId is null ? null : await HouseOfRoomAsync(booking.RoomId), booking.RoomId);
+            default:
+                return ("hotel", null);
+        }
+    }
+
+    private async Task<(string Scope, string? House)> ScopeForBookingAsync(string? bookingId)
+    {
+        if (string.IsNullOrWhiteSpace(bookingId))
+            return ("hotel", null);
+        var store = _services.GetRequiredService<IKeyValueStore>();
+        var booking = await store.GetAsync<BookingStorageModel>("bookings", bookingId);
+        if (booking?.RoomId is null)
+            return ("hotel", null);
+        return await ScopeForBookingAsync(await HouseOfRoomAsync(booking.RoomId), booking.RoomId);
+    }
+
+    private static Task<(string Scope, string? House)> ScopeForBookingAsync(string? house, string? roomId)
+    {
+        if (string.IsNullOrWhiteSpace(roomId))
+            return Task.FromResult(("hotel", (string?)null));
+        if (string.IsNullOrWhiteSpace(house))
+            return Task.FromResult(("hotel", (string?)null));
+        return Task.FromResult(("house", (string?)house.Trim()));
+    }
+
+    private async Task<string?> HouseOfRoomAsync(string roomId)
+    {
+        var store = _services.GetRequiredService<IKeyValueStore>();
+        var room = await store.GetAsync<RoomStorageModel>("rooms", roomId);
+        return room?.HouseNumber;
+    }
+
+    private async Task<List<(string Id, T Document)>> ListAsync<T>(string collection) where T : class
+    {
+        var store = _services.GetRequiredService<IKeyValueStore>();
+        var index = await store.GetIndexAsync(collection);
+        var rows = new List<(string, T)>();
+        foreach (var id in index.Values.Distinct(StringComparer.Ordinal))
+        {
+            var document = await store.GetAsync<T>(collection, id);
+            if (document is not null)
+                rows.Add((id, document));
+        }
+
+        return rows;
+    }
+
+    private static bool Occupies(BookingStorageModel booking)
+    {
+        var status = booking.Status ?? "";
+        if (status.Contains("cancel", StringComparison.OrdinalIgnoreCase))
+            return false;
+        if (status.Equals("no-show", StringComparison.OrdinalIgnoreCase) || status.Equals("noshow", StringComparison.OrdinalIgnoreCase))
+            return false;
+        return booking.ArrivalDate is not null && booking.DepartureDate is not null;
+    }
+
+    private static bool Overlaps(BookingStorageModel left, BookingStorageModel right)
+        => left.ArrivalDate < right.DepartureDate && right.ArrivalDate < left.DepartureDate;
+
+    private static bool Same(string? left, string? right)
+        => string.Equals((left ?? "").Trim(), (right ?? "").Trim(), StringComparison.OrdinalIgnoreCase);
+
+    private static bool Visible(LinkEnvelope entry, IReadOnlyCollection<string> houses, string? node)
+    {
+        if (!string.IsNullOrEmpty(node) && (entry.Origin == node || entry.RefOrigin == node))
+            return true;
+        if (houses.Count == 0)
+            return true;
+        if (string.Equals(entry.Scope, "shared", StringComparison.OrdinalIgnoreCase))
+            return true;
+        if (string.Equals(entry.Scope, "house", StringComparison.OrdinalIgnoreCase))
+            return houses.Contains(entry.House ?? "", StringComparer.OrdinalIgnoreCase);
+        return false;
+    }
+
+    private static LinkEnvelope NewEnvelope(LinkSettings settings, string kind, string scope, string? house) => new()
+    {
+        TxId = Guid.NewGuid().ToString("N"),
+        Origin = settings.NodeId,
+        Kind = kind,
+        Scope = scope,
+        House = house,
+        At = DateTimeOffset.UtcNow
+    };
+
+    private static LinkConflict ToConflict(LinkEnvelope entry) => new()
+    {
+        TxId = entry.RefTx ?? entry.TxId,
+        DocumentId = entry.DocumentId,
+        Reason = entry.Reason,
+        WinnerId = entry.WinnerId,
+        Detail = entry.Reason,
+        At = entry.At == default ? DateTimeOffset.UtcNow : entry.At
+    };
+
+    private static string Tone(LinkSettings settings, List<LinkPeer> subscribers, bool reachable, int messages)
+    {
+        if (!settings.Enabled || settings.Role is not ("publisher" or "subscriber"))
+            return "down";
+        if (settings.Role == "publisher")
+        {
+            if (subscribers.Count == 0 || subscribers.All(peer => !peer.Alive))
+                return "waiting";
+            return messages == 0 ? "quiet" : "live";
+        }
+
+        if (!reachable)
+            return "down";
+        return messages == 0 ? "quiet" : "live";
+    }
+
+    private void Note(Queue<DateTimeOffset> bucket, int count)
+    {
+        if (count <= 0)
+            return;
+        var now = DateTimeOffset.UtcNow;
+        lock (_countGate)
+        {
+            for (var i = 0; i < count; i++)
+                bucket.Enqueue(now);
+        }
+    }
+
+    private int Count(Queue<DateTimeOffset> bucket, DateTimeOffset now)
+    {
+        var cutoff = now.AddMinutes(-1);
+        lock (_countGate)
+        {
+            while (bucket.Count > 0 && bucket.Peek() < cutoff)
+                bucket.Dequeue();
+            return bucket.Count;
+        }
+    }
+
+    private void Pulse(long seq)
+    {
+        var current = _pulse;
+        _pulse = new TaskCompletionSource<long>(TaskCreationOptions.RunContinuationsAsynchronously);
+        current.TrySetResult(seq);
+    }
+
+    private async Task<T?> PostAsync<T>(LinkSettings settings, string path, object body, CancellationToken cancellationToken)
+    {
+        using var request = Build(settings, HttpMethod.Post, path, body);
+        return await SendAsync<T>(request, cancellationToken);
+    }
+
+    private async Task<T?> GetAsync<T>(LinkSettings settings, string path, CancellationToken cancellationToken)
+    {
+        using var request = Build(settings, HttpMethod.Get, path, null);
+        return await SendAsync<T>(request, cancellationToken);
+    }
+
+    private static HttpRequestMessage Build(LinkSettings settings, HttpMethod method, string path, object? body)
+    {
+        var request = new HttpRequestMessage(method, settings.PublisherUrl + path);
+        request.Headers.TryAddWithoutValidation("X-HotelDruid-Link", settings.Token);
+        request.Headers.AcceptEncoding.Add(new StringWithQualityHeaderValue("gzip"));
+        if (body is null)
+            return request;
+        var json = JsonSerializer.SerializeToUtf8Bytes(body, LinkSettingsStore.Json);
+        using var memory = new MemoryStream();
+        using (var gzip = new System.IO.Compression.GZipStream(memory, System.IO.Compression.CompressionLevel.Fastest, leaveOpen: true))
+            gzip.Write(json);
+        var content = new ByteArrayContent(memory.ToArray());
+        content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        content.Headers.ContentEncoding.Add("gzip");
+        request.Content = content;
+        return request;
+    }
+
+    private async Task<T?> SendAsync<T>(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        using var response = await _http.SendAsync(request, cancellationToken);
+        var bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken);
+        if (!response.IsSuccessStatusCode)
+        {
+            var detail = Encoding.UTF8.GetString(bytes);
+            throw new InvalidOperationException($"Publisher answered {(int)response.StatusCode}. {detail}".Trim());
+        }
+
+        if (bytes.Length == 0 || typeof(T) == typeof(LinkPeer))
+            return bytes.Length == 0 ? default : JsonSerializer.Deserialize<T>(bytes, LinkSettingsStore.Json);
+        return JsonSerializer.Deserialize<T>(bytes, LinkSettingsStore.Json);
+    }
+}

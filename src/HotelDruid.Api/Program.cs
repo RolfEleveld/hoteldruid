@@ -9,6 +9,7 @@ using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using HotelDruid.Api.Services;
 using HotelDruid.Api.Services.ExportImport;
+using HotelDruid.Api.Services.Link;
 using HotelDruid.Api.Models;
 using HotelDruid.Shared;
 using HotelDruid.Shared.Configuration;
@@ -109,6 +110,10 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 
 // Register file-based stores
 builder.Services.AddSingleton<ILogger>(sp => sp.GetRequiredService<ILoggerFactory>().CreateLogger("HotelDruid.Api"));
+builder.Services.AddSingleton(new LinkSettingsStore(resolvedDataRoot));
+builder.Services.AddSingleton(new LinkJournal(resolvedDataRoot));
+builder.Services.AddSingleton<LinkHub>();
+builder.Services.AddHostedService<LinkWorker>();
 builder.Services.AddSingleton<IKeyValueStore>(sp =>
 {
     var config = sp.GetRequiredService<IConfiguration>();
@@ -120,7 +125,8 @@ builder.Services.AddSingleton<IKeyValueStore>(sp =>
     // Enable via configuration: "CacheKeyValueStore": true or HOTELDRUID_CACHE env var
     var cacheEnvVar = Environment.GetEnvironmentVariable("HOTELDRUID_CACHE");
     var enableCache = cacheEnvVar == "true" || (cacheEnvVar == null && config.GetValue<bool>("CacheKeyValueStore", false));
-    
+
+    IKeyValueStore store = baseStore;
     if (enableCache)
     {
         var cacheLogger = sp.GetRequiredService<ILogger<CachedKeyValueStoreDecorator>>();
@@ -128,7 +134,7 @@ builder.Services.AddSingleton<IKeyValueStore>(sp =>
         var cacheExpirationMinutes = config.GetValue<int>("CacheExpirationMinutes", 5);
         var versionCheckIntervalMs = config.GetValue<int>("CacheVersionCheckIntervalMs", 250);
 
-        return new CachedKeyValueStoreDecorator(
+        store = new CachedKeyValueStoreDecorator(
             baseStore,
             cacheLogger,
             maxCollections,
@@ -136,8 +142,8 @@ builder.Services.AddSingleton<IKeyValueStore>(sp =>
                 invalidationRootPath: resolvedDataRoot,
             versionCheckIntervalMilliseconds: versionCheckIntervalMs);
     }
-    
-    return baseStore;
+
+    return new ReplicatingKeyValueStore(store, sp.GetRequiredService<LinkHub>());
 });
 
 // Register a simple file-backed store for development (legacy support)
@@ -161,7 +167,7 @@ builder.Services.AddSingleton<ITariffResolutionService, TariffResolutionService>
 builder.Services.AddSingleton<ILedgerRepository>(sp =>
 {
     var logger = sp.GetRequiredService<ILogger<LedgerRepository>>();
-    return new LedgerRepository(resolvedDataRoot, logger);
+    return new ReplicatingLedgerRepository(new LedgerRepository(resolvedDataRoot, logger), sp.GetRequiredService<LinkHub>());
 });
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton<IFinancialPostingService, FinancialPostingService>();
@@ -4875,6 +4881,8 @@ app.MapPost("/api/documents/open/{type}/{number:int}",
     }).WithName("OpenDocument");
 
 app.MapMcp("/mcp");
+
+LinkEndpoints.Map(app);
 
 app.Run();
 

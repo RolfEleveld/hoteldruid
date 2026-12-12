@@ -56,6 +56,11 @@ public interface IKeyValueStore
     Task UpdateAsync<T>(string collectionName, string id, T document) where T : class;
 
     /// <summary>
+    /// Create or replace the document at <paramref name="id"/>. The id is kept, so a copy from another desk stays the same stay.
+    /// </summary>
+    Task PutAsync<T>(string collectionName, string id, T document, string? indexKey = null) where T : class;
+
+    /// <summary>
     /// Delete a document by ID.
     /// </summary>
     /// <param name="collectionName">Name of the collection</param>

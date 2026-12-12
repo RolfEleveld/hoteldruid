@@ -240,6 +240,38 @@ public class FileKeyValueStore : IKeyValueStore, IDisposable
     }
 
     /// <inheritdoc />
+    public async Task PutAsync<T>(string collectionName, string id, T document, string? indexKey = null) where T : class
+    {
+        ValidateCollectionName(collectionName);
+        if (string.IsNullOrWhiteSpace(id))
+            throw new ArgumentException("ID cannot be empty", nameof(id));
+        if (document == null)
+            throw new ArgumentNullException(nameof(document));
+
+        var lockObj = GetCollectionLock(collectionName);
+        await lockObj.WaitAsync();
+        try
+        {
+            var filePath = GetDocumentPath(collectionName, id);
+            Directory.CreateDirectory(Path.GetDirectoryName(filePath)!);
+            await AtomicWriteAsync(filePath, JsonSerializer.Serialize(document, _jsonOptions));
+
+            var index = await LoadIndexAsync(collectionName);
+            if (!string.IsNullOrWhiteSpace(indexKey))
+                index[indexKey] = id;
+            else if (!index.Values.Contains(id, StringComparer.Ordinal))
+                index[id] = id;
+            await SaveIndexAsync(collectionName, index);
+
+            _logger.LogInformation("Put document: {Collection}/{Id}", collectionName, id);
+        }
+        finally
+        {
+            lockObj.Release();
+        }
+    }
+
+    /// <inheritdoc />
     public async Task DeleteAsync(string collectionName, string id)
     {
         ValidateCollectionName(collectionName);

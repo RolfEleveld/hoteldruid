@@ -282,6 +282,38 @@
   <data name="Nav.Users" xml:space="preserve"><value>Usuarios</value></data>
   <data name="Nav.Settings" xml:space="preserve"><value>Configuración</value></data>
   <data name="Nav.Setup" xml:space="preserve"><value>Instalación</value></data>
+  <data name="Nav.Link" xml:space="preserve"><value>Enlace</value></data>
+  <data name="Link.PageTitle" xml:space="preserve"><value>Enlace del hotel</value></data>
+  <data name="Link.Header" xml:space="preserve"><value>Enlace del hotel</value></data>
+  <data name="Link.Lead" xml:space="preserve"><value>Un editor guarda el orden. Cada otro mostrador lo llama. Un mostrador no necesita estar accesible.</value></data>
+  <data name="Link.Enabled" xml:space="preserve"><value>Enlace activo</value></data>
+  <data name="Link.Role" xml:space="preserve"><value>Papel</value></data>
+  <data name="Link.RoleOff" xml:space="preserve"><value>Apagado</value></data>
+  <data name="Link.RolePublisher" xml:space="preserve"><value>Editor</value></data>
+  <data name="Link.RoleSubscriber" xml:space="preserve"><value>Suscriptor</value></data>
+  <data name="Link.NodeId" xml:space="preserve"><value>Este mostrador</value></data>
+  <data name="Link.PublisherUrl" xml:space="preserve"><value>Dirección del editor</value></data>
+  <data name="Link.Token" xml:space="preserve"><value>Secreto compartido</value></data>
+  <data name="Link.Houses" xml:space="preserve"><value>Edificios</value></data>
+  <data name="Link.HousesHelp" xml:space="preserve"><value>Números de casa que guarda este mostrador, separados por comas. Déjelo vacío en el editor y en un mostrador que guarda todos los edificios.</value></data>
+  <data name="Link.AckTimeout" xml:space="preserve"><value>Segundos de espera del acuse</value></data>
+  <data name="Link.Save" xml:space="preserve"><value>Guardar</value></data>
+  <data name="Link.Saved" xml:space="preserve"><value>Enlace guardado.</value></data>
+  <data name="Link.Connection" xml:space="preserve"><value>Conexión</value></data>
+  <data name="Link.ToneLive" xml:space="preserve"><value>Activo</value></data>
+  <data name="Link.ToneQuiet" xml:space="preserve"><value>Quieto</value></data>
+  <data name="Link.ToneDown" xml:space="preserve"><value>Caído</value></data>
+  <data name="Link.ToneWaiting" xml:space="preserve"><value>Esperando</value></data>
+  <data name="Link.Sent" xml:space="preserve"><value>Enviados en el último minuto</value></data>
+  <data name="Link.Received" xml:space="preserve"><value>Recibidos en el último minuto</value></data>
+  <data name="Link.QuietNote" xml:space="preserve"><value>Ningún movimiento en el último minuto. La conexión sigue en pie.</value></data>
+  <data name="Link.PublisherReached" xml:space="preserve"><value>Editor alcanzado</value></data>
+  <data name="Link.PublisherNotReached" xml:space="preserve"><value>Editor no alcanzado</value></data>
+  <data name="Link.Subscribers" xml:space="preserve"><value>Suscriptores</value></data>
+  <data name="Link.NoSubscribers" xml:space="preserve"><value>Ningún suscriptor está conectado.</value></data>
+  <data name="Link.Pending" xml:space="preserve"><value>Esperando acuse</value></data>
+  <data name="Link.Conflicts" xml:space="preserve"><value>Conflictos</value></data>
+  <data name="Link.LastError" xml:space="preserve"><value>Último error</value></data>
   <data name="Nav.UserPrivileges" xml:space="preserve"><value>Privilegios de usuario</value></data>
   <data name="Nav.UserPreferences" xml:space="preserve"><value>Preferencias de usuario</value></data>
   <data name="Nav.GroupMemberships" xml:space="preserve"><value>Membresías de grupo</value></data>

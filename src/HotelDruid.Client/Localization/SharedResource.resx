@@ -211,6 +211,38 @@
   <data name="Nav.Users" xml:space="preserve"><value>Users</value></data>
   <data name="Nav.Settings" xml:space="preserve"><value>Settings</value></data>
   <data name="Nav.Setup" xml:space="preserve"><value>Setup</value></data>
+  <data name="Nav.Link" xml:space="preserve"><value>Hotel link</value></data>
+  <data name="Link.PageTitle" xml:space="preserve"><value>Hotel link</value></data>
+  <data name="Link.Header" xml:space="preserve"><value>Hotel link</value></data>
+  <data name="Link.Lead" xml:space="preserve"><value>One publisher keeps the order. Every other desk calls it. A desk does not need to be reachable.</value></data>
+  <data name="Link.Enabled" xml:space="preserve"><value>Link is on</value></data>
+  <data name="Link.Role" xml:space="preserve"><value>Role</value></data>
+  <data name="Link.RoleOff" xml:space="preserve"><value>Off</value></data>
+  <data name="Link.RolePublisher" xml:space="preserve"><value>Publisher</value></data>
+  <data name="Link.RoleSubscriber" xml:space="preserve"><value>Subscriber</value></data>
+  <data name="Link.NodeId" xml:space="preserve"><value>This desk</value></data>
+  <data name="Link.PublisherUrl" xml:space="preserve"><value>Publisher address</value></data>
+  <data name="Link.Token" xml:space="preserve"><value>Shared secret</value></data>
+  <data name="Link.Houses" xml:space="preserve"><value>Buildings</value></data>
+  <data name="Link.HousesHelp" xml:space="preserve"><value>House numbers this desk keeps, separated by commas. Leave this empty on the publisher, and on a desk that keeps every building.</value></data>
+  <data name="Link.AckTimeout" xml:space="preserve"><value>Seconds to wait for an acknowledgement</value></data>
+  <data name="Link.Save" xml:space="preserve"><value>Save</value></data>
+  <data name="Link.Saved" xml:space="preserve"><value>Link settings saved.</value></data>
+  <data name="Link.Connection" xml:space="preserve"><value>Connection</value></data>
+  <data name="Link.ToneLive" xml:space="preserve"><value>Live</value></data>
+  <data name="Link.ToneQuiet" xml:space="preserve"><value>Quiet</value></data>
+  <data name="Link.ToneDown" xml:space="preserve"><value>Down</value></data>
+  <data name="Link.ToneWaiting" xml:space="preserve"><value>Waiting</value></data>
+  <data name="Link.Sent" xml:space="preserve"><value>Sent in the last minute</value></data>
+  <data name="Link.Received" xml:space="preserve"><value>Received in the last minute</value></data>
+  <data name="Link.QuietNote" xml:space="preserve"><value>No records in the last minute. The connection is still up.</value></data>
+  <data name="Link.PublisherReached" xml:space="preserve"><value>Publisher reached</value></data>
+  <data name="Link.PublisherNotReached" xml:space="preserve"><value>Publisher not reached</value></data>
+  <data name="Link.Subscribers" xml:space="preserve"><value>Subscribers</value></data>
+  <data name="Link.NoSubscribers" xml:space="preserve"><value>No subscriber is connected.</value></data>
+  <data name="Link.Pending" xml:space="preserve"><value>Waiting for acknowledgement</value></data>
+  <data name="Link.Conflicts" xml:space="preserve"><value>Conflicts</value></data>
+  <data name="Link.LastError" xml:space="preserve"><value>Last error</value></data>
   <data name="Nav.UserPrivileges" xml:space="preserve"><value>User Privileges</value></data>
   <data name="Nav.UserPreferences" xml:space="preserve"><value>User Preferences</value></data>
   <data name="Nav.GroupMemberships" xml:space="preserve"><value>Group Memberships</value></data>
