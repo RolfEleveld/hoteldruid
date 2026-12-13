@@ -28,7 +28,10 @@ public sealed class LinkWorker : BackgroundService
                 }
 
                 await _link.RunSubscriberOnceAsync(stoppingToken);
-                await Task.Delay(TimeSpan.FromSeconds(Math.Max(1, settings.PollSeconds)), stoppingToken);
+                var pause = _link.HistoryBusy
+                    ? TimeSpan.FromMilliseconds(200)
+                    : TimeSpan.FromSeconds(Math.Max(1, settings.PollSeconds));
+                await Task.Delay(pause, stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {

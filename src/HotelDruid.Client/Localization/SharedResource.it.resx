@@ -297,6 +297,14 @@
   <data name="Link.Houses" xml:space="preserve"><value>Edifici</value></data>
   <data name="Link.HousesHelp" xml:space="preserve"><value>Numeri di casa che questo banco tiene, separati da virgole. Lasciare vuoto sull'editore e su un banco che tiene ogni edificio.</value></data>
   <data name="Link.AckTimeout" xml:space="preserve"><value>Secondi di attesa per la conferma</value></data>
+  <data name="Link.View" xml:space="preserve"><value>Che cosa tiene questo banco</value></data>
+  <data name="Link.ViewFull" xml:space="preserve"><value>Ogni soggiorno di questi edifici</value></data>
+  <data name="Link.ViewPhone" xml:space="preserve"><value>Ospiti, queste camere, soggiorni in corso e in arrivo, e l'ospite precedente di ogni camera</value></data>
+  <data name="Link.ViewHelp" xml:space="preserve"><value>Si sceglie su questo banco. L'editore invia solo quello. Una ricerca di un soggiorno più vecchio chiede all'editore in quel momento e non resta qui.</value></data>
+  <data name="Link.SendHistory" xml:space="preserve"><value>Invia i dati già presenti alla prima connessione</value></data>
+  <data name="Link.SendHistoryHelp" xml:space="preserve"><value>Camere, soggiorni, ospiti, movimenti di cassa e righe di contabilità già su questo banco vengono offerti una volta all'editore. I salvataggi successivi continuano come sempre.</value></data>
+  <data name="Link.HistorySending" xml:space="preserve"><value>Invio dei dati già presenti: {0} offerti.</value></data>
+  <data name="Link.HistorySent" xml:space="preserve"><value>I dati già presenti sono stati offerti.</value></data>
   <data name="Link.Save" xml:space="preserve"><value>Salva</value></data>
   <data name="Link.Saved" xml:space="preserve"><value>Collegamento salvato.</value></data>
   <data name="Link.Connection" xml:space="preserve"><value>Collegamento</value></data>
@@ -310,7 +318,18 @@
   <data name="Link.PublisherReached" xml:space="preserve"><value>Editore raggiunto</value></data>
   <data name="Link.PublisherNotReached" xml:space="preserve"><value>Editore non raggiunto</value></data>
   <data name="Link.Subscribers" xml:space="preserve"><value>Abbonati</value></data>
+  <data name="Link.SubscriberCount" xml:space="preserve"><value>{0} abbonati</value></data>
   <data name="Link.NoSubscribers" xml:space="preserve"><value>Nessun abbonato è collegato.</value></data>
+  <data name="Link.LatestSequence" xml:space="preserve"><value>Ultima sequenza</value></data>
+  <data name="Link.Sequence" xml:space="preserve"><value>Sequenza</value></data>
+  <data name="Link.LastRequest" xml:space="preserve"><value>Ultima richiesta</value></data>
+  <data name="Link.LastData" xml:space="preserve"><value>Ultimo aggiornamento con dati</value></data>
+  <data name="Link.NoDataYet" xml:space="preserve"><value>Nessun aggiornamento con dati</value></data>
+  <data name="Link.Desk" xml:space="preserve"><value>Banco</value></data>
+  <data name="Link.Standby" xml:space="preserve"><value>Riserva pronta</value></data>
+  <data name="Link.StandbyHelp" xml:space="preserve"><value>Tiene ogni edificio e una copia della sequenza. Un altro sistema può fare diventare questo banco il publisher. Gli altri banchi continuano a usare lo stesso nome.</value></data>
+  <data name="Link.StandbyOn" xml:space="preserve"><value>Questo banco è la riserva pronta.</value></data>
+  <data name="Link.Upstream" xml:space="preserve"><value>Sequenza del publisher</value></data>
   <data name="Link.Pending" xml:space="preserve"><value>In attesa di conferma</value></data>
   <data name="Link.Conflicts" xml:space="preserve"><value>Conflitti</value></data>
   <data name="Link.LastError" xml:space="preserve"><value>Ultimo errore</value></data>

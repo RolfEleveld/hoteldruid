@@ -226,6 +226,14 @@
   <data name="Link.Houses" xml:space="preserve"><value>Buildings</value></data>
   <data name="Link.HousesHelp" xml:space="preserve"><value>House numbers this desk keeps, separated by commas. Leave this empty on the publisher, and on a desk that keeps every building.</value></data>
   <data name="Link.AckTimeout" xml:space="preserve"><value>Seconds to wait for an acknowledgement</value></data>
+  <data name="Link.View" xml:space="preserve"><value>What this desk keeps</value></data>
+  <data name="Link.ViewFull" xml:space="preserve"><value>Every stay for these buildings</value></data>
+  <data name="Link.ViewPhone" xml:space="preserve"><value>Guests, these rooms, current and upcoming stays, and the previous guest in each room</value></data>
+  <data name="Link.ViewHelp" xml:space="preserve"><value>Set on this desk. The publisher sends only that. A search for an older stay asks the publisher at that moment and is not kept here.</value></data>
+  <data name="Link.SendHistory" xml:space="preserve"><value>Send existing records on the first connection</value></data>
+  <data name="Link.SendHistoryHelp" xml:space="preserve"><value>Rooms, stays, guests, money history, and ledger lines already on this desk are offered to the publisher once. Later saves continue as usual.</value></data>
+  <data name="Link.HistorySending" xml:space="preserve"><value>Sending existing records: {0} offered.</value></data>
+  <data name="Link.HistorySent" xml:space="preserve"><value>Existing records have been offered.</value></data>
   <data name="Link.Save" xml:space="preserve"><value>Save</value></data>
   <data name="Link.Saved" xml:space="preserve"><value>Link settings saved.</value></data>
   <data name="Link.Connection" xml:space="preserve"><value>Connection</value></data>
@@ -239,7 +247,18 @@
   <data name="Link.PublisherReached" xml:space="preserve"><value>Publisher reached</value></data>
   <data name="Link.PublisherNotReached" xml:space="preserve"><value>Publisher not reached</value></data>
   <data name="Link.Subscribers" xml:space="preserve"><value>Subscribers</value></data>
+  <data name="Link.SubscriberCount" xml:space="preserve"><value>{0} subscribers</value></data>
   <data name="Link.NoSubscribers" xml:space="preserve"><value>No subscriber is connected.</value></data>
+  <data name="Link.LatestSequence" xml:space="preserve"><value>Latest sequence</value></data>
+  <data name="Link.Sequence" xml:space="preserve"><value>Sequence</value></data>
+  <data name="Link.LastRequest" xml:space="preserve"><value>Last request</value></data>
+  <data name="Link.LastData" xml:space="preserve"><value>Last update with data</value></data>
+  <data name="Link.NoDataYet" xml:space="preserve"><value>No update with data yet</value></data>
+  <data name="Link.Desk" xml:space="preserve"><value>Desk</value></data>
+  <data name="Link.Standby" xml:space="preserve"><value>Hot standby</value></data>
+  <data name="Link.StandbyHelp" xml:space="preserve"><value>Keeps every building and a copy of the sequence log. Another system can tell this desk to become the publisher. The other desks keep the same publisher name.</value></data>
+  <data name="Link.StandbyOn" xml:space="preserve"><value>This desk is the hot standby.</value></data>
+  <data name="Link.Upstream" xml:space="preserve"><value>Publisher sequence</value></data>
   <data name="Link.Pending" xml:space="preserve"><value>Waiting for acknowledgement</value></data>
   <data name="Link.Conflicts" xml:space="preserve"><value>Conflicts</value></data>
   <data name="Link.LastError" xml:space="preserve"><value>Last error</value></data>

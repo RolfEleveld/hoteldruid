@@ -13,7 +13,7 @@ namespace HotelDruid.Api.Services.Link;
 /// Moves hotel records between a publisher and the desks that call it.
 /// The publisher orders the feed. A subscriber treats its own transaction coming back as the acknowledgement.
 /// </summary>
-public sealed class LinkHub
+public sealed partial class LinkHub
 {
     private static readonly HashSet<string> Replicated = new(StringComparer.Ordinal)
     {
@@ -172,17 +172,47 @@ public sealed class LinkHub
         return accepted;
     }
 
-    public async Task TouchAsync(string? nodeId)
+    public async Task RewindStandbyAsync()
     {
-        if (!string.IsNullOrWhiteSpace(nodeId))
-            await _journal.TouchPeerAsync(nodeId);
+        await _journal.WriteCursorAsync(0);
     }
 
-    public async Task<LinkFeedPage> ReadFeedAsync(long after, IReadOnlyCollection<string> houses, string? node, int limit = 200)
+    public async Task PromoteAsync()
+    {
+        var settings = await _settings.ReadAsync();
+        if (!settings.Enabled || settings.Role != "subscriber" || !settings.Standby)
+            throw new InvalidOperationException("Only a hot standby can take over.");
+        var head = await _journal.HeadAsync();
+        var cursor = await _journal.ReadCursorAsync();
+        var upstream = await _journal.ReadUpstreamAsync();
+        if (cursor != head || upstream > head)
+            throw new InvalidOperationException("This standby is still copying the feed.");
+        settings.Role = "publisher";
+        settings.Standby = false;
+        await _settings.WriteAsync(settings);
+    }
+
+    public async Task TouchAsync(string? nodeId, long? sequence = null)
+    {
+        if (!string.IsNullOrWhiteSpace(nodeId))
+            await _journal.TouchPeerAsync(nodeId, sequence);
+    }
+
+    public async Task<LinkFeedPage> ReadFeedAsync(long after, IReadOnlyCollection<string> houses, string? node, string? view = null, int limit = 200)
     {
         var head = await _journal.HeadAsync();
         var raw = await _journal.ReadAfterAsync(after, 500);
-        var visible = raw.Where(entry => Visible(entry, houses, node)).Take(limit).ToList();
+        var phone = string.Equals(view, "phone", StringComparison.OrdinalIgnoreCase);
+        var kept = phone ? await PhoneKeepAsync(houses) : default;
+        var today = phone ? await HotelTodayAsync() : default;
+        var visible = new List<LinkEnvelope>();
+        foreach (var entry in raw)
+        {
+            if (visible.Count >= limit)
+                break;
+            if (PhoneVisible(entry, houses, node, phone, kept.Bookings, today))
+                visible.Add(entry);
+        }
         long covered;
         if (visible.Count == limit && visible.Count > 0)
             covered = visible[^1].Seq;
@@ -210,7 +240,10 @@ public sealed class LinkHub
         {
             await HeartbeatAsync(settings, cancellationToken);
             await PushDueAsync(settings, cancellationToken);
+            await OfferHistoryAsync(settings, cancellationToken);
+            await PreparePhoneAsync(settings, cancellationToken);
             await PullAsync(settings, waitSeconds: 0, cancellationToken);
+            await TrimPhoneAsync(settings, cancellationToken);
             _lastContact = DateTimeOffset.UtcNow;
             _lastError = null;
         }
@@ -232,8 +265,11 @@ public sealed class LinkHub
         {
             await HeartbeatAsync(settings, cancellationToken);
             await PushDueAsync(settings, cancellationToken);
-            var wait = Math.Min(20, Math.Max(1, settings.PollSeconds));
+            await OfferHistoryAsync(settings, cancellationToken);
+            await PreparePhoneAsync(settings, cancellationToken);
+            var wait = HistoryBusy ? 0 : Math.Min(20, Math.Max(1, settings.PollSeconds));
             await PullAsync(settings, wait, cancellationToken);
+            await TrimPhoneAsync(settings, cancellationToken);
             _lastContact = DateTimeOffset.UtcNow;
             _lastError = null;
         }
@@ -254,8 +290,9 @@ public sealed class LinkHub
             .Select(pair => new LinkPeer
             {
                 NodeId = pair.Key,
-                LastSeen = pair.Value,
-                Alive = now - pair.Value <= window
+                LastSeen = pair.Value.LastSeen,
+                Sequence = pair.Value.Sequence,
+                Alive = now - pair.Value.LastSeen <= window
             })
             .OrderBy(peer => peer.NodeId, StringComparer.Ordinal)
             .ToList();
@@ -263,6 +300,7 @@ public sealed class LinkHub
         var received = Count(_received, now);
         var reachable = settings.Role == "publisher" || (_lastContact is not null && now - _lastContact.Value <= window);
         var tone = Tone(settings, subscribers, reachable, sent + received);
+        var history = await _journal.ReadHistoryAsync();
         return new LinkStatus
         {
             Enabled = settings.Enabled,
@@ -274,9 +312,15 @@ public sealed class LinkHub
             SentLastMinute = sent,
             ReceivedLastMinute = received,
             Pending = (await _journal.ListOutboxAsync()).Count,
+            Standby = settings.Standby,
+            UpstreamHead = await _journal.ReadUpstreamAsync(),
             Head = await _journal.HeadAsync(),
+            Cursor = await _journal.ReadCursorAsync(),
+            LastDataAt = await _journal.ReadLastDataAsync(),
             LastError = _lastError,
-            Conflicts = await _journal.ReadConflictsAsync()
+            Conflicts = await _journal.ReadConflictsAsync(),
+            History = HistoryTone(settings, history),
+            HistoryOffered = history.Offered
         };
     }
 
@@ -343,25 +387,32 @@ public sealed class LinkHub
     {
         var cursor = await _journal.ReadCursorAsync();
         var houses = string.Join(',', settings.Houses);
-        var path = $"/api/link/feed?after={cursor}&houses={Uri.EscapeDataString(houses)}&node={Uri.EscapeDataString(settings.NodeId)}&wait={waitSeconds}";
+        var path = $"/api/link/feed?after={cursor}&houses={Uri.EscapeDataString(houses)}&node={Uri.EscapeDataString(settings.NodeId)}&view={Uri.EscapeDataString(settings.View)}&wait={waitSeconds}";
         var page = await GetAsync<LinkFeedPage>(settings, path, cancellationToken) ?? new LinkFeedPage();
         Note(_received, page.Entries.Count);
+        await _journal.NoteUpstreamAsync(page.Head);
         foreach (var entry in page.Entries.OrderBy(item => item.Seq))
         {
             if (entry.Seq <= cursor)
                 continue;
+            if (settings.Standby)
+                await _journal.MirrorAsync(entry);
             await ProcessAsync(entry, settings);
             cursor = entry.Seq;
             await _journal.WriteCursorAsync(cursor);
         }
 
-        if (page.Covered > cursor)
+        if (!settings.Standby && page.Covered > cursor)
             await _journal.WriteCursorAsync(page.Covered);
+        if (page.Entries.Count > 0)
+            await _journal.NoteDataAsync();
+        await HeartbeatAsync(settings, cancellationToken);
     }
 
     private async Task HeartbeatAsync(LinkSettings settings, CancellationToken cancellationToken)
     {
-        await PostAsync<LinkPeer>(settings, "/api/link/heartbeat", new LinkPeer { NodeId = settings.NodeId }, cancellationToken);
+        var cursor = await _journal.ReadCursorAsync();
+        await PostAsync<LinkPeer>(settings, "/api/link/heartbeat", new LinkPeer { NodeId = settings.NodeId, Sequence = cursor }, cancellationToken);
     }
 
     private async Task ProcessAsync(LinkEnvelope entry, LinkSettings settings)
@@ -397,6 +448,8 @@ public sealed class LinkHub
         {
             case "upsert" when entry.Collection is not null && entry.DocumentId is not null && entry.Body is not null:
                 await PutDocumentAsync(store, entry);
+                if (entry.Collection == "bookings")
+                    _phoneKeepDirty = true;
                 cache?.InvalidateTag(entry.Collection);
                 break;
             case "delete" when entry.Collection is not null && entry.DocumentId is not null:

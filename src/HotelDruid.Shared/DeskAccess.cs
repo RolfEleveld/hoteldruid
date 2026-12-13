@@ -64,7 +64,9 @@ public static class DeskAccess
     public static bool IsLinkChannel(string? path)
     {
         var value = Normalize(path);
-        return value is "/api/link/push" or "/api/link/feed" or "/api/link/heartbeat" or "/api/link/log";
+        return value is "/api/link/push" or "/api/link/feed" or "/api/link/heartbeat" or "/api/link/log"
+            or "/api/link/snapshot" or "/api/link/keep"
+            || value.StartsWith("/api/link/query/", StringComparison.Ordinal);
     }
 
     public static bool IsGuarded(string? path)

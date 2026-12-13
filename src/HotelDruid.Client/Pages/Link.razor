@@ -35,10 +35,28 @@
                     @if (status is not null && status.Role == "subscriber")
                     {
                         <p>@(status.PublisherReachable ? L["Link.PublisherReached"] : L["Link.PublisherNotReached"])</p>
+                        <p>@L["Link.Sequence"]: @status.Cursor</p>
+                        @if (status.Standby)
+                        {
+                            <p>@L["Link.StandbyOn"]</p>
+                            <p>@L["Link.Upstream"]: @status.UpstreamHead</p>
+                        }
+                        <p>
+                            @L["Link.LastData"]:
+                            @(status.LastDataAt is null ? L["Link.NoDataYet"] : When(status.LastDataAt.Value))
+                        </p>
                     }
                     <p>@L["Link.Sent"]: @(status?.SentLastMinute ?? 0)</p>
                     <p>@L["Link.Received"]: @(status?.ReceivedLastMinute ?? 0)</p>
                     <p>@L["Link.Pending"]: @(status?.Pending ?? 0)</p>
+                    @if (status?.History == "sending")
+                    {
+                        <p>@string.Format(L["Link.HistorySending", "Sending existing records: {0} offered."], status.HistoryOffered)</p>
+                    }
+                    @if (status?.History == "sent")
+                    {
+                        <p>@L["Link.HistorySent"]</p>
+                    }
                     @if (!string.IsNullOrWhiteSpace(status?.LastError))
                     {
                         <p class="text-danger">@L["Link.LastError"]: @status.LastError</p>
@@ -46,22 +64,36 @@
 
                     @if (status is not null && status.Role == "publisher")
                     {
-                        <h2 class="h6 mt-3">@L["Link.Subscribers"]</h2>
+                        <h2 class="h6 mt-3">@string.Format(L["Link.SubscriberCount", "{0} subscribers"], status.Subscribers.Count)</h2>
+                        <p>@L["Link.LatestSequence"]: @status.Head</p>
                         @if (status.Subscribers.Count == 0)
                         {
                             <p>@L["Link.NoSubscribers"]</p>
                         }
                         else
                         {
-                            <ul class="list-unstyled">
-                                @foreach (var peer in status.Subscribers)
-                                {
-                                    <li>
-                                        <span class="badge @(peer.Alive ? "text-bg-success" : "text-bg-danger")">@(peer.Alive ? L["Link.ToneLive"] : L["Link.ToneDown"])</span>
-                                        @peer.NodeId
-                                    </li>
-                                }
-                            </ul>
+                            <table class="table table-sm">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">@L["Link.Desk"]</th>
+                                        <th scope="col">@L["Link.LastRequest"]</th>
+                                        <th scope="col">@L["Link.Sequence"]</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var peer in status.Subscribers)
+                                    {
+                                        <tr>
+                                            <td>
+                                                <span class="badge @(peer.Alive ? "text-bg-success" : "text-bg-danger")">@(peer.Alive ? L["Link.ToneLive"] : L["Link.ToneDown"])</span>
+                                                @peer.NodeId
+                                            </td>
+                                            <td>@When(peer.LastSeen)</td>
+                                            <td>@peer.Sequence</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
                         }
                     }
 
@@ -109,10 +141,34 @@
                         <input id="link-houses" class="form-control" @bind="houses" />
                         <div class="form-text">@L["Link.HousesHelp"]</div>
                     </div>
+                    @if (role == "subscriber")
+                    {
+                        <div class="mb-3">
+                            <label class="form-label" for="link-view">@L["Link.View"]</label>
+                            <select id="link-view" class="form-select" @bind="deskView">
+                                <option value="full">@L["Link.ViewFull"]</option>
+                                <option value="phone">@L["Link.ViewPhone"]</option>
+                            </select>
+                            <div class="form-text">@L["Link.ViewHelp"]</div>
+                        </div>
+                    }
                     <div class="mb-3">
                         <label class="form-label" for="link-ack">@L["Link.AckTimeout"]</label>
                         <input id="link-ack" type="number" class="form-control" @bind="ackTimeout" />
                     </div>
+                    @if (role == "subscriber")
+                    {
+                        <div class="form-check mb-3">
+                            <input class="form-check-input" type="checkbox" id="link-standby" @bind="standby" />
+                            <label class="form-check-label" for="link-standby">@L["Link.Standby"]</label>
+                            <div class="form-text">@L["Link.StandbyHelp"]</div>
+                        </div>
+                        <div class="form-check mb-3">
+                            <input class="form-check-input" type="checkbox" id="link-history" @bind="sendHistory" />
+                            <label class="form-check-label" for="link-history">@L["Link.SendHistory"]</label>
+                            <div class="form-text">@L["Link.SendHistoryHelp"]</div>
+                        </div>
+                    }
                     <button class="btn btn-primary" type="button" @onclick="SaveAsync">@L["Link.Save"]</button>
                 </div>
             </div>
@@ -129,6 +185,9 @@
     private string token = "";
     private string houses = "";
     private int ackTimeout = 20;
+    private bool sendHistory;
+    private bool standby;
+    private string deskView = "full";
     private string? message;
     private string? error;
     private bool alive = true;
@@ -141,6 +200,8 @@
         "waiting" => "text-bg-warning",
         _ => "text-bg-danger"
     };
+
+    private static string When(DateTimeOffset at) => at.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss");
 
     private string ToneText => status?.Tone switch
     {
@@ -188,6 +249,9 @@
                 token = settings.Token;
                 houses = string.Join(", ", settings.Houses);
                 ackTimeout = settings.AckTimeoutSeconds;
+                sendHistory = settings.SendHistory;
+                standby = settings.Standby;
+                deskView = string.IsNullOrWhiteSpace(settings.View) ? "full" : settings.View;
                 formLoaded = true;
             }
 
@@ -212,7 +276,10 @@
             PublisherUrl = publisherUrl,
             Token = token,
             Houses = houses.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList(),
-            AckTimeoutSeconds = ackTimeout
+            AckTimeoutSeconds = ackTimeout,
+            SendHistory = role == "subscriber" && sendHistory && !standby,
+            Standby = role == "subscriber" && standby,
+            View = role == "subscriber" && !standby ? deskView : "full"
         };
         try
         {

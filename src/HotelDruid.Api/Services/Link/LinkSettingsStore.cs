@@ -96,6 +96,21 @@ public sealed class LinkSettingsStore
         settings.AckTimeoutSeconds = Math.Clamp(settings.AckTimeoutSeconds, 1, 3600);
         settings.PollSeconds = Math.Clamp(settings.PollSeconds, 1, 3600);
         settings.AliveWindowSeconds = Math.Clamp(settings.AliveWindowSeconds, 5, 86400);
+        if (settings.Role != "subscriber")
+        {
+            settings.SendHistory = false;
+            settings.Standby = false;
+            settings.View = "full";
+        }
+        else if (settings.Standby)
+        {
+            settings.SendHistory = false;
+            settings.View = "full";
+            settings.Houses = new List<string>();
+        }
+        settings.View = (settings.View ?? "full").Trim().ToLowerInvariant();
+        if (settings.View is not ("full" or "phone"))
+            settings.View = "full";
     }
 
     private static LinkSettings Clone(LinkSettings settings) => new()
@@ -108,6 +123,9 @@ public sealed class LinkSettingsStore
         Houses = settings.Houses.ToList(),
         AckTimeoutSeconds = settings.AckTimeoutSeconds,
         PollSeconds = settings.PollSeconds,
-        AliveWindowSeconds = settings.AliveWindowSeconds
+        AliveWindowSeconds = settings.AliveWindowSeconds,
+        SendHistory = settings.SendHistory,
+        View = settings.View,
+        Standby = settings.Standby
     };
 }

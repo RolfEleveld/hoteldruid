@@ -1593,13 +1593,7 @@
             return;
         }
 
-        var term = clientSearch.Trim();
-        clientMatches = knownClients
-            .Where(c => ContainsClientSearch(c, term))
-            .OrderBy(c => c.LastName, StringComparer.OrdinalIgnoreCase)
-            .ThenBy(c => c.FirstName, StringComparer.OrdinalIgnoreCase)
-            .Take(8)
-            .ToList();
+        clientMatches = await MatchesFor(clientSearch.Trim());
     }
 
     private async Task OnBookerSearchChanged(ChangeEventArgs args)
@@ -1613,14 +1607,31 @@
             return;
         }
 
-        var term = bookerSearch.Trim();
-        bookerMatches = knownClients
+        bookerMatches = await MatchesFor(bookerSearch.Trim());
+    }
+
+    private async Task<List<ClientRecord>> MatchesFor(string term)
+    {
+        var matches = knownClients
             .Where(c => ContainsClientSearch(c, term))
             .OrderBy(c => c.LastName, StringComparer.OrdinalIgnoreCase)
             .ThenBy(c => c.FirstName, StringComparer.OrdinalIgnoreCase)
             .Take(8)
             .ToList();
-        await Task.CompletedTask;
+        if (matches.Count > 0 || term.Length < 2)
+            return matches;
+
+        foreach (var client in await ClientApi.GetAllAsync(lastName: term))
+        {
+            if (string.IsNullOrWhiteSpace(client.Id))
+                continue;
+            if (!knownClients.Any(current => string.Equals(current.Id, client.Id, StringComparison.OrdinalIgnoreCase)))
+                knownClients.Add(client);
+            if (!matches.Any(current => string.Equals(current.Id, client.Id, StringComparison.OrdinalIgnoreCase)) && ContainsClientSearch(client, term))
+                matches.Add(client);
+        }
+
+        return matches.Take(8).ToList();
     }
 
     private void SelectBooker(ClientRecord client)

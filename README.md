@@ -6,6 +6,23 @@ HotelDruid 4.10.7 is updated work from the original HotelDruid. The desk is Blaz
 
 The desk is a Blazor WebAssembly client. The program behind it is an ASP.NET Core API. Both are .NET. The API keeps the rooms, the stays, the guests, and the ledger in a file store. A desk install and a container run that same API. The client is served from it.
 
+## Architecture
+
+One hotel is one data root on one machine. The link is off until **Hotel link** is saved, and that hotel then behaves as a single desk.
+
+A chain has one publisher. Every other desk is a subscriber and calls the publisher over HTTP. The publisher does not call back. Bodies are gzip JSON. The shared secret is the header `X-HotelDruid-Link`. A subscriber pushes its own saves and holds one feed request open; a new record ends that request. The place marker is a sequence number, `after={seq}`, kept in `link/cursor.txt`. It is not a timestamp.
+
+Rooms, stays, guests, money history, and ledger lines travel. Users, tariffs, and the link settings stay on the desk that wrote them. A subscriber can keep every building or only the ones it names. A phone keeps the guest cards, its rooms, the open stays, and the previous guest in each room. A guest name that is not on the desk is asked of the publisher and then kept, so a new reservation can use that guest. The Hotel link page shows, on the publisher, each subscriber’s last request and sequence, and on a subscriber its own sequence and the last time a page arrived with records.
+
+Sign-in stays in Keycloak. Watching the channel stays with a SIEM. The log lines already travel on `POST /api/link/log`.
+
+When the publisher machine is lost, or is the wrong size, the replacement continues the same sequence and the desks keep the publisher name. The app does not change DNS. The old machine must stop accepting stays before the name moves.
+
+- **File backup and restore.** Copy the publisher’s data root, including `link/feed`, onto the new machine and start the app. The next record continues after the last one in that copy. Stays saved after the backup are not in it.
+- **Hot standby.** A subscriber in another building keeps every building and a copy of the feed under the same sequence numbers. `POST /api/link/promote` makes it the publisher when its sequence matches the last publisher sequence it heard. The call is refused while that copy is behind. Promote does not call the publisher, so it still works after the publisher is down.
+
+The model of the store, the ledger, and the desk is [ARCHITECTURE.md](ARCHITECTURE.md). The channel, the conflicts, the phone, and both fallbacks are [Hotel link](docs/link-replication.md).
+
 ## Where it came from
 
 HotelDruid was written by Marco Maria Francesco De Santis (`marco@digitaldruid.net`). The original notices run from 2001. Version 3.0.7 is still on the `main` branch, in `hoteldruid/`. His own line for it, in `hoteldruid/doc/README.italiano`, is a program for hotel rooms and for weekly and daily apartment lets. The pages are in Italian, English, and Spanish, and the program is published at [www.hoteldruid.com](http://www.hoteldruid.com). It keeps the hotel in PostgreSQL, MySQL, or SQLite.

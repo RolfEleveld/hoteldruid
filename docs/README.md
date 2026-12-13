@@ -8,6 +8,7 @@ The model of the hotel is [ARCHITECTURE.md](../ARCHITECTURE.md). These notes are
 - [Import a PHP hotel](import-from-php.md)
 - [Export and restore](export-and-restore.md)
 - [Several hotels](several-hotels.md) — ports, a hosts file, local DNS, or one container per hotel
+- [Hotel link](link-replication.md) — one publisher, subscribers, and the two fallbacks
 - [Keycloak](keycloak-setup.md)
 - [Certificates](cert-deployment.md)
 - [MCP](mcp.md)

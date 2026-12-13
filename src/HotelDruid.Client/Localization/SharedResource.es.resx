@@ -297,6 +297,14 @@
   <data name="Link.Houses" xml:space="preserve"><value>Edificios</value></data>
   <data name="Link.HousesHelp" xml:space="preserve"><value>Números de casa que guarda este mostrador, separados por comas. Déjelo vacío en el editor y en un mostrador que guarda todos los edificios.</value></data>
   <data name="Link.AckTimeout" xml:space="preserve"><value>Segundos de espera del acuse</value></data>
+  <data name="Link.View" xml:space="preserve"><value>Qué guarda este mostrador</value></data>
+  <data name="Link.ViewFull" xml:space="preserve"><value>Cada estancia de estos edificios</value></data>
+  <data name="Link.ViewPhone" xml:space="preserve"><value>Huéspedes, estas habitaciones, estancias actuales y próximas, y el huésped anterior de cada habitación</value></data>
+  <data name="Link.ViewHelp" xml:space="preserve"><value>Se elige en este mostrador. El editor envía solo eso. Una búsqueda de una estancia antigua pregunta al editor en ese momento y no se guarda aquí.</value></data>
+  <data name="Link.SendHistory" xml:space="preserve"><value>Enviar los datos ya existentes en la primera conexión</value></data>
+  <data name="Link.SendHistoryHelp" xml:space="preserve"><value>Habitaciones, estancias, huéspedes, movimientos de caja y líneas del libro que ya están en este mostrador se ofrecen una vez al editor. Los guardados posteriores siguen como siempre.</value></data>
+  <data name="Link.HistorySending" xml:space="preserve"><value>Enviando datos ya existentes: {0} ofrecidos.</value></data>
+  <data name="Link.HistorySent" xml:space="preserve"><value>Los datos ya existentes se han ofrecido.</value></data>
   <data name="Link.Save" xml:space="preserve"><value>Guardar</value></data>
   <data name="Link.Saved" xml:space="preserve"><value>Enlace guardado.</value></data>
   <data name="Link.Connection" xml:space="preserve"><value>Conexión</value></data>
@@ -310,7 +318,18 @@
   <data name="Link.PublisherReached" xml:space="preserve"><value>Editor alcanzado</value></data>
   <data name="Link.PublisherNotReached" xml:space="preserve"><value>Editor no alcanzado</value></data>
   <data name="Link.Subscribers" xml:space="preserve"><value>Suscriptores</value></data>
+  <data name="Link.SubscriberCount" xml:space="preserve"><value>{0} suscriptores</value></data>
   <data name="Link.NoSubscribers" xml:space="preserve"><value>Ningún suscriptor está conectado.</value></data>
+  <data name="Link.LatestSequence" xml:space="preserve"><value>Última secuencia</value></data>
+  <data name="Link.Sequence" xml:space="preserve"><value>Secuencia</value></data>
+  <data name="Link.LastRequest" xml:space="preserve"><value>Última solicitud</value></data>
+  <data name="Link.LastData" xml:space="preserve"><value>Última actualización con datos</value></data>
+  <data name="Link.NoDataYet" xml:space="preserve"><value>Aún no hay una actualización con datos</value></data>
+  <data name="Link.Desk" xml:space="preserve"><value>Mostrador</value></data>
+  <data name="Link.Standby" xml:space="preserve"><value>Reserva en caliente</value></data>
+  <data name="Link.StandbyHelp" xml:space="preserve"><value>Guarda todos los edificios y una copia de la secuencia. Otro sistema puede hacer que este mostrador pase a ser el publisher. Los demás siguen usando el mismo nombre.</value></data>
+  <data name="Link.StandbyOn" xml:space="preserve"><value>Este mostrador es la reserva en caliente.</value></data>
+  <data name="Link.Upstream" xml:space="preserve"><value>Secuencia del publisher</value></data>
   <data name="Link.Pending" xml:space="preserve"><value>Esperando acuse</value></data>
   <data name="Link.Conflicts" xml:space="preserve"><value>Conflictos</value></data>
   <data name="Link.LastError" xml:space="preserve"><value>Último error</value></data>
