@@ -9,6 +9,7 @@ using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using HotelDruid.Api.Services;
 using HotelDruid.Api.Services.ExportImport;
+using HotelDruid.Api.Services.Link;
 using HotelDruid.Api.Models;
 using HotelDruid.Shared;
 using HotelDruid.Shared.Configuration;
@@ -109,6 +110,10 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 
 // Register file-based stores
 builder.Services.AddSingleton<ILogger>(sp => sp.GetRequiredService<ILoggerFactory>().CreateLogger("HotelDruid.Api"));
+builder.Services.AddSingleton(new LinkSettingsStore(resolvedDataRoot));
+builder.Services.AddSingleton(new LinkJournal(resolvedDataRoot));
+builder.Services.AddSingleton<LinkHub>();
+builder.Services.AddHostedService<LinkWorker>();
 builder.Services.AddSingleton<IKeyValueStore>(sp =>
 {
     var config = sp.GetRequiredService<IConfiguration>();
@@ -120,7 +125,8 @@ builder.Services.AddSingleton<IKeyValueStore>(sp =>
     // Enable via configuration: "CacheKeyValueStore": true or HOTELDRUID_CACHE env var
     var cacheEnvVar = Environment.GetEnvironmentVariable("HOTELDRUID_CACHE");
     var enableCache = cacheEnvVar == "true" || (cacheEnvVar == null && config.GetValue<bool>("CacheKeyValueStore", false));
-    
+
+    IKeyValueStore store = baseStore;
     if (enableCache)
     {
         var cacheLogger = sp.GetRequiredService<ILogger<CachedKeyValueStoreDecorator>>();
@@ -128,7 +134,7 @@ builder.Services.AddSingleton<IKeyValueStore>(sp =>
         var cacheExpirationMinutes = config.GetValue<int>("CacheExpirationMinutes", 5);
         var versionCheckIntervalMs = config.GetValue<int>("CacheVersionCheckIntervalMs", 250);
 
-        return new CachedKeyValueStoreDecorator(
+        store = new CachedKeyValueStoreDecorator(
             baseStore,
             cacheLogger,
             maxCollections,
@@ -136,8 +142,8 @@ builder.Services.AddSingleton<IKeyValueStore>(sp =>
                 invalidationRootPath: resolvedDataRoot,
             versionCheckIntervalMilliseconds: versionCheckIntervalMs);
     }
-    
-    return baseStore;
+
+    return new ReplicatingKeyValueStore(store, sp.GetRequiredService<LinkHub>());
 });
 
 // Register a simple file-backed store for development (legacy support)
@@ -161,7 +167,7 @@ builder.Services.AddSingleton<ITariffResolutionService, TariffResolutionService>
 builder.Services.AddSingleton<ILedgerRepository>(sp =>
 {
     var logger = sp.GetRequiredService<ILogger<LedgerRepository>>();
-    return new LedgerRepository(resolvedDataRoot, logger);
+    return new ReplicatingLedgerRepository(new LedgerRepository(resolvedDataRoot, logger), sp.GetRequiredService<LinkHub>());
 });
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton<IFinancialPostingService, FinancialPostingService>();
@@ -402,7 +408,7 @@ static string HotelDruidInformational()
         .GetCustomAttribute<AssemblyInformationalVersionAttribute>()
         ?.InformationalVersion;
     if (string.IsNullOrWhiteSpace(informational))
-        return "4.10.7";
+        return "4.10.8";
     var plus = informational.IndexOf('+', StringComparison.Ordinal);
     return plus >= 0 ? informational[..plus] : informational;
 }
@@ -1919,15 +1925,28 @@ app.MapPost("/api/clients", async (ClientFullDto request, IKeyValueStore store) 
     return Results.Created($"/api/clients/{id}", ToClientFullDto(id, storage));
 }).WithName("CreateClient");
 
-app.MapGet("/api/clients/{id}", async (string id, IKeyValueStore store) =>
+app.MapGet("/api/clients/{id}", async (string id, IKeyValueStore store, LinkHub link) =>
 {
     var c = await store.GetAsync<ClientStorageModel>("clients", id);
-    if (c is null) return Results.NotFound();
+    if (c is null)
+    {
+        var fetched = await link.FetchGuestByIdAsync(id);
+        if (fetched is not null)
+            return Results.Ok(fetched);
+        return Results.NotFound();
+    }
     return Results.Ok(ToClientFullDto(id, c));
 }).WithName("GetClient");
 
-app.MapGet("/api/clients", async (IKeyValueStore store, string? lastName, DateOnly? from, DateOnly? to) =>
+app.MapGet("/api/clients", async (IKeyValueStore store, string? lastName, DateOnly? from, DateOnly? to, LinkHub link) =>
 {
+    if (from.HasValue && to.HasValue)
+    {
+        var remote = await link.TryFetchPhoneAsync($"/api/link/query/clients?from={from:yyyy-MM-dd}&to={to:yyyy-MM-dd}&lastName={Uri.EscapeDataString(lastName ?? "")}");
+        if (remote is not null)
+            return Results.Text(remote.Value.Body, "application/json", statusCode: remote.Value.Status);
+    }
+
     if (from.HasValue && to.HasValue && to.Value < from.Value)
     {
         (from, to) = (to, from);
@@ -1955,6 +1974,14 @@ app.MapGet("/api/clients", async (IKeyValueStore store, string? lastName, DateOn
         if (c is null || !ClientMatchesLastName(c, lastName)) continue;
         result.Add(ToClientFullDto(kvp.Value, c));
     }
+
+    if (result.Count == 0 && !string.IsNullOrWhiteSpace(lastName) && !(from.HasValue && to.HasValue))
+    {
+        var fetched = await link.FetchGuestsByNameAsync(lastName);
+        if (fetched is not null)
+            return Results.Ok(fetched);
+    }
+
     return Results.Ok(result);
 }).WithName("ListClients");
 
@@ -2714,8 +2741,21 @@ bool IsPendingDeparture(BookingStorageModel booking, DateOnly today)
     return booking.DepartureDate.Value == today;
 }
 
-app.MapGet("/api/bookings", async (IKeyValueStore store, IEndpointQueryCache queryCache, int? year, bool? includeDeleted, DateOnly? from, DateOnly? to, string? clientId, string? groupCode) =>
+app.MapGet("/api/bookings", async (IKeyValueStore store, IEndpointQueryCache queryCache, int? year, bool? includeDeleted, DateOnly? from, DateOnly? to, string? clientId, string? groupCode, LinkHub link) =>
 {
+    if (year.HasValue || from.HasValue || to.HasValue || !string.IsNullOrWhiteSpace(clientId) || !string.IsNullOrWhiteSpace(groupCode))
+    {
+        var query = new List<string>();
+        if (year.HasValue) query.Add($"year={year.Value}");
+        if (from.HasValue) query.Add($"from={from:yyyy-MM-dd}");
+        if (to.HasValue) query.Add($"to={to:yyyy-MM-dd}");
+        if (!string.IsNullOrWhiteSpace(clientId)) query.Add($"clientId={Uri.EscapeDataString(clientId)}");
+        if (!string.IsNullOrWhiteSpace(groupCode)) query.Add($"groupCode={Uri.EscapeDataString(groupCode)}");
+        var remote = await link.TryFetchPhoneAsync("/api/link/query/bookings?" + string.Join('&', query));
+        if (remote is not null)
+            return Results.Text(remote.Value.Body, "application/json", statusCode: remote.Value.Status);
+    }
+
     var showDeleted = includeDeleted == true;
     if (from.HasValue && to.HasValue && to.Value < from.Value)
     {
@@ -2892,17 +2932,29 @@ app.MapGet("/api/bookings/departures", async (IKeyValueStore store, IEndpointQue
     return Results.Ok(await openDue.StampAsync(result));
 }).WithName("ListBookingDepartures");
 
-app.MapGet("/api/bookings/by-id/{id}", async (string id, IKeyValueStore store) =>
+app.MapGet("/api/bookings/by-id/{id}", async (string id, IKeyValueStore store, LinkHub link) =>
 {
     var booking = await store.GetAsync<BookingStorageModel>("bookings", id);
-    if (booking is null) return Results.NotFound();
+    if (booking is null)
+    {
+        var remote = await link.TryFetchPhoneAsync("/api/link/query/bookings/" + Uri.EscapeDataString(id));
+        if (remote is not null)
+            return Results.Text(remote.Value.Body, "application/json", statusCode: remote.Value.Status);
+        return Results.NotFound();
+    }
     return Results.Ok(ToBookingDto(id, booking));
 }).WithName("GetBookingById");
 
-app.MapGet("/api/bookings/{year:int}/{id}", async (int year, string id, IKeyValueStore store) =>
+app.MapGet("/api/bookings/{year:int}/{id}", async (int year, string id, IKeyValueStore store, LinkHub link) =>
 {
     var b = await store.GetAsync<BookingStorageModel>("bookings", id);
-    if (b is null || b.Year != year) return Results.NotFound();
+    if (b is null || b.Year != year)
+    {
+        var remote = await link.TryFetchPhoneAsync("/api/link/query/bookings/" + Uri.EscapeDataString(id));
+        if (remote is not null)
+            return Results.Text(remote.Value.Body, "application/json", statusCode: remote.Value.Status);
+        return Results.NotFound();
+    }
     return Results.Ok(ToBookingDto(id, b));
 }).WithName("GetBooking");
 
@@ -4875,6 +4927,8 @@ app.MapPost("/api/documents/open/{type}/{number:int}",
     }).WithName("OpenDocument");
 
 app.MapMcp("/mcp");
+
+LinkEndpoints.Map(app);
 
 app.Run();
 

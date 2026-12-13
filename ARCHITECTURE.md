@@ -52,6 +52,8 @@ using (await _locks.GetOrAdd(collectionName, _ => new SemaphoreSlim(1)).WaitAsyn
 - ✅ Safe concurrent reads (no lock required)
 - ✅ Single-threaded semantics for writes
 
+More than one desk does not add a lock across machines. Each process still locks only its own files. The publisher orders the records. That channel is section 25.
+
 ---
 
 ## 2. Identity & Naming Scheme
@@ -1235,7 +1237,7 @@ For this project, **CycloneDX JSON** is a practical format to embed in documenta
     "component": {
       "type": "application",
       "name": "HotelDruid",
-      "version": "4.10.7",
+      "version": "4.10.8",
       "description": "Blazor WebAssembly frontend with ASP.NET Core API backend for hotel management.",
       "components": [
         {
@@ -1262,10 +1264,10 @@ For this project, **CycloneDX JSON** is a practical format to embed in documenta
   "components": [
     {
       "type": "application",
-      "bom-ref": "pkg:generic/hoteldruid.api@4.10.7",
+      "bom-ref": "pkg:generic/hoteldruid.api@4.10.8",
       "name": "HotelDruid.Api",
-      "version": "4.10.7",
-      "purl": "pkg:generic/hoteldruid.api@4.10.7",
+      "version": "4.10.8",
+      "purl": "pkg:generic/hoteldruid.api@4.10.8",
       "properties": [
         {
           "name": "targetFramework",
@@ -1275,10 +1277,10 @@ For this project, **CycloneDX JSON** is a practical format to embed in documenta
     },
     {
       "type": "application",
-      "bom-ref": "pkg:generic/hoteldruid.client@4.10.7",
+      "bom-ref": "pkg:generic/hoteldruid.client@4.10.8",
       "name": "HotelDruid.Client",
-      "version": "4.10.7",
-      "purl": "pkg:generic/hoteldruid.client@4.10.7",
+      "version": "4.10.8",
+      "purl": "pkg:generic/hoteldruid.client@4.10.8",
       "properties": [
         {
           "name": "targetFramework",
@@ -1288,10 +1290,10 @@ For this project, **CycloneDX JSON** is a practical format to embed in documenta
     },
     {
       "type": "library",
-      "bom-ref": "pkg:generic/hoteldruid.shared@4.10.7",
+      "bom-ref": "pkg:generic/hoteldruid.shared@4.10.8",
       "name": "HotelDruid.Shared",
-      "version": "4.10.7",
-      "purl": "pkg:generic/hoteldruid.shared@4.10.7",
+      "version": "4.10.8",
+      "purl": "pkg:generic/hoteldruid.shared@4.10.8",
       "properties": [
         {
           "name": "targetFramework",
@@ -1330,23 +1332,23 @@ For this project, **CycloneDX JSON** is a practical format to embed in documenta
   ],
   "dependencies": [
     {
-      "ref": "pkg:generic/hoteldruid.api@4.10.7",
+      "ref": "pkg:generic/hoteldruid.api@4.10.8",
       "dependsOn": [
-        "pkg:generic/hoteldruid.shared@4.10.7",
+        "pkg:generic/hoteldruid.shared@4.10.8",
         "pkg:nuget/Microsoft.AspNetCore.OpenApi@10.0.2"
       ]
     },
     {
-      "ref": "pkg:generic/hoteldruid.client@4.10.7",
+      "ref": "pkg:generic/hoteldruid.client@4.10.8",
       "dependsOn": [
-        "pkg:generic/hoteldruid.shared@4.10.7",
+        "pkg:generic/hoteldruid.shared@4.10.8",
         "pkg:nuget/Microsoft.AspNetCore.Components.WebAssembly@10.0.2",
         "pkg:nuget/Microsoft.AspNetCore.Components.WebAssembly.DevServer@10.0.2",
         "pkg:nuget/Microsoft.Extensions.Localization@10.0.0"
       ]
     },
     {
-      "ref": "pkg:generic/hoteldruid.shared@4.10.7",
+      "ref": "pkg:generic/hoteldruid.shared@4.10.8",
       "dependsOn": []
     }
   ]
@@ -1488,6 +1490,32 @@ Resource keys used by the screens exist in English, Italian, and Spanish. A numb
 The desk backup is a scheduled call to `POST /api/export/create`, then a download of that zip. The task is `HotelDruid Backup`. It runs as the Windows user who configured it, and only while that user is signed in, so the destination can be a OneDrive folder or a network share. The service account writes the working zip under `C:\ProgramData\HotelDruid\exports` and does not need rights to the destination. How to set the folder, the time, and the retention, and which log files to prune, is the Deploy chapter of [docs/manual](docs/manual/chapters/01-deploy.md).
 
 Application logs are written to the process console. When `HOTELDRUID_LOGDIR` is set, the same lines are also one file per calendar day, `api-yyyyMMdd.log`, in that directory. On the installed desk the console is redirected to `api-startup.log`. A container group has no log directory, so `az container logs` is the console. Each export attempt appends one line to `backup.log`.
+
+## 25. Hotel link
+
+One hotel is one data root. The link stays off until Hotel link is saved, and nothing is written under `link/` until then. The procedures, the conflict table, the size of a first connection, and both fallbacks are [docs/link-replication.md](docs/link-replication.md).
+
+### Desks
+
+One node is the publisher. It is the only node that listens, and the only node that assigns a sequence. Every other node is a subscriber. Subscribers call the publisher. The publisher does not call them.
+
+The call is HTTP. The body is gzip JSON. The shared secret travels in `X-HotelDruid-Link`. A subscriber sends its saves to `POST /api/link/push` and reads the feed with `GET /api/link/feed?after={seq}`. The feed request stays open for up to 25 seconds and returns when a record is committed. The sequence is the order the publisher committed. The time on a record is stored and is not the resume marker. The subscriber keeps the last applied sequence in `link/cursor.txt`.
+
+A desk saves locally, then learns what the publisher did. The same transaction id is one commit. A repeat is not a second stay and not a second ledger line. A room already placed, a stay that overlaps, or a ledger line for a refused stay is refused. The refused stay remains on the desk that took it.
+
+Rooms, stays, guests, money history, and ledger lines are sent. Users, tariffs, and the link settings are not.
+
+A subscriber names the buildings it keeps. An empty list is every building. A phone keeps the guest cards, the rooms of its buildings, stays that have not ended, and the previous guest in each of those rooms. A guest name that is not on the desk is requested and stored under the same id, so a reservation can use it. That guest is not sent back as a new guest.
+
+Hotel link on the publisher lists each subscriber, the last request time, and the sequence that desk has applied. On a subscriber it shows the sequence applied here, and the last time a page arrived that contained records. An empty poll does not move that time.
+
+### Fall-back
+
+The replacement continues the same sequence. Desks keep the publisher name. The name is what moves. The app does not change DNS and it does not run two publishers. The old machine must stop accepting stays before the name points at the new one.
+
+**File backup and restore.** The data root is the backup: rooms, stays, guests, ledger, and `link/`, including the feed and the commit files. Copy it while the app is stopped, or from a disk snapshot, onto the new machine and start the app. The next record continues after the last sequence in that copy. This is the move to larger hardware and the move back, and it is the restore when a backup is the only copy. Stays saved after the backup are not in it. A desk that already applied a sequence past the restored head needs a fresh copy, because a higher cursor skips the new numbering.
+
+**Hot standby.** A subscriber in another building ticks Hot standby. It keeps every building and stores the feed under the publisher’s sequence numbers. A booking is one feed record, pulled once. Heartbeats are not written into the feed. `GET /api/link/status` shows whether the publisher is answering, the sequence applied here, and `upstreamHead`, the publisher sequence from the last feed answer that arrived. Those match when the copy is caught up. `POST /api/link/promote` makes this desk the publisher and leaves the sequence where it is. The call is refused while the copy is behind. Promote reads the stored sequence and does not call the publisher, so the check still works after the publisher is down. A record accepted after that last answer, and never sent, is not on the standby. The SIEM calls promote. After it succeeds, the name moves to this building and the other desks follow it without a new address.
 
 ## References
 

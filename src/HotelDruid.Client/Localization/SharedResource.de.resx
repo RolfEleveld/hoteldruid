@@ -211,6 +211,57 @@
   <data name="Nav.Users" xml:space="preserve"><value>Benutzer</value></data>
   <data name="Nav.Settings" xml:space="preserve"><value>Einstellungen</value></data>
   <data name="Nav.Setup" xml:space="preserve"><value>Einrichtung</value></data>
+  <data name="Nav.Link" xml:space="preserve"><value>Hotelverbindung</value></data>
+  <data name="Link.PageTitle" xml:space="preserve"><value>Hotelverbindung</value></data>
+  <data name="Link.Header" xml:space="preserve"><value>Hotelverbindung</value></data>
+  <data name="Link.Lead" xml:space="preserve"><value>Eine Zentrale hält die Reihenfolge. Jeder andere Schalter ruft sie an. Ein Schalter muss selbst nicht erreichbar sein.</value></data>
+  <data name="Link.Enabled" xml:space="preserve"><value>Verbindung ist an</value></data>
+  <data name="Link.Role" xml:space="preserve"><value>Rolle</value></data>
+  <data name="Link.RoleOff" xml:space="preserve"><value>Aus</value></data>
+  <data name="Link.RolePublisher" xml:space="preserve"><value>Zentrale</value></data>
+  <data name="Link.RoleSubscriber" xml:space="preserve"><value>Nebenstelle</value></data>
+  <data name="Link.NodeId" xml:space="preserve"><value>Dieser Schalter</value></data>
+  <data name="Link.PublisherUrl" xml:space="preserve"><value>Adresse der Zentrale</value></data>
+  <data name="Link.Token" xml:space="preserve"><value>Gemeinsames Geheimnis</value></data>
+  <data name="Link.Houses" xml:space="preserve"><value>Gebäude</value></data>
+  <data name="Link.HousesHelp" xml:space="preserve"><value>Hausnummern, die dieser Schalter führt, durch Kommas getrennt. Leer lassen bei der Zentrale und bei einem Schalter, der jedes Gebäude führt.</value></data>
+  <data name="Link.AckTimeout" xml:space="preserve"><value>Sekunden bis zur Bestätigung</value></data>
+  <data name="Link.View" xml:space="preserve"><value>Was dieser Schalter behält</value></data>
+  <data name="Link.ViewFull" xml:space="preserve"><value>Jeden Aufenthalt dieser Gebäude</value></data>
+  <data name="Link.ViewPhone" xml:space="preserve"><value>Gäste, diese Zimmer, laufende und kommende Aufenthalte und den vorigen Gast je Zimmer</value></data>
+  <data name="Link.ViewHelp" xml:space="preserve"><value>Wird an diesem Schalter gewählt. Die Zentrale sendet nur das. Eine Suche nach einem älteren Aufenthalt fragt die Zentrale in dem Moment und wird hier nicht behalten.</value></data>
+  <data name="Link.SendHistory" xml:space="preserve"><value>Vorhandene Vorgänge bei der ersten Verbindung senden</value></data>
+  <data name="Link.SendHistoryHelp" xml:space="preserve"><value>Zimmer, Aufenthalte, Gäste, Kassenbuch und Buchungszeilen, die schon auf diesem Schalter stehen, werden einmal der Zentrale angeboten. Spätere Speicherungen laufen wie bisher.</value></data>
+  <data name="Link.HistorySending" xml:space="preserve"><value>Vorhandene Vorgänge werden gesendet: {0} angeboten.</value></data>
+  <data name="Link.HistorySent" xml:space="preserve"><value>Vorhandene Vorgänge wurden angeboten.</value></data>
+  <data name="Link.Save" xml:space="preserve"><value>Speichern</value></data>
+  <data name="Link.Saved" xml:space="preserve"><value>Verbindung gespeichert.</value></data>
+  <data name="Link.Connection" xml:space="preserve"><value>Verbindung</value></data>
+  <data name="Link.ToneLive" xml:space="preserve"><value>Aktiv</value></data>
+  <data name="Link.ToneQuiet" xml:space="preserve"><value>Ruhig</value></data>
+  <data name="Link.ToneDown" xml:space="preserve"><value>Getrennt</value></data>
+  <data name="Link.ToneWaiting" xml:space="preserve"><value>Wartet</value></data>
+  <data name="Link.Sent" xml:space="preserve"><value>Gesendet in der letzten Minute</value></data>
+  <data name="Link.Received" xml:space="preserve"><value>Empfangen in der letzten Minute</value></data>
+  <data name="Link.QuietNote" xml:space="preserve"><value>Keine Vorgänge in der letzten Minute. Die Verbindung steht.</value></data>
+  <data name="Link.PublisherReached" xml:space="preserve"><value>Zentrale erreicht</value></data>
+  <data name="Link.PublisherNotReached" xml:space="preserve"><value>Zentrale nicht erreicht</value></data>
+  <data name="Link.Subscribers" xml:space="preserve"><value>Nebenstellen</value></data>
+  <data name="Link.SubscriberCount" xml:space="preserve"><value>{0} Nebenstellen</value></data>
+  <data name="Link.NoSubscribers" xml:space="preserve"><value>Keine Nebenstelle ist verbunden.</value></data>
+  <data name="Link.LatestSequence" xml:space="preserve"><value>Letzte Sequenz</value></data>
+  <data name="Link.Sequence" xml:space="preserve"><value>Sequenz</value></data>
+  <data name="Link.LastRequest" xml:space="preserve"><value>Letzte Anfrage</value></data>
+  <data name="Link.LastData" xml:space="preserve"><value>Letzte Aktualisierung mit Daten</value></data>
+  <data name="Link.NoDataYet" xml:space="preserve"><value>Noch keine Aktualisierung mit Daten</value></data>
+  <data name="Link.Desk" xml:space="preserve"><value>Nebenstelle</value></data>
+  <data name="Link.Standby" xml:space="preserve"><value>Hot-Standby</value></data>
+  <data name="Link.StandbyHelp" xml:space="preserve"><value>Behält jedes Gebäude und eine Kopie der Sequenz. Ein anderes System kann diese Nebenstelle zum Publisher machen. Die anderen behalten denselben Publisher-Namen.</value></data>
+  <data name="Link.StandbyOn" xml:space="preserve"><value>Diese Nebenstelle ist der Hot-Standby.</value></data>
+  <data name="Link.Upstream" xml:space="preserve"><value>Publisher-Sequenz</value></data>
+  <data name="Link.Pending" xml:space="preserve"><value>Wartet auf Bestätigung</value></data>
+  <data name="Link.Conflicts" xml:space="preserve"><value>Konflikte</value></data>
+  <data name="Link.LastError" xml:space="preserve"><value>Letzter Fehler</value></data>
   <data name="Nav.UserPrivileges" xml:space="preserve"><value>Benutzerrechte</value></data>
   <data name="Nav.UserPreferences" xml:space="preserve"><value>Benutzereinstellungen</value></data>
   <data name="Nav.GroupMemberships" xml:space="preserve"><value>Gruppenmitgliedschaften</value></data>

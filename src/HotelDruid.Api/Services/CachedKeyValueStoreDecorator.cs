@@ -147,6 +147,15 @@ public class CachedKeyValueStoreDecorator : IKeyValueStore
         _logger.LogInformation("Cache invalidated (Update): {Collection}/{Id}", collectionName, id);
     }
 
+    /// <inheritdoc />
+    public async Task PutAsync<T>(string collectionName, string id, T document, string? indexKey = null) where T : class
+    {
+        await _inner.PutAsync(collectionName, id, document, indexKey);
+        await SignalCollectionInvalidationAsync(collectionName);
+        InvalidateCollectionCache(collectionName);
+        _logger.LogInformation("Cache invalidated (Put): {Collection}/{Id}", collectionName, id);
+    }
+
     /// <summary>
     /// Delete invalidates the collection cache and delegates to inner store.
     /// </summary>

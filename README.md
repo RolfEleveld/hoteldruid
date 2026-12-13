@@ -1,16 +1,33 @@
 # HotelDruid
 
-HotelDruid 4.10.7 is updated work from the original HotelDruid. The desk is Blazor. The hotel is an ASP.NET program. The people at the desk use a browser. The hotel itself is a set of files on that computer.
+HotelDruid 4.10.8 is updated work from the original HotelDruid. The desk is Blazor. The hotel is an ASP.NET program. The people at the desk use a browser. The hotel itself is a set of files on that computer.
 
 ## Description
 
 The desk is a Blazor WebAssembly client. The program behind it is an ASP.NET Core API. Both are .NET. The API keeps the rooms, the stays, the guests, and the ledger in a file store. A desk install and a container run that same API. The client is served from it.
 
+## Architecture
+
+One hotel is one data root on one machine. The link is off until **Hotel link** is saved, and that hotel then behaves as a single desk.
+
+A chain has one publisher. Every other desk is a subscriber and calls the publisher over HTTP. The publisher does not call back. Bodies are gzip JSON. The shared secret is the header `X-HotelDruid-Link`. A subscriber pushes its own saves and holds one feed request open; a new record ends that request. The place marker is a sequence number, `after={seq}`, kept in `link/cursor.txt`. It is not a timestamp.
+
+Rooms, stays, guests, money history, and ledger lines travel. Users, tariffs, and the link settings stay on the desk that wrote them. A subscriber can keep every building or only the ones it names. A phone keeps the guest cards, its rooms, the open stays, and the previous guest in each room. A guest name that is not on the desk is asked of the publisher and then kept, so a new reservation can use that guest. The Hotel link page shows, on the publisher, each subscriber’s last request and sequence, and on a subscriber its own sequence and the last time a page arrived with records.
+
+Sign-in stays in Keycloak. Watching the channel stays with a SIEM. The log lines already travel on `POST /api/link/log`.
+
+When the publisher machine is lost, or is the wrong size, the replacement continues the same sequence and the desks keep the publisher name. The app does not change DNS. The old machine must stop accepting stays before the name moves.
+
+- **File backup and restore.** Copy the publisher’s data root, including `link/feed`, onto the new machine and start the app. The next record continues after the last one in that copy. Stays saved after the backup are not in it.
+- **Hot standby.** A subscriber in another building keeps every building and a copy of the feed under the same sequence numbers. `POST /api/link/promote` makes it the publisher when its sequence matches the last publisher sequence it heard. The call is refused while that copy is behind. Promote does not call the publisher, so it still works after the publisher is down.
+
+The model of the store, the ledger, and the desk is [ARCHITECTURE.md](ARCHITECTURE.md). The channel, the conflicts, the phone, and both fallbacks are [Hotel link](docs/link-replication.md).
+
 ## Where it came from
 
 HotelDruid was written by Marco Maria Francesco De Santis (`marco@digitaldruid.net`). The original notices run from 2001. Version 3.0.7 is still on the `main` branch, in `hoteldruid/`. His own line for it, in `hoteldruid/doc/README.italiano`, is a program for hotel rooms and for weekly and daily apartment lets. The pages are in Italian, English, and Spanish, and the program is published at [www.hoteldruid.com](http://www.hoteldruid.com). It keeps the hotel in PostgreSQL, MySQL, or SQLite.
 
-This solution is that program, now at version 4.10.7. Version 4.10.1 was the first release of this line on .NET 10. The desk runs in Blazor. The hotel runs in ASP.NET, and it is stored as files. Version 4.10.2 adds the self-contained Windows and Linux copies beside the desk install. Version 4.10.3 adds German beside English, Spanish, and Italian. The invoice in that language is the Rechnung. Version 4.10.4 adds the German and Austrian registration card, the booker who receives the invoice, a business e-invoice when that booker has a VAT number, and a mail queue the desk can send by hand. Version 4.10.5 installs the desk as an app on a phone or a computer, uses the official mark, and prints a code that opens the stay. Version 4.10.6 hosts that desk as one Linux container group: two names on one address, and the hotel on a file share. Version 4.10.7 applies the Keycloak roles to each desk folder and the API behind it.
+This solution is that program, now at version 4.10.8. Version 4.10.1 was the first release of this line on .NET 10. The desk runs in Blazor. The hotel runs in ASP.NET, and it is stored as files. Version 4.10.2 adds the self-contained Windows and Linux copies beside the desk install. Version 4.10.3 adds German beside English, Spanish, and Italian. The invoice in that language is the Rechnung. Version 4.10.4 adds the German and Austrian registration card, the booker who receives the invoice, a business e-invoice when that booker has a VAT number, and a mail queue the desk can send by hand. Version 4.10.5 installs the desk as an app on a phone or a computer, uses the official mark, and prints a code that opens the stay. Version 4.10.6 hosts that desk as one Linux container group: two names on one address, and the hotel on a file share. Version 4.10.7 applies the Keycloak roles to each desk folder and the API behind it. Version 4.10.8 lets more than one desk share one hotel: one publisher keeps the order, the other desks call it, and a restored data root or a hot standby continues that same sequence.
 
 The original thanks Stan Khodjaev of icojam.com for the Marmalade, Blue Bits, and Blueberry icons, which he released into the public domain.
 
@@ -18,7 +35,7 @@ The original thanks Stan Khodjaev of icojam.com for the Marmalade, Blue Bits, an
 
 Thank you, Marco Maria Francesco De Santis, for HotelDruid, and for releasing it under the GNU Affero General Public License, version 3.
 
-This is updated work from that program. On 22 November 2026 I published version 4.10.1, the first release of this line on .NET 10. Version 4.10.2 is that program with the desk install, the Windows copy folder, and the Linux copy folder. Version 4.10.3 adds German as a desk language. Version 4.10.4 adds the registration card, the booker, the business e-invoice, and the mail queue. Version 4.10.5 installs the desk as an app. Version 4.10.6 hosts that desk as one Linux container group. Version 4.10.7 applies the Keycloak roles to each desk folder and the API behind it. The desk runs in Blazor and the hotel runs in ASP.NET. I comply with that license, and I distribute this solution with it. The terms are in [LICENSE](LICENSE), and they cover this program as they cover the original. A later version applies only when you accept it, as the original program says.
+This is updated work from that program. On 22 November 2026 I published version 4.10.1, the first release of this line on .NET 10. Version 4.10.2 is that program with the desk install, the Windows copy folder, and the Linux copy folder. Version 4.10.3 adds German as a desk language. Version 4.10.4 adds the registration card, the booker, the business e-invoice, and the mail queue. Version 4.10.5 installs the desk as an app. Version 4.10.6 hosts that desk as one Linux container group. Version 4.10.7 applies the Keycloak roles to each desk folder and the API behind it. Version 4.10.8 lets more than one desk share one hotel: one publisher keeps the order, the other desks call it, and a restored data root or a hot standby continues that same sequence. The desk runs in Blazor and the hotel runs in ASP.NET. I comply with that license, and I distribute this solution with it. The terms are in [LICENSE](LICENSE), and they cover this program as they cover the original. A later version applies only when you accept it, as the original program says.
 
 ## How to deploy
 

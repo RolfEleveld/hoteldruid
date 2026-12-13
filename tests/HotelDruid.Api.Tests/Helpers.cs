@@ -123,9 +123,22 @@ public class MockFileKeyValueStore : IKeyValueStore
     {
         if (_collections.TryGetValue(collectionName, out var collection))
         {
-            var json = System.Text.Json.JsonSerializer.Serialize(document);
-            collection[id] = json;
+        var json = System.Text.Json.JsonSerializer.Serialize(document);
+        collection[id] = json;
         }
+    }
+
+    public Task PutAsync<T>(string collectionName, string id, T document, string? indexKey = null) where T : class
+    {
+        if (!_collections.ContainsKey(collectionName))
+        {
+            _collections[collectionName] = new();
+            _indexes[collectionName] = new();
+        }
+
+        _collections[collectionName][id] = System.Text.Json.JsonSerializer.Serialize(document);
+        _indexes[collectionName][string.IsNullOrWhiteSpace(indexKey) ? id : indexKey] = id;
+        return Task.CompletedTask;
     }
 
     public async Task DeleteAsync(string collectionName, string id)
