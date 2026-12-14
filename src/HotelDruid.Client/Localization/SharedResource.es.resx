@@ -518,6 +518,8 @@
   <data name="Setup.Storage.HelpPrefix" xml:space="preserve"><value>Para sobrescribir esta ruta entre reinicios (incluyendo contenedores/unidades mapeadas), inyecta</value></data>
   <data name="Setup.Storage.HelpMiddle" xml:space="preserve"><value>(preferido) o</value></data>
   <data name="Setup.Storage.HelpSuffix" xml:space="preserve"><value>en la configuración del host.</value></data>
+  <data name="Setup.Storage.ListenLabel" xml:space="preserve"><value>Dirección de escucha</value></data>
+  <data name="Setup.Storage.HostHelp" xml:space="preserve"><value>Esta carpeta y el puerto quedan fijados antes de que arranque el hotel. Guardar esta página no los cambia. La carpeta de copia los toma en Start-HotelDruid.cmd -Port y -Data. El escritorio instalado los toma en HotelDruid.cmd Install -HttpPort, -HttpsPort y -DataRoot. Vuelva a ejecutar ese comando para cambiarlos; el escritorio se reinicia en el puerto nuevo. Un segundo hotel es un segundo arranque, con su puerto y su carpeta.</value></data>
   <data name="Setup.Button.Save" xml:space="preserve"><value>Guardar configuración</value></data>
   <data name="Setup.Button.BackHome" xml:space="preserve"><value>Volver al inicio</value></data>
   <data name="Setup.Message.SaveSuccess" xml:space="preserve"><value>Configuración guardada correctamente.</value></data>

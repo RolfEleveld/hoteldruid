@@ -384,6 +384,8 @@
   <data name="Setup.Storage.HelpPrefix" xml:space="preserve"><value>Um diesen Pfad über Neustarts hinweg zu setzen, auch in Containern und auf verbundenen Laufwerken, setzen Sie</value></data>
   <data name="Setup.Storage.HelpMiddle" xml:space="preserve"><value>(bevorzugt) oder</value></data>
   <data name="Setup.Storage.HelpSuffix" xml:space="preserve"><value>in der Konfiguration des Hosts.</value></data>
+  <data name="Setup.Storage.ListenLabel" xml:space="preserve"><value>Adresse</value></data>
+  <data name="Setup.Storage.HostHelp" xml:space="preserve"><value>Dieser Ordner und der Port stehen fest, bevor das Hotel startet. Speichern auf dieser Seite ändert sie nicht. Der Kopierordner nimmt sie mit Start-HotelDruid.cmd -Port und -Data. Der installierte Desk nimmt sie mit HotelDruid.cmd Install -HttpPort, -HttpsPort und -DataRoot. Derselbe Befehl erneut ändert sie; der Desk startet danach auf dem neuen Port. Ein zweites Hotel ist ein zweiter Start mit eigenem Port und eigenem Ordner.</value></data>
   <data name="Setup.Button.Save" xml:space="preserve"><value>Konfiguration speichern</value></data>
   <data name="Setup.Button.BackHome" xml:space="preserve"><value>Zurück zum Start</value></data>
   <data name="Setup.Message.SaveSuccess" xml:space="preserve"><value>Konfiguration gespeichert.</value></data>

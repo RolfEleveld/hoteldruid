@@ -14,6 +14,8 @@ using HotelDruid.Api.Models;
 using HotelDruid.Shared;
 using HotelDruid.Shared.Configuration;
 using HotelDruid.Mcp;
+using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Http.Json;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.FileProviders;
@@ -462,13 +464,20 @@ app.MapGet("/api/system/configuration", async (ISystemConfigurationStore configu
     return Results.Ok(config);
 });
 
-app.MapGet("/api/system/storage", () => Results.Ok(new
+app.MapGet("/api/system/storage", (IServer server) =>
 {
-    DataRoot = resolvedDataRoot,
-    Source = resolvedDataRootSource,
-    EnvironmentVariable = "HOTELDRUID_DATAROOT",
-    ConfigurationKey = "DataRoot"
-}));
+    var addresses = server.Features.Get<IServerAddressesFeature>();
+    var urls = addresses?.Addresses?.ToArray() ?? Array.Empty<string>();
+    return Results.Ok(new
+    {
+        DataRoot = resolvedDataRoot,
+        Source = resolvedDataRootSource,
+        EnvironmentVariable = "HOTELDRUID_DATAROOT",
+        ConfigurationKey = "DataRoot",
+        Urls = urls,
+        UrlsEnvironmentVariable = "ASPNETCORE_URLS"
+    });
+});
 
 app.MapPut("/api/system/configuration", async (HttpContext httpContext, SystemConfiguration config, ISystemConfigurationStore configurationStore, ILedgerRepository ledger, IKeyValueStore store) =>
 {

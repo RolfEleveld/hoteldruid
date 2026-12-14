@@ -24,7 +24,7 @@ Two other downloads sit on the same release. The runtime is already in the folde
 
 `HotelDruid-selfcontained-linux-x64.zip` is the Linux folder for Ubuntu, Debian, Fedora, or RHEL. Unzip it and run `./start-hoteldruid.sh`.
 
-A second hotel is a second data folder and a second port, using that same program. The scenarios, including names for those ports, are in [Several hotels](../../several-hotels.md).
+With no arguments the desk listens at `http://127.0.0.1:8080/` and the hotel is the `data` folder next to the command. Another hotel is another port and another folder: `Start-HotelDruid.cmd -Port 8081 -Data C:\Hotels\Second\data`, or `./start-hoteldruid.sh -Port 8081 -Data /var/hotels/second/data`. The installed desk is one hotel. Change its ports and folder with `HotelDruid.cmd Install -HttpPort 5000 -HttpsPort 5003 -DataRoot D:\Hotels\Annunziata`. The setup page shows the folder and the address. Saving that page does not change them. The scenarios, including names for those ports, are in [Several hotels](../../several-hotels.md).
 
 ## Language model
 

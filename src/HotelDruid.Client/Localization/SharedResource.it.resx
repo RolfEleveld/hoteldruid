@@ -518,6 +518,8 @@
   <data name="Setup.Storage.HelpPrefix" xml:space="preserve"><value>Per sovrascrivere questo percorso tra i riavvii (inclusi container/unita mappate), inietta</value></data>
   <data name="Setup.Storage.HelpMiddle" xml:space="preserve"><value>(preferito) oppure</value></data>
   <data name="Setup.Storage.HelpSuffix" xml:space="preserve"><value>nella configurazione host.</value></data>
+  <data name="Setup.Storage.ListenLabel" xml:space="preserve"><value>Indirizzo in ascolto</value></data>
+  <data name="Setup.Storage.HostHelp" xml:space="preserve"><value>Questa cartella e la porta sono fissate prima dell'avvio dell'hotel. Salvare questa pagina non le cambia. La cartella copia le riceve con Start-HotelDruid.cmd -Port e -Data. La scrivania installata le riceve con HotelDruid.cmd Install -HttpPort, -HttpsPort e -DataRoot. Eseguire di nuovo quel comando per cambiarle; la scrivania riparte sulla nuova porta. Un secondo hotel è un secondo avvio, con la propria porta e la propria cartella.</value></data>
   <data name="Setup.Button.Save" xml:space="preserve"><value>Salva configurazione</value></data>
   <data name="Setup.Button.BackHome" xml:space="preserve"><value>Torna alla home</value></data>
   <data name="Setup.Message.SaveSuccess" xml:space="preserve"><value>Configurazione salvata con successo.</value></data>

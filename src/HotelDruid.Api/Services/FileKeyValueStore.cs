@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using HotelDruid.Shared;
 
 namespace HotelDruid.Api.Services;
 
@@ -111,7 +112,7 @@ public class FileKeyValueStore : IKeyValueStore, IDisposable
         }
 
         var documents = new List<T>();
-        var files = Directory.GetFiles(collectionPath, "*.json")
+        var files = Directory.GetFiles(collectionPath, "*.json", SearchOption.AllDirectories)
             .Where(f => Path.GetFileName(f) != IndexFileName)
             .OrderBy(f => f);
 
@@ -161,8 +162,7 @@ public class FileKeyValueStore : IKeyValueStore, IDisposable
 
             var filePath = GetDocumentPath(collectionName, id);
             
-            // Ensure collection directory exists
-            Directory.CreateDirectory(Path.GetDirectoryName(filePath)!);
+            CaseSensitiveFolder.Ensure(Path.GetDirectoryName(filePath)!);
 
             // Write document with atomic pattern
             await AtomicWriteAsync(filePath, JsonSerializer.Serialize(document, _jsonOptions));
@@ -253,7 +253,7 @@ public class FileKeyValueStore : IKeyValueStore, IDisposable
         try
         {
             var filePath = GetDocumentPath(collectionName, id);
-            Directory.CreateDirectory(Path.GetDirectoryName(filePath)!);
+            CaseSensitiveFolder.Ensure(Path.GetDirectoryName(filePath)!);
             await AtomicWriteAsync(filePath, JsonSerializer.Serialize(document, _jsonOptions));
 
             var index = await LoadIndexAsync(collectionName);
@@ -367,7 +367,7 @@ public class FileKeyValueStore : IKeyValueStore, IDisposable
             }
 
             // Scan all JSON files except index
-            var dataFiles = Directory.GetFiles(collectionPath, "*.json")
+            var dataFiles = Directory.GetFiles(collectionPath, "*.json", SearchOption.AllDirectories)
                 .Where(f => Path.GetFileName(f) != IndexFileName)
                 .OrderBy(f => f);
 
@@ -454,8 +454,7 @@ public class FileKeyValueStore : IKeyValueStore, IDisposable
     {
         var indexPath = GetIndexPath(collectionName);
         
-        // Ensure collection directory exists
-        Directory.CreateDirectory(Path.GetDirectoryName(indexPath)!);
+        CaseSensitiveFolder.Ensure(Path.GetDirectoryName(indexPath)!);
 
         // Add metadata
         var indexWithMetadata = new Dictionary<string, string>(index)
@@ -533,7 +532,7 @@ public class FileKeyValueStore : IKeyValueStore, IDisposable
     /// </summary>
     private string GetDocumentPath(string collectionName, string id)
     {
-        return Path.Combine(GetCollectionPath(collectionName), $"{id}.json");
+        return StoreLayout.DocumentPath(GetCollectionPath(collectionName), id);
     }
 
     /// <summary>

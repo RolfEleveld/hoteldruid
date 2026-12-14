@@ -384,6 +384,8 @@
   <data name="Setup.Storage.HelpPrefix" xml:space="preserve"><value>To override this path across restarts (including containers/mapped drives), inject</value></data>
   <data name="Setup.Storage.HelpMiddle" xml:space="preserve"><value>(preferred) or</value></data>
   <data name="Setup.Storage.HelpSuffix" xml:space="preserve"><value>in host configuration.</value></data>
+  <data name="Setup.Storage.ListenLabel" xml:space="preserve"><value>Listen address</value></data>
+  <data name="Setup.Storage.HostHelp" xml:space="preserve"><value>This folder and the listen port are chosen before the hotel starts. Saving this page does not change them. The copy folder takes them as Start-HotelDruid.cmd -Port and -Data. The installed desk takes them as HotelDruid.cmd Install -HttpPort, -HttpsPort, and -DataRoot. Run that command again to change them; the desk restarts on the new port. A second hotel is another start, with its own port and its own folder.</value></data>
   <data name="Setup.Button.Save" xml:space="preserve"><value>Save Configuration</value></data>
   <data name="Setup.Button.BackHome" xml:space="preserve"><value>Back to Home</value></data>
   <data name="Setup.Message.SaveSuccess" xml:space="preserve"><value>Configuration saved successfully.</value></data>

@@ -8,6 +8,7 @@
     ./test.ps1
     ./test.ps1 -OpenDashboard
     ./test.ps1 -Filter "FileKeyValueStore"
+    ./test.ps1 -Performance
 #>
 param(
     [switch]$OpenDashboard,
@@ -15,7 +16,8 @@ param(
     [string]$Filter = "",
     [string]$Configuration = "Debug",
     [switch]$RunSmoke,
-    [string]$SmokeBaseUrl = "https://localhost:5001"
+    [string]$SmokeBaseUrl = "https://localhost:5001",
+    [switch]$Performance
 )
 
 $repoRoot = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
@@ -65,6 +67,14 @@ if ($RunSmoke) {
     & (Join-Path $PSScriptRoot 'scenario-test.ps1') -BaseUrl $SmokeBaseUrl
     if ($LASTEXITCODE -ne 0) {
         throw "Smoke tests failed (exit $LASTEXITCODE)"
+    }
+}
+
+if ($Performance) {
+    Write-Host "Running the Belvedere and Demo Beachfront performance measure..." -ForegroundColor Cyan
+    & (Join-Path $PSScriptRoot 'performance.ps1')
+    if ($LASTEXITCODE -ne 0) {
+        throw "Performance measure failed (exit $LASTEXITCODE)"
     }
 }
 

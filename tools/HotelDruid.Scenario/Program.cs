@@ -1,6 +1,13 @@
+if (args.Contains("--resort"))
+{
+    ResortWriter.Run(args);
+    return;
+}
+
 if (args.Contains("--help") || args.Contains("-h"))
 {
     Console.WriteLine("HotelDruid.Scenario --data-root <path> --replace [--start yyyy-MM-dd] [--end yyyy-MM-dd] [--rooms 20] [--occupancy 0.67] [--seed N] [--report <file>]");
+    Console.WriteLine("HotelDruid.Scenario --resort --data-root <path> --replace [--buildings 5] [--rooms-per-building 100] [--occupancy 0.78] [--returning 0.20] [--years 10] [--ahead-months 6] [--seed N] [--port 5080] [--skip-feed]");
     return;
 }
 

@@ -6,6 +6,32 @@ HotelDruid 4.10.8 is updated work from the original HotelDruid. The desk is Blaz
 
 The desk is a Blazor WebAssembly client. The program behind it is an ASP.NET Core API. Both are .NET. The API keeps the rooms, the stays, the guests, and the ledger in a file store. A desk install and a container run that same API. The client is served from it.
 
+One hotel is one data folder and one listen port. Several hotels on one computer are one process each, each with its own folder and its own port. The commands are in [Port and data folder](#port-and-data-folder). The same steps, for one desk and for several hotels, are in [deploy/README.md](deploy/README.md).
+
+## Desk
+
+These pictures are Hotel Belvedere, the demo hotel. [Load-DemoHotel.ps1](deploy/build/desktop/Load-DemoHotel.ps1) `-Document` loads that hotel and takes them again. The files are in [docs/readme](docs/readme). Home is English. Reservations are English. Rooms are Spanish. The calendar is Italian. The ledger is German.
+
+![Home](docs/readme/desk.png)
+
+Home is the day's arrivals, the stays in house, and the departures.
+
+![Reservations](docs/readme/reservations.png)
+
+Reservations are the stays.
+
+![Rooms](docs/readme/rooms.png)
+
+Rooms are the doors of the hotel.
+
+![Calendar](docs/readme/calendar.png)
+
+The calendar is the current month, one row per room. Occupied nights, arrivals, and reserved stays are on that grid.
+
+![Ledger](docs/readme/ledger.png)
+
+The ledger is the money posted to the hotel.
+
 ## Architecture
 
 One hotel is one data root on one machine. The link is off until **Hotel link** is saved, and that hotel then behaves as a single desk.
@@ -39,6 +65,8 @@ This is updated work from that program. On 22 November 2026 I published version 
 
 ## How to deploy
 
+The port and the data folder are arguments of the start. [Port and data folder](#port-and-data-folder) is the short form: one installed desk, or several hotels from the copy folder. [deploy/README.md](deploy/README.md) walks both on one machine.
+
 ### Desktop
 
 On the computer that will run the hotel, in PowerShell:
@@ -57,16 +85,18 @@ Set-ExecutionPolicy -Scope Process Bypass -Force
 
 That change lasts only for the open window.
 
-The install creates a certificate for `localhost`. The private key stays in the machine certificate store. The public certificate is added to the machine's trusted root store. The desk address is `https://localhost:5001/`.
+The install creates a certificate for `localhost`. The private key stays in the machine certificate store. The public certificate is added to the machine's trusted root store. The desk address is `https://localhost:5001/`. The hotel files are `C:\ProgramData\HotelDruid\data`. Another port or folder is [Port and data folder](#port-and-data-folder).
 
 A computer with no network unzips `HotelDruid-desktop.zip` and runs `HotelDruid.cmd`.
 
 ### Copy folder
 
-The same release also carries two copy folders. The runtime is already inside each one. Nothing else is installed. The desk listens at `http://127.0.0.1:8080/`. The hotel is the `data` folder next to the start command.
+The same release also carries two copy folders. The runtime is already inside each one. Nothing else is installed. With no arguments the desk listens at `http://127.0.0.1:8080/`. The hotel is the `data` folder next to the start command.
 
 - `HotelDruid-selfcontained-win-x64.zip`. Unzip it and run `Start-HotelDruid.cmd`. Close the window to stop it.
 - `HotelDruid-selfcontained-linux-x64.zip`. This is for glibc Linux (Ubuntu, Debian, Fedora, or RHEL). Unzip it and run `./start-hoteldruid.sh`.
+
+A second hotel is the same command with another port and another folder. See [Port and data folder](#port-and-data-folder).
 
 Build both from the repository:
 
@@ -92,6 +122,32 @@ Open `http://localhost:8080/`. The hotel is the `/data` mount. `HOTELDRUID_PORT`
 
 Keycloak adds sign-in. The reverse proxy publishes ports 80 and 443. The public stack is both of those together. A certificate and the sign-in finish are in the [deployment runbook](docs/deployment-runbook.md).
 
+## Port and data folder
+
+The setup page shows the data folder and the listen address of the running process. The next start is where those two change. The program reads the folder from `HOTELDRUID_DATAROOT`, then from the `DataRoot` setting, then from a folder under the temp directory. The copy folder sets the address with `ASPNETCORE_URLS`. The installed desk passes `--urls` to the program. One desk, and several hotels on one machine, are written out in [deploy/README.md](deploy/README.md).
+
+One installed desk on this computer:
+
+```powershell
+.\HotelDruid.cmd Install -HttpPort 5000 -HttpsPort 5003 -DataRoot D:\Hotels\Annunziata
+```
+
+Run the same command again to change the ports or the folder. The desk stops and starts at `https://localhost:5003/`. The previous hotel stays in the old folder. Copy that folder over the new path when the same hotel should open there. A folder outside `C:\ProgramData\HotelDruid` stays on disk when the desk is uninstalled, after the export is written. A later install with no `-HttpPort`, `-HttpsPort`, or `-DataRoot` keeps the ports and the folder already saved.
+
+Several hotels on one computer use the copy folder. Each start is its own process, its own port, and its own folder. The address answers only on this computer (`127.0.0.1`).
+
+```powershell
+Start-HotelDruid.cmd -Port 8080 -Data C:\Hotels\Annunziata\data
+Start-HotelDruid.cmd -Port 8081 -Data C:\Hotels\Second\data
+```
+
+```sh
+./start-hoteldruid.sh -Port 8080 -Data /var/hotels/annunziata/data
+./start-hoteldruid.sh -Port 8081 -Data /var/hotels/second/data
+```
+
+Logs are a `logs` folder next to that data folder. Close the window to stop that hotel. The other hotel keeps running. Names for those ports are in [Several hotels](docs/several-hotels.md).
+
 ## How to get started
 
 Build a development copy and start it:
@@ -107,6 +163,8 @@ The desk listens at `https://localhost:5001/`. The command creates a localhost c
 
 On an installed desk, in an administrator PowerShell, run `Load-DemoHotel.ps1` from the installed folder. It is also in [deploy/build/desktop](deploy/build/desktop/Load-DemoHotel.ps1). The current hotel is exported first. The last line of the window is that path. Reload the browser. The demo is Hotel Belvedere. The details are in [Demo hotel](docs/manual/chapters/02-demo.md).
 
+Add `-Document` to replace the pictures in [Desk](#desk). Start that command in this checkout. The installed copy finds the checkout from the current directory.
+
 ## Manual
 
 The picture guide for the desk is [docs/manual](docs/manual/README.md). Open [HotelDruid.html](docs/manual/HotelDruid.html). Refresh it with `./deploy/build/manual.ps1`.
@@ -116,7 +174,7 @@ The picture guide for the desk is [docs/manual](docs/manual/README.md). Open [Ho
 | Path | What it is |
 | --- | --- |
 | [src](src/README.md) | The client, the API, and the shared contracts. |
-| [deploy](deploy/README.md) | Build scripts, the container, and the winget manifest. |
+| [deploy](deploy/README.md) | Build scripts, the container, the winget manifest, and the port and data folder for one hotel or several on one machine. |
 | [docs](docs/README.md) | The hotel manual and the notes for people who host the program. |
 | [tests](tests) | API, client, and migration tests. Run them with `./deploy/build/test.ps1`. |
 | [tools/HotelDruid.Migration](tools/HotelDruid.Migration/README.md) | Read a PHP HotelDruid MySQL or SQLite database into a running desk. The steps are in [Import a PHP hotel](docs/import-from-php.md). |

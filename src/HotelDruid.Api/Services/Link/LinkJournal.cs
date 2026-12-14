@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using HotelDruid.Shared;
 
@@ -47,8 +48,8 @@ public sealed class LinkJournal
             await WriteAtomicAsync(FeedPath(seq), entry);
             var key = CommitKey(entry.Origin, entry.TxId);
             Directory.CreateDirectory(CommitDir());
-            await WriteAtomicAsync(Path.Combine(CommitDir(), key + ".json"), entry);
-            _head = seq;
+            await WriteAtomicAsync(CommitPath(key), entry);
+            NoteHead(seq);
             return entry;
         }
         finally
@@ -59,7 +60,7 @@ public sealed class LinkJournal
 
     public async Task<LinkEnvelope?> FindCommitAsync(string origin, string txId)
     {
-        var path = Path.Combine(CommitDir(), CommitKey(origin, txId) + ".json");
+        var path = CommitPath(CommitKey(origin, txId));
         if (!File.Exists(path))
             return null;
         return await ReadAsync<LinkEnvelope>(path);
@@ -201,13 +202,13 @@ public sealed class LinkJournal
             if (!string.IsNullOrWhiteSpace(entry.Origin) && !string.IsNullOrWhiteSpace(entry.TxId))
             {
                 Directory.CreateDirectory(CommitDir());
-                var commit = Path.Combine(CommitDir(), CommitKey(entry.Origin, entry.TxId) + ".json");
+                var commit = CommitPath(CommitKey(entry.Origin, entry.TxId));
                 if (!File.Exists(commit))
                     await WriteAtomicAsync(commit, entry);
             }
 
             if (entry.Seq > _head)
-                _head = entry.Seq;
+                NoteHead(entry.Seq);
         }
         finally
         {
@@ -314,6 +315,15 @@ public sealed class LinkJournal
         if (_head >= 0)
             return _head;
         _head = 0;
+        var headFile = Path.Combine(_root, "head.txt");
+        if (File.Exists(headFile) && long.TryParse(File.ReadAllText(headFile).Trim(), out var noted))
+        {
+            _head = noted;
+            while (File.Exists(FeedPath(_head + 1)))
+                _head++;
+            return _head;
+        }
+
         if (!Directory.Exists(FeedDir()))
             return _head;
         foreach (var file in Directory.GetFiles(FeedDir(), "*.json"))
@@ -326,10 +336,19 @@ public sealed class LinkJournal
         return _head;
     }
 
+    private void NoteHead(long seq)
+    {
+        if (seq > _head)
+            _head = seq;
+        Directory.CreateDirectory(_root);
+        File.WriteAllText(Path.Combine(_root, "head.txt"), _head.ToString(CultureInfo.InvariantCulture));
+    }
+
     private string FeedDir() => Path.Combine(_root, "feed");
     private string CommitDir() => Path.Combine(_root, "commit");
     private string OutboxDir() => Path.Combine(_root, "outbox");
-    private string FeedPath(long seq) => Path.Combine(FeedDir(), seq.ToString("000000000000") + ".json");
+    private string FeedPath(long seq) => StoreLayout.FeedPath(FeedDir(), seq);
+    private string CommitPath(string key) => StoreLayout.CommitPath(CommitDir(), key);
 
     private static string CommitKey(string origin, string txId) => Safe(origin) + "_" + Safe(txId);
 
@@ -342,6 +361,9 @@ public sealed class LinkJournal
 
     private static async Task WriteAtomicAsync<T>(string path, T value)
     {
+        var directory = Path.GetDirectoryName(path);
+        if (!string.IsNullOrEmpty(directory))
+            Directory.CreateDirectory(directory);
         var json = value is string text ? text : JsonSerializer.Serialize(value, LinkSettingsStore.Json);
         var temp = path + ".tmp";
         await File.WriteAllTextAsync(temp, json);

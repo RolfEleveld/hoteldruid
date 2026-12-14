@@ -166,7 +166,7 @@ public sealed partial class LinkHub
             return _historyFiles[collection];
         }
 
-        var names = Directory.EnumerateFiles(dir, "*.json")
+        var names = Directory.EnumerateFiles(dir, "*.json", SearchOption.AllDirectories)
             .Select(Path.GetFileName)
             .Where(name => name is not null && !name.StartsWith('_'))
             .Cast<string>()

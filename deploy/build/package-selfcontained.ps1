@@ -10,8 +10,9 @@
 
   The default runtimes are win-x64 and linux-x64. Pass -Runtime to build one.
   Windows packages include Start-HotelDruid.cmd. Linux packages include
-  start-hoteldruid.sh. The desk listens at http://127.0.0.1:8080/. The hotel
-  files are the data folder beside that command.
+  start-hoteldruid.sh. With no arguments the desk listens at
+  http://127.0.0.1:8080/ and the hotel is the data folder beside that command.
+  -Port and -Data start another hotel from the same folder.
 
   ReadyToRun is on for win-* runtimes so the process reaches the port without
   a cold JIT of the startup path. A Linux runtime built on Windows stays JIT.
@@ -196,9 +197,12 @@ Unzip this folder, or copy it, onto the computer that will run the hotel.
 Run Start-HotelDruid.cmd in this folder.
 
 The runtime is already in the folder. Nothing else is installed.
-The desk listens at http://127.0.0.1:8080/.
+With no arguments the desk listens at http://127.0.0.1:8080/.
 The hotel files are the data folder created next to Start-HotelDruid.cmd.
 Close the window to stop the desk.
+
+Another hotel is another port and another folder:
+  Start-HotelDruid.cmd -Port 8081 -Data C:\Hotels\Second\data
 
 The other download, HotelDruid-desktop.zip, is the installed desk. It registers a startup task and uses https://localhost:5001/. This folder does not.
 '@ | Set-Content -Path (Join-Path $apiOut 'START.txt') -Encoding utf8
@@ -206,13 +210,63 @@ The other download, HotelDruid-desktop.zip, is the installed desk. It registers 
     $sh = @'
 #!/bin/sh
 cd "$(dirname "$0")" || exit 1
-mkdir -p data logs
-export HOTELDRUID_DATAROOT="$PWD/data"
-export HOTELDRUID_LOGDIR="$PWD/logs"
+PORT=8080
+DATA="$PWD/data"
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -Port|--port)
+      if [ -z "${2:-}" ]; then
+        echo "-Port needs a number."
+        exit 1
+      fi
+      PORT=$2
+      shift 2
+      ;;
+    -Data|--data)
+      if [ -z "${2:-}" ]; then
+        echo "-Data needs a folder."
+        exit 1
+      fi
+      DATA=$2
+      shift 2
+      ;;
+    -h|--help|-?)
+      echo "Usage: ./start-hoteldruid.sh [-Port 8080] [-Data folder]"
+      echo "The address is http://127.0.0.1:that-port/"
+      echo "Logs are a logs folder next to the data folder."
+      echo "A second hotel is the same command with another port and another folder."
+      echo "Example: ./start-hoteldruid.sh -Port 8081 -Data /var/hotels/second/data"
+      exit 0
+      ;;
+    *)
+      echo "Unknown argument: $1"
+      echo "Usage: ./start-hoteldruid.sh [-Port 8080] [-Data folder]"
+      exit 1
+      ;;
+  esac
+done
+case "$PORT" in
+  ''|*[!0-9]*)
+    echo "Port must be a number from 1 to 65535."
+    exit 1
+    ;;
+esac
+if [ "$PORT" -lt 1 ] || [ "$PORT" -gt 65535 ]; then
+  echo "Port must be a number from 1 to 65535."
+  exit 1
+fi
+case "$DATA" in
+  /*) ;;
+  *) DATA="$PWD/$DATA" ;;
+esac
+DATA=${DATA%/}
+mkdir -p "$DATA" "$(dirname "$DATA")/logs" || exit 1
+export HOTELDRUID_DATAROOT="$DATA"
+export HOTELDRUID_LOGDIR="$(dirname "$DATA")/logs"
 export ASPNETCORE_ENVIRONMENT=Production
-export ASPNETCORE_URLS=http://127.0.0.1:8080
-echo "HotelDruid is starting at http://127.0.0.1:8080/"
-echo "The hotel files are in the data folder next to this script."
+export ASPNETCORE_URLS="http://127.0.0.1:${PORT}"
+echo "HotelDruid is starting at http://127.0.0.1:${PORT}/"
+echo "The hotel files are in $DATA"
 exec ./HotelDruid.Api
 '@
     $shPath = Join-Path $apiOut 'start-hoteldruid.sh'
@@ -224,8 +278,11 @@ Copy this folder onto a glibc Linux computer (Ubuntu, Debian, Fedora, or RHEL).
 Run ./start-hoteldruid.sh in this folder.
 
 The runtime is already in the folder.
-The desk listens at http://127.0.0.1:8080/.
+With no arguments the desk listens at http://127.0.0.1:8080/.
 The hotel files are the data folder created next to the script.
+
+Another hotel is another port and another folder:
+  ./start-hoteldruid.sh -Port 8081 -Data /var/hotels/second/data
 
 If the shell says Permission denied, run:
   chmod +x start-hoteldruid.sh HotelDruid.Api

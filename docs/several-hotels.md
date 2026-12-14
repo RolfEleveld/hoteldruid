@@ -2,7 +2,7 @@
 
 Each hotel keeps its own data folder. That folder is the hotel's records: the guests, the stays, and the ledger. A copy, a restore, or a disclosure then stays inside one hotel. Each hotel is its own process and its own port. One restart stops that hotel and leaves the others running.
 
-`Start-HotelDruid.cmd` and `start-hoteldruid.sh` are for one hotel. They always listen on `http://127.0.0.1:8080/` and always use the `data` folder next to themselves. A second start of that command fails because the port is already taken. The scenarios below start `HotelDruid.Api` once per hotel.
+`Start-HotelDruid.cmd` and `start-hoteldruid.sh` start one hotel. With no arguments they listen on `http://127.0.0.1:8080/` and use the `data` folder next to themselves. A second hotel is the same command with another `-Port` and another `-Data`. Each start is its own process. The setup page shows the folder and the address that process was given. Saving setup does not move the folder or change the port.
 
 The [deployment runbook](deployment-runbook.md) is one container stack: one hotel, and optionally a proxy and Keycloak on a public name. The scenarios here are several hotels on one machine.
 
@@ -19,40 +19,29 @@ Each process uses only its own data folder. The write lock is inside one process
 
 ## Ports on this computer
 
-Unzip the copy folder once. On Windows that is `HotelDruid-selfcontained-win-x64.zip`. On Linux it is `HotelDruid-selfcontained-linux-x64.zip`. Create a data folder and a log folder for each hotel, then start the program twice.
+Unzip the copy folder once. On Windows that is `HotelDruid-selfcontained-win-x64.zip`. On Linux it is `HotelDruid-selfcontained-linux-x64.zip`. Start the command once per hotel. It creates the data folder. Logs are a `logs` folder next to that data folder.
 
-Windows:
+Windows, from the unzipped folder:
 
 ```powershell
-$program = 'C:\HotelDruid\HotelDruid.Api.exe'
-New-Item -ItemType Directory -Force -Path 'C:\Hotels\Annunziata\data', 'C:\Hotels\Annunziata\logs', 'C:\Hotels\Second\data', 'C:\Hotels\Second\logs' | Out-Null
-
-$env:HOTELDRUID_DATAROOT = 'C:\Hotels\Annunziata\data'
-$env:HOTELDRUID_LOGDIR = 'C:\Hotels\Annunziata\logs'
-$env:ASPNETCORE_URLS = 'http://127.0.0.1:8080'
-Start-Process $program
-
-$env:HOTELDRUID_DATAROOT = 'C:\Hotels\Second\data'
-$env:HOTELDRUID_LOGDIR = 'C:\Hotels\Second\logs'
-$env:ASPNETCORE_URLS = 'http://127.0.0.1:8081'
-Start-Process $program
+.\Start-HotelDruid.cmd -Port 8080 -Data C:\Hotels\Annunziata\data
+.\Start-HotelDruid.cmd -Port 8081 -Data C:\Hotels\Second\data
 ```
 
 Open `http://127.0.0.1:8080/` and `http://127.0.0.1:8081/`. Closing a window stops that hotel.
 
-Linux, from the unzipped folder. The program file is `HotelDruid.Api`. That folder already contains the runtime. The .NET SDK stays on the machine that builds the program.
+Linux, from the unzipped folder. That folder already contains the runtime. The .NET SDK stays on the machine that builds the program.
 
 ```sh
-HOTELDRUID_DATAROOT=/var/hotels/annunziata/data \
-HOTELDRUID_LOGDIR=/var/hotels/annunziata/logs \
-ASPNETCORE_ENVIRONMENT=Production \
-ASPNETCORE_URLS=http://127.0.0.1:8080 \
-./HotelDruid.Api
+./start-hoteldruid.sh -Port 8080 -Data /var/hotels/annunziata/data
+./start-hoteldruid.sh -Port 8081 -Data /var/hotels/second/data
 ```
 
-The second hotel uses another data folder and `http://127.0.0.1:8081`. These ports answer only on this computer. Start each hotel again after a reboot.
+These ports answer only on this computer. Start each hotel again after a reboot.
 
-The installed desk, from `install.ps1`, is already a separate hotel at `https://localhost:5001/` with its files under `C:\ProgramData\HotelDruid`. It can run beside these processes.
+The command sets `HOTELDRUID_DATAROOT`, `HOTELDRUID_LOGDIR`, and `ASPNETCORE_URLS`, then starts `HotelDruid.Api`. Those three are what the program reads. `HOTELDRUID_DATAROOT` wins over a `DataRoot` setting. When neither is set, the hotel is a folder under the temp directory.
+
+The installed desk, from `install.ps1`, is one more hotel. With no extra arguments it listens at `https://localhost:5001/` and keeps its files in `C:\ProgramData\HotelDruid\data`. `HotelDruid.cmd Install -HttpPort 5000 -HttpsPort 5003 -DataRoot D:\Hotels\Annunziata` chooses that desk. It can run beside the copy-folder processes. A second hotel is another copy-folder start, not a second install.
 
 ## How a name finds its hotel
 

@@ -1303,31 +1303,31 @@ For this project, **CycloneDX JSON** is a practical format to embed in documenta
     },
     {
       "type": "library",
-      "bom-ref": "pkg:nuget/Microsoft.AspNetCore.OpenApi@10.0.2",
+      "bom-ref": "pkg:nuget/Microsoft.AspNetCore.OpenApi@10.0.16",
       "name": "Microsoft.AspNetCore.OpenApi",
-      "version": "10.0.2",
-      "purl": "pkg:nuget/Microsoft.AspNetCore.OpenApi@10.0.2"
+      "version": "10.0.16",
+      "purl": "pkg:nuget/Microsoft.AspNetCore.OpenApi@10.0.16"
     },
     {
       "type": "library",
-      "bom-ref": "pkg:nuget/Microsoft.AspNetCore.Components.WebAssembly@10.0.2",
+      "bom-ref": "pkg:nuget/Microsoft.AspNetCore.Components.WebAssembly@10.0.16",
       "name": "Microsoft.AspNetCore.Components.WebAssembly",
-      "version": "10.0.2",
-      "purl": "pkg:nuget/Microsoft.AspNetCore.Components.WebAssembly@10.0.2"
+      "version": "10.0.16",
+      "purl": "pkg:nuget/Microsoft.AspNetCore.Components.WebAssembly@10.0.16"
     },
     {
       "type": "library",
-      "bom-ref": "pkg:nuget/Microsoft.AspNetCore.Components.WebAssembly.DevServer@10.0.2",
+      "bom-ref": "pkg:nuget/Microsoft.AspNetCore.Components.WebAssembly.DevServer@10.0.16",
       "name": "Microsoft.AspNetCore.Components.WebAssembly.DevServer",
-      "version": "10.0.2",
-      "purl": "pkg:nuget/Microsoft.AspNetCore.Components.WebAssembly.DevServer@10.0.2"
+      "version": "10.0.16",
+      "purl": "pkg:nuget/Microsoft.AspNetCore.Components.WebAssembly.DevServer@10.0.16"
     },
     {
       "type": "library",
-      "bom-ref": "pkg:nuget/Microsoft.Extensions.Localization@10.0.0",
+      "bom-ref": "pkg:nuget/Microsoft.Extensions.Localization@10.0.16",
       "name": "Microsoft.Extensions.Localization",
-      "version": "10.0.0",
-      "purl": "pkg:nuget/Microsoft.Extensions.Localization@10.0.0"
+      "version": "10.0.16",
+      "purl": "pkg:nuget/Microsoft.Extensions.Localization@10.0.16"
     }
   ],
   "dependencies": [
@@ -1335,16 +1335,16 @@ For this project, **CycloneDX JSON** is a practical format to embed in documenta
       "ref": "pkg:generic/hoteldruid.api@4.10.8",
       "dependsOn": [
         "pkg:generic/hoteldruid.shared@4.10.8",
-        "pkg:nuget/Microsoft.AspNetCore.OpenApi@10.0.2"
+        "pkg:nuget/Microsoft.AspNetCore.OpenApi@10.0.16"
       ]
     },
     {
       "ref": "pkg:generic/hoteldruid.client@4.10.8",
       "dependsOn": [
         "pkg:generic/hoteldruid.shared@4.10.8",
-        "pkg:nuget/Microsoft.AspNetCore.Components.WebAssembly@10.0.2",
-        "pkg:nuget/Microsoft.AspNetCore.Components.WebAssembly.DevServer@10.0.2",
-        "pkg:nuget/Microsoft.Extensions.Localization@10.0.0"
+        "pkg:nuget/Microsoft.AspNetCore.Components.WebAssembly@10.0.16",
+        "pkg:nuget/Microsoft.AspNetCore.Components.WebAssembly.DevServer@10.0.16",
+        "pkg:nuget/Microsoft.Extensions.Localization@10.0.16"
       ]
     },
     {

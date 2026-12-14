@@ -14,6 +14,14 @@
   -BackupFolder schedules a nightly export. The task calls the export API and
   writes the zip into that folder. Run the same command again to change the time.
 
+  -HttpPort, -HttpsPort, and -DataRoot choose the installed desk. The defaults
+  are ports 5000 and 5001 and C:\ProgramData\HotelDruid\data. Run Install again
+  to change them. The desk stops and starts on the new address. A folder outside
+  ProgramData is left in place on uninstall, after the export is written. The
+  previous hotel is not moved into the new folder. A second hotel is
+  Start-HotelDruid.cmd -Port and -Data from the copy folder. That command
+  listens on http://127.0.0.1 only.
+
   -Ask is the language model, which is a separate program. Off leaves the bar hidden.
   Local installs Ollama on this computer when it is missing and downloads -AskModel.
   Remote records an address you already run and installs nothing. A failed model
@@ -21,6 +29,7 @@
 
 .EXAMPLE
   .\HotelDruid.cmd
+  .\HotelDruid.cmd Install -HttpsPort 5003 -DataRoot D:\Hotels\Annunziata
   .\HotelDruid.cmd Install -BackupFolder "$env:OneDrive\HotelDruid-backups"
   .\HotelDruid.cmd Install -Ask Local -AskModel qwen3:4b
   .\HotelDruid.cmd Install -Ask Remote -AskUrl http://127.0.0.1:8088/v1 -AskInterface openai -AskModel my-model
@@ -34,6 +43,7 @@ param(
     [switch]$NoBrowser,
     [int]$HttpPort = 5000,
     [int]$HttpsPort = 5001,
+    [string]$DataRoot = '',
     [string]$BackupFolder = '',
     [string]$BackupAt = '02:00',
     [int]$BackupIntervalDays = 1,
@@ -49,6 +59,16 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+$script:BoundParameters = @{}
+foreach ($name in @($PSBoundParameters.Keys)) {
+    $script:BoundParameters[$name] = $PSBoundParameters[$name]
+}
+if ($HttpPort -lt 1 -or $HttpPort -gt 65535 -or $HttpsPort -lt 1 -or $HttpsPort -gt 65535) {
+    throw 'Ports must be from 1 to 65535.'
+}
+if ($HttpPort -eq $HttpsPort) {
+    throw 'The HTTP port and the HTTPS port must be different.'
+}
 
 $TaskName = 'HotelDruid'
 $BackupTaskName = 'HotelDruid Backup'
@@ -77,6 +97,9 @@ function Enter-Admin {
     if ($pwsh) { $hostExe = $pwsh.Source }
     $quoted = "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Action $Action"
     if ($NoBrowser) { $quoted += ' -NoBrowser' }
+    if ($script:BoundParameters.ContainsKey('HttpPort')) { $quoted += " -HttpPort $HttpPort" }
+    if ($script:BoundParameters.ContainsKey('HttpsPort')) { $quoted += " -HttpsPort $HttpsPort" }
+    if ($script:BoundParameters.ContainsKey('DataRoot') -and $DataRoot) { $quoted += " -DataRoot `"$DataRoot`"" }
     if ($BackupFolder) { $quoted += " -BackupFolder `"$BackupFolder`"" }
     if ($BackupAt) { $quoted += " -BackupAt `"$BackupAt`"" }
     if ($BackupIntervalDays -ne 1) { $quoted += " -BackupIntervalDays $BackupIntervalDays" }
@@ -139,6 +162,69 @@ function Get-DeskConfig {
 
 function Test-MachineInstalled {
     return Test-Path $MetaPath
+}
+
+function Test-SamePath([string]$Left, [string]$Right) {
+    if ([string]::IsNullOrWhiteSpace($Left) -or [string]::IsNullOrWhiteSpace($Right)) { return $false }
+    $a = [System.IO.Path]::GetFullPath($Left).TrimEnd('\')
+    $b = [System.IO.Path]::GetFullPath($Right).TrimEnd('\')
+    return $a.Equals($b, [StringComparison]::OrdinalIgnoreCase)
+}
+
+function Get-InstalledHost {
+    $meta = Read-JsonFile $MetaPath
+    $http = 5000
+    $https = 5001
+    $data = $MachineData
+    $previousData = ''
+    if ($meta) {
+        if ($meta.PSObject.Properties.Name -contains 'httpPort' -and $meta.httpPort) { $http = [int]$meta.httpPort }
+        if ($meta.PSObject.Properties.Name -contains 'httpsPort' -and $meta.httpsPort) { $https = [int]$meta.httpsPort }
+        if ($meta.PSObject.Properties.Name -contains 'dataDir' -and $meta.dataDir) { $data = [string]$meta.dataDir }
+        $previousData = $data
+    }
+    if ($script:BoundParameters.ContainsKey('HttpPort')) { $http = $HttpPort }
+    if ($script:BoundParameters.ContainsKey('HttpsPort')) { $https = $HttpsPort }
+    if ($script:BoundParameters.ContainsKey('DataRoot') -and -not [string]::IsNullOrWhiteSpace($DataRoot)) {
+        $data = [System.IO.Path]::GetFullPath($DataRoot)
+    }
+    $changed = $false
+    if ($meta) {
+        $prevHttp = 5000
+        $prevHttps = 5001
+        if ($meta.PSObject.Properties.Name -contains 'httpPort' -and $meta.httpPort) { $prevHttp = [int]$meta.httpPort }
+        if ($meta.PSObject.Properties.Name -contains 'httpsPort' -and $meta.httpsPort) { $prevHttps = [int]$meta.httpsPort }
+        if ($prevHttp -ne $http -or $prevHttps -ne $https -or -not (Test-SamePath $previousData $data)) { $changed = $true }
+    }
+    [pscustomobject]@{
+        HttpPort = $http
+        HttpsPort = $https
+        DataDir = $data
+        PreviousData = $previousData
+        Changed = $changed
+        Meta = $meta
+    }
+}
+
+function Test-RequestedHostChange {
+    if (-not (Test-MachineInstalled)) { return $false }
+    $meta = Read-JsonFile $MetaPath
+    if ($script:BoundParameters.ContainsKey('HttpPort')) {
+        $installed = 5000
+        if ($meta -and $meta.PSObject.Properties.Name -contains 'httpPort' -and $meta.httpPort) { $installed = [int]$meta.httpPort }
+        if ($HttpPort -ne $installed) { return $true }
+    }
+    if ($script:BoundParameters.ContainsKey('HttpsPort')) {
+        $installed = 5001
+        if ($meta -and $meta.PSObject.Properties.Name -contains 'httpsPort' -and $meta.httpsPort) { $installed = [int]$meta.httpsPort }
+        if ($HttpsPort -ne $installed) { return $true }
+    }
+    if ($script:BoundParameters.ContainsKey('DataRoot') -and -not [string]::IsNullOrWhiteSpace($DataRoot)) {
+        $installed = $MachineData
+        if ($meta -and $meta.PSObject.Properties.Name -contains 'dataDir' -and $meta.dataDir) { $installed = [string]$meta.dataDir }
+        if (-not (Test-SamePath $DataRoot $installed)) { return $true }
+    }
+    return $false
 }
 
 function Get-HealthCode([string]$HealthUrl) {
@@ -707,6 +793,12 @@ function Save-DataExport {
 }
 
 function Invoke-Start {
+    if (Test-RequestedHostChange) {
+        Write-Host 'The installed desk keeps the port and the data folder chosen at Install.' -ForegroundColor Yellow
+        Write-Host 'Change them with: HotelDruid.cmd Install -HttpPort 5000 -HttpsPort 5003 -DataRoot D:\Hotels\Annunziata'
+        Write-Host 'A second hotel uses the copy folder: Start-HotelDruid.cmd -Port 8081 -Data C:\Hotels\Second\data'
+        return 1
+    }
     $config = Get-DeskConfig
     $code = Get-HealthCode $config.HealthUrl
     if ($code -eq '200') {
@@ -745,11 +837,23 @@ function Invoke-Start {
         }
         $dataDir = Join-Path $appDir 'data'
         $logDir = Join-Path $appDir 'logs'
+        $exportDir = Join-Path $appDir 'exports'
+        $importDir = Join-Path $appDir 'imports'
+        if ($script:BoundParameters.ContainsKey('DataRoot') -and -not [string]::IsNullOrWhiteSpace($DataRoot)) {
+            $dataDir = [System.IO.Path]::GetFullPath($DataRoot)
+            $parent = Split-Path $dataDir -Parent
+            if ($parent) {
+                $logDir = Join-Path $parent 'logs'
+                $exportDir = Join-Path $parent 'exports'
+                $importDir = Join-Path $parent 'imports'
+            }
+        }
         Ensure-Dir $dataDir
         Ensure-Dir $logDir
         $thumbprint = Get-OrCreateUserCert
         Write-Host "Starting HotelDruid from $appDir" -ForegroundColor Cyan
-        $cmdPath = New-ServiceCommand -AppDir $appDir -DataDir $dataDir -LogDir $logDir -DotnetExe $dotnet -Thumbprint $thumbprint -CertLocation 'CurrentUser' -LocalHttpPort $config.HttpPort -LocalHttpsPort $config.HttpsPort -ExportDir (Join-Path $appDir 'exports') -ImportDir (Join-Path $appDir 'imports') -AskFile (Join-Path $appDir 'ask\settings.json')
+        Write-Host "Hotel data: $dataDir"
+        $cmdPath = New-ServiceCommand -AppDir $appDir -DataDir $dataDir -LogDir $logDir -DotnetExe $dotnet -Thumbprint $thumbprint -CertLocation 'CurrentUser' -LocalHttpPort $config.HttpPort -LocalHttpsPort $config.HttpsPort -ExportDir $exportDir -ImportDir $importDir -AskFile (Join-Path $appDir 'ask\settings.json')
         Start-Process -FilePath $cmdPath -WorkingDirectory $appDir -WindowStyle Hidden | Out-Null
     }
 
@@ -1034,6 +1138,10 @@ function Set-AskDeployment([string]$AskFile) {
 }
 
 function Invoke-Install {
+    $hostChoice = Get-InstalledHost
+    $installHttp = [int]$hostChoice.HttpPort
+    $installHttps = [int]$hostChoice.HttpsPort
+    $installData = [string]$hostChoice.DataDir
     $source = $PSScriptRoot
     $sourceIsApp = $false
     if (Test-Path $MachineApp) {
@@ -1049,7 +1157,7 @@ function Invoke-Install {
     $cert = Get-OrCreateMachineCert
     Ensure-Dir $MachineRoot
     Ensure-Dir $MachineLogs
-    Protect-ServiceFolder -Path $MachineData -Rights 'Modify'
+    Protect-ServiceFolder -Path $installData -Rights 'Modify'
     Protect-ServiceFolder -Path $MachineLogs -Rights 'Modify'
     Protect-ServiceFolder -Path $MachineExports -Rights 'Modify'
     Protect-ServiceFolder -Path $MachineImports -Rights 'Modify'
@@ -1065,16 +1173,16 @@ function Invoke-Install {
 
     $askFile = Join-Path $MachineRoot 'ask\settings.json'
     Set-AskDeployment -AskFile $askFile
-    $cmdPath = New-ServiceCommand -AppDir $MachineApp -DataDir $MachineData -LogDir $MachineLogs -DotnetExe $dotnet -Thumbprint $cert.Thumbprint -CertLocation 'LocalMachine' -LocalHttpPort $HttpPort -LocalHttpsPort $HttpsPort -ExportDir $MachineExports -ImportDir $MachineImports -AskFile $askFile
+    $cmdPath = New-ServiceCommand -AppDir $MachineApp -DataDir $installData -LogDir $MachineLogs -DotnetExe $dotnet -Thumbprint $cert.Thumbprint -CertLocation 'LocalMachine' -LocalHttpPort $installHttp -LocalHttpsPort $installHttps -ExportDir $MachineExports -ImportDir $MachineImports -AskFile $askFile
     $version = Get-PackageVersion $MachineApp
     $meta = [ordered]@{
         mode = 'machine'
         appDir = $MachineApp
-        dataDir = $MachineData
+        dataDir = $installData
         logDir = $MachineLogs
-        url = "https://localhost:$HttpsPort/"
-        httpPort = $HttpPort
-        httpsPort = $HttpsPort
+        url = "https://localhost:$installHttps/"
+        httpPort = $installHttp
+        httpsPort = $installHttps
         thumbprint = $cert.Thumbprint
         certCreatedByHotelDruid = [bool]$cert.Created
         installedAt = (Get-Date).ToString('o')
@@ -1087,7 +1195,7 @@ function Invoke-Install {
             folder = $previous.Folder
             exportFile = $previous.ExportFile
         }
-        $meta.previousUninstall | ConvertTo-Json | Set-Content -Path (Join-Path $MachineData 'previous-uninstall.json') -Encoding UTF8
+        $meta.previousUninstall | ConvertTo-Json | Set-Content -Path (Join-Path $installData 'previous-uninstall.json') -Encoding UTF8
     }
     $meta | ConvertTo-Json -Depth 5 | Set-Content -Path $MetaPath -Encoding UTF8
 
@@ -1108,7 +1216,15 @@ function Invoke-Install {
         New-DeskShortcut -ShortcutPath (Join-Path $publicDesktop 'HotelDruid.lnk') -TargetPath $launcher -Arguments '' -IconIndex 220
     }
 
-    $deskUrl = "https://localhost:$HttpsPort/"
+    if ($hostChoice.Changed) {
+        if ($hostChoice.PreviousData -and -not (Test-SamePath $hostChoice.PreviousData $installData)) {
+            Write-Host "The new data folder is $installData. The hotel in $($hostChoice.PreviousData) is not moved." -ForegroundColor Yellow
+        }
+        Write-Host 'Stopping the running desk so the new port and folder can take effect...' -ForegroundColor Yellow
+        Stop-HotelDruidAt -AppDir $MachineApp
+    }
+
+    $deskUrl = "https://localhost:$installHttps/"
     $already = Get-HealthCode "${deskUrl}health"
     if ($already -eq '200') {
         Write-Host "HotelDruid is installed for this computer. A desk is already answering at $deskUrl so the new service was not started." -ForegroundColor Green
@@ -1128,7 +1244,7 @@ function Invoke-Install {
             Write-Host "Log: $(Join-Path $MachineLogs 'api.log')"
         }
     }
-    Write-Host "Hotel data: $MachineData"
+    Write-Host "Hotel data: $installData"
 }
 
 function Invoke-Uninstall {
@@ -1166,16 +1282,26 @@ function Invoke-Uninstall {
 
     if (Test-Path $MachineRoot) { Remove-Item -Recurse -Force $MachineRoot }
     Write-Host "HotelDruid was removed. The export is in $savedTo" -ForegroundColor Green
+    $rootFull = [System.IO.Path]::GetFullPath($MachineRoot).TrimEnd('\')
+    $dataFull = [System.IO.Path]::GetFullPath($dataDir).TrimEnd('\')
+    $inside = $dataFull.Equals($rootFull, [StringComparison]::OrdinalIgnoreCase) -or $dataFull.StartsWith($rootFull + '\', [StringComparison]::OrdinalIgnoreCase)
+    if (-not $inside -and (Test-Path $dataDir)) {
+        Write-Host "The data folder was left in place: $dataDir"
+    }
 }
 
 function Show-Status {
     $config = Get-DeskConfig
     $code = Get-HealthCode $config.HealthUrl
     $state = Get-TaskState
+    $dataDir = $MachineData
+    if ($config.Meta -and $config.Meta.PSObject.Properties.Name -contains 'dataDir' -and $config.Meta.dataDir) {
+        $dataDir = [string]$config.Meta.dataDir
+    }
     Write-Host "URL:      $($config.Url)"
     Write-Host "Health:   $code"
     Write-Host "Task:     $state"
-    Write-Host "Data:     $MachineData"
+    Write-Host "Data:     $dataDir"
     Write-Host "App:      $MachineApp"
     if (Test-MachineInstalled) { Write-Host "Installed: yes" } else { Write-Host "Installed: no" }
     Show-PreviousUninstall | Out-Null
