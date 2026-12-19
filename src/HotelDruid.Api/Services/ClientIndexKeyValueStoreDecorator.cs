@@ -4,20 +4,23 @@ using HotelDruid.Api.Models;
 namespace HotelDruid.Api.Services;
 
 /// <summary>
-/// Keeps the <c>clients</c> collection in memory after the first read.
+/// Keeps the large desk collections in memory after the first read.
 /// Individual JSON files stay the source of truth: writes persist first, then
-/// the index is updated in place. Other collections pass through unchanged.
+/// the matching index is updated in place. Other collections pass through unchanged.
 /// </summary>
 public sealed class ClientIndexKeyValueStoreDecorator : IKeyValueStore, IDisposable
 {
     public const string ClientsCollection = "clients";
+    public const string BookingCostsCollection = "booking_costs";
+    public const string BookingGuestsCollection = "booking_guests";
 
     private readonly IKeyValueStore _inner;
     private readonly string _dataRoot;
     private readonly ILogger<ClientIndexKeyValueStoreDecorator>? _logger;
-    private readonly ConcurrentDictionary<string, ClientStorageModel> _guests = new(StringComparer.Ordinal);
-    private readonly SemaphoreSlim _warmLock = new(1, 1);
-    private volatile bool _warmed;
+    private readonly IndexedCollection<ClientStorageModel> _clients;
+    private readonly IndexedCollection<BookingCostStorageModel> _bookingCosts;
+    private readonly IndexedCollection<BookingGuestStorageModel> _bookingGuests;
+    private readonly Dictionary<string, IIndexedCollection> _indexes;
 
     public ClientIndexKeyValueStoreDecorator(
         IKeyValueStore inner,
@@ -27,29 +30,44 @@ public sealed class ClientIndexKeyValueStoreDecorator : IKeyValueStore, IDisposa
         _inner = inner ?? throw new ArgumentNullException(nameof(inner));
         _dataRoot = dataRoot ?? throw new ArgumentNullException(nameof(dataRoot));
         _logger = logger;
+        _clients = new IndexedCollection<ClientStorageModel>(ClientsCollection, inner, dataRoot, logger, Clone);
+        _bookingCosts = new IndexedCollection<BookingCostStorageModel>(BookingCostsCollection, inner, dataRoot, logger, Clone);
+        _bookingGuests = new IndexedCollection<BookingGuestStorageModel>(BookingGuestsCollection, inner, dataRoot, logger, Clone);
+        _indexes = new Dictionary<string, IIndexedCollection>(StringComparer.Ordinal)
+        {
+            [ClientsCollection] = _clients,
+            [BookingCostsCollection] = _bookingCosts,
+            [BookingGuestsCollection] = _bookingGuests
+        };
     }
 
     public static int LoadParallelism => Math.Clamp(Environment.ProcessorCount * 2, 4, 16);
 
-    public bool IsWarm => _warmed;
+    public bool IsWarm => _clients.IsWarm;
 
-    public int CachedGuestCount => _guests.Count;
+    public int CachedGuestCount => _clients.Count;
+
+    public bool IsWarmFor(string collectionName)
+        => TryGetIndex(collectionName, out var index) && index.IsWarm;
+
+    public int CachedCount(string collectionName)
+        => TryGetIndex(collectionName, out var index) ? index.Count : 0;
 
     public async Task<T?> GetAsync<T>(string collectionName, string id) where T : class
     {
-        if (!IsClients(collectionName) || typeof(T) != typeof(ClientStorageModel))
+        if (!TryGetTypedIndex<T>(collectionName, out var index))
             return await _inner.GetAsync<T>(collectionName, id);
 
         if (string.IsNullOrWhiteSpace(id))
             throw new ArgumentException("ID cannot be empty", nameof(id));
 
-        await EnsureWarmAsync();
-        return _guests.TryGetValue(id, out var guest) ? (T)(object)Clone(guest) : null;
+        await index.EnsureWarmAsync();
+        return index.GetClone(id);
     }
 
     public async Task<T?> GetByNameAsync<T>(string collectionName, string name) where T : class
     {
-        if (!IsClients(collectionName))
+        if (!TryGetIndex(collectionName, out _))
             return await _inner.GetByNameAsync<T>(collectionName, name);
 
         if (string.IsNullOrWhiteSpace(name))
@@ -64,21 +82,18 @@ public sealed class ClientIndexKeyValueStoreDecorator : IKeyValueStore, IDisposa
 
     public async Task<List<T>> ListAsync<T>(string collectionName) where T : class
     {
-        if (!IsClients(collectionName) || typeof(T) != typeof(ClientStorageModel))
+        if (!TryGetTypedIndex<T>(collectionName, out var index))
             return await _inner.ListAsync<T>(collectionName);
 
-        await EnsureWarmAsync();
-        return _guests
-            .OrderBy(pair => pair.Key, StringComparer.Ordinal)
-            .Select(pair => (T)(object)Clone(pair.Value))
-            .ToList();
+        await index.EnsureWarmAsync();
+        return index.ListClones();
     }
 
     public async Task<string> CreateAsync<T>(string collectionName, string name, T document, bool indexByDocumentId = false) where T : class
     {
         var id = await _inner.CreateAsync(collectionName, name, document, indexByDocumentId);
-        if (IsClients(collectionName))
-            await RememberAsync(id, document);
+        if (TryGetIndex(collectionName, out var index))
+            await index.RememberAsync(id, document);
         return id;
     }
 
@@ -88,63 +103,41 @@ public sealed class ClientIndexKeyValueStoreDecorator : IKeyValueStore, IDisposa
     public async Task UpdateAsync<T>(string collectionName, string id, T document) where T : class
     {
         await _inner.UpdateAsync(collectionName, id, document);
-        if (IsClients(collectionName))
-            await RememberAsync(id, document);
+        if (TryGetIndex(collectionName, out var index))
+            await index.RememberAsync(id, document);
     }
 
     public async Task PutAsync<T>(string collectionName, string id, T document, string? indexKey = null) where T : class
     {
         await _inner.PutAsync(collectionName, id, document, indexKey);
-        if (IsClients(collectionName))
-            await RememberAsync(id, document);
+        if (TryGetIndex(collectionName, out var index))
+            await index.RememberAsync(id, document);
     }
 
     public async Task DeleteAsync(string collectionName, string id)
     {
         await _inner.DeleteAsync(collectionName, id);
-        if (!IsClients(collectionName))
-            return;
-
-        await _warmLock.WaitAsync();
-        try
-        {
-            if (_warmed)
-                _guests.TryRemove(id, out _);
-        }
-        finally
-        {
-            _warmLock.Release();
-        }
+        if (TryGetIndex(collectionName, out var index))
+            await index.RemoveAsync(id);
     }
 
     public async Task<bool> ExistsAsync(string collectionName, string id)
     {
-        if (!IsClients(collectionName))
+        if (!TryGetIndex(collectionName, out var index))
             return await _inner.ExistsAsync(collectionName, id);
 
         if (string.IsNullOrWhiteSpace(id))
             return false;
 
-        await EnsureWarmAsync();
-        return _guests.ContainsKey(id);
+        await index.EnsureWarmAsync();
+        return index.Contains(id);
     }
 
     public async Task DeleteCollectionAsync(string collectionName)
     {
         await _inner.DeleteCollectionAsync(collectionName);
-        if (!IsClients(collectionName))
-            return;
-
-        await _warmLock.WaitAsync();
-        try
-        {
-            _guests.Clear();
-            _warmed = true;
-        }
-        finally
-        {
-            _warmLock.Release();
-        }
+        if (TryGetIndex(collectionName, out var index))
+            await index.ClearAndMarkWarmAsync();
     }
 
     public Task<int> RebuildIndexAsync(string collectionName)
@@ -155,89 +148,25 @@ public sealed class ClientIndexKeyValueStoreDecorator : IKeyValueStore, IDisposa
 
     public void Dispose()
     {
-        _warmLock.Dispose();
+        _clients.Dispose();
+        _bookingCosts.Dispose();
+        _bookingGuests.Dispose();
     }
 
-    private async Task EnsureWarmAsync()
+    private bool TryGetIndex(string collectionName, out IIndexedCollection index)
+        => _indexes.TryGetValue(collectionName, out index!);
+
+    private bool TryGetTypedIndex<T>(string collectionName, out IndexedCollection<T> index) where T : class
     {
-        if (_warmed)
-            return;
-
-        await _warmLock.WaitAsync();
-        try
+        if (TryGetIndex(collectionName, out var found) && found is IndexedCollection<T> typed)
         {
-            if (_warmed)
-                return;
-
-            await LoadGuestsAsync();
-            _warmed = true;
+            index = typed;
+            return true;
         }
-        finally
-        {
-            _warmLock.Release();
-        }
+
+        index = null!;
+        return false;
     }
-
-    private async Task LoadGuestsAsync()
-    {
-        _guests.Clear();
-        var ids = EnumerateClientIds();
-        if (ids.Count == 0)
-            return;
-
-        var options = new ParallelOptions { MaxDegreeOfParallelism = LoadParallelism };
-        await Parallel.ForEachAsync(ids, options, async (id, _) =>
-        {
-            try
-            {
-                var guest = await _inner.GetAsync<ClientStorageModel>(ClientsCollection, id);
-                if (guest != null)
-                    _guests[id] = Clone(guest);
-            }
-            catch (Exception ex)
-            {
-                _logger?.LogError(ex, "Could not warm guest {Id} into the clients index", id);
-            }
-        });
-
-        _logger?.LogInformation("Warmed clients index with {Count} guests", _guests.Count);
-    }
-
-    private List<string> EnumerateClientIds()
-    {
-        var collectionPath = Path.Combine(_dataRoot, "collections", ClientsCollection);
-        if (!Directory.Exists(collectionPath))
-            return new List<string>();
-
-        return Directory.GetFiles(collectionPath, "*.json", SearchOption.AllDirectories)
-            .Where(path => !string.Equals(Path.GetFileName(path), "_index.json", StringComparison.OrdinalIgnoreCase))
-            .Select(path => Path.GetFileNameWithoutExtension(path))
-            .Where(id => !string.IsNullOrWhiteSpace(id))
-            .Distinct(StringComparer.Ordinal)
-            .ToList()!;
-    }
-
-    private async Task RememberAsync<T>(string id, T document) where T : class
-    {
-        await _warmLock.WaitAsync();
-        try
-        {
-            if (!_warmed)
-                return;
-
-            var guest = document as ClientStorageModel
-                ?? await _inner.GetAsync<ClientStorageModel>(ClientsCollection, id);
-            if (guest != null)
-                _guests[id] = Clone(guest);
-        }
-        finally
-        {
-            _warmLock.Release();
-        }
-    }
-
-    private static bool IsClients(string collectionName)
-        => string.Equals(collectionName, ClientsCollection, StringComparison.Ordinal);
 
     internal static ClientStorageModel Clone(ClientStorageModel source)
     {
@@ -287,5 +216,190 @@ public sealed class ClientIndexKeyValueStoreDecorator : IKeyValueStore, IDisposa
             HostCreated = source.HostCreated,
             CreatedBy = source.CreatedBy
         };
+    }
+
+    internal static BookingCostStorageModel Clone(BookingCostStorageModel source)
+    {
+        return new BookingCostStorageModel
+        {
+            Year = source.Year,
+            BookingId = source.BookingId,
+            TariffId = source.TariffId,
+            Amount = source.Amount,
+            Description = source.Description,
+            DeletedAt = source.DeletedAt
+        };
+    }
+
+    internal static BookingGuestStorageModel Clone(BookingGuestStorageModel source)
+    {
+        return new BookingGuestStorageModel
+        {
+            Year = source.Year,
+            BookingId = source.BookingId,
+            ClientId = source.ClientId,
+            GuestNumber = source.GuestNumber,
+            CoveredByLead = source.CoveredByLead,
+            CardState = source.CardState
+        };
+    }
+
+    private interface IIndexedCollection : IDisposable
+    {
+        bool IsWarm { get; }
+        int Count { get; }
+        Task EnsureWarmAsync();
+        Task RememberAsync(string id, object document);
+        Task RemoveAsync(string id);
+        Task ClearAndMarkWarmAsync();
+        bool Contains(string id);
+    }
+
+    private sealed class IndexedCollection<T> : IIndexedCollection where T : class
+    {
+        private readonly string _collectionName;
+        private readonly IKeyValueStore _inner;
+        private readonly string _dataRoot;
+        private readonly ILogger? _logger;
+        private readonly Func<T, T> _clone;
+        private readonly ConcurrentDictionary<string, T> _documents = new(StringComparer.Ordinal);
+        private readonly SemaphoreSlim _warmLock = new(1, 1);
+        private volatile bool _warmed;
+
+        public IndexedCollection(
+            string collectionName,
+            IKeyValueStore inner,
+            string dataRoot,
+            ILogger? logger,
+            Func<T, T> clone)
+        {
+            _collectionName = collectionName;
+            _inner = inner;
+            _dataRoot = dataRoot;
+            _logger = logger;
+            _clone = clone;
+        }
+
+        public bool IsWarm => _warmed;
+
+        public int Count => _documents.Count;
+
+        public async Task EnsureWarmAsync()
+        {
+            if (_warmed)
+                return;
+
+            await _warmLock.WaitAsync();
+            try
+            {
+                if (_warmed)
+                    return;
+
+                await LoadAsync();
+                _warmed = true;
+            }
+            finally
+            {
+                _warmLock.Release();
+            }
+        }
+
+        public T? GetClone(string id)
+            => _documents.TryGetValue(id, out var document) ? _clone(document) : null;
+
+        public List<T> ListClones()
+            => _documents
+                .OrderBy(pair => pair.Key, StringComparer.Ordinal)
+                .Select(pair => _clone(pair.Value))
+                .ToList();
+
+        public async Task RememberAsync(string id, object document)
+        {
+            await _warmLock.WaitAsync();
+            try
+            {
+                if (!_warmed)
+                    return;
+
+                var stored = document as T ?? await _inner.GetAsync<T>(_collectionName, id);
+                if (stored != null)
+                    _documents[id] = _clone(stored);
+            }
+            finally
+            {
+                _warmLock.Release();
+            }
+        }
+
+        public async Task RemoveAsync(string id)
+        {
+            await _warmLock.WaitAsync();
+            try
+            {
+                if (_warmed)
+                    _documents.TryRemove(id, out _);
+            }
+            finally
+            {
+                _warmLock.Release();
+            }
+        }
+
+        public async Task ClearAndMarkWarmAsync()
+        {
+            await _warmLock.WaitAsync();
+            try
+            {
+                _documents.Clear();
+                _warmed = true;
+            }
+            finally
+            {
+                _warmLock.Release();
+            }
+        }
+
+        public bool Contains(string id) => _documents.ContainsKey(id);
+
+        public void Dispose() => _warmLock.Dispose();
+
+        private async Task LoadAsync()
+        {
+            _documents.Clear();
+            var ids = EnumerateIds();
+            if (ids.Count == 0)
+                return;
+
+            var options = new ParallelOptions { MaxDegreeOfParallelism = LoadParallelism };
+            await Parallel.ForEachAsync(ids, options, async (id, _) =>
+            {
+                try
+                {
+                    var document = await _inner.GetAsync<T>(_collectionName, id);
+                    if (document != null)
+                        _documents[id] = _clone(document);
+                }
+                catch (Exception ex)
+                {
+                    _logger?.LogError(ex, "Could not warm {Collection} {Id} into the in-memory index", _collectionName, id);
+                }
+            });
+
+            _logger?.LogInformation("Warmed {Collection} index with {Count} documents", _collectionName, _documents.Count);
+        }
+
+        private List<string> EnumerateIds()
+        {
+            var collectionPath = Path.Combine(_dataRoot, "collections", _collectionName);
+            if (!Directory.Exists(collectionPath))
+                return new List<string>();
+
+            return Directory.GetFiles(collectionPath, "*.json", SearchOption.AllDirectories)
+                .Where(path => !string.Equals(Path.GetFileName(path), "_index.json", StringComparison.OrdinalIgnoreCase))
+                .Select(path => Path.GetFileNameWithoutExtension(path))
+                .Where(id => !string.IsNullOrWhiteSpace(id))
+                .Distinct(StringComparer.Ordinal)
+                .ToList()!;
+        }
     }
 }
