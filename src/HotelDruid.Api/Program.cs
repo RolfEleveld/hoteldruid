@@ -145,6 +145,9 @@ builder.Services.AddSingleton<IKeyValueStore>(sp =>
             versionCheckIntervalMilliseconds: versionCheckIntervalMs);
     }
 
+    var guestIndexLogger = sp.GetRequiredService<ILogger<ClientIndexKeyValueStoreDecorator>>();
+    store = new ClientIndexKeyValueStoreDecorator(store, resolvedDataRoot, guestIndexLogger);
+
     return new ReplicatingKeyValueStore(store, sp.GetRequiredService<LinkHub>());
 });
 
