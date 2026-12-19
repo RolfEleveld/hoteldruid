@@ -8,6 +8,11 @@ on:
     branches:
       - blazor
   workflow_dispatch:
+    inputs:
+      full_resort:
+        description: "Run full Demo Beachfront resort performance suite in addition to Hotel Belvedere"
+        type: boolean
+        default: false
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -158,3 +163,42 @@ jobs:
           docker push "$image:blazor"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  performance:
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run the performance test
+        shell: pwsh
+        run: |
+          $arguments = @('-PerfHome', (Join-Path $env:RUNNER_TEMP 'hoteldruid-perf'), '-CleanData')
+          $fullResort = '${{ github.event_name }}' -eq 'workflow_dispatch' -and '${{ inputs.full_resort }}' -eq 'true'
+          if (-not $fullResort) { $arguments += '-BelvedereOnly' }
+          ./deploy/build/performance.ps1 @arguments
+
+      - name: Publish the performance results to the job summary
+        if: always()
+        shell: pwsh
+        run: |
+          $summary = 'artifacts/performance/summary.md'
+          if (Test-Path $summary) {
+            Get-Content $summary -Raw | Add-Content -Path $env:GITHUB_STEP_SUMMARY
+          } else {
+            '## HotelDruid performance' | Add-Content -Path $env:GITHUB_STEP_SUMMARY
+            '' | Add-Content -Path $env:GITHUB_STEP_SUMMARY
+            'The performance test stopped before it wrote artifacts/performance/summary.md. See the job log.' | Add-Content -Path $env:GITHUB_STEP_SUMMARY
+          }
+
+      - name: Upload the performance results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hoteldruid-performance-${{ github.run_number }}
+          path: artifacts/performance/
+          retention-days: 30
+          if-no-files-found: warn

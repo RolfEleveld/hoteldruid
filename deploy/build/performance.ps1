@@ -8,9 +8,26 @@
   Belvedere runs alone. The resort is the publisher, the north desk, and one
   desk per building. The installed hotel is not stopped and its folder is not
   replaced. The numbers are written into Load-DemoHotel.md and Load-DemoResort.md.
+  A copy of the updated documents is also written to artifacts\performance\summary.md,
+  next to the raw JSON measurements.
+
+.PARAMETER BelvedereOnly
+  Measure Hotel Belvedere only. Demo Beachfront is not generated, its desks are
+  not started, and Load-DemoResort.md is left as it is.
+
+.PARAMETER PerfHome
+  Folder that holds the temporary perf-belvedere and perf-resort data. Defaults
+  to %ProgramData%\HotelDruid. Free space is checked on the drive of this folder.
+
+.PARAMETER CleanData
+  Remove perf-belvedere and perf-resort under the performance folder when the
+  run ends. Without it the generated data stays, as before.
 #>
 param(
-    [switch]$ResumeResort
+    [switch]$ResumeResort,
+    [switch]$BelvedereOnly,
+    [string]$PerfHome = '',
+    [switch]$CleanData
 )
 
 Set-StrictMode -Version Latest
@@ -28,7 +45,12 @@ $hotelMd = Join-Path $repo 'deploy\build\desktop\Load-DemoHotel.md'
 $resortMd = Join-Path $repo 'deploy\build\desktop\Load-DemoResort.md'
 $resortScript = Join-Path $repo 'deploy\build\desktop\Load-DemoResort.ps1'
 
-$perfHome = Join-Path $env:ProgramData 'HotelDruid'
+if ([string]::IsNullOrWhiteSpace($PerfHome)) {
+    $perfHome = Join-Path $env:ProgramData 'HotelDruid'
+}
+else {
+    $perfHome = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($PerfHome)
+}
 if (-not (Test-Path $perfHome)) {
     New-Item -ItemType Directory -Path $perfHome -Force | Out-Null
 }
@@ -106,14 +128,45 @@ function Invoke-Measure([string[]]$Arguments, [switch]$ContinueOnFailure) {
     }
 }
 
+function Get-FreeBytes([string]$Path) {
+    # Walk up to the nearest existing folder, then ask the drive that holds it.
+    $probe = $Path
+    while ($probe -and -not (Test-Path -LiteralPath $probe)) { $probe = Split-Path -Path $probe -Parent }
+    if (-not $probe) { $probe = (Get-Location).Path }
+    $drive = (Get-Item -LiteralPath $probe).PSDrive
+    if (-not $drive -or $null -eq $drive.Free) { return $null }
+    return [long]$drive.Free
+}
+
+function Write-Summary {
+    $parts = @()
+    if (Test-Path -LiteralPath $hotelMd) { $parts += (Get-Content -LiteralPath $hotelMd -Raw).TrimEnd() }
+    if (-not $BelvedereOnly -and (Test-Path -LiteralPath $resortMd)) { $parts += (Get-Content -LiteralPath $resortMd -Raw).TrimEnd() }
+    if ($parts.Count -eq 0) { return }
+    if (-not (Test-Path -LiteralPath $reportDir)) { New-Item -ItemType Directory -Path $reportDir -Force | Out-Null }
+    $head = & git -C $repo rev-parse --short HEAD 2>$null
+    $scope = if ($BelvedereOnly) { 'Hotel Belvedere only.' } else { 'Hotel Belvedere and Demo Beachfront.' }
+    $nl = [Environment]::NewLine
+    $text = "# HotelDruid performance$nl$nl" + "Commit $head. $scope$nl$nl" + ($parts -join "$nl$nl---$nl$nl") + $nl
+    Set-Content -LiteralPath (Join-Path $reportDir 'summary.md') -Value $text -Encoding utf8
+}
+
+if ($BelvedereOnly -and $ResumeResort) { throw '-BelvedereOnly and -ResumeResort cannot be combined.' }
+
 $started = @()
 $jobs = @()
 try {
-    $free = (Get-PSDrive -Name ($pwd.Drive.Name)).Free
-    if ($free -lt 15GB) { throw "This disk has less than 15 GB free. The full resort was not generated." }
+    $needed = if ($BelvedereOnly) { 2GB } else { 15GB }
+    $free = Get-FreeBytes $perfHome
+    if ($null -ne $free -and $free -lt $needed) {
+        $what = if ($BelvedereOnly) { 'Hotel Belvedere was not generated.' } else { 'The full resort was not generated.' }
+        throw "The drive of $perfHome has less than $([int]($needed / 1GB)) GB free. $what"
+    }
     if (-not $ResumeResort) { Test-PortFree 5090 }
-    Test-PortFree $resortPort
-    foreach ($offset in 1..6) { Test-PortFree ($resortPort + $offset) }
+    if (-not $BelvedereOnly) {
+        Test-PortFree $resortPort
+        foreach ($offset in 1..6) { Test-PortFree ($resortPort + $offset) }
+    }
 
     $dll = Join-Path $apiOut 'HotelDruid.Api.dll'
     $localJson = Join-Path $reportDir 'belvedere.json'
@@ -185,13 +238,24 @@ try {
         if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue }
     }
     $started = @()
+    $belvedereSeconds = [int]$belvedereWatch.Elapsed.TotalSeconds
+
+    if ($BelvedereOnly) {
+        & dotnet run --project $tool -c Release --no-build --no-launch-profile -- report `
+            --hotel $hotelMd `
+            --local $localJson `
+            --generated-belvedere $belvedereSeconds
+        if ($LASTEXITCODE -ne 0) { throw "The performance report exited with code $LASTEXITCODE." }
+        Write-Summary
+        Write-Host 'Performance numbers for Hotel Belvedere are in Load-DemoHotel.md and artifacts\performance\summary.md.' -ForegroundColor Green
+        return
+    }
 
     Write-Host 'Writing Demo Beachfront...' -ForegroundColor Cyan
     $resortWatch = [System.Diagnostics.Stopwatch]::StartNew()
     & powershell -NoProfile -ExecutionPolicy Bypass -File $resortScript -DataRoot $resortRoot -Port $resortPort -FilesOnly
     if ($LASTEXITCODE -ne 0) { throw "The resort generator exited with code $LASTEXITCODE." }
     $resortWatch.Stop()
-    $belvedereSeconds = [int]$belvedereWatch.Elapsed.TotalSeconds
     $resortSeconds = [int]$resortWatch.Elapsed.TotalSeconds
     }
     $resortReportPath = Join-Path $resortRoot 'demo-resort.json'
@@ -232,7 +296,8 @@ try {
         --generated-belvedere $belvedereSeconds `
         --generated-resort $resortSeconds
     if ($LASTEXITCODE -ne 0) { throw "The performance report exited with code $LASTEXITCODE." }
-    Write-Host 'Performance numbers are in the two demo documents.' -ForegroundColor Green
+    Write-Summary
+    Write-Host 'Performance numbers are in the two demo documents and in artifacts\performance\summary.md.' -ForegroundColor Green
     if ($script:MeasureFailed) { throw 'A performance check did not pass. The documents still contain the times that were recorded.' }
 }
 finally {
@@ -242,4 +307,9 @@ finally {
         }
     }
     Get-EventSubscriber | Where-Object { $_.SourceObject -is [System.Diagnostics.Process] } | Unregister-Event -ErrorAction SilentlyContinue
+    if ($CleanData) {
+        foreach ($folder in @($belvedereRoot, $resortRoot)) {
+            if (Test-Path -LiteralPath $folder) { Remove-Item -LiteralPath $folder -Recurse -Force -ErrorAction SilentlyContinue }
+        }
+    }
 }

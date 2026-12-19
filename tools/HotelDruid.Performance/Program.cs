@@ -317,8 +317,10 @@ static class Program
                 default: throw new InvalidOperationException($"Unknown argument {args[i]}.");
             }
         }
-        if (hotel is null || resortMd is null || local is null)
-            throw new InvalidOperationException("--hotel, --resort-md, and --local are required.");
+        if (hotel is null || local is null)
+            throw new InvalidOperationException("--hotel and --local are required.");
+        if (resortMd is null && resortParts.Count > 0)
+            throw new InvalidOperationException("--resort-md is required when --resort is given.");
 
         var localReport = JsonSerializer.Deserialize<MeasureReport>(File.ReadAllText(local), Json) ?? new MeasureReport();
         var resortReport = new MeasureReport();
@@ -329,8 +331,15 @@ static class Program
         }
         var markdown = ReportWriter.Write(localReport, resortReport, belvedereSeconds, resortSeconds);
         ReportWriter.Replace(hotel, markdown);
-        ReportWriter.Replace(resortMd, markdown);
-        Console.WriteLine($"Wrote the performance section into {hotel} and {resortMd}");
+        if (resortMd is not null)
+        {
+            ReportWriter.Replace(resortMd, markdown);
+            Console.WriteLine($"Wrote the performance section into {hotel} and {resortMd}");
+        }
+        else
+        {
+            Console.WriteLine($"Wrote the performance section into {hotel}");
+        }
         return 0;
     }
 
