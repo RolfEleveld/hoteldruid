@@ -27,6 +27,8 @@ builder.Services.AddAuthorizationCore();
 
 builder.Services.AddLocalization();
 builder.Services.AddScoped<IDeskUserService, DeskUserService>();
+builder.Services.AddScoped<IBrowserStorage, BrowserStorage>();
+builder.Services.AddScoped<IDeskPreferenceStore, DeskPreferenceStore>();
 builder.Services.AddScoped<HotelClock>();
 if (enforced)
 {

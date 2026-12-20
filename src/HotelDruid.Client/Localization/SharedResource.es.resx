@@ -155,6 +155,16 @@
   <data name="calendar.roomPrefix" xml:space="preserve"><value>Habitación</value></data>
   <data name="calendar.summaryRooms" xml:space="preserve"><value>{0} habitaciones</value></data>
   <data name="calendar.summaryBookings" xml:space="preserve"><value>{0} reservas</value></data>
+  <data name="calendar.monthFilter" xml:space="preserve"><value>Mes</value></data>
+  <data name="calendar.buildings" xml:space="preserve"><value>Edificios</value></data>
+  <data name="calendar.defaultBuilding" xml:space="preserve"><value>Edificio predeterminado</value></data>
+  <data name="calendar.noBuildings" xml:space="preserve"><value>No hay edificios.</value></data>
+  <data name="calendar.resetToProfile" xml:space="preserve"><value>Mi propiedad</value></data>
+  <data name="profile.defaultBuilding" xml:space="preserve"><value>Edificio predeterminado</value></data>
+  <data name="profile.defaultBuildingHelp" xml:space="preserve"><value>El calendario se abre en esta propiedad hasta que cambie el filtro de edificios de la sesión actual.</value></data>
+  <data name="profile.homeProperty" xml:space="preserve"><value>Propiedad habitual</value></data>
+  <data name="profile.firstBuilding" xml:space="preserve"><value>Primer edificio</value></data>
+  <data name="profile.saveBuilding" xml:space="preserve"><value>Guardar edificio predeterminado</value></data>
   <data name="Index.Feature.Reports.Title" xml:space="preserve"><value>Informes</value></data>
   <data name="Index.Feature.Reports.Subtitle" xml:space="preserve"><value>Información operativa y exportaciones</value></data>
   <data name="Index.Feature.Reports.Button" xml:space="preserve"><value>Ver informes</value></data>
