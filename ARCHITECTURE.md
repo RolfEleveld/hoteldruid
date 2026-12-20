@@ -1237,7 +1237,7 @@ For this project, **CycloneDX JSON** is a practical format to embed in documenta
     "component": {
       "type": "application",
       "name": "HotelDruid",
-      "version": "4.10.8",
+      "version": "4.10.9",
       "description": "Blazor WebAssembly frontend with ASP.NET Core API backend for hotel management.",
       "components": [
         {
@@ -1264,10 +1264,10 @@ For this project, **CycloneDX JSON** is a practical format to embed in documenta
   "components": [
     {
       "type": "application",
-      "bom-ref": "pkg:generic/hoteldruid.api@4.10.8",
+      "bom-ref": "pkg:generic/hoteldruid.api@4.10.9",
       "name": "HotelDruid.Api",
-      "version": "4.10.8",
-      "purl": "pkg:generic/hoteldruid.api@4.10.8",
+      "version": "4.10.9",
+      "purl": "pkg:generic/hoteldruid.api@4.10.9",
       "properties": [
         {
           "name": "targetFramework",
@@ -1277,10 +1277,10 @@ For this project, **CycloneDX JSON** is a practical format to embed in documenta
     },
     {
       "type": "application",
-      "bom-ref": "pkg:generic/hoteldruid.client@4.10.8",
+      "bom-ref": "pkg:generic/hoteldruid.client@4.10.9",
       "name": "HotelDruid.Client",
-      "version": "4.10.8",
-      "purl": "pkg:generic/hoteldruid.client@4.10.8",
+      "version": "4.10.9",
+      "purl": "pkg:generic/hoteldruid.client@4.10.9",
       "properties": [
         {
           "name": "targetFramework",
@@ -1290,10 +1290,10 @@ For this project, **CycloneDX JSON** is a practical format to embed in documenta
     },
     {
       "type": "library",
-      "bom-ref": "pkg:generic/hoteldruid.shared@4.10.8",
+      "bom-ref": "pkg:generic/hoteldruid.shared@4.10.9",
       "name": "HotelDruid.Shared",
-      "version": "4.10.8",
-      "purl": "pkg:generic/hoteldruid.shared@4.10.8",
+      "version": "4.10.9",
+      "purl": "pkg:generic/hoteldruid.shared@4.10.9",
       "properties": [
         {
           "name": "targetFramework",
@@ -1332,23 +1332,23 @@ For this project, **CycloneDX JSON** is a practical format to embed in documenta
   ],
   "dependencies": [
     {
-      "ref": "pkg:generic/hoteldruid.api@4.10.8",
+      "ref": "pkg:generic/hoteldruid.api@4.10.9",
       "dependsOn": [
-        "pkg:generic/hoteldruid.shared@4.10.8",
+        "pkg:generic/hoteldruid.shared@4.10.9",
         "pkg:nuget/Microsoft.AspNetCore.OpenApi@10.0.16"
       ]
     },
     {
-      "ref": "pkg:generic/hoteldruid.client@4.10.8",
+      "ref": "pkg:generic/hoteldruid.client@4.10.9",
       "dependsOn": [
-        "pkg:generic/hoteldruid.shared@4.10.8",
+        "pkg:generic/hoteldruid.shared@4.10.9",
         "pkg:nuget/Microsoft.AspNetCore.Components.WebAssembly@10.0.16",
         "pkg:nuget/Microsoft.AspNetCore.Components.WebAssembly.DevServer@10.0.16",
         "pkg:nuget/Microsoft.Extensions.Localization@10.0.16"
       ]
     },
     {
-      "ref": "pkg:generic/hoteldruid.shared@4.10.8",
+      "ref": "pkg:generic/hoteldruid.shared@4.10.9",
       "dependsOn": []
     }
   ]

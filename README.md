@@ -1,10 +1,10 @@
 # HotelDruid
 
-HotelDruid 4.10.8 is updated work from the original HotelDruid. The desk is Blazor. The hotel is an ASP.NET program. The people at the desk use a browser. The hotel itself is a set of files on that computer.
+HotelDruid 4.10.9 is updated work from the original HotelDruid. The desk is Blazor. The hotel is an ASP.NET program. The people at the desk use a browser. The hotel itself is a set of files on that computer.
 
 ## Description
 
-The desk is a Blazor WebAssembly client. The program behind it is an ASP.NET Core API. Both are .NET. The API keeps the rooms, the stays, the guests, and the ledger in a file store. A desk install and a container run that same API. The client is served from it.
+The desk is a Blazor WebAssembly client. The program behind it is an ASP.NET Core API. Both are .NET. The API keeps the rooms, the stays, the guests, and the ledger in a file store. Guests, stays, stay charges, stay guests, and ledger lines stay in memory after the first read. A write clears that copy. A desk install and a container run that same API. The client is served from it.
 
 One hotel is one data folder and one listen port. Several hotels on one computer are one process each, each with its own folder and its own port. The commands are in [Port and data folder](#port-and-data-folder). The same steps, for one desk and for several hotels, are in [deploy/README.md](deploy/README.md).
 
@@ -26,7 +26,7 @@ Rooms are the doors of the hotel.
 
 ![Calendar](docs/readme/calendar.png)
 
-The calendar is the current month, one row per room. Occupied nights, arrivals, and reserved stays are on that grid.
+The calendar is one month, one row per room. Occupied nights, arrivals, and reserved stays are on that grid. The month list and the building filter choose what is shown. Profile keeps the home property in the browser. The month and the buildings stay for the session.
 
 ![Ledger](docs/readme/ledger.png)
 
@@ -34,7 +34,7 @@ The ledger is the money posted to the hotel.
 
 ## Architecture
 
-One hotel is one data root on one machine. The link is off until **Hotel link** is saved, and that hotel then behaves as a single desk.
+One hotel is one data root on one machine. A large hotel keeps new files in smaller folders. The link is off until **Hotel link** is saved, and that hotel then behaves as a single desk.
 
 A chain has one publisher. Every other desk is a subscriber and calls the publisher over HTTP. The publisher does not call back. Bodies are gzip JSON. The shared secret is the header `X-HotelDruid-Link`. A subscriber pushes its own saves and holds one feed request open; a new record ends that request. The place marker is a sequence number, `after={seq}`, kept in `link/cursor.txt`. It is not a timestamp.
 
@@ -51,9 +51,9 @@ The model of the store, the ledger, and the desk is [ARCHITECTURE.md](ARCHITECTU
 
 ## Where it came from
 
-HotelDruid was written by Marco Maria Francesco De Santis (`marco@digitaldruid.net`). The original notices run from 2001. Version 3.0.7 is still on the `main` branch, in `hoteldruid/`. His own line for it, in `hoteldruid/doc/README.italiano`, is a program for hotel rooms and for weekly and daily apartment lets. The pages are in Italian, English, and Spanish, and the program is published at [www.hoteldruid.com](http://www.hoteldruid.com). It keeps the hotel in PostgreSQL, MySQL, or SQLite.
+HotelDruid was written by Marco Maria Francesco De Santis (`marco@digitaldruid.net`). The original notices run from 2001. Version 3.0.7 is still on the `php` branch, in `hoteldruid/`. His own line for it, in `hoteldruid/doc/README.italiano`, is a program for hotel rooms and for weekly and daily apartment lets. The pages are in Italian, English, and Spanish, and the program is published at [www.hoteldruid.com](http://www.hoteldruid.com). It keeps the hotel in PostgreSQL, MySQL, or SQLite.
 
-This solution is that program, now at version 4.10.8. Version 4.10.1 was the first release of this line on .NET 10. The desk runs in Blazor. The hotel runs in ASP.NET, and it is stored as files. Version 4.10.2 adds the self-contained Windows and Linux copies beside the desk install. Version 4.10.3 adds German beside English, Spanish, and Italian. The invoice in that language is the Rechnung. Version 4.10.4 adds the German and Austrian registration card, the booker who receives the invoice, a business e-invoice when that booker has a VAT number, and a mail queue the desk can send by hand. Version 4.10.5 installs the desk as an app on a phone or a computer, uses the official mark, and prints a code that opens the stay. Version 4.10.6 hosts that desk as one Linux container group: two names on one address, and the hotel on a file share. Version 4.10.7 applies the Keycloak roles to each desk folder and the API behind it. Version 4.10.8 lets more than one desk share one hotel: one publisher keeps the order, the other desks call it, and a restored data root or a hot standby continues that same sequence.
+This solution is that program, now at version 4.10.9. Version 4.10.1 was the first release of this line on .NET 10. The desk runs in Blazor. The hotel runs in ASP.NET, and it is stored as files. Version 4.10.2 adds the self-contained Windows and Linux copies beside the desk install. Version 4.10.3 adds German beside English, Spanish, and Italian. The invoice in that language is the Rechnung. Version 4.10.4 adds the German and Austrian registration card, the booker who receives the invoice, a business e-invoice when that booker has a VAT number, and a mail queue the desk can send by hand. Version 4.10.5 installs the desk as an app on a phone or a computer, uses the official mark, and prints a code that opens the stay. Version 4.10.6 hosts that desk as one Linux container group: two names on one address, and the hotel on a file share. Version 4.10.7 applies the Keycloak roles to each desk folder and the API behind it. Version 4.10.8 lets more than one desk share one hotel: one publisher keeps the order, the other desks call it, and a restored data root or a hot standby continues that same sequence. Version 4.10.9 keeps each JSON file on disk and, after the first read, keeps guests, stays, stay charges, stay guests, and ledger lines in memory. A write clears that copy. A large hotel stores new files in smaller folders. The Calendar shows one month and the buildings that are selected. Profile keeps the home property in the browser, and the Calendar month and buildings stay for the session.
 
 The original thanks Stan Khodjaev of icojam.com for the Marmalade, Blue Bits, and Blueberry icons, which he released into the public domain.
 
@@ -61,7 +61,7 @@ The original thanks Stan Khodjaev of icojam.com for the Marmalade, Blue Bits, an
 
 Thank you, Marco Maria Francesco De Santis, for HotelDruid, and for releasing it under the GNU Affero General Public License, version 3.
 
-This is updated work from that program. On 22 November 2026 I published version 4.10.1, the first release of this line on .NET 10. Version 4.10.2 is that program with the desk install, the Windows copy folder, and the Linux copy folder. Version 4.10.3 adds German as a desk language. Version 4.10.4 adds the registration card, the booker, the business e-invoice, and the mail queue. Version 4.10.5 installs the desk as an app. Version 4.10.6 hosts that desk as one Linux container group. Version 4.10.7 applies the Keycloak roles to each desk folder and the API behind it. Version 4.10.8 lets more than one desk share one hotel: one publisher keeps the order, the other desks call it, and a restored data root or a hot standby continues that same sequence. The desk runs in Blazor and the hotel runs in ASP.NET. I comply with that license, and I distribute this solution with it. The terms are in [LICENSE](LICENSE), and they cover this program as they cover the original. A later version applies only when you accept it, as the original program says.
+This is updated work from that program. On 22 November 2026 I published version 4.10.1, the first release of this line on .NET 10. Version 4.10.2 is that program with the desk install, the Windows copy folder, and the Linux copy folder. Version 4.10.3 adds German as a desk language. Version 4.10.4 adds the registration card, the booker, the business e-invoice, and the mail queue. Version 4.10.5 installs the desk as an app. Version 4.10.6 hosts that desk as one Linux container group. Version 4.10.7 applies the Keycloak roles to each desk folder and the API behind it. Version 4.10.8 lets more than one desk share one hotel: one publisher keeps the order, the other desks call it, and a restored data root or a hot standby continues that same sequence. Version 4.10.9 keeps the JSON files on disk and holds guests, stays, stay charges, stay guests, and ledger lines in memory after the first read. A write clears that copy. A large hotel uses smaller folders. The Calendar filters by month and buildings. Profile keeps the home property in the browser, and the Calendar month and buildings stay for the session. The desk runs in Blazor and the hotel runs in ASP.NET. I comply with that license, and I distribute this solution with it. The terms are in [LICENSE](LICENSE), and they cover this program as they cover the original. A later version applies only when you accept it, as the original program says.
 
 ## How to deploy
 
@@ -181,7 +181,7 @@ The picture guide for the desk is [docs/manual](docs/manual/README.md). Open [Ho
 
 ## CI artefacts
 
-A push or a pull request to `blazor` runs [the build](.github/workflows/build-deployment-package.yml), which calls `./deploy/build/build.ps1`.
+A push or a pull request to `blazor` runs [the build](.github/workflows/build-deployment-package.yml), which calls `./deploy/build/build.ps1`. The same run times Hotel Belvedere. The numbers are on the job summary.
 
 A push also updates the `blazor-latest` release:
 
@@ -200,3 +200,4 @@ The GitHub Actions run also keeps these artifacts for 14 days.
 - `hoteldruid-selfcontained-win-x64-<run>` is the Windows copy folder. Unzip it and run `Start-HotelDruid.cmd`.
 - `hoteldruid-selfcontained-linux-x64-<run>` is the Linux copy folder. Unzip it and run `./start-hoteldruid.sh`.
 - `hoteldruid-container-<run>` is the hotel image as a file. `docker load -i hoteldruid-container.tar` loads it. The same image is published to `ghcr.io/<owner>/hoteldruid:blazor` on a push, which is the address a host uses. The scenarios that add Keycloak or the proxy are in [deploy/container](deploy/container/README.md).
+- `hoteldruid-performance-<run>` is the Hotel Belvedere timing. A manual run can also time Demo Beachfront. These files stay for 30 days.
