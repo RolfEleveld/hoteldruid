@@ -252,8 +252,6 @@ public static class ResortWriter
                     ["ScenarioReturningGuests"] = _request.Returning.ToString("0.00", CultureInfo.InvariantCulture)
                 }
             });
-            for (var year = _request.Start.Year; year <= _request.End.Year; year++)
-                Store.Put("years", year.ToString(CultureInfo.InvariantCulture), Id(), new { periodType = "variable" });
             Store.Put("tariffs", "rack", Id(), new
             {
                 name = "Beach rack",

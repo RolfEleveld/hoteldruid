@@ -1481,7 +1481,7 @@ These groups stay because the ledger and the desk still use them:
 
 Users, user groups, privileges, group memberships, and user preferences are the imported staff register. A cash row still names a person from that register. They are not the login directory. Section 22 shows them in the drawer only while Keycloak is the front. Sessions stays under Communication.
 
-`Shared/NavMenu.razor` was an unused English-only menu and has been removed. `/home` was the unused Blazor template page and has been removed. The unused `/years` maintenance page has been removed; year records stay on `/api/years`. The desk home is `/`.
+`Shared/NavMenu.razor` was an unused English-only menu and has been removed. `/home` was the unused Blazor template page and has been removed. The unused `/years` maintenance page and `/api/years` are gone; years now grow from the stays themselves. PHP `anni` tables are ignored on import. The desk home is `/`.
 
 Resource keys used by the screens exist in English, Italian, and Spanish. A number of one-off buttons on the older maintenance pages are still literal English (`Add User`, `Change Password`, `Settle & Close Folio`, `Remove from Archive`, `Mark Read`, and similar). Load and Edit on those pages use the shared resource keys.
 

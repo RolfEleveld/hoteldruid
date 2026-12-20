@@ -133,7 +133,6 @@ public class ExportService : IExportService
             var clients = await CollectDocumentsAsync("clients");
             var tariffs = await CollectDocumentsAsync("tariffs");
             var cashRegisters = await CollectDocumentsAsync("cash_registers");
-            var years = await CollectDocumentsAsync("years");
             var bookingCosts = await CollectDocumentsAsync("booking_costs");
             var bookingGuests = await CollectDocumentsAsync("booking_guests");
             var expenses = await CollectDocumentsAsync("expenses");
@@ -147,7 +146,6 @@ public class ExportService : IExportService
             tracker.ProgressPercent = 40;
             var canonicalData = new Dictionary<string, CanonicalData>
             {
-                ["years"] = years,
                 ["cash_registers"] = cashRegisters,
                 ["clients"] = clients,
                 ["rooms"] = _canonicalMapper.ToCanonical(rooms),

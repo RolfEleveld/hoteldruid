@@ -110,10 +110,7 @@ public class ApiDistributor : IApiDistributor
                         else if (tariffResult.ErrorMessage != null) errors.Add(new ImportError(normalizedTable, tariffResult.ErrorMessage));
                         break;
                     case "years":
-                        var yearResult = await ImportStoredAsync<YearStorageModel>("years", tableData, rememberId: false);
-                        results[normalizedTable] = yearResult;
-                        if (yearResult.Success) totalImported += yearResult.ImportedCount;
-                        else if (yearResult.ErrorMessage != null) errors.Add(new ImportError(normalizedTable, yearResult.ErrorMessage));
+                        results[sourceTableName] = new TableImportResult(sourceTableName, 0, true);
                         break;
                     case "booking_costs":
                         var costResult = await ImportStoredAsync<BookingCostStorageModel>("booking_costs", tableData, rememberId: true);
@@ -485,7 +482,7 @@ public class ApiDistributor : IApiDistributor
     private static int ImportRank(string table) => table switch
     {
         "system_configuration" => 0,
-        "years" or "cash_registers" or "clients" or "rooms" or "assets" or "warehouses" or "tariffs" => 1,
+        "cash_registers" or "clients" or "rooms" or "assets" or "warehouses" or "tariffs" => 1,
         "inventory" => 2,
         "bookings" or "cancelled_bookings" => 3,
         "booking_costs" or "booking_guests" or "expenses" => 4,

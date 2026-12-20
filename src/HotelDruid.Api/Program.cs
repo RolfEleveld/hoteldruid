@@ -2387,60 +2387,6 @@ app.MapDelete("/api/group-memberships/{userId:int}/{groupId:int}", async (int us
     return Results.NoContent();
 }).WithName("DeleteGroupMembership");
 
-// --- Layer 3: Years (anni) ---
-
-app.MapGet("/api/years", async (IKeyValueStore store) =>
-{
-    var idx = await store.GetIndexAsync("years");
-    var result = new List<YearDto>();
-    foreach (var kvp in idx)
-    {
-        if (!int.TryParse(kvp.Key, out var yr)) continue;
-        var ym = await store.GetAsync<YearStorageModel>("years", kvp.Value);
-        if (ym is null) continue;
-        result.Add(new YearDto(yr, ym.PeriodType));
-    }
-    return Results.Ok(result.OrderBy(y => y.Year));
-}).WithName("ListYears");
-
-app.MapGet("/api/years/{year:int}", async (int year, IKeyValueStore store) =>
-{
-    var idx = await store.GetIndexAsync("years");
-    if (!idx.TryGetValue($"{year}", out var id)) return Results.NotFound();
-    var ym = await store.GetAsync<YearStorageModel>("years", id);
-    if (ym is null) return Results.NotFound();
-    return Results.Ok(new YearDto(year, ym.PeriodType));
-}).WithName("GetYear");
-
-app.MapPost("/api/years", async (YearDto request, IKeyValueStore store) =>
-{
-    var key = $"{request.Year}";
-    var idx = await store.GetIndexAsync("years");
-    if (idx.ContainsKey(key)) return Results.Conflict(new { error = "Year already exists" });
-    var storage = new YearStorageModel { PeriodType = request.PeriodType ?? "variable" };
-    await store.CreateAsync("years", key, storage);
-    return Results.Created($"/api/years/{request.Year}", new YearDto(request.Year, storage.PeriodType));
-}).WithName("CreateYear");
-
-app.MapPut("/api/years/{year:int}", async (int year, YearDto request, IKeyValueStore store) =>
-{
-    var key = $"{year}";
-    var idx = await store.GetIndexAsync("years");
-    if (!idx.TryGetValue(key, out var id)) return Results.NotFound();
-    var storage = new YearStorageModel { PeriodType = request.PeriodType ?? "variable" };
-    await store.UpdateAsync("years", id, storage);
-    return Results.Ok(new YearDto(year, storage.PeriodType));
-}).WithName("UpdateYear");
-
-app.MapDelete("/api/years/{year:int}", async (int year, IKeyValueStore store) =>
-{
-    var key = $"{year}";
-    var idx = await store.GetIndexAsync("years");
-    if (!idx.TryGetValue(key, out var id)) return Results.NotFound();
-    await store.DeleteAsync("years", id);
-    return Results.NoContent();
-}).WithName("DeleteYear");
-
 // --- Layer 3: Periods (periodi{year}) ---
 
 PeriodDto ToPeriodDto(string id, PeriodStorageModel s) => new(

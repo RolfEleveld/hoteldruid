@@ -294,11 +294,6 @@ public record GroupMembershipDto(string? Id, int? UserId, int? GroupId, DateTime
 
 // --- Layer 3: Year-scoped Entities ---
 
-public class YearStorageModel
-{
-    public string? PeriodType { get; set; }
-}
-
 public class PeriodStorageModel
 {
     public int Year { get; set; }
@@ -371,8 +366,6 @@ public class AssignmentRuleStorageModel
     public string? Reason4 { get; set; }
     public string? Reason5 { get; set; }
 }
-
-public record YearDto(int Year, string? PeriodType);
 
 public record PeriodDto(string? Id, int Year, DateOnly? StartDate, DateOnly? EndDate,
     double? Tariff1, double? Tariff1PerPerson,

@@ -51,6 +51,32 @@ public class PhpPackageImportTests : IDisposable
     }
 
     [Fact]
+    public async Task PhpPackage_IgnoresAnniAndYearsWithoutFailing()
+    {
+        var mapper = new CanonicalMapper(NullLogger<CanonicalMapper>.Instance);
+        Assert.Equal("years", mapper.NormalizeTableName("anni"));
+        Assert.Equal("years", mapper.NormalizeTableName("years"));
+
+        var data = new Dictionary<string, CanonicalData>
+        {
+            ["anni"] = Table("anni", Row(("anno", 2026L), ("tipoper", "v"))),
+            ["years"] = Table("years", Row(("year", 2025L), ("period_type", "variable"))),
+            ["properties"] = Table("properties", Row(("unit_id", "101"), ("max_occupancy", 2L)))
+        };
+
+        var result = await _distributor.DistributeAsync(data);
+
+        Assert.Empty(result.Errors);
+        Assert.True(result.ByTable["anni"].Success);
+        Assert.Equal(0, result.ByTable["anni"].ImportedCount);
+        Assert.True(result.ByTable["years"].Success);
+        Assert.Equal(0, result.ByTable["years"].ImportedCount);
+        Assert.Empty(await _store.ListAsync<Dictionary<string, object?>>("years"));
+        Assert.Empty(await _store.GetIndexAsync("years"));
+        Assert.Single(await _store.ListAsync<RoomStorageModel>("rooms"));
+    }
+
+    [Fact]
     public async Task PhpPackage_PostsBookingMoneyOnce_AndKeepsPettyCashFields()
     {
         var when = "2026-01-02 11:05:00";

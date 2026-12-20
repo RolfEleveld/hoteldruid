@@ -27,7 +27,6 @@ public static class LegacyTableMapper
         ["privilegi"]             = "user_privileges",
         ["relutenti"]             = "user_relations",
         ["relgruppi"]             = "group_memberships",
-        ["anni"]                  = "years",
         ["periodi"]               = "periods",
         ["ntariffe"]              = "tariffs",
         ["regole"]                = "assignment_rules",
