@@ -9,7 +9,10 @@
 @inject IClientApiService ClientApi
 @inject IRoomApiService RoomApiService
 @inject ITariffApiService TariffApi
+@inject ICalendarHtmlExportApiService CalendarExport
+@inject IClientCultureService Culture
 @inject IDeskPreferenceStore Preferences
+@inject IJSRuntime JS
 @inject NavigationManager Navigation
 
 @inject IStringLocalizer<SharedResource> L
@@ -91,7 +94,17 @@
                         <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="SelectPreviousMonth">@L["calendar.prev", "Previous"]</button>
                         <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="SelectCurrentMonth">@L["calendar.current", "Current"]</button>
                         <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="SelectNextMonth">@L["calendar.next", "Next"]</button>
+                        <button type="button"
+                                class="btn btn-sm btn-outline-primary calendar-export-html"
+                                disabled="@(isLoading || isExporting)"
+                                @onclick="ExportHtmlAsync">
+                            @L["calendar.exportHtml", "Export HTML"]
+                        </button>
                     </div>
+                    @if (!string.IsNullOrWhiteSpace(exportError))
+                    {
+                        <div class="text-danger small calendar-export-error">@exportError</div>
+                    }
                 </div>
 
                 <div class="panel-body flex-grow-1 overflow-auto">
@@ -465,6 +478,8 @@
     private BookingDto? selectedBooking;
     private CalendarDetailsMode selectedDetailsMode = CalendarDetailsMode.Day;
     private bool isLoading = true;
+    private bool isExporting;
+    private string? exportError;
     private bool clientsLoading = true;
     private bool loadStarted;
     private bool buildingsInitialized;
@@ -971,6 +986,38 @@
     private void SelectCurrentMonth() => SelectMonth(HotelClock.BusinessToday);
 
     private void SelectNextMonth() => SelectMonth(selectedMonth.AddMonths(1));
+
+    private async Task ExportHtmlAsync()
+    {
+        if (isExporting)
+        {
+            return;
+        }
+
+        isExporting = true;
+        exportError = null;
+        try
+        {
+            var download = await CalendarExport.DownloadAsync(
+                selectedMonth.Year,
+                selectedMonth.Month,
+                selectedBuildings,
+                Culture.CurrentCulture.TwoLetterISOLanguageName);
+            await JS.InvokeVoidAsync(
+                "hotelDruidApp.downloadTextFile",
+                download.FileName,
+                "text/html;charset=utf-8",
+                download.Html);
+        }
+        catch
+        {
+            exportError = L["calendar.exportHtmlFailed", "Could not export the calendar."];
+        }
+        finally
+        {
+            isExporting = false;
+        }
+    }
 
     private void SelectDate(DateOnly date)
     {

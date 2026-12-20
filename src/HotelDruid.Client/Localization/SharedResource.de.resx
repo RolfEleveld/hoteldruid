@@ -68,6 +68,8 @@
   <data name="calendar.defaultBuilding" xml:space="preserve"><value>Standardgebäude</value></data>
   <data name="calendar.noBuildings" xml:space="preserve"><value>Keine Gebäude vorhanden.</value></data>
   <data name="calendar.resetToProfile" xml:space="preserve"><value>Mein Objekt</value></data>
+  <data name="calendar.exportHtml" xml:space="preserve"><value>HTML exportieren</value></data>
+  <data name="calendar.exportHtmlFailed" xml:space="preserve"><value>Der Kalender konnte nicht exportiert werden.</value></data>
   <data name="profile.defaultBuilding" xml:space="preserve"><value>Standardgebäude</value></data>
   <data name="profile.defaultBuildingHelp" xml:space="preserve"><value>Der Kalender öffnet dieses Objekt, bis Sie den Gebäudefilter für die aktuelle Sitzung ändern.</value></data>
   <data name="profile.homeProperty" xml:space="preserve"><value>Stammobjekt</value></data>

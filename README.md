@@ -26,7 +26,7 @@ Rooms are the doors of the hotel.
 
 ![Calendar](docs/readme/calendar.png)
 
-The calendar is one month, one row per room. Occupied nights, arrivals, and reserved stays are on that grid. The month list and the building filter choose what is shown. Profile keeps the home property in the browser. The month and the buildings stay for the session.
+The calendar is one month, one row per room. Occupied nights, arrivals, and reserved stays are on that grid. The month list and the building filter choose what is shown. Profile keeps the home property in the browser. The month and the buildings stay for the session. **Export HTML** downloads a standalone page for the selected month and buildings. Open that file in a browser, or import it into Excel: reservation states keep the Calendar colors, each stay uses a different tone of that color, and the staying guest name and reservation tags sit on the merged nights.
 
 ![Ledger](docs/readme/ledger.png)
 

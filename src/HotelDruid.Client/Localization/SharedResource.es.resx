@@ -160,6 +160,8 @@
   <data name="calendar.defaultBuilding" xml:space="preserve"><value>Edificio predeterminado</value></data>
   <data name="calendar.noBuildings" xml:space="preserve"><value>No hay edificios.</value></data>
   <data name="calendar.resetToProfile" xml:space="preserve"><value>Mi propiedad</value></data>
+  <data name="calendar.exportHtml" xml:space="preserve"><value>Exportar HTML</value></data>
+  <data name="calendar.exportHtmlFailed" xml:space="preserve"><value>No se pudo exportar el calendario.</value></data>
   <data name="profile.defaultBuilding" xml:space="preserve"><value>Edificio predeterminado</value></data>
   <data name="profile.defaultBuildingHelp" xml:space="preserve"><value>El calendario se abre en esta propiedad hasta que cambie el filtro de edificios de la sesión actual.</value></data>
   <data name="profile.homeProperty" xml:space="preserve"><value>Propiedad habitual</value></data>
