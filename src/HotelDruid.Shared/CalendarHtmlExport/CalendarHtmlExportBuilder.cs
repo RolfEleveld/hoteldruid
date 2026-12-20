@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Net;
 using System.Text;
 
 namespace HotelDruid.Shared.CalendarHtmlExport;
@@ -408,7 +407,28 @@ public static class CalendarHtmlExportBuilder
     }
 
     private static string Encode(string? value)
-        => WebUtility.HtmlEncode(value ?? string.Empty);
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            return string.Empty;
+        }
+
+        var encoded = new StringBuilder(value.Length);
+        foreach (var ch in value)
+        {
+            encoded.Append(ch switch
+            {
+                '&' => "&amp;",
+                '<' => "&lt;",
+                '>' => "&gt;",
+                '"' => "&quot;",
+                '\'' => "&#39;",
+                _ => ch.ToString()
+            });
+        }
+
+        return encoded.ToString();
+    }
 }
 
 internal sealed class NaturalBuildingComparer : IComparer<string?>

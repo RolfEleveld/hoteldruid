@@ -438,6 +438,32 @@ public class CalendarPageIntegrationTests : BunitContext
             component.FindAll(".calendar-day-header").Should().HaveCount(DateTime.DaysInMonth(year, month));
         });
     }
+
+    [Fact]
+    public void CalendarPage_ShouldExportHtmlForTheSelectedMonthAndBuildings()
+    {
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var component = Render<CalendarPage>();
+
+        component.WaitForAssertion(() =>
+        {
+            component.Find(".calendar-export-html").Should().NotBeNull();
+            component.FindAll(".calendar-room-cell").Should().NotBeEmpty();
+        });
+
+        component.Find(".calendar-export-html").Click();
+
+        component.WaitForAssertion(() =>
+        {
+            handler.RequestedUris.Should().Contain(uri =>
+                uri.StartsWith("/api/calendar/export/html?", StringComparison.OrdinalIgnoreCase)
+                && uri.Contains($"year={today.Year}", StringComparison.Ordinal)
+                && uri.Contains($"month={today.Month}", StringComparison.Ordinal)
+                && uri.Contains("buildings=A", StringComparison.Ordinal)
+                && uri.Contains("lang=en", StringComparison.Ordinal));
+            component.FindAll(".calendar-export-error").Should().BeEmpty();
+        });
+    }
 }
 
 public class CalendarPageBuildingFilterTests : BunitContext
@@ -691,32 +717,6 @@ public class CalendarPagePreferenceTests : BunitContext
             component.Markup.Should().NotContain("Room 102");
             component.FindAll(".calendar-reset-profile").Should().BeEmpty();
             storage.Session["hoteldruid.calendar.session"].Should().Contain("\"A\"");
-        });
-    }
-
-    [Fact]
-    public void CalendarPage_ShouldExportHtmlForTheSelectedMonthAndBuildings()
-    {
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        var component = Render<CalendarPage>();
-
-        component.WaitForAssertion(() =>
-        {
-            component.Find(".calendar-export-html").Should().NotBeNull();
-            component.FindAll(".calendar-room-cell").Should().NotBeEmpty();
-        });
-
-        component.Find(".calendar-export-html").Click();
-
-        component.WaitForAssertion(() =>
-        {
-            handler.RequestedUris.Should().Contain(uri =>
-                uri.StartsWith("/api/calendar/export/html?", StringComparison.OrdinalIgnoreCase)
-                && uri.Contains($"year={today.Year}", StringComparison.Ordinal)
-                && uri.Contains($"month={today.Month}", StringComparison.Ordinal)
-                && uri.Contains("buildings=A", StringComparison.Ordinal)
-                && uri.Contains("lang=en", StringComparison.Ordinal));
-            component.FindAll(".calendar-export-error").Should().BeEmpty();
         });
     }
 }
