@@ -198,7 +198,23 @@
         pageAllowed = Can(PagePath());
         await Clock.EnsureAsync();
         clockReady = true;
+        badgeStop = new CancellationTokenSource();
+        _ = FinishLayoutInitAsync(badgeStop.Token);
+    }
 
+    private async Task FinishLayoutInitAsync(CancellationToken stopping)
+    {
+        var statusTask = LoadStatusAsync();
+        var hotelNameTask = LoadHotelNameAsync();
+        var askTask = LoadAskAsync();
+        var identityTask = LoadIdentityFrontAsync();
+        await Task.WhenAll(statusTask, hotelNameTask, askTask, identityTask);
+        _ = WatchBadgeAsync(stopping);
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task LoadStatusAsync()
+    {
         try
         {
             status = await Http.GetFromJsonAsync<StatusDto>("/api/status");
@@ -208,7 +224,10 @@
         {
             // Ignore footer status fetch failures.
         }
+    }
 
+    private async Task LoadHotelNameAsync()
+    {
         try
         {
             var configuration = await Http.GetFromJsonAsync<SystemConfigurationDto>("/api/system/configuration");
@@ -223,10 +242,10 @@
         {
             // Keep default hotel name when configuration is unavailable.
         }
+    }
 
-        badgeStop = new CancellationTokenSource();
-        _ = WatchBadgeAsync(badgeStop.Token);
-
+    private async Task LoadAskAsync()
+    {
         try
         {
             var ask = await Http.GetFromJsonAsync<AskSettings>("/api/system/ask");
@@ -236,7 +255,10 @@
         {
             askEnabled = false;
         }
+    }
 
+    private async Task LoadIdentityFrontAsync()
+    {
         try
         {
             var front = await Http.GetFromJsonAsync<IdentityFrontDto>("/api/system/identity-front");

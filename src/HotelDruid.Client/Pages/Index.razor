@@ -944,7 +944,11 @@
     {
         try
         {
-            clients = await TryGetFromJsonAsync<List<ClientDto>>("/api/clients", "clients") ?? new();
+            var today = HotelClock.BusinessToday;
+            var from = today.AddYears(-1);
+            var to = today.AddDays(Math.Max(30, arrivalsLookAheadDays + 14));
+            clients = await TryGetFromJsonAsync<List<ClientDto>>($"/api/clients?from={from:yyyy-MM-dd}&to={to:yyyy-MM-dd}", "clients") ?? new();
+            _ = LoadAllClientsAsync();
         }
         finally
         {
@@ -953,11 +957,24 @@
         }
     }
 
+    private async Task LoadAllClientsAsync()
+    {
+        var all = await TryGetFromJsonAsync<List<ClientDto>>("/api/clients", "clients");
+        if (all is null)
+        {
+            return;
+        }
+
+        clients = all;
+        Notify();
+    }
+
     private async Task LoadBookingsAsync()
     {
         try
         {
-            bookings = await TryGetFromJsonAsync<List<BookingDto>>("/api/bookings", BookingWidgets) ?? new();
+            var today = HotelClock.BusinessToday;
+            bookings = await TryGetFromJsonAsync<List<BookingDto>>($"/api/bookings?from={today.AddYears(-2):yyyy-MM-dd}&to={today.AddYears(2):yyyy-MM-dd}", BookingWidgets) ?? new();
         }
         finally
         {

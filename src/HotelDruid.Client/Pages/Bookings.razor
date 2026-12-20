@@ -795,7 +795,6 @@
     protected override async Task OnInitializedAsync()
     {
         PrepareRange();
-        var clientsTask = RefreshKnownClients();
         var roomsTask = RoomApiService.GetRoomsAsync();
         var tariffsTask = TariffApi.GetTariffsAsync();
 
@@ -812,7 +811,7 @@
         }
 
         knownRooms = await roomsTask;
-        await clientsTask;
+        await RefreshKnownClients();
         await InvokeAsync(StateHasChanged);
 
         knownTariffs = await tariffsTask;
@@ -825,7 +824,6 @@
             await ApplySelectedRecordFromQueryAsync();
         }
 
-        await clientsTask;
         _ = LoadStayGroupsAsync();
         await InvokeAsync(StateHasChanged);
         await RevealSelectedBookingAsync();
@@ -948,6 +946,7 @@
             .OrderBy(booking => booking.ArrivalDate ?? DateOnly.MinValue)
             .ThenBy(booking => booking.Id, StringComparer.OrdinalIgnoreCase)
             .ToList();
+        await RefreshKnownClients();
     }
 
     private async Task<bool> AlignRangeToSelectedBookingAsync()
@@ -1312,7 +1311,6 @@
             else await BookingApi.UpdateAsync(selected!.Year, selected.Id!, dto);
             editing = false;
             await LoadAll();
-            await RefreshKnownClients();
         }
         catch (Exception ex) { errorMsg = TranslateBookingSaveError(ex); }
     }
@@ -1720,7 +1718,25 @@
 
     private async Task RefreshKnownClients()
     {
-        knownClients = await ClientApi.GetAllAsync();
+        knownClients = await ClientApi.GetAllAsync(from: rangeFrom, to: rangeTo);
+        await EnsureClientsForListedBookingsAsync();
+    }
+
+    private async Task EnsureClientsForListedBookingsAsync()
+    {
+        var needed = (records ?? [])
+            .SelectMany(booking => new[] { booking.ClientId, booking.BookerId })
+            .Where(id => !string.IsNullOrWhiteSpace(id))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Where(id => !knownClients.Any(client => string.Equals(client.Id, id, StringComparison.OrdinalIgnoreCase)))
+            .ToList();
+
+        var fetched = await Task.WhenAll(needed.Select(id => ClientApi.GetByIdAsync(id!)));
+        foreach (var client in fetched)
+        {
+            if (client is not null)
+                knownClients.Add(client);
+        }
     }
 
     private async Task InitializeClientSelectionForEdit()

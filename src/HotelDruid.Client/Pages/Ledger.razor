@@ -119,6 +119,7 @@
 
     private List<LedgerLineDto>? lines;
     private List<ChartAccountDto> accounts = [];
+    private List<HotelDruid.Client.Services.RoomDto> rooms = [];
     private BookingCatalog catalog = BookingCatalog.From(null, null);
     private DateTime fromDate = HotelClock.BusinessToday.AddDays(-30).ToDateTime(TimeOnly.MinValue);
     private DateTime toDate = HotelClock.BusinessToday.ToDateTime(TimeOnly.MinValue);
@@ -142,6 +143,14 @@
     {
         bookingId = string.IsNullOrWhiteSpace(BookingQuery) ? null : BookingQuery;
         accountCode = AccountQuery ?? "";
+        var accountsTask = LoadAccountsAsync();
+        var roomsTask = LoadRoomsAsync();
+        await Task.WhenAll(accountsTask, roomsTask);
+        await Load();
+    }
+
+    private async Task LoadAccountsAsync()
+    {
         try
         {
             accounts = await FinanceApi.ListChartOfAccountsAsync();
@@ -150,18 +159,18 @@
         {
             accounts = [];
         }
+    }
+
+    private async Task LoadRoomsAsync()
+    {
         try
         {
-            var bookings = await BookingApi.ListAsync(includeDeleted: true);
-            var rooms = await RoomApi.GetRoomsAsync();
-            catalog = BookingCatalog.From(bookings, rooms);
+            rooms = await RoomApi.GetRoomsAsync();
         }
         catch
         {
-            catalog = BookingCatalog.From(null, null);
+            rooms = [];
         }
-
-        await Load();
     }
 
     private string BookingLabel(string? id)
@@ -175,6 +184,31 @@
         lines = null;
         var from = DateOnly.FromDateTime(fromDate);
         var to = DateOnly.FromDateTime(toDate);
-        lines = await FinanceApi.ListLedgerLinesAsync(from, to, unassignedOnly ? null : bookingId, unassignedOnly);
+        var linesTask = FinanceApi.ListLedgerLinesAsync(from, to, unassignedOnly ? null : bookingId, unassignedOnly);
+        var bookingsTask = BookingApi.ListAsync(includeDeleted: true, from: from, to: to);
+        await Task.WhenAll(linesTask, bookingsTask);
+        lines = await linesTask;
+        var bookings = await bookingsTask ?? [];
+        await AddMissingBookingsAsync(bookings, lines);
+        catalog = BookingCatalog.From(bookings, rooms);
+    }
+
+    private async Task AddMissingBookingsAsync(List<BookingDto> bookings, List<LedgerLineDto> loaded)
+    {
+        var known = new HashSet<string>(bookings.Where(booking => !string.IsNullOrWhiteSpace(booking.Id)).Select(booking => booking.Id!), StringComparer.OrdinalIgnoreCase);
+        var missing = loaded
+            .Select(line => line.BookingId)
+            .Where(id => !string.IsNullOrWhiteSpace(id) && known.Add(id!))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (!string.IsNullOrWhiteSpace(bookingId) && known.Add(bookingId))
+            missing.Add(bookingId);
+
+        var fetched = await Task.WhenAll(missing.Select(id => BookingApi.GetByIdAsync(id!)));
+        foreach (var booking in fetched)
+        {
+            if (booking is not null)
+                bookings.Add(booking);
+        }
     }
 }
