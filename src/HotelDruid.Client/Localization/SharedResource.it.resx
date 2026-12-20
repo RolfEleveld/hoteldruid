@@ -159,6 +159,12 @@
   <data name="calendar.buildings" xml:space="preserve"><value>Edifici</value></data>
   <data name="calendar.defaultBuilding" xml:space="preserve"><value>Edificio predefinito</value></data>
   <data name="calendar.noBuildings" xml:space="preserve"><value>Nessun edificio elencato.</value></data>
+  <data name="calendar.resetToProfile" xml:space="preserve"><value>La mia struttura</value></data>
+  <data name="profile.defaultBuilding" xml:space="preserve"><value>Edificio predefinito</value></data>
+  <data name="profile.defaultBuildingHelp" xml:space="preserve"><value>Il calendario si apre su questa struttura finché non si cambia il filtro edifici della sessione corrente.</value></data>
+  <data name="profile.homeProperty" xml:space="preserve"><value>Struttura abituale</value></data>
+  <data name="profile.firstBuilding" xml:space="preserve"><value>Primo edificio</value></data>
+  <data name="profile.saveBuilding" xml:space="preserve"><value>Salva edificio predefinito</value></data>
   <data name="Index.Feature.Reports.Title" xml:space="preserve"><value>Report</value></data>
   <data name="Index.Feature.Reports.Subtitle" xml:space="preserve"><value>Informazioni operative ed esportazioni</value></data>
   <data name="Index.Feature.Reports.Button" xml:space="preserve"><value>Visualizza report</value></data>

@@ -145,8 +145,17 @@ internal sealed class CalendarPageMockHandler : HttpMessageHandler
 internal static class CalendarPageTestHost
 {
     public static CalendarPageMockHandler Register(BunitContext context, object[] bookings, object[]? rooms = null)
+        => Register(context, bookings, rooms, new MemoryBrowserStorage());
+
+    public static CalendarPageMockHandler Register(BunitContext context, object[] bookings, object[]? rooms, IBrowserStorage storage)
     {
         context.Services.AddClientLocalizationTestSupport();
+        context.JSInterop.Mode = JSRuntimeMode.Loose;
+        var deskUser = new Mock<IDeskUserService>();
+        deskUser.SetupGet(x => x.Name).Returns((string?)null);
+        context.Services.AddScoped(_ => deskUser.Object);
+        context.Services.AddSingleton(storage);
+        context.Services.AddScoped<IDeskPreferenceStore, DeskPreferenceStore>();
         var activeYearService = new Mock<IActiveYearService>();
         activeYearService.SetupGet(x => x.CurrentYear).Returns(DateTime.UtcNow.Year);
         activeYearService.Setup(x => x.InitializeAsync()).Returns(Task.CompletedTask);
@@ -522,6 +531,151 @@ public class CalendarPageBuildingFilterTests : BunitContext
         {
             component.FindAll(".calendar-detail-day-entry").Should().HaveCount(1);
             component.Markup.Should().Contain("Doe, Jane");
+        });
+    }
+}
+
+internal sealed class MemoryBrowserStorage : IBrowserStorage
+{
+    public Dictionary<string, string> Local { get; } = new(StringComparer.Ordinal);
+    public Dictionary<string, string> Session { get; } = new(StringComparer.Ordinal);
+
+    public Task<string?> GetLocalAsync(string key)
+        => Task.FromResult(Local.TryGetValue(key, out var value) ? value : null);
+
+    public Task SetLocalAsync(string key, string value)
+    {
+        Local[key] = value;
+        return Task.CompletedTask;
+    }
+
+    public Task<string?> GetSessionAsync(string key)
+        => Task.FromResult(Session.TryGetValue(key, out var value) ? value : null);
+
+    public Task SetSessionAsync(string key, string value)
+    {
+        Session[key] = value;
+        return Task.CompletedTask;
+    }
+}
+
+public class CalendarPagePreferenceTests : BunitContext
+{
+    private static readonly object[] TwoBuildingRooms =
+    [
+        new { id = "room-1", name = "Room 101", capacity = 2, floorNumber = "1", houseNumber = "A" },
+        new { id = "room-2", name = "Room 102", capacity = 3, floorNumber = "1", houseNumber = "B" }
+    ];
+
+    [Fact]
+    public void CalendarPage_ShouldUseProfileDefaultBuilding_OnAFreshSession()
+    {
+        var storage = new MemoryBrowserStorage();
+        storage.Local["hoteldruid.profile"] = """{"defaultBuilding":"B"}""";
+        CalendarPageTestHost.Register(this, CalendarPageTestHost.CurrentMonthBookings(), TwoBuildingRooms, storage);
+
+        var component = Render<CalendarPage>();
+
+        component.WaitForAssertion(() =>
+        {
+            component.FindAll(".calendar-room-cell").Should().ContainSingle(cell => cell.TextContent.Contains("Room 102"));
+            component.Markup.Should().NotContain("Room 101");
+            component.Find("#calendar-building-B").HasAttribute("checked").Should().BeTrue();
+            component.Find("#calendar-building-A").HasAttribute("checked").Should().BeFalse();
+            component.FindAll(".calendar-reset-profile").Should().BeEmpty();
+        });
+    }
+
+    [Fact]
+    public void CalendarPage_ShouldRestoreBuildingsAndMonth_FromSessionStorage()
+    {
+        var storage = new MemoryBrowserStorage();
+        storage.Session["hoteldruid.calendar.session"] = """{"year":2026,"month":3,"buildings":["A","B"]}""";
+        CalendarPageTestHost.Register(this, CalendarPageTestHost.CurrentMonthBookings(), TwoBuildingRooms, storage);
+
+        var component = Render<CalendarPage>();
+
+        component.WaitForAssertion(() =>
+        {
+            component.Markup.Should().Contain("March 2026");
+            component.Find(".calendar-month-picker").GetAttribute("value").Should().Be("2026-03");
+            component.FindAll(".calendar-day-header").Should().HaveCount(31);
+            component.FindAll(".calendar-room-cell").Select(cell => cell.TextContent.Trim())
+                .Should().ContainInOrder("Room 101", "Room 102");
+        });
+    }
+
+    [Fact]
+    public void CalendarPage_ShouldLetExplicitRouteMonthOverrideSessionMonth()
+    {
+        var storage = new MemoryBrowserStorage();
+        storage.Session["hoteldruid.calendar.session"] = """{"year":2026,"month":3,"buildings":["A"]}""";
+        CalendarPageTestHost.Register(this, CalendarPageTestHost.CurrentMonthBookings(), TwoBuildingRooms, storage);
+
+        var component = Render<CalendarPage>(parameters =>
+        {
+            parameters.Add(p => p.year, 2026);
+            parameters.Add(p => p.month, 7);
+        });
+
+        component.WaitForAssertion(() =>
+        {
+            component.Markup.Should().Contain("July 2026");
+            component.FindAll(".calendar-day-header").Should().HaveCount(31);
+            storage.Session["hoteldruid.calendar.session"].Should().Contain("\"month\":7");
+        });
+    }
+
+    [Fact]
+    public void CalendarPage_ShouldLetQueryMonthOverrideSessionMonth()
+    {
+        var storage = new MemoryBrowserStorage();
+        storage.Session["hoteldruid.calendar.session"] = """{"year":2026,"month":3,"buildings":["A"]}""";
+        CalendarPageTestHost.Register(this, CalendarPageTestHost.CurrentMonthBookings(), TwoBuildingRooms, storage);
+
+        var navMan = Services.GetRequiredService<NavigationManager>() as Bunit.TestDoubles.BunitNavigationManager;
+        navMan?.NavigateTo("/calendar?year=2026&month=8");
+
+        var component = Render<CalendarPage>();
+
+        component.WaitForAssertion(() =>
+        {
+            component.Markup.Should().Contain("August 2026");
+            component.FindAll(".calendar-day-header").Should().HaveCount(31);
+            storage.Session["hoteldruid.calendar.session"].Should().Contain("\"month\":8");
+        });
+    }
+
+    [Fact]
+    public void CalendarPage_ShouldResetBuildingsToTheProfileDefault()
+    {
+        var storage = new MemoryBrowserStorage();
+        storage.Local["hoteldruid.profile"] = """{"defaultBuilding":"A"}""";
+        CalendarPageTestHost.Register(this, CalendarPageTestHost.CurrentMonthBookings(), TwoBuildingRooms, storage);
+
+        var component = Render<CalendarPage>();
+
+        component.WaitForAssertion(() =>
+        {
+            component.FindAll(".calendar-room-cell").Should().ContainSingle(cell => cell.TextContent.Contains("Room 101"));
+        });
+
+        component.Find("#calendar-building-B").Change(true);
+
+        component.WaitForAssertion(() =>
+        {
+            component.Find(".calendar-reset-profile").Should().NotBeNull();
+            component.FindAll(".calendar-room-cell").Should().HaveCount(2);
+        });
+
+        component.Find(".calendar-reset-profile").Click();
+
+        component.WaitForAssertion(() =>
+        {
+            component.FindAll(".calendar-room-cell").Should().ContainSingle(cell => cell.TextContent.Contains("Room 101"));
+            component.Markup.Should().NotContain("Room 102");
+            component.FindAll(".calendar-reset-profile").Should().BeEmpty();
+            storage.Session["hoteldruid.calendar.session"].Should().Contain("\"A\"");
         });
     }
 }

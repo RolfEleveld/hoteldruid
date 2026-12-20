@@ -1,6 +1,8 @@
 @page "/profile"
 @using HotelDruid.Client.Services
 @inject IDeskUserService DeskUser
+@inject IDeskPreferenceStore Preferences
+@inject IRoomApiService RoomApi
 @inject IStringLocalizer<SharedResource> L
 
 <PageTitle>@L["profile.title"]</PageTitle>
@@ -33,6 +35,24 @@
                 }
                 <button class="btn btn-primary" @onclick="SaveAsync">@L["common.save"]</button>
             }
+
+            <div class="mt-4">
+                <h6 class="mb-1">@L["profile.defaultBuilding", "Default building"]</h6>
+                <p class="text-muted small">@L["profile.defaultBuildingHelp", "Calendar opens on this property until you change the building filter for the current session."]</p>
+                <label class="form-label" for="profile-default-building">@L["profile.homeProperty", "Home property"]</label>
+                <select id="profile-default-building" class="form-select profile-default-building" style="max-width: 24rem" @bind="defaultBuilding">
+                    <option value="">@L["profile.firstBuilding", "First building"]</option>
+                    @foreach (var building in buildings)
+                    {
+                        <option value="@building">@BuildingLabel(building)</option>
+                    }
+                </select>
+                @if (buildingSaved)
+                {
+                    <div class="alert alert-success py-2 mt-2">@L["common.saved"]</div>
+                }
+                <button class="btn btn-primary mt-2 profile-save-building" @onclick="SaveBuildingAsync">@L["profile.saveBuilding", "Save default building"]</button>
+            </div>
         </div>
     </div>
 </div>
@@ -41,10 +61,24 @@
     private string draft = string.Empty;
     private string? error;
     private bool saved;
+    private bool buildingSaved;
+    private string defaultBuilding = string.Empty;
+    private List<string> buildings = new();
 
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
         draft = DeskUser.Name ?? string.Empty;
+        try
+        {
+            var rooms = await RoomApi.GetRoomsAsync();
+            buildings = HotelBuildingCatalog.FromRooms(rooms);
+            var profile = await Preferences.LoadProfileAsync();
+            defaultBuilding = profile.DefaultBuilding ?? string.Empty;
+        }
+        catch
+        {
+            buildings = new List<string>();
+        }
     }
 
     private async Task SaveAsync()
@@ -62,4 +96,19 @@
 
         saved = true;
     }
+
+    private async Task SaveBuildingAsync()
+    {
+        buildingSaved = false;
+        await Preferences.SaveProfileAsync(new DeskProfilePreferences
+        {
+            DefaultBuilding = string.IsNullOrWhiteSpace(defaultBuilding) ? null : defaultBuilding.Trim()
+        });
+        buildingSaved = true;
+    }
+
+    private string BuildingLabel(string building)
+        => string.IsNullOrWhiteSpace(building)
+            ? L["calendar.defaultBuilding", "Default building"]
+            : building;
 }

@@ -9,6 +9,7 @@
 @inject IClientApiService ClientApi
 @inject IRoomApiService RoomApiService
 @inject ITariffApiService TariffApi
+@inject IDeskPreferenceStore Preferences
 @inject NavigationManager Navigation
 
 @inject IStringLocalizer<SharedResource> L
@@ -44,7 +45,17 @@
                     </div>
 
                     <div class="calendar-building-filter mt-3">
-                        <div class="fw-semibold mb-2">@L["calendar.buildings", "Buildings"]</div>
+                        <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+                            <div class="fw-semibold">@L["calendar.buildings", "Buildings"]</div>
+                            @if (ShowResetToProfile)
+                            {
+                                <button type="button"
+                                        class="btn btn-sm btn-outline-secondary calendar-reset-profile"
+                                        @onclick="ResetToProfileBuilding">
+                                    @L["calendar.resetToProfile", "My property"]
+                                </button>
+                            }
+                        </div>
                         @if (!buildings.Any())
                         {
                             <div class="text-muted small">@L["calendar.noBuildings", "No buildings listed."]</div>
@@ -436,8 +447,6 @@
         Booking
     }
 
-    private const string DefaultBuildingKey = "";
-
     private List<RoomRecord> allRooms = new();
     private List<RoomRecord> rooms = new();
     private List<BookingDto> bookings = new();
@@ -461,6 +470,10 @@
     private bool buildingsInitialized;
     private bool tariffsLoaded;
     private bool roomsLoaded;
+    private bool preferencesReady;
+    private bool explicitMonthRequested;
+    private string? profileDefaultBuilding;
+    private List<string>? sessionBuildings;
     private int loadGeneration;
     private DateOnly? bookingsLoadedForMonth;
     private int monthBookingCount;
@@ -492,15 +505,16 @@
         if (!loadStarted)
         {
             loadStarted = true;
-            _ = LoadCalendarAsync();
+            _ = StartCalendarAsync();
             return;
         }
 
-        if (bookingsLoadedForMonth != selectedMonth)
+        if (preferencesReady && bookingsLoadedForMonth != selectedMonth)
         {
             isLoading = true;
             monthBookingCount = 0;
             _ = LoadMonthDataAsync();
+            _ = PersistCalendarSessionAsync();
         }
     }
 
@@ -523,15 +537,21 @@
                 selectedMonth = new DateOnly(requestedYear.Value, requestedMonth.Value, 1);
                 selectedYear = requestedYear.Value;
                 selectedDate = selectedMonth;
+                explicitMonthRequested = true;
             }
             catch
             {
+                explicitMonthRequested = false;
                 SetToCurrentMonth();
             }
         }
         else
         {
-            SetToCurrentMonth();
+            explicitMonthRequested = false;
+            if (!preferencesReady || selectedMonth == default)
+            {
+                SetToCurrentMonth();
+            }
         }
     }
 
@@ -578,6 +598,65 @@
         selectedYear = selectedMonth.Year;
     }
 
+    private async Task StartCalendarAsync()
+    {
+        await RestorePreferencesAsync();
+        preferencesReady = true;
+        await LoadCalendarAsync();
+        await PersistCalendarSessionAsync();
+    }
+
+    private async Task RestorePreferencesAsync()
+    {
+        try
+        {
+            var profile = await Preferences.LoadProfileAsync();
+            profileDefaultBuilding = profile.DefaultBuilding;
+            var session = await Preferences.LoadCalendarSessionAsync();
+            if (session is not null)
+            {
+                sessionBuildings = session.Buildings;
+                if (!explicitMonthRequested
+                    && session.Year is >= 1 and <= 9999
+                    && session.Month is >= 1 and <= 12)
+                {
+                    selectedMonth = new DateOnly(session.Year, session.Month, 1);
+                    selectedYear = session.Year;
+                    selectedDate = selectedMonth;
+                    RebuildMonthItems();
+                    BuildMonthView();
+                }
+            }
+        }
+        catch
+        {
+            profileDefaultBuilding = null;
+            sessionBuildings = null;
+        }
+    }
+
+    private async Task PersistCalendarSessionAsync()
+    {
+        if (!preferencesReady)
+        {
+            return;
+        }
+
+        try
+        {
+            await Preferences.SaveCalendarSessionAsync(new CalendarSessionPreferences
+            {
+                Year = selectedMonth.Year,
+                Month = selectedMonth.Month,
+                Buildings = selectedBuildings.ToList()
+            });
+        }
+        catch
+        {
+            // Session restore is optional when storage is unavailable.
+        }
+    }
+
     private async Task LoadCalendarAsync()
     {
         isLoading = true;
@@ -594,7 +673,7 @@
         try
         {
             allRooms = (await RoomApiService.GetRoomsAsync())
-                .OrderBy(room => BuildingSortKey(room), NaturalBuildingComparer.Instance)
+                .OrderBy(room => HotelBuildingCatalog.Key(room.HouseNumber), NaturalBuildingComparer.Instance)
                 .ThenBy(room => GetRoomNumberSortValue(room.Name))
                 .ThenBy(room => room.Name, StringComparer.OrdinalIgnoreCase)
                 .ThenBy(room => room.Id, StringComparer.OrdinalIgnoreCase)
@@ -705,16 +784,16 @@
 
     private void RebuildBuildings()
     {
-        buildings = allRooms
-            .Select(BuildingKey)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .OrderBy(building => building, NaturalBuildingComparer.Instance)
-            .ToList();
+        buildings = HotelBuildingCatalog.FromRooms(allRooms);
 
         if (!buildingsInitialized && buildings.Count > 0)
         {
             selectedBuildings.Clear();
-            selectedBuildings.Add(buildings[0]);
+            foreach (var building in PreferredBuildings())
+            {
+                selectedBuildings.Add(building);
+            }
+
             buildingsInitialized = true;
             return;
         }
@@ -722,8 +801,54 @@
         selectedBuildings.RemoveWhere(building => !buildings.Contains(building, StringComparer.OrdinalIgnoreCase));
         if (selectedBuildings.Count == 0 && buildings.Count > 0)
         {
-            selectedBuildings.Add(buildings[0]);
+            selectedBuildings.Add(HotelBuildingCatalog.ResolveDefault(buildings, profileDefaultBuilding));
         }
+    }
+
+    private IEnumerable<string> PreferredBuildings()
+    {
+        if (sessionBuildings is { Count: > 0 })
+        {
+            var restored = sessionBuildings
+                .Where(building => buildings.Contains(building, StringComparer.OrdinalIgnoreCase))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            if (restored.Count > 0)
+            {
+                return restored;
+            }
+        }
+
+        return [HotelBuildingCatalog.ResolveDefault(buildings, profileDefaultBuilding)];
+    }
+
+    private bool ShowResetToProfile
+    {
+        get
+        {
+            if (buildings.Count == 0)
+            {
+                return false;
+            }
+
+            var profileBuilding = HotelBuildingCatalog.ResolveDefault(buildings, profileDefaultBuilding);
+            return selectedBuildings.Count != 1
+                || !selectedBuildings.Contains(profileBuilding);
+        }
+    }
+
+    private async Task ResetToProfileBuilding()
+    {
+        if (buildings.Count == 0)
+        {
+            return;
+        }
+
+        selectedBuildings.Clear();
+        selectedBuildings.Add(HotelBuildingCatalog.ResolveDefault(buildings, profileDefaultBuilding));
+        ApplyVisibleRooms();
+        Notify();
+        await PersistCalendarSessionAsync();
     }
 
     private void ApplyVisibleRooms()
@@ -763,6 +888,7 @@
 
         ApplyVisibleRooms();
         Notify();
+        _ = PersistCalendarSessionAsync();
     }
 
     private IEnumerable<BookingDto> VisibleBookings()
@@ -777,9 +903,7 @@
     }
 
     private static string BuildingKey(RoomRecord room)
-        => string.IsNullOrWhiteSpace(room.HouseNumber) ? DefaultBuildingKey : room.HouseNumber.Trim();
-
-    private static string BuildingSortKey(RoomRecord room) => BuildingKey(room);
+        => HotelBuildingCatalog.Key(room.HouseNumber);
 
     private string BuildingLabel(string building)
         => string.IsNullOrWhiteSpace(building)
@@ -993,104 +1117,6 @@
 
     private static DateOnly? TryParseDate(string? value)
         => DateOnly.TryParse(value, out var parsed) ? parsed : null;
-
-    private sealed class NaturalBuildingComparer : IComparer<string?>
-    {
-        public static NaturalBuildingComparer Instance { get; } = new();
-
-        public int Compare(string? left, string? right)
-        {
-            var leftEmpty = string.IsNullOrWhiteSpace(left);
-            var rightEmpty = string.IsNullOrWhiteSpace(right);
-            if (leftEmpty && rightEmpty)
-            {
-                return 0;
-            }
-
-            if (leftEmpty)
-            {
-                return 1;
-            }
-
-            if (rightEmpty)
-            {
-                return -1;
-            }
-
-            return CompareNatural(left!, right!);
-        }
-
-        private static int CompareNatural(string left, string right)
-        {
-            var leftParts = SplitNatural(left);
-            var rightParts = SplitNatural(right);
-            var maxParts = Math.Max(leftParts.Count, rightParts.Count);
-
-            for (var index = 0; index < maxParts; index++)
-            {
-                if (index >= leftParts.Count)
-                {
-                    return -1;
-                }
-
-                if (index >= rightParts.Count)
-                {
-                    return 1;
-                }
-
-                var leftPart = leftParts[index];
-                var rightPart = rightParts[index];
-                var leftIsNumber = long.TryParse(leftPart, out var leftNumber);
-                var rightIsNumber = long.TryParse(rightPart, out var rightNumber);
-
-                if (leftIsNumber && rightIsNumber)
-                {
-                    var numericCompare = leftNumber.CompareTo(rightNumber);
-                    if (numericCompare != 0)
-                    {
-                        return numericCompare;
-                    }
-
-                    var lengthCompare = leftPart.Length.CompareTo(rightPart.Length);
-                    if (lengthCompare != 0)
-                    {
-                        return lengthCompare;
-                    }
-
-                    continue;
-                }
-
-                var textCompare = StringComparer.OrdinalIgnoreCase.Compare(leftPart, rightPart);
-                if (textCompare != 0)
-                {
-                    return textCompare;
-                }
-            }
-
-            return StringComparer.OrdinalIgnoreCase.Compare(left, right);
-        }
-
-        private static List<string> SplitNatural(string value)
-        {
-            var parts = new List<string>();
-            var start = 0;
-            while (start < value.Length)
-            {
-                var index = start;
-                var digit = char.IsDigit(value[index]);
-                index++;
-                while (index < value.Length && char.IsDigit(value[index]) == digit)
-                {
-                    index++;
-                }
-
-                parts.Add(value[start..index]);
-                start = index;
-            }
-
-            return parts;
-        }
-    }
 
     private static int GetRoomNumberSortValue(string? roomName)
     {

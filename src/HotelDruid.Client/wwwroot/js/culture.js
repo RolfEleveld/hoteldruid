@@ -53,6 +53,24 @@ window.hotelDruidCulture = {
         }
     },
 
+    getStoredSession: function (storageKey) {
+        try {
+            return window.sessionStorage.getItem(storageKey);
+        }
+        catch {
+            return null;
+        }
+    },
+
+    setStoredSession: function (storageKey, value) {
+        try {
+            window.sessionStorage.setItem(storageKey, value);
+        }
+        catch {
+            // Ignore unavailable storage.
+        }
+    },
+
     setDocumentLanguage: function (cultureName) {
         if (!cultureName) {
             return;
