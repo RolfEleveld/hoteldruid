@@ -807,11 +807,18 @@
                 rangeTo = rangeFrom.AddDays(lookAhead);
             }
 
-            await LoadAll();
+            var bookingsTask = LoadBookingsForRangeAsync();
+            var rangeClientsTask = ClientApi.GetAllAsync(from: rangeFrom, to: rangeTo);
+            await bookingsTask;
+            knownClients = await rangeClientsTask;
+            await EnsureClientsForListedBookingsAsync();
+        }
+        else
+        {
+            await RefreshKnownClients();
         }
 
         knownRooms = await roomsTask;
-        await RefreshKnownClients();
         await InvokeAsync(StateHasChanged);
 
         knownTariffs = await tariffsTask;
@@ -930,6 +937,15 @@
 
     private async Task LoadAll()
     {
+        var bookingsTask = LoadBookingsForRangeAsync();
+        var clientsTask = ClientApi.GetAllAsync(from: rangeFrom, to: rangeTo);
+        await bookingsTask;
+        knownClients = await clientsTask;
+        await EnsureClientsForListedBookingsAsync();
+    }
+
+    private async Task LoadBookingsForRangeAsync()
+    {
         if (rangeTo < rangeFrom)
         {
             rangeTo = rangeFrom;
@@ -946,7 +962,6 @@
             .OrderBy(booking => booking.ArrivalDate ?? DateOnly.MinValue)
             .ThenBy(booking => booking.Id, StringComparer.OrdinalIgnoreCase)
             .ToList();
-        await RefreshKnownClients();
     }
 
     private async Task<bool> AlignRangeToSelectedBookingAsync()

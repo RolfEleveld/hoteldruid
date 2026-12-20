@@ -48,7 +48,7 @@
             {
                 <p><em>@L["common.loading", "Loading..."]</em></p>
             }
-            else if (!VisibleLines.Any())
+            else if (VisibleLineList.Count == 0)
             {
                 <p class="text-muted">@L["ledger.empty", "No ledger lines in this range."]</p>
             }
@@ -67,8 +67,7 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach (var line in VisibleLines)
-                        {
+                        <Virtualize Items="VisibleLineList" Context="line" ItemSize="36" OverscanCount="12">
                             <tr>
                                 <td>@HotelTime.Display(line.Timestamp, HotelClock.ZoneId).ToString("yyyy-MM-dd")</td>
                                 <td>@line.AccountCode <small class="text-muted">@line.EntryType</small></td>
@@ -91,7 +90,7 @@
                                 <td class="text-end">@(line.Debit == 0 ? "" : line.Debit.ToString("0.00"))</td>
                                 <td class="text-end">@(line.Credit == 0 ? "" : line.Credit.ToString("0.00"))</td>
                             </tr>
-                        }
+                        </Virtualize>
                     </tbody>
                     <tfoot>
                         <tr>
@@ -120,6 +119,7 @@
     private List<LedgerLineDto>? lines;
     private List<ChartAccountDto> accounts = [];
     private List<HotelDruid.Client.Services.RoomDto> rooms = [];
+    private Task roomsReady = Task.CompletedTask;
     private BookingCatalog catalog = BookingCatalog.From(null, null);
     private DateTime fromDate = HotelClock.BusinessToday.AddDays(-30).ToDateTime(TimeOnly.MinValue);
     private DateTime toDate = HotelClock.BusinessToday.ToDateTime(TimeOnly.MinValue);
@@ -127,11 +127,34 @@
     private string accountCode = "";
     private bool unassignedOnly;
 
-    private IEnumerable<LedgerLineDto> VisibleLines
-        => (lines ?? []).Where(line => string.IsNullOrWhiteSpace(accountCode) || string.Equals(line.AccountCode, accountCode, StringComparison.Ordinal)).OrderBy(line => line.Timestamp);
+    private List<LedgerLineDto>? visibleSource;
+    private string? visibleAccount;
+    private List<LedgerLineDto> visibleLines = [];
+    private decimal visibleDebit;
+    private decimal visibleCredit;
 
-    private decimal VisibleDebit => VisibleLines.Sum(line => line.Debit);
-    private decimal VisibleCredit => VisibleLines.Sum(line => line.Credit);
+    private List<LedgerLineDto> VisibleLineList
+    {
+        get
+        {
+            if (!ReferenceEquals(visibleSource, lines) || !string.Equals(visibleAccount, accountCode, StringComparison.Ordinal))
+            {
+                visibleSource = lines;
+                visibleAccount = accountCode;
+                visibleLines = (lines ?? [])
+                    .Where(line => string.IsNullOrWhiteSpace(accountCode) || string.Equals(line.AccountCode, accountCode, StringComparison.Ordinal))
+                    .OrderBy(line => line.Timestamp)
+                    .ToList();
+                visibleDebit = visibleLines.Sum(line => line.Debit);
+                visibleCredit = visibleLines.Sum(line => line.Credit);
+            }
+
+            return visibleLines;
+        }
+    }
+
+    private decimal VisibleDebit => VisibleLineList.Count == 0 ? 0 : visibleDebit;
+    private decimal VisibleCredit => VisibleLineList.Count == 0 ? 0 : visibleCredit;
 
     private string BookingFilter
     {
@@ -143,10 +166,10 @@
     {
         bookingId = string.IsNullOrWhiteSpace(BookingQuery) ? null : BookingQuery;
         accountCode = AccountQuery ?? "";
+        roomsReady = LoadRoomsAsync();
         var accountsTask = LoadAccountsAsync();
-        var roomsTask = LoadRoomsAsync();
-        await Task.WhenAll(accountsTask, roomsTask);
-        await Load();
+        var loadTask = Load();
+        await Task.WhenAll(accountsTask, roomsReady, loadTask);
     }
 
     private async Task LoadAccountsAsync()
@@ -190,7 +213,9 @@
         lines = await linesTask;
         var bookings = await bookingsTask ?? [];
         await AddMissingBookingsAsync(bookings, lines);
+        await roomsReady;
         catalog = BookingCatalog.From(bookings, rooms);
+        visibleSource = null;
     }
 
     private async Task AddMissingBookingsAsync(List<BookingDto> bookings, List<LedgerLineDto> loaded)

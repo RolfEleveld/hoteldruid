@@ -69,7 +69,7 @@
         </nav>
         @if (status?.SandboxDemo == true)
         {
-            <p class="sandbox-demo-note px-4" role="note">@L["sandbox.demoNote", status.SandboxScript, status.SandboxHost, status.SandboxPort, status.SandboxDownloads]</p>
+            <p class="sandbox-demo-note px-4" role="note">@L["sandbox.demoNote", status.SandboxScript ?? "", status.SandboxHost ?? "", status.SandboxPort ?? "", status.SandboxDownloads ?? ""]</p>
         }
         @if (askEnabled)
         {
