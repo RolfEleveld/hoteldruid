@@ -24,6 +24,7 @@ public static class DeskAccess
     [
         ("/api/ledger/lines", ClerkAndReports),
         ("/api/rooms", ClerkAndHouse),
+        ("/api/calendar", ClerkAndHouse),
         ("/api/bookings", ClerkAndHouse),
         ("/api/booking-guests", ClerkAndHouse),
         ("/api/cancelled-bookings", ClerkAndHouse),

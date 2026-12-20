@@ -215,6 +215,7 @@ builder.Services.AddSingleton<ICacheWarmupState>(sp => sp.GetRequiredService<Cac
 builder.Services.AddHostedService<CacheWarmupHostedService>();
 builder.Services.AddSingleton<IDocumentRenderService, DocumentRenderService>();
 builder.Services.AddSingleton<DispatchService>();
+builder.Services.AddSingleton<ICalendarHtmlExportService, CalendarHtmlExportService>();
 HotelMcpHost.Add(builder.Services, builder.Configuration);
 builder.Services.AddHostedService<DocumentTemplateSeeder>();
 builder.Services.AddHttpClient<IIdentityFrontProbe, IdentityFrontProbe>((sp, client) =>
@@ -5017,6 +5018,33 @@ app.MapPost("/api/documents/open/{type}/{number:int}",
 
         return Results.Ok(new { opened = true });
     }).WithName("OpenDocument");
+
+app.MapGet("/api/calendar/export/html", async (
+    int year,
+    int month,
+    string[]? buildings,
+    string? lang,
+    ICalendarHtmlExportService export,
+    HttpContext httpContext) =>
+{
+    if (year is < 1 or > 9999 || month is < 1 or > 12)
+        return Results.BadRequest(new { error = "Year and month are required." });
+
+    IReadOnlyList<string>? selectedBuildings = httpContext.Request.Query.ContainsKey("buildings")
+        ? buildings ?? Array.Empty<string>()
+        : null;
+
+    try
+    {
+        var result = await export.ExportAsync(year, month, selectedBuildings, lang);
+        var bytes = System.Text.Encoding.UTF8.GetBytes(result.Html);
+        return Results.File(bytes, "text/html; charset=utf-8", result.FileName);
+    }
+    catch (ArgumentOutOfRangeException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+}).WithName("ExportCalendarHtml");
 
 app.MapMcp("/mcp");
 

@@ -5,6 +5,9 @@ namespace HotelDruid.Api.Tests;
 public class DeskAccessTests
 {
     [Theory]
+    [InlineData("/api/calendar/export/html", "GET", DeskAccess.Clerk, true)]
+    [InlineData("/api/calendar/export/html", "GET", DeskAccess.RoomService, true)]
+    [InlineData("/api/calendar/export/html", "GET", DeskAccess.Reports, false)]
     [InlineData("/api/bookings", "GET", DeskAccess.Clerk, true)]
     [InlineData("/api/bookings/1/2", "POST", DeskAccess.RoomService, true)]
     [InlineData("/api/system/configuration", "GET", DeskAccess.Clerk, false)]

@@ -68,6 +68,8 @@
   <data name="calendar.defaultBuilding" xml:space="preserve"><value>Default building</value></data>
   <data name="calendar.noBuildings" xml:space="preserve"><value>No buildings listed.</value></data>
   <data name="calendar.resetToProfile" xml:space="preserve"><value>My property</value></data>
+  <data name="calendar.exportHtml" xml:space="preserve"><value>Export HTML</value></data>
+  <data name="calendar.exportHtmlFailed" xml:space="preserve"><value>Could not export the calendar.</value></data>
   <data name="profile.defaultBuilding" xml:space="preserve"><value>Default building</value></data>
   <data name="profile.defaultBuildingHelp" xml:space="preserve"><value>Calendar opens on this property until you change the building filter for the current session.</value></data>
   <data name="profile.homeProperty" xml:space="preserve"><value>Home property</value></data>
