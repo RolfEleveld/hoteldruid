@@ -234,9 +234,6 @@ public static class ScenarioWriter
         foreach (var guest in guests)
             Put("clients", "guest-" + guest.Id, guest.Id, GuestDocument(guest));
 
-        if (!Index("years").ContainsKey("2027"))
-            Put("years", "2027", NewId(), new { periodType = "variable" });
-
         var ledger = new Dictionary<DateOnly, List<JsonObject>>();
         var bookingIndex = new Dictionary<string, List<string>>();
         void Post(DateOnly date, string type, string notes, decimal amount, string debitAccount, string debitGroup, string creditAccount, string creditGroup, string? bookingId, string? sourceId, string createdBy, string? applied, string? method)
@@ -1371,9 +1368,6 @@ public static class ScenarioWriter
                 ["ScenarioTargetOccupancy"] = request.Occupancy.ToString("0.00", CultureInfo.InvariantCulture)
             }
         });
-
-        for (var year = request.Start.Year; year <= request.End.Year; year++)
-            store.Put("years", year.ToString(CultureInfo.InvariantCulture), NewId(), new { periodType = "variable" });
 
         store.Put("cash_registers", "Reception", cashId, new { name = "Reception", createdAt = DateTime.UtcNow });
         store.Put("tariffs", "rack", tariffId, new

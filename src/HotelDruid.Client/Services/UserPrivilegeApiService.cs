@@ -8,6 +8,7 @@ namespace HotelDruid.Client.Services
 {
     public interface IUserPrivilegeApiService
     {
+        Task<List<UserPrivilegeDto>> ListAsync(int? userId = null, int? year = null);
         Task<List<UserPrivilegeDto>> GetByUserAsync(int userId, int? year = null);
         Task<UserPrivilegeDto?> GetByUserAndYearAsync(int userId, int year);
         Task<string> CreateAsync(UserPrivilegeDto dto);
@@ -45,17 +46,23 @@ namespace HotelDruid.Client.Services
 
         public UserPrivilegeApiService(HttpClient httpClient) { _httpClient = httpClient; }
 
-        public async Task<List<UserPrivilegeDto>> GetByUserAsync(int userId, int? year = null)
+        public async Task<List<UserPrivilegeDto>> ListAsync(int? userId = null, int? year = null)
         {
             try
             {
-                var url = year.HasValue ? $"/api/user-privileges?userId={userId}&year={year}" : $"/api/user-privileges?userId={userId}";
+                var query = new List<string>();
+                if (userId.HasValue) query.Add($"userId={userId.Value}");
+                if (year.HasValue) query.Add($"year={year.Value}");
+                var url = query.Count == 0 ? "/api/user-privileges" : $"/api/user-privileges?{string.Join("&", query)}";
                 var resp = await _httpClient.GetAsync(url);
                 resp.EnsureSuccessStatusCode();
                 return JsonSerializer.Deserialize<List<UserPrivilegeDto>>(await resp.Content.ReadAsStringAsync(), _json) ?? new();
             }
             catch { return new List<UserPrivilegeDto>(); }
         }
+
+        public Task<List<UserPrivilegeDto>> GetByUserAsync(int userId, int? year = null)
+            => ListAsync(userId, year);
 
         public async Task<UserPrivilegeDto?> GetByUserAndYearAsync(int userId, int year)
         {

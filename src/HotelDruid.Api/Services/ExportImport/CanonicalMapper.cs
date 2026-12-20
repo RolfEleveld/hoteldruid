@@ -73,6 +73,7 @@ public class CanonicalMapper : ICanonicalMapper
             ["user_relations"] = "user_relations",
             ["relgruppi"] = "group_memberships",
             ["group_memberships"] = "group_memberships",
+            // Recognized so PHP anni/years tables skip cleanly; years are no longer stored.
             ["anni"] = "years",
             ["years"] = "years",
             ["periodi"] = "periods",

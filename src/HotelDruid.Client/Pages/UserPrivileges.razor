@@ -74,9 +74,7 @@
 
     private async Task LoadAll()
     {
-        records = await UserPrivilegeApi.GetByUserAsync(0);
-        // Load all — GetByUserAsync with userId=0 won't match, so get full list differently
-        // Actually let's just show empty; users will filter by user ID in UI
+        records = await UserPrivilegeApi.ListAsync();
     }
 
     private void NewRecord() { form = new(); isNew = true; editing = true; selected = null; errorMsg = ""; }

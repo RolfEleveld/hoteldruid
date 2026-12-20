@@ -37,6 +37,14 @@ public class LegacyTableMapperTests
         Assert.Equal("some_unknown_table", result);
     }
 
+    [Fact]
+    public void KnownSourceTables_OmitsAnniSoYearsAreNotMigrated()
+    {
+        var tables = LegacyTableMapper.KnownSourceTables("").ToList();
+        Assert.DoesNotContain("anni", tables);
+        Assert.Equal("anni", LegacyTableMapper.MapTable("anni", ""));
+    }
+
     [Theory]
     [InlineData("id", "id")]
     [InlineData("idappartamento", "room_id")]

@@ -15,7 +15,6 @@ public class Layer3ApiTests : IAsyncLifetime
     private string _testDataRoot = null!;
     private static readonly JsonSerializerOptions _json = new(JsonSerializerDefaults.Web);
 
-    private class YearDto { public int Year { get; set; } public string? PeriodType { get; set; } }
     private class PeriodDto { public string? Id { get; set; } public int Year { get; set; } public string? StartDate { get; set; } public string? EndDate { get; set; } public double? Tariff1 { get; set; } }
     private class TariffDto { public string? Id { get; set; } public int Year { get; set; } public string? ExtraCostName { get; set; } public string? CostType { get; set; } public double? BaseValue { get; set; } }
     private class AssignmentRuleDto { public string? Id { get; set; } public int Year { get; set; } public string? RoomOrAgency { get; set; } public string? ClosedTariff { get; set; } public int? StartPeriodId { get; set; } }
@@ -39,59 +38,6 @@ public class Layer3ApiTests : IAsyncLifetime
 
     private StringContent Json(object o) => new(JsonSerializer.Serialize(o), Encoding.UTF8, "application/json");
     private async Task<T?> ReadAs<T>(HttpResponseMessage r) => JsonSerializer.Deserialize<T>(await r.Content.ReadAsStringAsync(), _json);
-
-    // ========== Years ==========
-
-    [Fact]
-    public async Task Year_Create_ReturnsCreated()
-    {
-        var r = await _client.PostAsync("/api/years", Json(new { Year = 2024, PeriodType = "fixed" }));
-        Assert.Equal(HttpStatusCode.Created, r.StatusCode);
-        var dto = await ReadAs<YearDto>(r);
-        Assert.Equal(2024, dto?.Year);
-        Assert.Equal("fixed", dto?.PeriodType);
-    }
-
-    [Fact]
-    public async Task Year_GetByYear_ReturnsOk()
-    {
-        await _client.PostAsync("/api/years", Json(new { Year = 2025, PeriodType = "variable" }));
-        var r = await _client.GetAsync("/api/years/2025");
-        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
-        var dto = await ReadAs<YearDto>(r);
-        Assert.Equal(2025, dto?.Year);
-        Assert.Equal("variable", dto?.PeriodType);
-    }
-
-    [Fact]
-    public async Task Year_List_ContainsCreated()
-    {
-        await _client.PostAsync("/api/years", Json(new { Year = 2026, PeriodType = "fixed" }));
-        var r = await _client.GetAsync("/api/years");
-        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
-        var list = await ReadAs<List<YearDto>>(r);
-        Assert.Contains(list!, x => x.Year == 2026);
-    }
-
-    [Fact]
-    public async Task Year_Update_ChangesFields()
-    {
-        await _client.PostAsync("/api/years", Json(new { Year = 2027, PeriodType = "fixed" }));
-        var r = await _client.PutAsync("/api/years/2027", Json(new { Year = 2027, PeriodType = "variable" }));
-        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
-        var dto = await ReadAs<YearDto>(r);
-        Assert.Equal("variable", dto?.PeriodType);
-    }
-
-    [Fact]
-    public async Task Year_Delete_ReturnsNoContent()
-    {
-        await _client.PostAsync("/api/years", Json(new { Year = 2028, PeriodType = "fixed" }));
-        var r = await _client.DeleteAsync("/api/years/2028");
-        Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
-        var get = await _client.GetAsync("/api/years/2028");
-        Assert.Equal(HttpStatusCode.NotFound, get.StatusCode);
-    }
 
     // ========== Periods ==========
 

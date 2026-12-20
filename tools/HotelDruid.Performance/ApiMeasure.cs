@@ -22,7 +22,6 @@ static class ApiMeasure
         ("Users", "/api/users"),
         ("Settings", "/api/settings"),
         ("Guests", "/api/clients"),
-        ("Years", "/api/years"),
         ("Periods", "/api/periods"),
         ("Extra costs", "/api/extra-costs"),
         ("Assignment rules", "/api/assignment-rules"),
