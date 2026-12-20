@@ -172,7 +172,10 @@ builder.Services.AddSingleton<ITariffResolutionService, TariffResolutionService>
 builder.Services.AddSingleton<ILedgerRepository>(sp =>
 {
     var logger = sp.GetRequiredService<ILogger<LedgerRepository>>();
-    return new ReplicatingLedgerRepository(new LedgerRepository(resolvedDataRoot, logger), sp.GetRequiredService<LinkHub>());
+    var cacheLogger = sp.GetRequiredService<ILogger<CachingLedgerRepository>>();
+    var fileLedger = new LedgerRepository(resolvedDataRoot, logger);
+    var cachedLedger = new CachingLedgerRepository(fileLedger, resolvedDataRoot, cacheLogger);
+    return new ReplicatingLedgerRepository(cachedLedger, sp.GetRequiredService<LinkHub>());
 });
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton<IFinancialPostingService, FinancialPostingService>();
@@ -4610,9 +4613,7 @@ app.MapGet("/api/ledger/lines", async (DateOnly from, DateOnly to, string? booki
         entries = await ledger.GetEntriesForBookingAsync(bookingId, start, end);
     else
     {
-        entries = [];
-        for (var date = start; date <= end; date = date.AddDays(1))
-            entries.AddRange(await ledger.GetConsolidatedAsync(date));
+        entries = await ledger.GetEntriesInRangeAsync(start, end);
     }
     return Results.Ok(entries.Select(ToLedgerLineDto).ToList());
 }).WithName("ListLedgerLines");

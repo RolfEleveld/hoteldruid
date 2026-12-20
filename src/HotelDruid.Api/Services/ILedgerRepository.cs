@@ -63,5 +63,10 @@ public interface ILedgerRepository
 
     /// <summary>Every stored line, snapshot plus later sequence files, in date order.</summary>
     Task<List<LedgerEntry>> ReadAllAsync();
+
+    /// <summary>
+    /// Consolidated lines whose day partition falls in <paramref name="from"/>..<paramref name="to"/> inclusive.
+    /// </summary>
+    Task<List<LedgerEntry>> GetEntriesInRangeAsync(DateTime from, DateTime to);
 }
 

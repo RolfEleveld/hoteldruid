@@ -26,6 +26,7 @@ public sealed class ReplicatingLedgerRepository : ILedgerRepository
     public Task<List<LedgerEntry>> GetEntriesWithoutBookingAsync(DateTime from, DateTime to) => _inner.GetEntriesWithoutBookingAsync(from, to);
     public Task<List<LedgerEntry>> GetConsolidatedAsync(DateTime date) => _inner.GetConsolidatedAsync(date);
     public Task<List<LedgerEntry>> ReadAllAsync() => _inner.ReadAllAsync();
+    public Task<List<LedgerEntry>> GetEntriesInRangeAsync(DateTime from, DateTime to) => _inner.GetEntriesInRangeAsync(from, to);
 
     public async Task<LedgerEntry> AppendEntryAsync(DateTime date, LedgerEntry entry)
     {
