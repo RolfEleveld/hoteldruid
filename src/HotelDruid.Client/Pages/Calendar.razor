@@ -23,6 +23,12 @@
                     <h3 class="panel-title">@L["calendar.months", "Months"]</h3>
                 </div>
                 <div class="panel-body flex-grow-1 overflow-auto">
+                    <label class="form-label small mb-1" for="calendar-month-picker">@L["calendar.monthFilter", "Month"]</label>
+                    <input id="calendar-month-picker"
+                           class="form-control form-control-sm calendar-month-picker mb-3"
+                           type="month"
+                           value="@selectedMonth.ToString("yyyy-MM")"
+                           @onchange="OnMonthPickerChanged" />
                     <div class="list-group list-group-flush">
                         @foreach (var month in monthItems)
                         {
@@ -36,6 +42,29 @@
                             </button>
                         }
                     </div>
+
+                    <div class="calendar-building-filter mt-3">
+                        <div class="fw-semibold mb-2">@L["calendar.buildings", "Buildings"]</div>
+                        @if (!buildings.Any())
+                        {
+                            <div class="text-muted small">@L["calendar.noBuildings", "No buildings listed."]</div>
+                        }
+                        else
+                        {
+                            @foreach (var building in buildings)
+                            {
+                                var buildingId = BuildingInputId(building);
+                                <div class="form-check">
+                                    <input class="form-check-input calendar-building-option"
+                                           type="checkbox"
+                                           id="@buildingId"
+                                           checked="@selectedBuildings.Contains(building)"
+                                           @onchange="args => ToggleBuilding(building, args)" />
+                                    <label class="form-check-label" for="@buildingId">@BuildingLabel(building)</label>
+                                </div>
+                            }
+                        }
+                    </div>
                 </div>
             </div>
         </div>
@@ -45,7 +74,7 @@
                 <div class="panel-heading d-flex justify-content-between align-items-center flex-wrap gap-2">
                     <div>
                         <h3 class="panel-title mb-0">@selectedMonth.ToString("MMMM yyyy")</h3>
-                        <small class="text-muted">@L["calendar.summaryRooms", rooms.Count] · @L["calendar.summaryBookings", yearBookingCount]</small>
+                        <small class="text-muted">@L["calendar.summaryRooms", rooms.Count] · @L["calendar.summaryBookings", monthBookingCount]</small>
                     </div>
                     <div class="d-flex gap-2">
                         <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="SelectPreviousMonth">@L["calendar.prev", "Previous"]</button>
@@ -247,6 +276,10 @@
     margin-bottom: 0.35rem;
 }
 
+.calendar-building-filter .form-check {
+    margin-bottom: 0.25rem;
+}
+
 .calendar-table-wrap {
     width: 100%;
     overflow-x: auto;
@@ -403,6 +436,9 @@
         Booking
     }
 
+    private const string DefaultBuildingKey = "";
+
+    private List<RoomRecord> allRooms = new();
     private List<RoomRecord> rooms = new();
     private List<BookingDto> bookings = new();
     private List<ClientRecord> clients = new();
@@ -411,6 +447,8 @@
     private List<DateOnly> monthDays = new();
     private List<BookingDto> dayBookings = new();
     private List<BookingDto> roomBookings = new();
+    private List<string> buildings = new();
+    private HashSet<string> selectedBuildings = new(StringComparer.OrdinalIgnoreCase);
     private int selectedYear;
     private DateOnly selectedMonth;
     private DateOnly selectedDate;
@@ -420,9 +458,12 @@
     private bool isLoading = true;
     private bool clientsLoading = true;
     private bool loadStarted;
+    private bool buildingsInitialized;
+    private bool tariffsLoaded;
+    private bool roomsLoaded;
     private int loadGeneration;
-    private int? bookingsLoadedForYear;
-    private int yearBookingCount;
+    private DateOnly? bookingsLoadedForMonth;
+    private int monthBookingCount;
 
 
 
@@ -455,11 +496,11 @@
             return;
         }
 
-        if (bookingsLoadedForYear != selectedYear)
+        if (bookingsLoadedForMonth != selectedMonth)
         {
             isLoading = true;
-            yearBookingCount = 0;
-            _ = LoadBookingsForDisplayedYearAsync();
+            monthBookingCount = 0;
+            _ = LoadMonthDataAsync();
         }
     }
 
@@ -539,102 +580,232 @@
 
     private async Task LoadCalendarAsync()
     {
+        isLoading = true;
         var roomsTask = LoadRoomsAsync();
-        await LoadBookingsForDisplayedYearAsync();
-        await roomsTask;
-        await LoadGuestNamesAsync();
+        var monthTask = LoadMonthDataAsync();
+        await Task.WhenAll(roomsTask, monthTask);
+        isLoading = false;
+        Notify();
+        await LoadTariffsAsync();
     }
 
     private async Task LoadRoomsAsync()
     {
         try
         {
-            rooms = (await RoomApiService.GetRoomsAsync())
-                .OrderBy(room => GetRoomNumberSortValue(room.Name))
+            allRooms = (await RoomApiService.GetRoomsAsync())
+                .OrderBy(room => BuildingSortKey(room), NaturalBuildingComparer.Instance)
+                .ThenBy(room => GetRoomNumberSortValue(room.Name))
                 .ThenBy(room => room.Name, StringComparer.OrdinalIgnoreCase)
                 .ThenBy(room => room.Id, StringComparer.OrdinalIgnoreCase)
                 .ToList();
+            RebuildBuildings();
+            ApplyVisibleRooms();
         }
         catch
         {
             // The month frame stays visible when rooms cannot be loaded.
         }
+        finally
+        {
+            roomsLoaded = true;
+        }
 
         Notify();
     }
 
-    private async Task LoadBookingsForDisplayedYearAsync()
+    private async Task LoadMonthDataAsync()
     {
-        var year = selectedYear;
+        var month = selectedMonth;
         var generation = ++loadGeneration;
+        var from = month;
+        var to = month.AddMonths(1).AddDays(-1);
         try
         {
-            var currentTask = BookingApi.ListAsync(year);
-            var previousTask = BookingApi.ListAsync(year - 1);
-            await Task.WhenAll(currentTask, previousTask);
-            if (generation != loadGeneration || year != selectedYear)
+            var bookingsTask = BookingApi.ListAsync(from: from, to: to);
+            var clientsTask = ClientApi.GetAllAsync(from: from, to: to);
+            await Task.WhenAll(bookingsTask, clientsTask);
+            if (generation != loadGeneration || month != selectedMonth)
             {
                 return;
             }
 
-            var current = await currentTask;
-            var carriedIn = (await previousTask)
-                .Where(booking => booking.Year != year && StayOverlapsYear(booking, year));
-            bookings = current
-                .Concat(carriedIn)
+            bookings = (await bookingsTask)
                 .GroupBy(booking => booking.Id ?? string.Empty, StringComparer.OrdinalIgnoreCase)
                 .Select(group => group.First())
                 .ToList();
-            bookingsLoadedForYear = year;
-            yearBookingCount = current.Count;
+            clients = await clientsTask;
+            await EnsureClientsForVisibleBookingsAsync();
+            bookingsLoadedForMonth = month;
+            ApplyVisibleRooms();
             BuildMonthView();
         }
         catch
         {
-            // Keep the month frame; the grid fills when a later year load succeeds.
+            // Keep the month frame; the grid fills when a later month load succeeds.
         }
         finally
         {
             if (generation == loadGeneration)
             {
-                isLoading = false;
+                if (roomsLoaded)
+                {
+                    isLoading = false;
+                }
+
+                clientsLoading = false;
                 Notify();
             }
         }
     }
 
-    private static bool StayOverlapsYear(BookingDto booking, int year)
+    private async Task LoadTariffsAsync()
     {
-        var arrival = booking.ActualArrivalDate ?? booking.ArrivalDate;
-        var departure = booking.DepartureDate;
-        if (!arrival.HasValue || !departure.HasValue)
+        if (tariffsLoaded)
         {
-            return false;
+            return;
         }
 
-        var yearStart = new DateOnly(year, 1, 1);
-        var nextYear = new DateOnly(year + 1, 1, 1);
-        return arrival.Value < nextYear && departure.Value > yearStart;
-    }
-
-    private async Task LoadGuestNamesAsync()
-    {
         try
         {
-            var clientsTask = ClientApi.GetAllAsync();
-            var tariffsTask = TariffApi.GetTariffsAsync();
-            await Task.WhenAll(clientsTask, tariffsTask);
-            clients = await clientsTask;
-            knownTariffs = await tariffsTask;
+            knownTariffs = await TariffApi.GetTariffsAsync();
+            tariffsLoaded = true;
         }
         catch
         {
-            // Names stay unresolved; the grid is already on screen.
+            // Tariff names stay unresolved; the grid is already on screen.
         }
-        finally
+
+        Notify();
+    }
+
+    private async Task EnsureClientsForVisibleBookingsAsync()
+    {
+        var needed = bookings
+            .Select(booking => booking.ClientId)
+            .Where(id => !string.IsNullOrWhiteSpace(id))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Where(id => !clients.Any(client => string.Equals(client.Id, id, StringComparison.OrdinalIgnoreCase)))
+            .ToList();
+
+        if (needed.Count == 0)
         {
-            clientsLoading = false;
-            Notify();
+            return;
+        }
+
+        var fetched = await Task.WhenAll(needed.Select(id => ClientApi.GetByIdAsync(id!)));
+        foreach (var client in fetched)
+        {
+            if (client is not null)
+            {
+                clients.Add(client);
+            }
+        }
+    }
+
+    private void RebuildBuildings()
+    {
+        buildings = allRooms
+            .Select(BuildingKey)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(building => building, NaturalBuildingComparer.Instance)
+            .ToList();
+
+        if (!buildingsInitialized && buildings.Count > 0)
+        {
+            selectedBuildings.Clear();
+            selectedBuildings.Add(buildings[0]);
+            buildingsInitialized = true;
+            return;
+        }
+
+        selectedBuildings.RemoveWhere(building => !buildings.Contains(building, StringComparer.OrdinalIgnoreCase));
+        if (selectedBuildings.Count == 0 && buildings.Count > 0)
+        {
+            selectedBuildings.Add(buildings[0]);
+        }
+    }
+
+    private void ApplyVisibleRooms()
+    {
+        rooms = allRooms
+            .Where(room => selectedBuildings.Contains(BuildingKey(room)))
+            .ToList();
+
+        if (selectedRoom is not null
+            && !rooms.Any(room => string.Equals(room.Id, selectedRoom.Id, StringComparison.OrdinalIgnoreCase)))
+        {
+            selectedRoom = null;
+            if (selectedDetailsMode == CalendarDetailsMode.Room)
+            {
+                selectedDetailsMode = CalendarDetailsMode.Day;
+            }
+        }
+
+        monthBookingCount = VisibleBookings().Count();
+        BuildMonthView();
+    }
+
+    private void ToggleBuilding(string building, ChangeEventArgs args)
+    {
+        var selected = args.Value is bool flag
+            ? flag
+            : string.Equals(args.Value?.ToString(), "true", StringComparison.OrdinalIgnoreCase);
+
+        if (selected)
+        {
+            selectedBuildings.Add(building);
+        }
+        else
+        {
+            selectedBuildings.Remove(building);
+        }
+
+        ApplyVisibleRooms();
+        Notify();
+    }
+
+    private IEnumerable<BookingDto> VisibleBookings()
+    {
+        var visibleRoomIds = rooms
+            .Select(room => room.Id)
+            .Where(id => !string.IsNullOrWhiteSpace(id))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        return bookings.Where(booking =>
+            !string.IsNullOrWhiteSpace(booking.RoomId) && visibleRoomIds.Contains(booking.RoomId));
+    }
+
+    private static string BuildingKey(RoomRecord room)
+        => string.IsNullOrWhiteSpace(room.HouseNumber) ? DefaultBuildingKey : room.HouseNumber.Trim();
+
+    private static string BuildingSortKey(RoomRecord room) => BuildingKey(room);
+
+    private string BuildingLabel(string building)
+        => string.IsNullOrWhiteSpace(building)
+            ? L["calendar.defaultBuilding", "Default building"]
+            : building;
+
+    private static string BuildingInputId(string building)
+        => string.IsNullOrWhiteSpace(building)
+            ? "calendar-building-default"
+            : "calendar-building-" + building.Replace(' ', '-');
+
+    private void OnMonthPickerChanged(ChangeEventArgs args)
+    {
+        var value = args.Value?.ToString();
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return;
+        }
+
+        var parts = value.Split('-', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length >= 2
+            && int.TryParse(parts[0], out var year)
+            && int.TryParse(parts[1], out var month)
+            && month is >= 1 and <= 12)
+        {
+            SelectMonth(new DateOnly(year, month, 1));
         }
     }
 
@@ -720,7 +891,7 @@
     {
         selectedBooking = booking;
         selectedDetailsMode = CalendarDetailsMode.Booking;
-        selectedRoom = rooms.FirstOrDefault(room => string.Equals(room.Id, booking.RoomId, StringComparison.OrdinalIgnoreCase)) ?? selectedRoom;
+        selectedRoom = allRooms.FirstOrDefault(room => string.Equals(room.Id, booking.RoomId, StringComparison.OrdinalIgnoreCase)) ?? selectedRoom;
         selectedDate = booking.ActualArrivalDate ?? booking.ArrivalDate ?? selectedDate;
         dayBookings = GetBookingsForDate(selectedDate).ToList();
         roomBookings = GetBookingsForRoom(booking.RoomId).ToList();
@@ -728,7 +899,7 @@
 
     private IEnumerable<BookingDto> GetBookingsForDate(DateOnly date)
     {
-        return bookings.Where(booking => IsBookingOnDate(booking, date));
+        return VisibleBookings().Where(booking => IsBookingOnDate(booking, date));
     }
 
     private IEnumerable<BookingDto> GetBookingsForRoom(string? roomId)
@@ -738,7 +909,7 @@
             return Enumerable.Empty<BookingDto>();
         }
 
-        return bookings
+        return VisibleBookings()
             .Where(booking => string.Equals(booking.RoomId, roomId, StringComparison.OrdinalIgnoreCase))
             .OrderBy(booking => TryParseDate(booking.ArrivalDate) ?? DateOnly.MaxValue)
             .ThenBy(booking => booking.Id, StringComparer.OrdinalIgnoreCase);
@@ -751,7 +922,7 @@
             return new CalendarOccupancy("is-empty", string.Empty, "No room assigned", false, null);
         }
 
-        var booking = bookings
+        var booking = VisibleBookings()
             .Where(current => string.Equals(current.RoomId, roomId, StringComparison.OrdinalIgnoreCase) && IsBookingOnDate(current, date))
             .OrderBy(current => TryParseDate(current.ArrivalDate) ?? DateOnly.MaxValue)
             .ThenBy(current => current.Id, StringComparer.OrdinalIgnoreCase)
@@ -823,6 +994,104 @@
     private static DateOnly? TryParseDate(string? value)
         => DateOnly.TryParse(value, out var parsed) ? parsed : null;
 
+    private sealed class NaturalBuildingComparer : IComparer<string?>
+    {
+        public static NaturalBuildingComparer Instance { get; } = new();
+
+        public int Compare(string? left, string? right)
+        {
+            var leftEmpty = string.IsNullOrWhiteSpace(left);
+            var rightEmpty = string.IsNullOrWhiteSpace(right);
+            if (leftEmpty && rightEmpty)
+            {
+                return 0;
+            }
+
+            if (leftEmpty)
+            {
+                return 1;
+            }
+
+            if (rightEmpty)
+            {
+                return -1;
+            }
+
+            return CompareNatural(left!, right!);
+        }
+
+        private static int CompareNatural(string left, string right)
+        {
+            var leftParts = SplitNatural(left);
+            var rightParts = SplitNatural(right);
+            var maxParts = Math.Max(leftParts.Count, rightParts.Count);
+
+            for (var index = 0; index < maxParts; index++)
+            {
+                if (index >= leftParts.Count)
+                {
+                    return -1;
+                }
+
+                if (index >= rightParts.Count)
+                {
+                    return 1;
+                }
+
+                var leftPart = leftParts[index];
+                var rightPart = rightParts[index];
+                var leftIsNumber = long.TryParse(leftPart, out var leftNumber);
+                var rightIsNumber = long.TryParse(rightPart, out var rightNumber);
+
+                if (leftIsNumber && rightIsNumber)
+                {
+                    var numericCompare = leftNumber.CompareTo(rightNumber);
+                    if (numericCompare != 0)
+                    {
+                        return numericCompare;
+                    }
+
+                    var lengthCompare = leftPart.Length.CompareTo(rightPart.Length);
+                    if (lengthCompare != 0)
+                    {
+                        return lengthCompare;
+                    }
+
+                    continue;
+                }
+
+                var textCompare = StringComparer.OrdinalIgnoreCase.Compare(leftPart, rightPart);
+                if (textCompare != 0)
+                {
+                    return textCompare;
+                }
+            }
+
+            return StringComparer.OrdinalIgnoreCase.Compare(left, right);
+        }
+
+        private static List<string> SplitNatural(string value)
+        {
+            var parts = new List<string>();
+            var start = 0;
+            while (start < value.Length)
+            {
+                var index = start;
+                var digit = char.IsDigit(value[index]);
+                index++;
+                while (index < value.Length && char.IsDigit(value[index]) == digit)
+                {
+                    index++;
+                }
+
+                parts.Add(value[start..index]);
+                start = index;
+            }
+
+            return parts;
+        }
+    }
+
     private static int GetRoomNumberSortValue(string? roomName)
     {
         if (string.IsNullOrWhiteSpace(roomName))
@@ -865,7 +1134,7 @@
             return "Unassigned room";
         }
 
-        var room = rooms.FirstOrDefault(current => string.Equals(current.Id, roomId, StringComparison.OrdinalIgnoreCase));
+        var room = allRooms.FirstOrDefault(current => string.Equals(current.Id, roomId, StringComparison.OrdinalIgnoreCase));
         return string.IsNullOrWhiteSpace(room?.Name) ? "Unknown room" : room.Name;
     }
 
@@ -927,7 +1196,7 @@
             return null;
         }
 
-        var room = rooms.FirstOrDefault(current => string.Equals(current.Id, roomId, StringComparison.OrdinalIgnoreCase));
+        var room = allRooms.FirstOrDefault(current => string.Equals(current.Id, roomId, StringComparison.OrdinalIgnoreCase));
         return string.IsNullOrWhiteSpace(room?.Name) ? null : room.Name;
     }
 

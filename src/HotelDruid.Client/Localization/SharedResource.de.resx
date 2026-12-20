@@ -63,6 +63,10 @@
   <data name="calendar.roomPrefix" xml:space="preserve"><value>Zimmer</value></data>
   <data name="calendar.summaryRooms" xml:space="preserve"><value>{0} Zimmer</value></data>
   <data name="calendar.summaryBookings" xml:space="preserve"><value>{0} Buchungen</value></data>
+  <data name="calendar.monthFilter" xml:space="preserve"><value>Monat</value></data>
+  <data name="calendar.buildings" xml:space="preserve"><value>Gebäude</value></data>
+  <data name="calendar.defaultBuilding" xml:space="preserve"><value>Standardgebäude</value></data>
+  <data name="calendar.noBuildings" xml:space="preserve"><value>Keine Gebäude vorhanden.</value></data>
   <data name="Index.Feature.Reports.Title" xml:space="preserve"><value>Berichte</value></data>
   <data name="Index.Feature.Reports.Subtitle" xml:space="preserve"><value>Betriebliche Auswertungen und Exporte</value></data>
   <data name="Index.Feature.Reports.Button" xml:space="preserve"><value>Berichte anzeigen</value></data>

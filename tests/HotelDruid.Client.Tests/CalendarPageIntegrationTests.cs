@@ -17,41 +17,119 @@ namespace HotelDruid.Client.Tests.Integration.Pages;
 
 internal sealed class CalendarPageMockHandler : HttpMessageHandler
 {
+    private readonly object[] rooms;
     private readonly object[] bookings;
+    private readonly object[] clients;
 
-    public CalendarPageMockHandler(object[] bookings)
+    public List<string> RequestedUris { get; } = new();
+
+    public CalendarPageMockHandler(object[] bookings, object[]? rooms = null, object[]? clients = null)
     {
         this.bookings = bookings;
+        this.rooms = rooms ??
+        [
+            new { id = "room-1", name = "Room 101", capacity = 2, floorNumber = "1", houseNumber = "A" },
+            new { id = "room-2", name = "Room 102", capacity = 3, floorNumber = "1", houseNumber = "B" }
+        ];
+        this.clients = clients ??
+        [
+            new { id = "client-1", lastName = "Doe", firstName = "Jane" },
+            new { id = "client-2", lastName = "Smith", firstName = "Bob" }
+        ];
     }
 
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
-        var path = request.RequestUri?.AbsolutePath ?? string.Empty;
+        var uri = request.RequestUri;
+        var path = uri?.AbsolutePath ?? string.Empty;
+        RequestedUris.Add(uri?.PathAndQuery ?? path);
 
         if (request.Method == HttpMethod.Get && path.Equals("/api/rooms", StringComparison.OrdinalIgnoreCase))
         {
-            return JsonResponse(new[]
-            {
-                new { id = "room-1", name = "Room 101", capacity = 2, floorNumber = "1", houseNumber = "A" },
-                new { id = "room-2", name = "Room 102", capacity = 3, floorNumber = "1", houseNumber = "B" }
-            });
+            return JsonResponse(rooms);
         }
 
         if (request.Method == HttpMethod.Get && path.Equals("/api/clients", StringComparison.OrdinalIgnoreCase))
         {
-            return JsonResponse(new[]
+            return JsonResponse(clients);
+        }
+
+        if (request.Method == HttpMethod.Get && path.StartsWith("/api/clients/", StringComparison.OrdinalIgnoreCase))
+        {
+            var id = path["/api/clients/".Length..];
+            var match = clients.FirstOrDefault(client =>
             {
-                new { id = "client-1", lastName = "Doe", firstName = "Jane" },
-                new { id = "client-2", lastName = "Smith", firstName = "Bob" }
+                var json = JsonSerializer.SerializeToElement(client);
+                return json.TryGetProperty("id", out var value) && string.Equals(value.GetString(), id, StringComparison.OrdinalIgnoreCase);
             });
+            return match is null
+                ? Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound))
+                : JsonResponse(match);
         }
 
         if (request.Method == HttpMethod.Get && path.Equals("/api/bookings", StringComparison.OrdinalIgnoreCase))
         {
-            return JsonResponse(bookings);
+            return JsonResponse(FilterBookings(uri?.Query));
         }
 
         return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+    }
+
+    private object[] FilterBookings(string? query)
+    {
+        if (string.IsNullOrWhiteSpace(query))
+        {
+            return bookings;
+        }
+
+        DateOnly? from = null;
+        DateOnly? to = null;
+        foreach (var pair in query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var parts = pair.Split('=', 2);
+            if (parts.Length != 2)
+            {
+                continue;
+            }
+
+            var key = Uri.UnescapeDataString(parts[0]);
+            var value = Uri.UnescapeDataString(parts[1]);
+            if (key.Equals("from", StringComparison.OrdinalIgnoreCase) && DateOnly.TryParse(value, out var parsedFrom))
+            {
+                from = parsedFrom;
+            }
+
+            if (key.Equals("to", StringComparison.OrdinalIgnoreCase) && DateOnly.TryParse(value, out var parsedTo))
+            {
+                to = parsedTo;
+            }
+        }
+
+        if (!from.HasValue || !to.HasValue)
+        {
+            return bookings;
+        }
+
+        return bookings.Where(booking => BookingOverlaps(booking, from.Value, to.Value)).ToArray();
+    }
+
+    private static bool BookingOverlaps(object booking, DateOnly from, DateOnly to)
+    {
+        var json = JsonSerializer.SerializeToElement(booking);
+        if (!json.TryGetProperty("arrivalDate", out var arrivalValue)
+            || !DateOnly.TryParse(arrivalValue.GetString(), out var arrival))
+        {
+            return true;
+        }
+
+        var departure = arrival;
+        if (json.TryGetProperty("departureDate", out var departureValue)
+            && DateOnly.TryParse(departureValue.GetString(), out var parsedDeparture))
+        {
+            departure = parsedDeparture;
+        }
+
+        return arrival <= to && departure >= from;
     }
 
     private static Task<HttpResponseMessage> JsonResponse(object payload)
@@ -64,35 +142,51 @@ internal sealed class CalendarPageMockHandler : HttpMessageHandler
     }
 }
 
-public class CalendarPageIntegrationTests : BunitContext
+internal static class CalendarPageTestHost
 {
-    private readonly Mock<IActiveYearService> activeYearService = new();
-
-    public CalendarPageIntegrationTests()
+    public static CalendarPageMockHandler Register(BunitContext context, object[] bookings, object[]? rooms = null)
     {
-        Services.AddClientLocalizationTestSupport();
+        context.Services.AddClientLocalizationTestSupport();
+        var activeYearService = new Mock<IActiveYearService>();
         activeYearService.SetupGet(x => x.CurrentYear).Returns(DateTime.UtcNow.Year);
         activeYearService.Setup(x => x.InitializeAsync()).Returns(Task.CompletedTask);
         activeYearService.Setup(x => x.SetActiveYearAsync(It.IsAny<int>(), It.IsAny<bool>())).Returns(Task.CompletedTask);
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        var handler = new CalendarPageMockHandler(
-        [
-            new { id = "stay-1", year = today.Year, clientId = "client-1", roomId = "room-1", arrivalDate = today.AddDays(-1).ToString("yyyy-MM-dd"), departureDate = today.AddDays(2).ToString("yyyy-MM-dd"), actualArrivalDate = today.AddDays(-1).ToString("yyyy-MM-dd"), actualGuestCount = 2, status = "Confirmed" },
-            new { id = "res-1", year = today.Year, clientId = "client-2", roomId = "room-2", arrivalDate = today.ToString("yyyy-MM-dd"), departureDate = today.AddDays(3).ToString("yyyy-MM-dd"), status = "Confirmed" }
-            ,new { id = "res-2", year = today.Year, clientId = "client-1", roomId = "room-1", arrivalDate = today.AddDays(5).ToString("yyyy-MM-dd"), departureDate = today.AddDays(8).ToString("yyyy-MM-dd"), status = "Confirmed" }
-        ]);
-
+        var handler = new CalendarPageMockHandler(bookings, rooms);
         var httpClient = new HttpClient(handler)
         {
             BaseAddress = new Uri("http://localhost/")
         };
 
-        Services.AddSingleton(httpClient);
-        Services.AddScoped<IBookingApiService, BookingApiService>();
-        Services.AddScoped<IClientApiService, ClientApiService>();
-        Services.AddScoped<IRoomApiService, RoomApiService>();
-        Services.AddScoped(_ => activeYearService.Object);
+        context.Services.AddSingleton(httpClient);
+        context.Services.AddScoped<IBookingApiService, BookingApiService>();
+        context.Services.AddScoped<IClientApiService, ClientApiService>();
+        context.Services.AddScoped<IRoomApiService, RoomApiService>();
+        context.Services.AddScoped(_ => activeYearService.Object);
+        return handler;
+    }
+
+    public static object[] CurrentMonthBookings()
+    {
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var reservedDay = today.Day >= 20 ? 8 : 25;
+        var reservedStart = new DateOnly(today.Year, today.Month, reservedDay);
+        return
+        [
+            new { id = "stay-1", year = today.Year, clientId = "client-1", roomId = "room-1", arrivalDate = today.AddDays(-1).ToString("yyyy-MM-dd"), departureDate = today.AddDays(2).ToString("yyyy-MM-dd"), actualArrivalDate = today.AddDays(-1).ToString("yyyy-MM-dd"), actualGuestCount = 2, status = "Confirmed" },
+            new { id = "res-1", year = today.Year, clientId = "client-2", roomId = "room-2", arrivalDate = today.ToString("yyyy-MM-dd"), departureDate = today.AddDays(3).ToString("yyyy-MM-dd"), status = "Confirmed" },
+            new { id = "res-2", year = today.Year, clientId = "client-1", roomId = "room-1", arrivalDate = reservedStart.ToString("yyyy-MM-dd"), departureDate = reservedStart.AddDays(3).ToString("yyyy-MM-dd"), status = "Confirmed" }
+        ];
+    }
+}
+
+public class CalendarPageIntegrationTests : BunitContext
+{
+    private readonly CalendarPageMockHandler handler;
+
+    public CalendarPageIntegrationTests()
+    {
+        handler = CalendarPageTestHost.Register(this, CalendarPageTestHost.CurrentMonthBookings());
     }
 
     [Fact]
@@ -105,6 +199,7 @@ public class CalendarPageIntegrationTests : BunitContext
         component.WaitForAssertion(() =>
         {
             component.FindAll(".calendar-month-item").Should().HaveCount(12);
+            component.Find(".calendar-month-picker").GetAttribute("value").Should().Be(today.ToString("yyyy-MM"));
             component.FindAll(".calendar-day-header").Should().HaveCount(expectedDayCount);
             component.Markup.Should().Contain("calendar-table");
             component.FindAll(".calendar-day-header .day-name").Should().BeEmpty();
@@ -113,12 +208,14 @@ public class CalendarPageIntegrationTests : BunitContext
         });
 
         component.Markup.Should().Contain("Months");
+        component.Markup.Should().Contain("Buildings");
         component.Markup.Should().Contain("Day Details");
         component.Markup.Should().Contain("Room 101");
-        component.Markup.Should().Contain("Room 102");
+        component.Markup.Should().NotContain("Room 102");
         component.FindAll(".calendar-room-cell").Should().Contain(cell => cell.TextContent.Contains("Room 101", StringComparison.OrdinalIgnoreCase));
-        component.FindAll(".calendar-room-cell").Should().Contain(cell => cell.TextContent.Contains("Room 102", StringComparison.OrdinalIgnoreCase));
-        component.FindAll(".calendar-room-cell").Select(cell => cell.TextContent.Trim()).Should().ContainInOrder("Room 101", "Room 102");
+        component.FindAll(".calendar-room-cell").Should().NotContain(cell => cell.TextContent.Contains("Room 102", StringComparison.OrdinalIgnoreCase));
+        component.Find("#calendar-building-A").HasAttribute("checked").Should().BeTrue();
+        component.Find("#calendar-building-B").HasAttribute("checked").Should().BeFalse();
 
         var monthStart = new DateOnly(today.Year, today.Month, 1);
         var saturday = Enumerable.Range(0, expectedDayCount)
@@ -141,6 +238,33 @@ public class CalendarPageIntegrationTests : BunitContext
                 .Single(cell => cell.TextContent.Trim() == sunday.Day.ToString())
                 .ClassList.Should().Contain("is-weekend-sunday");
         }
+    }
+
+    [Fact]
+    public void CalendarPage_ShouldFetchOnlyTheVisibleMonthWindow()
+    {
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var from = new DateOnly(today.Year, today.Month, 1);
+        var to = from.AddMonths(1).AddDays(-1);
+        var component = Render<CalendarPage>();
+
+        component.WaitForAssertion(() =>
+        {
+            component.FindAll(".calendar-room-cell").Should().NotBeEmpty();
+        });
+
+        handler.RequestedUris.Should().Contain(uri =>
+            uri.StartsWith("/api/bookings?", StringComparison.OrdinalIgnoreCase)
+            && uri.Contains($"from={from:yyyy-MM-dd}", StringComparison.Ordinal)
+            && uri.Contains($"to={to:yyyy-MM-dd}", StringComparison.Ordinal));
+        handler.RequestedUris.Should().Contain(uri =>
+            uri.StartsWith("/api/clients?", StringComparison.OrdinalIgnoreCase)
+            && uri.Contains($"from={from:yyyy-MM-dd}", StringComparison.Ordinal)
+            && uri.Contains($"to={to:yyyy-MM-dd}", StringComparison.Ordinal));
+        handler.RequestedUris.Should().NotContain(uri =>
+            uri.StartsWith("/api/bookings?year=", StringComparison.OrdinalIgnoreCase)
+            || uri.Equals("/api/bookings", StringComparison.OrdinalIgnoreCase)
+            || uri.Equals("/api/clients", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
@@ -173,6 +297,11 @@ public class CalendarPageIntegrationTests : BunitContext
         var component = Render<CalendarPage>();
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
 
+        component.WaitForAssertion(() =>
+        {
+            component.FindAll(".calendar-room-cell").Should().NotBeEmpty();
+        });
+
         component.FindAll(".calendar-day-header")
             .Single(cell => cell.TextContent.Trim() == today.Day.ToString())
             .Click();
@@ -181,9 +310,9 @@ public class CalendarPageIntegrationTests : BunitContext
         {
             component.Markup.Should().Contain("Day Details");
             component.Markup.Should().Contain(today.ToString("dddd, dd MMMM yyyy"));
-            component.FindAll(".calendar-detail-day-entry").Should().HaveCount(2);
+            component.FindAll(".calendar-detail-day-entry").Should().HaveCount(1);
             component.Markup.Should().Contain("Room 101");
-            component.Markup.Should().Contain("Room 102");
+            component.Markup.Should().NotContain("Room 102");
         });
     }
 
@@ -208,6 +337,39 @@ public class CalendarPageIntegrationTests : BunitContext
         });
     }
 
+    [Fact]
+    public void CalendarPage_ShouldShowRoomsFromEverySelectedBuilding()
+    {
+        var component = Render<CalendarPage>();
+
+        component.WaitForAssertion(() =>
+        {
+            component.FindAll(".calendar-room-cell").Should().ContainSingle(cell => cell.TextContent.Contains("Room 101"));
+        });
+
+        component.Find("#calendar-building-B").Change(true);
+
+        component.WaitForAssertion(() =>
+        {
+            component.FindAll(".calendar-room-cell").Select(cell => cell.TextContent.Trim())
+                .Should().ContainInOrder("Room 101", "Room 102");
+            component.Find("#calendar-building-A").HasAttribute("checked").Should().BeTrue();
+            component.Find("#calendar-building-B").HasAttribute("checked").Should().BeTrue();
+        });
+
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        component.FindAll(".calendar-day-header")
+            .Single(cell => cell.TextContent.Trim() == today.Day.ToString())
+            .Click();
+
+        component.WaitForAssertion(() =>
+        {
+            component.FindAll(".calendar-detail-day-entry").Should().HaveCount(2);
+            component.Markup.Should().Contain("Room 101");
+            component.Markup.Should().Contain("Room 102");
+        });
+    }
+
     [Theory]
     [InlineData(2025, 12)]
     [InlineData(2026, 1)]
@@ -223,7 +385,15 @@ public class CalendarPageIntegrationTests : BunitContext
         {
             var expected = new DateOnly(year, month, 1).ToString("MMMM yyyy");
             component.Markup.Should().Contain(expected);
+            component.Find(".calendar-month-picker").GetAttribute("value").Should().Be($"{year:D4}-{month:D2}");
+            component.FindAll(".calendar-day-header").Should().HaveCount(DateTime.DaysInMonth(year, month));
         });
+
+        var from = new DateOnly(year, month, 1);
+        var to = from.AddMonths(1).AddDays(-1);
+        handler.RequestedUris.Should().Contain(uri =>
+            uri.Contains($"from={from:yyyy-MM-dd}", StringComparison.Ordinal)
+            && uri.Contains($"to={to:yyyy-MM-dd}", StringComparison.Ordinal));
     }
 
     [Theory]
@@ -241,6 +411,117 @@ public class CalendarPageIntegrationTests : BunitContext
         {
             var expected = new DateOnly(year, month, 1).ToString("MMMM yyyy");
             component.Markup.Should().Contain(expected);
+            component.FindAll(".calendar-day-header").Should().HaveCount(DateTime.DaysInMonth(year, month));
+        });
+    }
+}
+
+public class CalendarPageBuildingFilterTests : BunitContext
+{
+    [Fact]
+    public void CalendarPage_ShouldSelectTheOnlyBuilding_WhenHotelHasOneBuilding()
+    {
+        CalendarPageTestHost.Register(
+            this,
+            [
+                new { id = "stay-a", year = 2026, clientId = "client-1", roomId = "room-1", arrivalDate = "2026-06-10", departureDate = "2026-06-12", actualArrivalDate = "2026-06-10", status = "Confirmed" }
+            ],
+            [
+                new { id = "room-1", name = "Room 101", capacity = 2, floorNumber = "1", houseNumber = "A" },
+                new { id = "room-2", name = "Room 102", capacity = 2, floorNumber = "1", houseNumber = "A" }
+            ]);
+
+        var component = Render<CalendarPage>(parameters =>
+        {
+            parameters.Add(p => p.year, 2026);
+            parameters.Add(p => p.month, 6);
+        });
+
+        component.WaitForAssertion(() =>
+        {
+            component.FindAll(".calendar-building-option").Should().HaveCount(1);
+            component.Find("#calendar-building-A").HasAttribute("checked").Should().BeTrue();
+            component.FindAll(".calendar-room-cell").Select(cell => cell.TextContent.Trim())
+                .Should().ContainInOrder("Room 101", "Room 102");
+        });
+    }
+
+    [Fact]
+    public void CalendarPage_ShouldTreatRoomsWithoutAHouseAsTheDefaultBuilding()
+    {
+        CalendarPageTestHost.Register(
+            this,
+            [
+                new { id = "stay-default", year = 2026, clientId = "client-1", roomId = "room-open", arrivalDate = "2026-06-10", departureDate = "2026-06-12", actualArrivalDate = "2026-06-10", status = "Confirmed" }
+            ],
+            [
+                new { id = "room-a", name = "Room 101", capacity = 2, floorNumber = "1", houseNumber = "A" },
+                new { id = "room-open", name = "Room 9", capacity = 2, floorNumber = "1", houseNumber = "" }
+            ]);
+
+        var component = Render<CalendarPage>(parameters =>
+        {
+            parameters.Add(p => p.year, 2026);
+            parameters.Add(p => p.month, 6);
+        });
+
+        component.WaitForAssertion(() =>
+        {
+            component.FindAll(".calendar-building-option").Should().HaveCount(2);
+            component.Find("#calendar-building-A").HasAttribute("checked").Should().BeTrue();
+            component.Find("#calendar-building-default").HasAttribute("checked").Should().BeFalse();
+            component.Markup.Should().Contain("Default building");
+            component.FindAll(".calendar-room-cell").Should().ContainSingle(cell => cell.TextContent.Contains("Room 101"));
+            component.Markup.Should().NotContain("Room 9");
+        });
+
+        component.Find("#calendar-building-default").Change(true);
+
+        component.WaitForAssertion(() =>
+        {
+            component.FindAll(".calendar-room-cell").Select(cell => cell.TextContent.Trim())
+                .Should().Contain(new[] { "Room 101", "Room 9" });
+        });
+    }
+
+    [Fact]
+    public void CalendarPage_ShouldHideStaysOutsideTheSelectedMonth()
+    {
+        var handler = CalendarPageTestHost.Register(
+            this,
+            [
+                new { id = "march-stay", year = 2026, clientId = "client-1", roomId = "room-1", arrivalDate = "2026-03-10", departureDate = "2026-03-12", actualArrivalDate = "2026-03-10", status = "Confirmed" },
+                new { id = "july-stay", year = 2026, clientId = "client-2", roomId = "room-1", arrivalDate = "2026-07-10", departureDate = "2026-07-12", actualArrivalDate = "2026-07-10", status = "Confirmed" }
+            ],
+            [
+                new { id = "room-1", name = "Room 101", capacity = 2, floorNumber = "1", houseNumber = "A" }
+            ]);
+
+        var component = Render<CalendarPage>(parameters =>
+        {
+            parameters.Add(p => p.year, 2026);
+            parameters.Add(p => p.month, 3);
+        });
+
+        component.WaitForAssertion(() =>
+        {
+            component.Markup.Should().Contain("March 2026");
+            component.FindAll(".calendar-day-header").Should().HaveCount(31);
+            component.FindAll(".calendar-day-cell.is-occupied").Should().NotBeEmpty();
+        });
+
+        handler.RequestedUris.Should().Contain(uri =>
+            uri.Contains("from=2026-03-01", StringComparison.Ordinal)
+            && uri.Contains("to=2026-03-31", StringComparison.Ordinal));
+
+        component.FindAll(".calendar-day-header")
+            .Single(cell => cell.TextContent.Trim() == "10")
+            .Click();
+
+        component.WaitForAssertion(() =>
+        {
+            component.FindAll(".calendar-detail-day-entry").Should().HaveCount(1);
+            component.Markup.Should().Contain("Doe, Jane");
         });
     }
 }
