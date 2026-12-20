@@ -811,9 +811,10 @@
             await LoadAll();
         }
 
+        knownRooms = await roomsTask;
+        await clientsTask;
         await InvokeAsync(StateHasChanged);
 
-        knownRooms = await roomsTask;
         knownTariffs = await tariffsTask;
         if (IsNewBookingRoute())
         {
