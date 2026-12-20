@@ -176,9 +176,12 @@ jobs:
       - name: Run the performance test
         shell: pwsh
         run: |
-          $arguments = @('-PerfHome', (Join-Path $env:RUNNER_TEMP 'hoteldruid-perf'), '-CleanData')
           $fullResort = '${{ github.event_name }}' -eq 'workflow_dispatch' -and '${{ inputs.full_resort }}' -eq 'true'
-          if (-not $fullResort) { $arguments += '-BelvedereOnly' }
+          $arguments = @{
+            PerfHome      = (Join-Path $env:RUNNER_TEMP 'hoteldruid-perf')
+            CleanData     = $true
+            BelvedereOnly = (-not $fullResort)
+          }
           ./deploy/build/performance.ps1 @arguments
 
       - name: Publish the performance results to the job summary

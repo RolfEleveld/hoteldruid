@@ -5,7 +5,9 @@ using System.Security.Cryptography.X509Certificates;
 using System.Security.Cryptography;
 using System.Net;
 using System.Text;
+using System.Text.Json;
 using System.Text.Json.Serialization;
+using Microsoft.Extensions.Options;
 using System.Text.RegularExpressions;
 using HotelDruid.Api.Services;
 using HotelDruid.Api.Services.ExportImport;
@@ -145,6 +147,13 @@ builder.Services.AddSingleton<IKeyValueStore>(sp =>
             versionCheckIntervalMilliseconds: versionCheckIntervalMs);
     }
 
+    var guestIndexLogger = sp.GetRequiredService<ILogger<ClientIndexKeyValueStoreDecorator>>();
+    store = new ClientIndexKeyValueStoreDecorator(
+        store,
+        resolvedDataRoot,
+        guestIndexLogger,
+        sp.GetRequiredService<IListPayloadCache>());
+
     return new ReplicatingKeyValueStore(store, sp.GetRequiredService<LinkHub>());
 });
 
@@ -169,7 +178,14 @@ builder.Services.AddSingleton<ITariffResolutionService, TariffResolutionService>
 builder.Services.AddSingleton<ILedgerRepository>(sp =>
 {
     var logger = sp.GetRequiredService<ILogger<LedgerRepository>>();
-    return new ReplicatingLedgerRepository(new LedgerRepository(resolvedDataRoot, logger), sp.GetRequiredService<LinkHub>());
+    var cacheLogger = sp.GetRequiredService<ILogger<CachingLedgerRepository>>();
+    var fileLedger = new LedgerRepository(resolvedDataRoot, logger);
+    var cachedLedger = new CachingLedgerRepository(
+        fileLedger,
+        resolvedDataRoot,
+        cacheLogger,
+        sp.GetRequiredService<IListPayloadCache>());
+    return new ReplicatingLedgerRepository(cachedLedger, sp.GetRequiredService<LinkHub>());
 });
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton<IFinancialPostingService, FinancialPostingService>();
@@ -248,6 +264,7 @@ builder.Services.AddSingleton<IEndpointQueryCache>(sp =>
     var ttlSeconds = config.GetValue<int>("EndpointQueryCacheTtlSeconds", 30);
     return new EndpointQueryCache(logger, enabled, ttlSeconds);
 });
+builder.Services.AddSingleton<IListPayloadCache, ListPayloadCache>();
 
 var app = builder.Build();
 app.Logger.LogInformation(
@@ -1947,7 +1964,44 @@ app.MapGet("/api/clients/{id}", async (string id, IKeyValueStore store, LinkHub 
     return Results.Ok(ToClientFullDto(id, c));
 }).WithName("GetClient");
 
-app.MapGet("/api/clients", async (IKeyValueStore store, string? lastName, DateOnly? from, DateOnly? to, LinkHub link) =>
+static IResult JsonBytes(byte[] payload)
+    => Results.Bytes(payload, "application/json");
+
+static async Task<IResult> CachedJsonAsync<T>(
+    IListPayloadCache payloads,
+    JsonSerializerOptions json,
+    string key,
+    IReadOnlyCollection<string> tags,
+    Func<Task<T>> factory)
+{
+    var payload = await payloads.GetOrCreateAsync(key, tags, async () =>
+        JsonSerializer.SerializeToUtf8Bytes(await factory(), json));
+    return JsonBytes(payload);
+}
+
+static async Task<IReadOnlyList<IndexedDocument<T>>> ListIndexedAsync<T>(IKeyValueStore store, string collection) where T : class
+{
+    if (store is IIndexedReadStore indexed && indexed.Indexes(collection))
+        return await indexed.ListIndexedAsync<T>(collection);
+
+    var idx = await store.GetIndexAsync(collection);
+    var result = new List<IndexedDocument<T>>();
+    foreach (var kvp in idx)
+    {
+        var document = await store.GetAsync<T>(collection, kvp.Value);
+        if (document != null)
+            result.Add(new IndexedDocument<T>(kvp.Key, kvp.Value, document));
+    }
+
+    return result;
+}
+
+static Task<T?> PeekAsync<T>(IKeyValueStore store, string collection, string id) where T : class
+    => store is IIndexedReadStore indexed && indexed.Indexes(collection)
+        ? indexed.PeekAsync<T>(collection, id)
+        : store.GetAsync<T>(collection, id);
+
+app.MapGet("/api/clients", async (IKeyValueStore store, IListPayloadCache payloads, IOptions<JsonOptions> json, string? lastName, DateOnly? from, DateOnly? to, LinkHub link) =>
 {
     if (from.HasValue && to.HasValue)
     {
@@ -1963,35 +2017,47 @@ app.MapGet("/api/clients", async (IKeyValueStore store, string? lastName, DateOn
 
     if (from.HasValue && to.HasValue)
     {
-        var guestIds = await CollectDeskGuestIdsAsync(store, from.Value, to.Value);
-        var matched = new List<ClientFullDto>();
-        foreach (var guestId in guestIds)
+        var rangeKey = $"clients:list:from:{from:yyyy-MM-dd}:to:{to:yyyy-MM-dd}:lastName:{lastName ?? ""}";
+        return await CachedJsonAsync(payloads, json.Value.SerializerOptions, rangeKey, new[] { "clients", "bookings" }, async () =>
         {
-            var guest = await store.GetAsync<ClientStorageModel>("clients", guestId);
-            if (guest is null || !ClientMatchesLastName(guest, lastName)) continue;
-            matched.Add(ToClientFullDto(guestId, guest));
+            var guestIds = await CollectDeskGuestIdsAsync(store, from.Value, to.Value);
+            var matched = new List<ClientFullDto>();
+            foreach (var guestId in guestIds)
+            {
+                var guest = await PeekAsync<ClientStorageModel>(store, "clients", guestId);
+                if (guest is null || !ClientMatchesLastName(guest, lastName)) continue;
+                matched.Add(ToClientFullDto(guestId, guest));
+            }
+
+            return matched;
+        });
+    }
+
+    var listKey = string.IsNullOrWhiteSpace(lastName) ? "clients:list:all" : $"clients:list:lastName:{lastName}";
+    var payload = await payloads.GetOrCreateAsync(listKey, new[] { "clients" }, async () =>
+    {
+        var result = new List<ClientFullDto>();
+        foreach (var row in await ListIndexedAsync<ClientStorageModel>(store, "clients"))
+        {
+            if (!ClientMatchesLastName(row.Document, lastName)) continue;
+            result.Add(ToClientFullDto(row.Id, row.Document));
         }
 
-        return Results.Ok(matched);
-    }
+        return JsonSerializer.SerializeToUtf8Bytes(result, json.Value.SerializerOptions);
+    });
 
-    var idx = await store.GetIndexAsync("clients");
-    var result = new List<ClientFullDto>();
-    foreach (var kvp in idx)
+    if (!string.IsNullOrWhiteSpace(lastName))
     {
-        var c = await store.GetAsync<ClientStorageModel>("clients", kvp.Value);
-        if (c is null || !ClientMatchesLastName(c, lastName)) continue;
-        result.Add(ToClientFullDto(kvp.Value, c));
+        var local = JsonSerializer.Deserialize<List<ClientFullDto>>(payload, json.Value.SerializerOptions);
+        if ((local is null || local.Count == 0))
+        {
+            var fetched = await link.FetchGuestsByNameAsync(lastName);
+            if (fetched is not null)
+                return Results.Ok(fetched);
+        }
     }
 
-    if (result.Count == 0 && !string.IsNullOrWhiteSpace(lastName) && !(from.HasValue && to.HasValue))
-    {
-        var fetched = await link.FetchGuestsByNameAsync(lastName);
-        if (fetched is not null)
-            return Results.Ok(fetched);
-    }
-
-    return Results.Ok(result);
+    return JsonBytes(payload);
 }).WithName("ListClients");
 
 app.MapGet("/api/bookers/cycle", async (DateOnly from, DateOnly to, IKeyValueStore store) =>
@@ -2049,7 +2115,7 @@ static async Task<HashSet<string>> CollectDeskGuestIdsAsync(IKeyValueStore store
             continue;
         }
 
-        var booking = await store.GetAsync<BookingStorageModel>("bookings", kvp.Value);
+        var booking = await PeekAsync<BookingStorageModel>(store, "bookings", kvp.Value);
         if (booking is null || booking.DeletedAt.HasValue || string.IsNullOrWhiteSpace(booking.ClientId))
         {
             continue;
@@ -2750,7 +2816,7 @@ bool IsPendingDeparture(BookingStorageModel booking, DateOnly today)
     return booking.DepartureDate.Value == today;
 }
 
-app.MapGet("/api/bookings", async (IKeyValueStore store, IEndpointQueryCache queryCache, int? year, bool? includeDeleted, DateOnly? from, DateOnly? to, string? clientId, string? groupCode, LinkHub link) =>
+app.MapGet("/api/bookings", async (IKeyValueStore store, IListPayloadCache payloads, IOptions<JsonOptions> json, int? year, bool? includeDeleted, DateOnly? from, DateOnly? to, string? clientId, string? groupCode, LinkHub link) =>
 {
     if (year.HasValue || from.HasValue || to.HasValue || !string.IsNullOrWhiteSpace(clientId) || !string.IsNullOrWhiteSpace(groupCode))
     {
@@ -2783,35 +2849,32 @@ app.MapGet("/api/bookings", async (IKeyValueStore store, IEndpointQueryCache que
                 : year.HasValue
                     ? $"bookings:list:year:{year.Value}:deleted:{showDeleted}"
                     : $"bookings:list:all:deleted:{showDeleted}";
-    var result = await queryCache.GetOrCreateAsync(key, new[] { "bookings" }, async () =>
+    return await CachedJsonAsync(payloads, json.Value.SerializerOptions, key, new[] { "bookings" }, async () =>
     {
-        var idx = await store.GetIndexAsync("bookings");
         var prefix = !hasRange && guestId is null && group is null && year.HasValue ? $"{year}_" : null;
         var earliestArrivalYear = hasRange ? from!.Value.Year - 1 : (int?)null;
         var latestArrivalYear = hasRange ? to!.Value.Year : (int?)null;
         var computed = new List<BookingDto>();
-        foreach (var kvp in idx)
+        foreach (var row in await ListIndexedAsync<BookingStorageModel>(store, "bookings"))
         {
-            if (prefix != null && !kvp.Key.StartsWith(prefix)) continue;
+            if (prefix != null && !row.IndexKey.StartsWith(prefix)) continue;
             if (earliestArrivalYear.HasValue
                 && latestArrivalYear.HasValue
-                && FilingYearOutsideRange(kvp.Key, earliestArrivalYear.Value, latestArrivalYear.Value))
+                && FilingYearOutsideRange(row.IndexKey, earliestArrivalYear.Value, latestArrivalYear.Value))
             {
                 continue;
             }
 
-            var b = await store.GetAsync<BookingStorageModel>("bookings", kvp.Value);
-            if (b is null || (!showDeleted && b.DeletedAt.HasValue)) continue;
+            var b = row.Document;
+            if (!showDeleted && b.DeletedAt.HasValue) continue;
             if (guestId is not null && !string.Equals(b.ClientId, guestId, StringComparison.OrdinalIgnoreCase)) continue;
             if (group is not null && !string.Equals(b.GroupCode, group, StringComparison.OrdinalIgnoreCase)) continue;
             if (hasRange && !StayOverlapsRange(b, from!.Value, to!.Value)) continue;
-            computed.Add(ToBookingDto(kvp.Value, b));
+            computed.Add(ToBookingDto(row.Id, b));
         }
 
         return computed;
     });
-
-    return Results.Ok(result);
 }).WithName("ListBookings");
 
 app.MapGet("/api/bookings/stays", async (IKeyValueStore store, IEndpointQueryCache queryCache, ISystemConfigurationStore configurationStore, BookingOpenDue openDue, int? year) =>
@@ -3585,19 +3648,21 @@ app.MapPost("/api/bookings/{year:int}/{id}/no-show", async (int year, string id,
 
 BookingCostDto ToBookingCostDto(string id, BookingCostStorageModel s) => new(id, s.Year, s.BookingId, s.TariffId, s.Amount, s.Description);
 
-app.MapGet("/api/booking-costs", async (IKeyValueStore store, int? year) =>
+app.MapGet("/api/booking-costs", async (IKeyValueStore store, IListPayloadCache payloads, IOptions<JsonOptions> json, int? year) =>
 {
-    var idx = await store.GetIndexAsync("booking_costs");
-    var prefix = year.HasValue ? $"{year}_" : null;
-    var result = new List<BookingCostDto>();
-    foreach (var kvp in idx)
+    var key = year.HasValue ? $"booking-costs:list:year:{year.Value}" : "booking-costs:list:all";
+    return await CachedJsonAsync(payloads, json.Value.SerializerOptions, key, new[] { "booking_costs" }, async () =>
     {
-        if (prefix != null && !kvp.Key.StartsWith(prefix)) continue;
-        var c = await store.GetAsync<BookingCostStorageModel>("booking_costs", kvp.Value);
-        if (c is null || c.DeletedAt.HasValue) continue;
-        result.Add(ToBookingCostDto(kvp.Value, c));
-    }
-    return Results.Ok(result);
+        var prefix = year.HasValue ? $"{year}_" : null;
+        var result = new List<BookingCostDto>();
+        foreach (var row in await ListIndexedAsync<BookingCostStorageModel>(store, "booking_costs"))
+        {
+            if (prefix != null && !row.IndexKey.StartsWith(prefix)) continue;
+            if (row.Document.DeletedAt.HasValue) continue;
+            result.Add(ToBookingCostDto(row.Id, row.Document));
+        }
+        return result;
+    });
 }).WithName("ListBookingCosts");
 
 app.MapGet("/api/booking-costs/{year:int}/{id}", async (int year, string id, IKeyValueStore store) =>
@@ -3782,19 +3847,20 @@ static async Task PostExtraCostDeltaAsync(IFinancialPostingService ledger, Accou
 
 BookingGuestDto ToBookingGuestDto(string id, BookingGuestStorageModel s) => new(id, s.Year, s.BookingId, s.ClientId, s.GuestNumber, s.CoveredByLead, s.CardState);
 
-app.MapGet("/api/booking-guests", async (IKeyValueStore store, int? year) =>
+app.MapGet("/api/booking-guests", async (IKeyValueStore store, IListPayloadCache payloads, IOptions<JsonOptions> json, int? year) =>
 {
-    var idx = await store.GetIndexAsync("booking_guests");
-    var prefix = year.HasValue ? $"{year}_" : null;
-    var result = new List<BookingGuestDto>();
-    foreach (var kvp in idx)
+    var key = year.HasValue ? $"booking-guests:list:year:{year.Value}" : "booking-guests:list:all";
+    return await CachedJsonAsync(payloads, json.Value.SerializerOptions, key, new[] { "booking_guests" }, async () =>
     {
-        if (prefix != null && !kvp.Key.StartsWith(prefix)) continue;
-        var g = await store.GetAsync<BookingGuestStorageModel>("booking_guests", kvp.Value);
-        if (g is null) continue;
-        result.Add(ToBookingGuestDto(kvp.Value, g));
-    }
-    return Results.Ok(result);
+        var prefix = year.HasValue ? $"{year}_" : null;
+        var result = new List<BookingGuestDto>();
+        foreach (var row in await ListIndexedAsync<BookingGuestStorageModel>(store, "booking_guests"))
+        {
+            if (prefix != null && !row.IndexKey.StartsWith(prefix)) continue;
+            result.Add(ToBookingGuestDto(row.Id, row.Document));
+        }
+        return result;
+    });
 }).WithName("ListBookingGuests");
 
 app.MapGet("/api/booking-guests/{year:int}/{id}", async (int year, string id, IKeyValueStore store) =>
@@ -3834,19 +3900,20 @@ app.MapDelete("/api/booking-guests/{year:int}/{id}", async (int year, string id,
 
 CancelledBookingDto ToCancelledBookingDto(string id, CancelledBookingStorageModel s) => new(id, s.Year, s.ClientId, s.RoomId, s.ArrivalDate, s.DepartureDate, s.Status, s.CancelledAt, s.Notes, s.BookingId);
 
-app.MapGet("/api/cancelled-bookings", async (IKeyValueStore store, int? year) =>
+app.MapGet("/api/cancelled-bookings", async (IKeyValueStore store, IListPayloadCache payloads, IOptions<JsonOptions> json, int? year) =>
 {
-    var idx = await store.GetIndexAsync("cancelled_bookings");
-    var prefix = year.HasValue ? $"{year}_" : null;
-    var result = new List<CancelledBookingDto>();
-    foreach (var kvp in idx)
+    var key = year.HasValue ? $"cancelled-bookings:list:year:{year.Value}" : "cancelled-bookings:list:all";
+    return await CachedJsonAsync(payloads, json.Value.SerializerOptions, key, new[] { "cancelled_bookings" }, async () =>
     {
-        if (prefix != null && !kvp.Key.StartsWith(prefix)) continue;
-        var cb = await store.GetAsync<CancelledBookingStorageModel>("cancelled_bookings", kvp.Value);
-        if (cb is null) continue;
-        result.Add(ToCancelledBookingDto(kvp.Value, cb));
-    }
-    return Results.Ok(result);
+        var prefix = year.HasValue ? $"{year}_" : null;
+        var result = new List<CancelledBookingDto>();
+        foreach (var row in await ListIndexedAsync<CancelledBookingStorageModel>(store, "cancelled_bookings"))
+        {
+            if (prefix != null && !row.IndexKey.StartsWith(prefix)) continue;
+            result.Add(ToCancelledBookingDto(row.Id, row.Document));
+        }
+        return result;
+    });
 }).WithName("ListCancelledBookings");
 
 app.MapGet("/api/cancelled-bookings/{year:int}/{id}", async (int year, string id, IKeyValueStore store) =>
@@ -3868,19 +3935,21 @@ app.MapDelete("/api/cancelled-bookings/{year:int}/{id}", async (int year, string
 
 ExpenseDto ToExpenseDto(string id, ExpenseStorageModel s) => new(id, s.Year, s.CashRegisterId, s.Amount, s.Description, s.Date, s.DeletedAt);
 
-app.MapGet("/api/expenses", async (IKeyValueStore store, int? year) =>
+app.MapGet("/api/expenses", async (IKeyValueStore store, IListPayloadCache payloads, IOptions<JsonOptions> json, int? year) =>
 {
-    var idx = await store.GetIndexAsync("expenses");
-    var prefix = year.HasValue ? $"{year}_" : null;
-    var result = new List<ExpenseDto>();
-    foreach (var kvp in idx)
+    var key = year.HasValue ? $"expenses:list:year:{year.Value}" : "expenses:list:all";
+    return await CachedJsonAsync(payloads, json.Value.SerializerOptions, key, new[] { "expenses" }, async () =>
     {
-        if (prefix != null && !kvp.Key.StartsWith(prefix)) continue;
-        var e = await store.GetAsync<ExpenseStorageModel>("expenses", kvp.Value);
-        if (e is null || e.DeletedAt.HasValue) continue;
-        result.Add(ToExpenseDto(kvp.Value, e));
-    }
-    return Results.Ok(result);
+        var prefix = year.HasValue ? $"{year}_" : null;
+        var result = new List<ExpenseDto>();
+        foreach (var row in await ListIndexedAsync<ExpenseStorageModel>(store, "expenses"))
+        {
+            if (prefix != null && !row.IndexKey.StartsWith(prefix)) continue;
+            if (row.Document.DeletedAt.HasValue) continue;
+            result.Add(ToExpenseDto(row.Id, row.Document));
+        }
+        return result;
+    });
 }).WithName("ListExpenses");
 
 app.MapGet("/api/expenses/{year:int}/{id}", async (int year, string id, IKeyValueStore store) =>
@@ -4595,23 +4664,37 @@ app.MapGet("/api/reports/desk/{key}", async (string key, DateOnly? date, IKeyVal
     return report is null ? Results.NotFound() : Results.Ok(report);
 }).WithName("DeskReport");
 
-app.MapGet("/api/ledger/lines", async (DateOnly from, DateOnly to, string? bookingId, bool? unassigned, ILedgerRepository ledger) =>
+app.MapGet("/api/ledger/lines", async (DateOnly from, DateOnly to, string? bookingId, bool? unassigned, ILedgerRepository ledger, IListPayloadCache payloads, IOptions<JsonOptions> json) =>
 {
     if (to < from) return Results.BadRequest(new { error = "to must be on or after from" });
     var start = from.ToDateTime(TimeOnly.MinValue);
     var end = to.ToDateTime(TimeOnly.MinValue);
-    List<LedgerEntry> entries;
-    if (unassigned == true)
-        entries = await ledger.GetEntriesWithoutBookingAsync(start, end);
-    else if (!string.IsNullOrWhiteSpace(bookingId))
-        entries = await ledger.GetEntriesForBookingAsync(bookingId, start, end);
-    else
+    var key = unassigned == true
+        ? $"ledger:lines:from:{from:yyyy-MM-dd}:to:{to:yyyy-MM-dd}:unassigned"
+        : !string.IsNullOrWhiteSpace(bookingId)
+            ? $"ledger:lines:from:{from:yyyy-MM-dd}:to:{to:yyyy-MM-dd}:booking:{bookingId}"
+            : $"ledger:lines:from:{from:yyyy-MM-dd}:to:{to:yyyy-MM-dd}";
+    return await CachedJsonAsync(payloads, json.Value.SerializerOptions, key, new[] { "ledger" }, async () =>
     {
-        entries = [];
-        for (var date = start; date <= end; date = date.AddDays(1))
-            entries.AddRange(await ledger.GetConsolidatedAsync(date));
-    }
-    return Results.Ok(entries.Select(ToLedgerLineDto).ToList());
+        IReadOnlyList<LedgerEntry> entries;
+        if (ledger is ILedgerSnapshotReader snapshots)
+        {
+            if (unassigned == true)
+                entries = await snapshots.SnapshotUnassignedAsync(start, end);
+            else if (!string.IsNullOrWhiteSpace(bookingId))
+                entries = await snapshots.SnapshotBookingAsync(bookingId, start, end);
+            else
+                entries = await snapshots.SnapshotRangeAsync(start, end);
+        }
+        else if (unassigned == true)
+            entries = await ledger.GetEntriesWithoutBookingAsync(start, end);
+        else if (!string.IsNullOrWhiteSpace(bookingId))
+            entries = await ledger.GetEntriesForBookingAsync(bookingId, start, end);
+        else
+            entries = await ledger.GetEntriesInRangeAsync(start, end);
+
+        return entries.Select(ToLedgerLineDto).ToList();
+    });
 }).WithName("ListLedgerLines");
 
 app.MapGet("/api/ledger/accounts", async (IAccountChart accountChart) =>

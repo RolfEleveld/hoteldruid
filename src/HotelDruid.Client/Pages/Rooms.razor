@@ -523,6 +523,7 @@
 
     private List<RoomDto>? rooms;
     private List<BookingDto> bookings = new();
+    private bool bookingsReady;
     private RoomDto? selectedRoom;
     private RoomEditModel? editModel;
     private bool isSaving = false;
@@ -578,10 +579,16 @@
     {
         statusMessage = L["common.noChanges", "No changes"];
         await LoadRooms();
-        await LoadBookings();
-        await LoadAllTariffs();
         ApplySelectedRoomFromQuery();
         initAutoSaveTimer();
+        _ = LoadRoomContextAsync();
+    }
+
+    private async Task LoadRoomContextAsync()
+    {
+        await LoadBookings();
+        await LoadAllTariffs();
+        await InvokeAsync(StateHasChanged);
     }
 
     protected override Task OnParametersSetAsync()
@@ -621,7 +628,9 @@
 
     private async Task LoadBookings()
     {
-        bookings = await BookingApi.ListAsync(includeDeleted: true) ?? new List<BookingDto>();
+        var today = HotelDruid.Client.Services.HotelClock.BusinessToday;
+        bookings = await BookingApi.ListAsync(from: today.AddYears(-1), to: today.AddYears(5)) ?? new List<BookingDto>();
+        bookingsReady = true;
     }
 
     private static bool IsClosedForMaintenance(string? condition)
@@ -641,7 +650,7 @@
     }
 
     private bool CanRemoveRoom()
-        => editModel?.Id is not null && !bookings.Any(StillUsesRoom);
+        => bookingsReady && editModel?.Id is not null && !bookings.Any(StillUsesRoom);
 
     private BookingDto? OccupyingBooking()
         => CoveringTonight(editModel?.Id, editModel?.Name, maintenance: false);

@@ -67,6 +67,56 @@ public class LedgerApiTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Lines_StayVisibleAfterPost_AndHonorRangeBookingAndUnassignedFilters()
+    {
+        var booking = await CreateBookingAsync("guest-cache");
+        var payment = await _client.PostAsJsonAsync(
+            $"/api/bookings/2026/{booking}/transactions",
+            new
+            {
+                type = "payment",
+                amount = 25m,
+                description = "Cache payment",
+                timestamp = new DateTime(2026, 5, 15, 9, 0, 0, DateTimeKind.Utc)
+            },
+            JsonOptions);
+        Assert.Equal(HttpStatusCode.Created, payment.StatusCode);
+
+        var marker = $"cache-petty-{Guid.NewGuid():N}";
+        var petty = await _client.PostAsJsonAsync(
+            "/api/money-history",
+            new
+            {
+                year = 2026,
+                cashRegisterId = "CR1",
+                amount = -3.0,
+                type = "expense",
+                description = marker,
+                date = PostDate
+            },
+            JsonOptions);
+        Assert.Equal(HttpStatusCode.Created, petty.StatusCode);
+
+        var range = await _client.GetAsync("/api/ledger/lines?from=2016-01-01&to=2036-12-31");
+        Assert.Equal(HttpStatusCode.OK, range.StatusCode);
+        var all = await range.Content.ReadFromJsonAsync<List<LedgerLine>>(JsonOptions) ?? [];
+        Assert.Contains(all, line => line.BookingId == booking && line.Debit == 25m);
+        Assert.Contains(all, line => line.Description == marker);
+
+        var again = await _client.GetAsync("/api/ledger/lines?from=2016-01-01&to=2036-12-31");
+        var warm = await again.Content.ReadFromJsonAsync<List<LedgerLine>>(JsonOptions) ?? [];
+        Assert.Equal(all.Count, warm.Count);
+
+        var bookingLines = await GetLinesAsync(bookingId: booking);
+        Assert.All(bookingLines, line => Assert.Equal(booking, line.BookingId));
+        Assert.DoesNotContain(bookingLines, line => line.Description == marker);
+
+        var unassigned = await GetLinesAsync(unassigned: true);
+        Assert.Contains(unassigned, line => line.Description == marker);
+        Assert.DoesNotContain(unassigned, line => line.BookingId == booking);
+    }
+
+    [Fact]
     public async Task Payment_PostsBalancedJournal_AndFiltersByBooking()
     {
         var booking = await CreateBookingAsync("guest-a");

@@ -281,7 +281,7 @@ public class LedgerRepository : ILedgerRepository, IDisposable
     public async Task<List<LedgerEntry>> GetEntriesWithoutBookingAsync(DateTime from, DateTime to)
     {
         var result = new List<LedgerEntry>();
-        for (var date = from.Date; date <= to.Date; date = date.AddDays(1))
+        foreach (var date in EnumerateExistingPartitionDates(from.Date, to.Date))
         {
             var consolidated = await GetConsolidatedAsync(date);
             result.AddRange(consolidated.Where(entry => string.IsNullOrWhiteSpace(entry.BookingId)));
@@ -292,9 +292,13 @@ public class LedgerRepository : ILedgerRepository, IDisposable
 
     /// <inheritdoc />
     public async Task<List<LedgerEntry>> ReadAllAsync()
+        => await GetEntriesInRangeAsync(DateTime.MinValue, DateTime.MaxValue);
+
+    /// <inheritdoc />
+    public async Task<List<LedgerEntry>> GetEntriesInRangeAsync(DateTime from, DateTime to)
     {
         var result = new List<LedgerEntry>();
-        foreach (var date in EnumerateExistingPartitionDates(DateTime.MinValue, DateTime.MaxValue))
+        foreach (var date in EnumerateExistingPartitionDates(from.Date, to.Date))
             result.AddRange(await GetConsolidatedAsync(date));
         return result;
     }
