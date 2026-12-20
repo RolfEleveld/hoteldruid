@@ -283,6 +283,24 @@ public class Layer2ApiTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task UserPrivilege_ListWithoutUserFilter_ReturnsExistingRecords()
+    {
+        await _client.PostAsync("/api/user-privileges", Json(new { UserId = 51, Year = 2024, AllowedRules = "all" }));
+        await _client.PostAsync("/api/user-privileges", Json(new { UserId = 52, Year = 2025, BookingInsertPriv = "yes" }));
+        var r = await _client.GetAsync("/api/user-privileges");
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        var list = await ReadAs<List<UserPrivilegeDto>>(r);
+        Assert.NotNull(list);
+        Assert.Contains(list, p => p.UserId == 51 && p.Year == 2024);
+        Assert.Contains(list, p => p.UserId == 52 && p.Year == 2025);
+
+        var filteredToZero = await _client.GetAsync("/api/user-privileges?userId=0");
+        Assert.Equal(HttpStatusCode.OK, filteredToZero.StatusCode);
+        var zeroList = await ReadAs<List<UserPrivilegeDto>>(filteredToZero);
+        Assert.DoesNotContain(zeroList!, p => p.UserId == 51 || p.UserId == 52);
+    }
+
+    [Fact]
     public async Task UserPrivilege_Delete_ReturnsNoContent()
     {
         await _client.PostAsync("/api/user-privileges", Json(new { UserId = 40, Year = 2025 }));

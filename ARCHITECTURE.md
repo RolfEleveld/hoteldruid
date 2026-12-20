@@ -1473,7 +1473,7 @@ The drawer in `Layout/NavMenu.razor` is the menu. Rooms and Calendar are on it b
 
 These groups stay because the ledger and the desk still use them:
 
-- Rooms, calendar, bookings, booking costs, booking guests, cancelled bookings, tariffs, periods, years, assignment rules, extra costs.
+- Rooms, calendar, bookings, booking costs, booking guests, cancelled bookings, tariffs, periods, assignment rules, extra costs.
 - Clients and client data, and the reference lists (nations, regions, cities, document types, family relationships).
 - Assets, warehouses, inventory, point of sale, cash registers.
 - Expenses, money history, general ledger, chart of accounts. Money history is the cash journal. The ledger is the book. They are not two copies of the same screen.
@@ -1481,7 +1481,7 @@ These groups stay because the ledger and the desk still use them:
 
 Users, user groups, privileges, group memberships, and user preferences are the imported staff register. A cash row still names a person from that register. They are not the login directory. Section 22 shows them in the drawer only while Keycloak is the front. Sessions stays under Communication.
 
-`Shared/NavMenu.razor` was an unused English-only menu and has been removed. `/home` was the unused Blazor template page and has been removed. The desk home is `/`.
+`Shared/NavMenu.razor` was an unused English-only menu and has been removed. `/home` was the unused Blazor template page and has been removed. The unused `/years` maintenance page has been removed; year records stay on `/api/years`. The desk home is `/`.
 
 Resource keys used by the screens exist in English, Italian, and Spanish. A number of one-off buttons on the older maintenance pages are still literal English (`Add User`, `Change Password`, `Settle & Close Folio`, `Remove from Archive`, `Mark Read`, and similar). Load and Edit on those pages use the shared resource keys.
 
