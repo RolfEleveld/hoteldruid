@@ -13,6 +13,10 @@ public sealed class ClientIndexKeyValueStoreDecorator : IKeyValueStore, IDisposa
     public const string ClientsCollection = "clients";
     public const string BookingCostsCollection = "booking_costs";
     public const string BookingGuestsCollection = "booking_guests";
+    public const string BookingsCollection = "bookings";
+    public const string StayGroupsCollection = "stay_groups";
+    public const string CancelledBookingsCollection = "cancelled_bookings";
+    public const string ExpensesCollection = "expenses";
 
     private readonly IKeyValueStore _inner;
     private readonly string _dataRoot;
@@ -20,6 +24,10 @@ public sealed class ClientIndexKeyValueStoreDecorator : IKeyValueStore, IDisposa
     private readonly IndexedCollection<ClientStorageModel> _clients;
     private readonly IndexedCollection<BookingCostStorageModel> _bookingCosts;
     private readonly IndexedCollection<BookingGuestStorageModel> _bookingGuests;
+    private readonly IndexedCollection<BookingStorageModel> _bookings;
+    private readonly IndexedCollection<StayGroupStorageModel> _stayGroups;
+    private readonly IndexedCollection<CancelledBookingStorageModel> _cancelledBookings;
+    private readonly IndexedCollection<ExpenseStorageModel> _expenses;
     private readonly Dictionary<string, IIndexedCollection> _indexes;
 
     public ClientIndexKeyValueStoreDecorator(
@@ -33,11 +41,19 @@ public sealed class ClientIndexKeyValueStoreDecorator : IKeyValueStore, IDisposa
         _clients = new IndexedCollection<ClientStorageModel>(ClientsCollection, inner, dataRoot, logger, Clone);
         _bookingCosts = new IndexedCollection<BookingCostStorageModel>(BookingCostsCollection, inner, dataRoot, logger, Clone);
         _bookingGuests = new IndexedCollection<BookingGuestStorageModel>(BookingGuestsCollection, inner, dataRoot, logger, Clone);
+        _bookings = new IndexedCollection<BookingStorageModel>(BookingsCollection, inner, dataRoot, logger, Clone);
+        _stayGroups = new IndexedCollection<StayGroupStorageModel>(StayGroupsCollection, inner, dataRoot, logger, Clone);
+        _cancelledBookings = new IndexedCollection<CancelledBookingStorageModel>(CancelledBookingsCollection, inner, dataRoot, logger, Clone);
+        _expenses = new IndexedCollection<ExpenseStorageModel>(ExpensesCollection, inner, dataRoot, logger, Clone);
         _indexes = new Dictionary<string, IIndexedCollection>(StringComparer.Ordinal)
         {
             [ClientsCollection] = _clients,
             [BookingCostsCollection] = _bookingCosts,
-            [BookingGuestsCollection] = _bookingGuests
+            [BookingGuestsCollection] = _bookingGuests,
+            [BookingsCollection] = _bookings,
+            [StayGroupsCollection] = _stayGroups,
+            [CancelledBookingsCollection] = _cancelledBookings,
+            [ExpensesCollection] = _expenses
         };
     }
 
@@ -151,6 +167,10 @@ public sealed class ClientIndexKeyValueStoreDecorator : IKeyValueStore, IDisposa
         _clients.Dispose();
         _bookingCosts.Dispose();
         _bookingGuests.Dispose();
+        _bookings.Dispose();
+        _stayGroups.Dispose();
+        _cancelledBookings.Dispose();
+        _expenses.Dispose();
     }
 
     private bool TryGetIndex(string collectionName, out IIndexedCollection index)
@@ -241,6 +261,79 @@ public sealed class ClientIndexKeyValueStoreDecorator : IKeyValueStore, IDisposa
             GuestNumber = source.GuestNumber,
             CoveredByLead = source.CoveredByLead,
             CardState = source.CardState
+        };
+    }
+
+    internal static BookingStorageModel Clone(BookingStorageModel source)
+    {
+        return new BookingStorageModel
+        {
+            Year = source.Year,
+            ClientId = source.ClientId,
+            BookerId = source.BookerId,
+            RoomId = source.RoomId,
+            ArrivalDate = source.ArrivalDate,
+            DepartureDate = source.DepartureDate,
+            Status = source.Status,
+            Notes = source.Notes,
+            ActualArrivalDate = source.ActualArrivalDate,
+            ActualDepartureDate = source.ActualDepartureDate,
+            ActualGuestCount = source.ActualGuestCount,
+            PrepaidAmount = source.PrepaidAmount,
+            PrepaidMethod = source.PrepaidMethod,
+            PrepaidReference = source.PrepaidReference,
+            ExpectedGuestCount = source.ExpectedGuestCount,
+            TariffId = source.TariffId,
+            TariffTotalPrice = source.TariffTotalPrice,
+            Source = source.Source,
+            ExternalReference = source.ExternalReference,
+            GroupCode = source.GroupCode,
+            GroupName = source.GroupName,
+            RoomFixed = source.RoomFixed,
+            ContinuedFromId = source.ContinuedFromId,
+            ContinuedToId = source.ContinuedToId,
+            PreAuthReference = source.PreAuthReference,
+            PreAuthMethod = source.PreAuthMethod,
+            SettlementDate = source.SettlementDate,
+            DeletedAt = source.DeletedAt,
+            EntryTime = source.EntryTime,
+            PrintedInvoiceNumber = source.PrintedInvoiceNumber,
+            IssuedInvoiceNumber = source.IssuedInvoiceNumber,
+            IssuedReceiptNumber = source.IssuedReceiptNumber,
+            GuestFileStatus = source.GuestFileStatus,
+            GuestFileReceipt = source.GuestFileReceipt
+        };
+    }
+
+    internal static StayGroupStorageModel Clone(StayGroupStorageModel source)
+        => new() { Name = source.Name };
+
+    internal static CancelledBookingStorageModel Clone(CancelledBookingStorageModel source)
+    {
+        return new CancelledBookingStorageModel
+        {
+            Year = source.Year,
+            ClientId = source.ClientId,
+            RoomId = source.RoomId,
+            ArrivalDate = source.ArrivalDate,
+            DepartureDate = source.DepartureDate,
+            Status = source.Status,
+            CancelledAt = source.CancelledAt,
+            Notes = source.Notes,
+            BookingId = source.BookingId
+        };
+    }
+
+    internal static ExpenseStorageModel Clone(ExpenseStorageModel source)
+    {
+        return new ExpenseStorageModel
+        {
+            Year = source.Year,
+            CashRegisterId = source.CashRegisterId,
+            Amount = source.Amount,
+            Description = source.Description,
+            Date = source.Date,
+            DeletedAt = source.DeletedAt
         };
     }
 
