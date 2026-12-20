@@ -8,7 +8,7 @@ namespace HotelDruid.Api.Services;
 /// Individual JSON files stay the source of truth: writes persist first, then
 /// the matching index is updated in place. Other collections pass through unchanged.
 /// </summary>
-public sealed class ClientIndexKeyValueStoreDecorator : IKeyValueStore, IDisposable
+public sealed class ClientIndexKeyValueStoreDecorator : IKeyValueStore, IIndexedReadStore, IDisposable
 {
     public const string ClientsCollection = "clients";
     public const string BookingCostsCollection = "booking_costs";
@@ -21,6 +21,7 @@ public sealed class ClientIndexKeyValueStoreDecorator : IKeyValueStore, IDisposa
     private readonly IKeyValueStore _inner;
     private readonly string _dataRoot;
     private readonly ILogger<ClientIndexKeyValueStoreDecorator>? _logger;
+    private readonly IListPayloadCache? _payloads;
     private readonly IndexedCollection<ClientStorageModel> _clients;
     private readonly IndexedCollection<BookingCostStorageModel> _bookingCosts;
     private readonly IndexedCollection<BookingGuestStorageModel> _bookingGuests;
@@ -33,11 +34,13 @@ public sealed class ClientIndexKeyValueStoreDecorator : IKeyValueStore, IDisposa
     public ClientIndexKeyValueStoreDecorator(
         IKeyValueStore inner,
         string dataRoot,
-        ILogger<ClientIndexKeyValueStoreDecorator>? logger = null)
+        ILogger<ClientIndexKeyValueStoreDecorator>? logger = null,
+        IListPayloadCache? payloads = null)
     {
         _inner = inner ?? throw new ArgumentNullException(nameof(inner));
         _dataRoot = dataRoot ?? throw new ArgumentNullException(nameof(dataRoot));
         _logger = logger;
+        _payloads = payloads;
         _clients = new IndexedCollection<ClientStorageModel>(ClientsCollection, inner, dataRoot, logger, Clone);
         _bookingCosts = new IndexedCollection<BookingCostStorageModel>(BookingCostsCollection, inner, dataRoot, logger, Clone);
         _bookingGuests = new IndexedCollection<BookingGuestStorageModel>(BookingGuestsCollection, inner, dataRoot, logger, Clone);
@@ -109,32 +112,51 @@ public sealed class ClientIndexKeyValueStoreDecorator : IKeyValueStore, IDisposa
     {
         var id = await _inner.CreateAsync(collectionName, name, document, indexByDocumentId);
         if (TryGetIndex(collectionName, out var index))
-            await index.RememberAsync(id, document);
+        {
+            await index.RememberAsync(id, document, indexByDocumentId ? id : name);
+            InvalidatePayloads(collectionName);
+        }
         return id;
     }
 
-    public Task UseDocumentIdsAsIndexAsync(string collectionName)
-        => _inner.UseDocumentIdsAsIndexAsync(collectionName);
+    public async Task UseDocumentIdsAsIndexAsync(string collectionName)
+    {
+        await _inner.UseDocumentIdsAsIndexAsync(collectionName);
+        if (TryGetIndex(collectionName, out var index))
+        {
+            await index.ReloadIndexAsync();
+            InvalidatePayloads(collectionName);
+        }
+    }
 
     public async Task UpdateAsync<T>(string collectionName, string id, T document) where T : class
     {
         await _inner.UpdateAsync(collectionName, id, document);
         if (TryGetIndex(collectionName, out var index))
-            await index.RememberAsync(id, document);
+        {
+            await index.RememberAsync(id, document, indexKey: null);
+            InvalidatePayloads(collectionName);
+        }
     }
 
     public async Task PutAsync<T>(string collectionName, string id, T document, string? indexKey = null) where T : class
     {
         await _inner.PutAsync(collectionName, id, document, indexKey);
         if (TryGetIndex(collectionName, out var index))
-            await index.RememberAsync(id, document);
+        {
+            await index.RememberAsync(id, document, indexKey, assignIdWhenMissing: true);
+            InvalidatePayloads(collectionName);
+        }
     }
 
     public async Task DeleteAsync(string collectionName, string id)
     {
         await _inner.DeleteAsync(collectionName, id);
         if (TryGetIndex(collectionName, out var index))
+        {
             await index.RemoveAsync(id);
+            InvalidatePayloads(collectionName);
+        }
     }
 
     public async Task<bool> ExistsAsync(string collectionName, string id)
@@ -153,14 +175,57 @@ public sealed class ClientIndexKeyValueStoreDecorator : IKeyValueStore, IDisposa
     {
         await _inner.DeleteCollectionAsync(collectionName);
         if (TryGetIndex(collectionName, out var index))
+        {
             await index.ClearAndMarkWarmAsync();
+            InvalidatePayloads(collectionName);
+        }
     }
 
-    public Task<int> RebuildIndexAsync(string collectionName)
-        => _inner.RebuildIndexAsync(collectionName);
+    public async Task<int> RebuildIndexAsync(string collectionName)
+    {
+        var count = await _inner.RebuildIndexAsync(collectionName);
+        if (TryGetIndex(collectionName, out var index))
+        {
+            await index.ReloadIndexAsync();
+            InvalidatePayloads(collectionName);
+        }
+        return count;
+    }
 
-    public Task<Dictionary<string, string>> GetIndexAsync(string collectionName)
-        => _inner.GetIndexAsync(collectionName);
+    public async Task<Dictionary<string, string>> GetIndexAsync(string collectionName)
+    {
+        if (!TryGetIndex(collectionName, out var index))
+            return await _inner.GetIndexAsync(collectionName);
+
+        await index.EnsureWarmAsync();
+        return index.CopyIndex();
+    }
+
+    public bool Indexes(string collectionName) => TryGetIndex(collectionName, out _);
+
+    public async Task<IReadOnlyList<IndexedDocument<T>>> ListIndexedAsync<T>(string collectionName) where T : class
+    {
+        if (!TryGetTypedIndex<T>(collectionName, out var index))
+            throw new InvalidOperationException($"Collection '{collectionName}' is not indexed in memory.");
+
+        await index.EnsureWarmAsync();
+        return index.ListIndexed();
+    }
+
+    public async Task<T?> PeekAsync<T>(string collectionName, string id) where T : class
+    {
+        if (!TryGetTypedIndex<T>(collectionName, out var index))
+            return await _inner.GetAsync<T>(collectionName, id);
+
+        if (string.IsNullOrWhiteSpace(id))
+            throw new ArgumentException("ID cannot be empty", nameof(id));
+
+        await index.EnsureWarmAsync();
+        return index.Peek(id);
+    }
+
+    private void InvalidatePayloads(string collectionName)
+        => _payloads?.InvalidateTag(collectionName);
 
     public void Dispose()
     {
@@ -342,10 +407,12 @@ public sealed class ClientIndexKeyValueStoreDecorator : IKeyValueStore, IDisposa
         bool IsWarm { get; }
         int Count { get; }
         Task EnsureWarmAsync();
-        Task RememberAsync(string id, object document);
+        Task RememberAsync(string id, object document, string? indexKey, bool assignIdWhenMissing = false);
         Task RemoveAsync(string id);
         Task ClearAndMarkWarmAsync();
+        Task ReloadIndexAsync();
         bool Contains(string id);
+        Dictionary<string, string> CopyIndex();
     }
 
     private sealed class IndexedCollection<T> : IIndexedCollection where T : class
@@ -356,6 +423,8 @@ public sealed class ClientIndexKeyValueStoreDecorator : IKeyValueStore, IDisposa
         private readonly ILogger? _logger;
         private readonly Func<T, T> _clone;
         private readonly ConcurrentDictionary<string, T> _documents = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, string> _index = new(StringComparer.Ordinal);
+        private readonly object _indexLock = new();
         private readonly SemaphoreSlim _warmLock = new(1, 1);
         private volatile bool _warmed;
 
@@ -400,13 +469,38 @@ public sealed class ClientIndexKeyValueStoreDecorator : IKeyValueStore, IDisposa
         public T? GetClone(string id)
             => _documents.TryGetValue(id, out var document) ? _clone(document) : null;
 
+        public T? Peek(string id)
+            => _documents.TryGetValue(id, out var document) ? document : null;
+
         public List<T> ListClones()
             => _documents
                 .OrderBy(pair => pair.Key, StringComparer.Ordinal)
                 .Select(pair => _clone(pair.Value))
                 .ToList();
 
-        public async Task RememberAsync(string id, object document)
+        public IReadOnlyList<IndexedDocument<T>> ListIndexed()
+        {
+            List<KeyValuePair<string, string>> keys;
+            lock (_indexLock)
+                keys = _index.ToList();
+
+            var result = new List<IndexedDocument<T>>(keys.Count);
+            foreach (var pair in keys)
+            {
+                if (_documents.TryGetValue(pair.Value, out var document))
+                    result.Add(new IndexedDocument<T>(pair.Key, pair.Value, document));
+            }
+
+            return result;
+        }
+
+        public Dictionary<string, string> CopyIndex()
+        {
+            lock (_indexLock)
+                return new Dictionary<string, string>(_index, StringComparer.Ordinal);
+        }
+
+        public async Task RememberAsync(string id, object document, string? indexKey, bool assignIdWhenMissing = false)
         {
             await _warmLock.WaitAsync();
             try
@@ -417,6 +511,14 @@ public sealed class ClientIndexKeyValueStoreDecorator : IKeyValueStore, IDisposa
                 var stored = document as T ?? await _inner.GetAsync<T>(_collectionName, id);
                 if (stored != null)
                     _documents[id] = _clone(stored);
+
+                lock (_indexLock)
+                {
+                    if (!string.IsNullOrWhiteSpace(indexKey))
+                        _index[indexKey] = id;
+                    else if (assignIdWhenMissing && !_index.Values.Contains(id, StringComparer.Ordinal))
+                        _index[id] = id;
+                }
             }
             finally
             {
@@ -429,8 +531,18 @@ public sealed class ClientIndexKeyValueStoreDecorator : IKeyValueStore, IDisposa
             await _warmLock.WaitAsync();
             try
             {
-                if (_warmed)
-                    _documents.TryRemove(id, out _);
+                if (!_warmed)
+                    return;
+
+                _documents.TryRemove(id, out _);
+                lock (_indexLock)
+                {
+                    var keys = _index.Where(pair => string.Equals(pair.Value, id, StringComparison.Ordinal))
+                        .Select(pair => pair.Key)
+                        .ToList();
+                    foreach (var key in keys)
+                        _index.Remove(key);
+                }
             }
             finally
             {
@@ -444,7 +556,25 @@ public sealed class ClientIndexKeyValueStoreDecorator : IKeyValueStore, IDisposa
             try
             {
                 _documents.Clear();
+                lock (_indexLock)
+                    _index.Clear();
                 _warmed = true;
+            }
+            finally
+            {
+                _warmLock.Release();
+            }
+        }
+
+        public async Task ReloadIndexAsync()
+        {
+            await _warmLock.WaitAsync();
+            try
+            {
+                if (!_warmed)
+                    return;
+
+                await LoadIndexAsync();
             }
             finally
             {
@@ -461,7 +591,10 @@ public sealed class ClientIndexKeyValueStoreDecorator : IKeyValueStore, IDisposa
             _documents.Clear();
             var ids = EnumerateIds();
             if (ids.Count == 0)
+            {
+                await LoadIndexAsync();
                 return;
+            }
 
             var options = new ParallelOptions { MaxDegreeOfParallelism = LoadParallelism };
             await Parallel.ForEachAsync(ids, options, async (id, _) =>
@@ -478,7 +611,19 @@ public sealed class ClientIndexKeyValueStoreDecorator : IKeyValueStore, IDisposa
                 }
             });
 
+            await LoadIndexAsync();
             _logger?.LogInformation("Warmed {Collection} index with {Count} documents", _collectionName, _documents.Count);
+        }
+
+        private async Task LoadIndexAsync()
+        {
+            var loaded = await _inner.GetIndexAsync(_collectionName);
+            lock (_indexLock)
+            {
+                _index.Clear();
+                foreach (var pair in loaded)
+                    _index[pair.Key] = pair.Value;
+            }
         }
 
         private List<string> EnumerateIds()

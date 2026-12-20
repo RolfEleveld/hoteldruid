@@ -1,11 +1,12 @@
 using HotelDruid.Api.Models;
+using HotelDruid.Api.Services;
 
 namespace HotelDruid.Api.Services.Link;
 
 /// <summary>
 /// Queues a local save onto the link. A save that came from the feed is already inside <see cref="LinkApply"/> and is not queued.
 /// </summary>
-public sealed class ReplicatingKeyValueStore : IKeyValueStore
+public sealed class ReplicatingKeyValueStore : IKeyValueStore, IIndexedReadStore
 {
     private readonly IKeyValueStore _inner;
     private readonly LinkHub _link;
@@ -15,6 +16,19 @@ public sealed class ReplicatingKeyValueStore : IKeyValueStore
         _inner = inner;
         _link = link;
     }
+
+    public bool Indexes(string collectionName)
+        => _inner is IIndexedReadStore indexed && indexed.Indexes(collectionName);
+
+    public Task<IReadOnlyList<IndexedDocument<T>>> ListIndexedAsync<T>(string collectionName) where T : class
+        => _inner is IIndexedReadStore indexed
+            ? indexed.ListIndexedAsync<T>(collectionName)
+            : throw new InvalidOperationException($"Collection '{collectionName}' is not indexed in memory.");
+
+    public Task<T?> PeekAsync<T>(string collectionName, string id) where T : class
+        => _inner is IIndexedReadStore indexed
+            ? indexed.PeekAsync<T>(collectionName, id)
+            : _inner.GetAsync<T>(collectionName, id);
 
     public Task<T?> GetAsync<T>(string collectionName, string id) where T : class => _inner.GetAsync<T>(collectionName, id);
     public Task<T?> GetByNameAsync<T>(string collectionName, string name) where T : class => _inner.GetByNameAsync<T>(collectionName, name);

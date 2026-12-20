@@ -159,6 +159,17 @@ public class CachingLedgerRepositoryTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task SnapshotRange_ReturnsCachedLinesWithoutCloning()
+    {
+        await _cache.AppendEntryAsync(Day1, Line("payment", "stay-1", 10));
+        var snapshot = await _cache.SnapshotRangeAsync(Day1, Day1);
+        var clone = (await _cache.GetEntriesInRangeAsync(Day1, Day1)).Single();
+
+        Assert.Same(snapshot.Single(), (await _cache.SnapshotRangeAsync(Day1, Day1)).Single());
+        Assert.NotSame(snapshot.Single(), clone);
+    }
+
+    [Fact]
     public async Task ConcurrentReadsAndAppends_KeepCacheAlignedWithDisk()
     {
         await _cache.AppendEntryAsync(Day1, Line("seed", "stay-0", 1));

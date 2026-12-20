@@ -183,6 +183,23 @@ public class ClientIndexKeyValueStoreDecoratorTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task PeekAndIndexedList_ReturnTheCachedInstanceWithoutCloning()
+    {
+        var id = await SeedGuestAsync("Peek", "Test");
+        var peeked = await _store.PeekAsync<ClientStorageModel>("clients", id);
+        var listed = await _store.ListIndexedAsync<ClientStorageModel>("clients");
+        Assert.NotNull(peeked);
+        Assert.Same(peeked, listed.Single(row => row.Id == id).Document);
+
+        peeked!.LastName = "Mutated";
+        var clone = await _store.GetAsync<ClientStorageModel>("clients", id);
+        Assert.Equal("Mutated", clone?.LastName);
+
+        clone!.LastName = "CloneOnly";
+        Assert.Equal("Mutated", (await _store.PeekAsync<ClientStorageModel>("clients", id))?.LastName);
+    }
+
+    [Fact]
     public async Task OtherCollections_PassThroughToInnerStore()
     {
         var id = await _store.CreateAsync("rooms", "Room-1", new RoomStorageModel { Name = "Room-1", Capacity = 2 });

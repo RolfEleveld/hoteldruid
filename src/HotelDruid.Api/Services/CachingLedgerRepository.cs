@@ -8,11 +8,12 @@ namespace HotelDruid.Api.Services;
 /// Day folders and sequence files stay the source of truth: writes persist
 /// first, then the matching day is updated in place.
 /// </summary>
-public sealed class CachingLedgerRepository : ILedgerRepository, IDisposable
+public sealed class CachingLedgerRepository : ILedgerRepository, ILedgerSnapshotReader, IDisposable
 {
     private readonly ILedgerRepository _inner;
     private readonly string _dataRoot;
     private readonly ILogger<CachingLedgerRepository>? _logger;
+    private readonly IListPayloadCache? _payloads;
     private readonly ConcurrentDictionary<DateTime, IReadOnlyList<LedgerEntry>> _days = new();
     private readonly SemaphoreSlim _warmLock = new(1, 1);
     private volatile bool _warmed;
@@ -21,11 +22,13 @@ public sealed class CachingLedgerRepository : ILedgerRepository, IDisposable
     public CachingLedgerRepository(
         ILedgerRepository inner,
         string dataRoot,
-        ILogger<CachingLedgerRepository>? logger = null)
+        ILogger<CachingLedgerRepository>? logger = null,
+        IListPayloadCache? payloads = null)
     {
         _inner = inner ?? throw new ArgumentNullException(nameof(inner));
         _dataRoot = dataRoot ?? throw new ArgumentNullException(nameof(dataRoot));
         _logger = logger;
+        _payloads = payloads;
     }
 
     public static int LoadParallelism => Math.Clamp(Environment.ProcessorCount * 2, 4, 16);
@@ -43,12 +46,14 @@ public sealed class CachingLedgerRepository : ILedgerRepository, IDisposable
     {
         await _inner.SaveSnapshotAsync(date, snapshot);
         await RefreshDayIfWarmAsync(date);
+        InvalidatePayloads();
     }
 
     public async Task<LedgerEntry> AppendEntryAsync(DateTime date, LedgerEntry entry)
     {
         var saved = await _inner.AppendEntryAsync(date, entry);
         await RememberAppendIfWarmAsync(date, saved);
+        InvalidatePayloads();
         return saved;
     }
 
@@ -134,6 +139,58 @@ public sealed class CachingLedgerRepository : ILedgerRepository, IDisposable
             result.AddRange(_days[date].Select(Clone));
         return result;
     }
+
+    public async Task<IReadOnlyList<LedgerEntry>> SnapshotRangeAsync(DateTime from, DateTime to)
+    {
+        await EnsureWarmAsync();
+        var result = new List<LedgerEntry>();
+        foreach (var date in DatesInRange(from.Date, to.Date))
+            result.AddRange(_days[date]);
+        return result;
+    }
+
+    public async Task<IReadOnlyList<LedgerEntry>> SnapshotBookingAsync(string bookingId, DateTime from, DateTime to)
+    {
+        if (string.IsNullOrWhiteSpace(bookingId))
+            throw new ArgumentException("Booking ID cannot be empty", nameof(bookingId));
+
+        await EnsureWarmAsync();
+        var start = from.Date;
+        var end = to.Date;
+        if (end < start)
+            return Array.Empty<LedgerEntry>();
+
+        var result = new List<LedgerEntry>();
+        foreach (var date in DatesInRange(start, end))
+        {
+            foreach (var entry in _days[date])
+            {
+                if (entry.BookingId == bookingId)
+                    result.Add(entry);
+            }
+        }
+
+        return result;
+    }
+
+    public async Task<IReadOnlyList<LedgerEntry>> SnapshotUnassignedAsync(DateTime from, DateTime to)
+    {
+        await EnsureWarmAsync();
+        var result = new List<LedgerEntry>();
+        foreach (var date in DatesInRange(from.Date, to.Date))
+        {
+            foreach (var entry in _days[date])
+            {
+                if (string.IsNullOrWhiteSpace(entry.BookingId))
+                    result.Add(entry);
+            }
+        }
+
+        return result;
+    }
+
+    private void InvalidatePayloads()
+        => _payloads?.InvalidateTag("ledger");
 
     public void Dispose()
     {

@@ -1,11 +1,12 @@
 using HotelDruid.Api.Models;
+using HotelDruid.Api.Services;
 
 namespace HotelDruid.Api.Services.Link;
 
 /// <summary>
 /// Queues ledger lines the desk posted. A line copied from the feed is appended once and not queued.
 /// </summary>
-public sealed class ReplicatingLedgerRepository : ILedgerRepository
+public sealed class ReplicatingLedgerRepository : ILedgerRepository, ILedgerSnapshotReader
 {
     private readonly ILedgerRepository _inner;
     private readonly LinkHub _link;
@@ -15,6 +16,30 @@ public sealed class ReplicatingLedgerRepository : ILedgerRepository
         _inner = inner;
         _link = link;
     }
+
+    public Task<IReadOnlyList<LedgerEntry>> SnapshotRangeAsync(DateTime from, DateTime to)
+        => _inner is ILedgerSnapshotReader snapshots
+            ? snapshots.SnapshotRangeAsync(from, to)
+            : FallbackRangeAsync(from, to);
+
+    public Task<IReadOnlyList<LedgerEntry>> SnapshotBookingAsync(string bookingId, DateTime from, DateTime to)
+        => _inner is ILedgerSnapshotReader snapshots
+            ? snapshots.SnapshotBookingAsync(bookingId, from, to)
+            : FallbackBookingAsync(bookingId, from, to);
+
+    public Task<IReadOnlyList<LedgerEntry>> SnapshotUnassignedAsync(DateTime from, DateTime to)
+        => _inner is ILedgerSnapshotReader snapshots
+            ? snapshots.SnapshotUnassignedAsync(from, to)
+            : FallbackUnassignedAsync(from, to);
+
+    private async Task<IReadOnlyList<LedgerEntry>> FallbackRangeAsync(DateTime from, DateTime to)
+        => await _inner.GetEntriesInRangeAsync(from, to);
+
+    private async Task<IReadOnlyList<LedgerEntry>> FallbackBookingAsync(string bookingId, DateTime from, DateTime to)
+        => await _inner.GetEntriesForBookingAsync(bookingId, from, to);
+
+    private async Task<IReadOnlyList<LedgerEntry>> FallbackUnassignedAsync(DateTime from, DateTime to)
+        => await _inner.GetEntriesWithoutBookingAsync(from, to);
 
     public Task<LedgerSnapshot?> GetSnapshotAsync(DateTime date) => _inner.GetSnapshotAsync(date);
     public Task SaveSnapshotAsync(DateTime date, LedgerSnapshot snapshot) => _inner.SaveSnapshotAsync(date, snapshot);
