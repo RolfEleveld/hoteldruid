@@ -72,6 +72,7 @@ namespace HotelDruid.Client.Tests.Integration.Pages
 
         public RoomsPageIntegrationTests()
         {
+            Services.AddSingleton(new HotelDruid.Client.Services.AccessMode(enforced: false));
             Services.AddClientLocalizationTestSupport();
             _mockJsRuntime = new Mock<IJSRuntime>();
             Services.AddScoped(_ => _mockJsRuntime.Object);

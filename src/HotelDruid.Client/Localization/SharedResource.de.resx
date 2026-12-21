@@ -209,6 +209,26 @@
   <data name="profile.workingAs" xml:space="preserve"><value>Tätig als {0}</value></data>
   <data name="access.role" xml:space="preserve"><value>Rolle: {0}</value></data>
   <data name="access.noRole" xml:space="preserve"><value>Keine Rolle</value></data>
+  <data name="access.refused" xml:space="preserve"><value>Diese Seite gehört nicht zu Ihrer Rolle.</value></data>
+  <data name="access.pending" xml:space="preserve"><value>Diese Anmeldung hat noch keine Hotelrolle. Ein Administrator vergibt Rollen unter Zugang.</value></data>
+  <data name="access.title" xml:space="preserve"><value>Zugang</value></data>
+  <data name="access.lead" xml:space="preserve"><value>Wer sich angemeldet oder es versucht hat, die neuesten zuerst. Rollen werden hier vergeben.</value></data>
+  <data name="access.search" xml:space="preserve"><value>Name, E-Mail oder Client suchen</value></data>
+  <data name="access.empty" xml:space="preserve"><value>Noch niemand hat dieses Hotel erreicht.</value></data>
+  <data name="access.name" xml:space="preserve"><value>Name</value></data>
+  <data name="access.kind" xml:space="preserve"><value>Art</value></data>
+  <data name="access.email" xml:space="preserve"><value>E-Mail</value></data>
+  <data name="access.status" xml:space="preserve"><value>Status</value></data>
+  <data name="access.lastSeen" xml:space="preserve"><value>Zuletzt gesehen</value></data>
+  <data name="access.lastDenied" xml:space="preserve"><value>Zuletzt abgelehnt</value></data>
+  <data name="access.roles" xml:space="preserve"><value>Rollen</value></data>
+  <data name="access.saveFailed" xml:space="preserve"><value>Die Rollen konnten nicht gespeichert werden.</value></data>
+  <data name="access.status.pending" xml:space="preserve"><value>Ausstehend</value></data>
+  <data name="access.status.active" xml:space="preserve"><value>Aktiv</value></data>
+  <data name="access.status.envAdmin" xml:space="preserve"><value>Admin (Umgebung)</value></data>
+  <data name="access.status.firstUser" xml:space="preserve"><value>Admin (erster Benutzer)</value></data>
+  <data name="Nav.Access" xml:space="preserve"><value>Zugang</value></data>
+  <data name="profile.roles" xml:space="preserve"><value>Hotelrollen</value></data>
   <data name="profile.signInOut" xml:space="preserve"><value>Abmelden oder anmelden</value></data>
   <data name="profile.invalid" xml:space="preserve"><value>Dieser Name kann nicht gespeichert werden. Verwenden Sie Buchstaben, Ziffern, Leerzeichen, Apostrophe, Punkte oder Bindestriche.</value></data>
   <data name="ledger.recordedBy" xml:space="preserve"><value>Erfasst von</value></data>
@@ -895,7 +915,7 @@
   <data name="identity.title" xml:space="preserve"><value>Identität</value></data>
   <data name="identity.notFront" xml:space="preserve"><value>Es ist kein Identitätsdienst eingerichtet. Diese Installation gibt die Anmeldung nicht an Keycloak ab.</value></data>
   <data name="identity.unreachable" xml:space="preserve"><value>Keycloak ist als Identitätsdienst eingerichtet, aber diese API erreicht sein Discovery-Dokument nicht.</value></data>
-  <data name="identity.front" xml:space="preserve"><value>Keycloak ist der Identitätsdienst dieser Installation. Benutzer und Rollen werden dort geführt.</value></data>
+  <data name="identity.front" xml:space="preserve"><value>Der Identitätsanbieter weist nach, wer der Aufrufer ist. Hotelrollen werden unter Zugang vergeben.</value></data>
   <data name="identity.realm" xml:space="preserve"><value>Realm</value></data>
   <data name="identity.issuer" xml:space="preserve"><value>Aussteller, den die API abfragt</value></data>
   <data name="identity.admin" xml:space="preserve"><value>Identitätsverwaltung öffnen</value></data>

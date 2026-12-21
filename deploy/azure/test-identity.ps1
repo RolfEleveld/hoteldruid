@@ -78,10 +78,5 @@ $hotelUser = @($users) | Where-Object { $_.username -eq $env:HOTEL_ADMIN_USERNAM
 if ($null -eq $hotelUser) {
     throw "Keycloak realm HotelDruid has no user $($env:HOTEL_ADMIN_USERNAME)."
 }
-$groups = @(Invoke-RestMethod -Headers $headers -Uri "$auth/admin/realms/HotelDruid/users/$($hotelUser.id)/groups")
-$adminGroup = $groups | Where-Object { $_.name -eq 'administrator' } | Select-Object -First 1
-if ($null -eq $adminGroup) {
-    throw "$($env:HOTEL_ADMIN_USERNAME) is not in the administrator group."
-}
-
-Write-Host "$($env:HOTEL_ADMIN_USERNAME) is the hotel administrator. The first sign-in must set a new password and an authenticator." -ForegroundColor Green
+Write-Host "$($env:HOTEL_ADMIN_USERNAME) exists in the HotelDruid realm. Hotel roles are assigned in HotelDruid, and IDENTITY_ADMINS names this account." -ForegroundColor Green
+Write-Host "After the hotel administrator signs in, GET /api/me must report isAdministrator true." -ForegroundColor Green

@@ -69,9 +69,9 @@ public class IdentityFrontProbeTests
     }
 
     [Fact]
-    public async Task OtherProvider_IsNotTreatedAsKeycloak()
+    public async Task EntraDiscovery_IsAnOidcFront()
     {
-        var handler = new RecordingHandler(_ => Json(HttpStatusCode.OK, """{"issuer":"https://login.example.com"}"""));
+        var handler = new RecordingHandler(_ => Json(HttpStatusCode.OK, """{"issuer":"https://login.example.com/tenant"}"""));
         var probe = CreateProbe(handler, new Dictionary<string, string?>
         {
             ["Identity:Provider"] = "entra",
@@ -80,8 +80,26 @@ public class IdentityFrontProbeTests
 
         var status = await probe.GetStatusAsync();
 
-        Assert.False(status.Configured);
-        Assert.False(status.IsFront);
+        Assert.True(status.Configured);
+        Assert.True(status.IsFront);
+        Assert.Equal("entra", status.Provider);
+        Assert.Equal(1, handler.Calls);
+    }
+
+    [Fact]
+    public async Task WindowsProvider_IsAFrontWithoutDiscovery()
+    {
+        var handler = new RecordingHandler(_ => new HttpResponseMessage(HttpStatusCode.OK));
+        var probe = CreateProbe(handler, new Dictionary<string, string?>
+        {
+            ["Identity:Provider"] = "windows"
+        });
+
+        var status = await probe.GetStatusAsync();
+
+        Assert.True(status.Configured);
+        Assert.True(status.IsFront);
+        Assert.Equal("windows", status.Provider);
         Assert.Equal(0, handler.Calls);
     }
 

@@ -223,28 +223,10 @@ builder.Services.AddHttpClient<IIdentityFrontProbe, IdentityFrontProbe>((sp, cli
     var seconds = sp.GetRequiredService<IConfiguration>().GetValue("Identity:ProbeTimeoutSeconds", 2);
     client.Timeout = TimeSpan.FromSeconds(Math.Clamp(seconds, 1, 10));
 });
-if (DeskAccessGate.Enforced(builder.Configuration))
-{
-    var internalIssuer = builder.Configuration["Identity:Issuer"]!.Trim().TrimEnd('/');
-    var browserIssuer = builder.Configuration["Identity:BrowserIssuer"]?.Trim().TrimEnd('/');
-    if (string.IsNullOrWhiteSpace(browserIssuer))
-        browserIssuer = internalIssuer;
-
-    builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-        .AddJwtBearer(options =>
-        {
-            options.Authority = browserIssuer;
-            options.RequireHttpsMetadata = browserIssuer.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
-            options.MapInboundClaims = false;
-            options.TokenValidationParameters.ValidateAudience = false;
-            options.TokenValidationParameters.ValidIssuer = browserIssuer;
-            options.TokenValidationParameters.NameClaimType = "preferred_username";
-            if (!string.Equals(browserIssuer, internalIssuer, StringComparison.OrdinalIgnoreCase))
-            {
-                options.Backchannel = new HttpClient(new IssuerRewriteHandler(browserIssuer, internalIssuer));
-            }
-        });
-}
+builder.Services.AddSingleton(new HotelDataRoot(resolvedDataRoot));
+builder.Services.AddSingleton(sp => AccessAdmins.From(sp.GetRequiredService<IConfiguration>()));
+builder.Services.AddSingleton<AccessDirectory>();
+DeskAccessGate.AddDeskAuthentication(builder);
 
 var trustProxy = string.Equals(Environment.GetEnvironmentVariable("HOTELDRUID_TRUST_PROXY"), "true", StringComparison.OrdinalIgnoreCase);
 if (trustProxy)
@@ -601,7 +583,9 @@ app.MapGet("/api/system/setup/status", async (
     var remoteIp = httpContext.Connection.RemoteIpAddress;
     var isLocalRequest = remoteIp is null || IPAddress.IsLoopback(remoteIp);
     var enforced = DeskAccessGate.Enforced(httpContext.RequestServices.GetRequiredService<IConfiguration>());
-    var isAdmin = !enforced || DeskAccess.Allows("/api/system/configuration", "GET", DeskAccessGate.RolesOf(httpContext.User));
+    var isAdmin = !enforced
+        || (httpContext.Items[DeskAccessMiddleware.ResolvedItem] is ResolvedAccess resolved
+            && resolved.Claims.Contains(DeskClaims.AdminSystem));
     var configurationMissing = config is null;
     var explicitConfigure = configure == true;
     var requiresSetup = isAdmin && (configurationMissing || explicitConfigure);
@@ -864,6 +848,18 @@ app.MapGet("/api/rooms", async (IKeyValueStore store, IEndpointQueryCache queryC
 
     return Results.Ok(result);
 });
+
+app.MapPut("/api/rooms/{id}/condition", async (string id, RoomConditionWrite request, IKeyValueStore store, IEndpointQueryCache queryCache) =>
+{
+    var existingRoom = await store.GetAsync<RoomStorageModel>("rooms", id);
+    if (existingRoom is null)
+        return Results.NotFound();
+
+    existingRoom.Condition = NormalizeRoomCondition(request.Condition);
+    await store.UpdateAsync("rooms", id, existingRoom);
+    queryCache.InvalidateTag("rooms");
+    return Results.Ok(ToRoomDto(id, existingRoom));
+}).HasRole(DeskRole.Administrator, DeskRole.Clerk, DeskRole.RoomService);
 
 app.MapPut("/api/rooms/{id}", async (string id, RoomDto request, IKeyValueStore store, IEndpointQueryCache queryCache) =>
 {
@@ -5014,12 +5010,14 @@ static async Task<IResult> ExportCalendarHtmlAsync(
     }
 }
 
-app.MapMcp("/mcp");
+app.MapMcp("/mcp").HasRole(DeskRole.Administrator, DeskRole.Clerk, DeskRole.RoomService);
 
 LinkEndpoints.Map(app);
+AccessEndpoints.Map(app);
 
 app.Run();
 
 record BookingCheckInRequest(DateOnly? ActualArrivalDate, int? ActualGuestCount, string? Status);
 record BookingCheckOutRequest(DateOnly? ActualDepartureDate, string? Status);
 record BookingNoShowRequest(string? Notes, string? Status);
+record RoomConditionWrite(string? Condition);

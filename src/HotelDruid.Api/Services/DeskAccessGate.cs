@@ -1,56 +1,128 @@
 using System.Security.Claims;
-using System.Text.Json;
+using System.Text.Encodings.Web;
+using HotelDruid.Api.Models;
 using HotelDruid.Shared;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authentication.Negotiate;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace HotelDruid.Api.Services;
 
 public static class DeskAccessGate
 {
+    public static readonly string[] OidcProviders =
+    [
+        "keycloak", "entra", "azuread", "azure-ad", "oidc", "ldap"
+    ];
+
     public static bool Enforced(IConfiguration configuration)
+    {
+        if (WindowsEnforced(configuration))
+            return true;
+
+        var provider = configuration["Identity:Provider"]?.Trim();
+        var issuer = configuration["Identity:Issuer"]?.Trim();
+        return IsOidcProvider(provider) && !string.IsNullOrWhiteSpace(issuer);
+    }
+
+    public static bool WindowsEnforced(IConfiguration configuration)
+    {
+        var provider = configuration["Identity:Provider"]?.Trim();
+        if (string.Equals(provider, "windows", StringComparison.OrdinalIgnoreCase))
+            return true;
+        return string.Equals(configuration["Identity:WindowsLocalhost"], "true", StringComparison.OrdinalIgnoreCase);
+    }
+
+    public static bool OidcEnforced(IConfiguration configuration)
     {
         var provider = configuration["Identity:Provider"]?.Trim();
         var issuer = configuration["Identity:Issuer"]?.Trim();
-        return string.Equals(provider, "keycloak", StringComparison.OrdinalIgnoreCase)
-            && !string.IsNullOrWhiteSpace(issuer);
+        return IsOidcProvider(provider) && !string.IsNullOrWhiteSpace(issuer);
     }
 
-    public static IReadOnlyCollection<string> RolesOf(ClaimsPrincipal? user)
+    public static bool IsOidcProvider(string? provider)
     {
-        var roles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        if (user is null)
-            return roles;
-
-        foreach (var claim in user.FindAll("hoteldruid_roles"))
-            Add(roles, claim.Value);
-
-        return roles;
+        if (string.IsNullOrWhiteSpace(provider))
+            return false;
+        foreach (var name in OidcProviders)
+        {
+            if (string.Equals(provider, name, StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+        return false;
     }
 
-    private static void Add(HashSet<string> roles, string? value)
+    public static void AddDeskAuthentication(WebApplicationBuilder builder)
     {
-        if (string.IsNullOrWhiteSpace(value))
+        var windows = WindowsEnforced(builder.Configuration);
+        var oidc = OidcEnforced(builder.Configuration);
+        if (!windows && !oidc)
             return;
 
-        var text = value.Trim();
-        if (text.StartsWith('['))
+        if (oidc && windows)
         {
-            try
-            {
-                var items = JsonSerializer.Deserialize<string[]>(text);
-                if (items is not null)
+            builder.Services.AddAuthentication(options =>
                 {
-                    foreach (var item in items)
-                        Add(roles, item);
-                    return;
-                }
-            }
-            catch (JsonException)
-            {
-                // A single role can contain a bracket. Keep the raw value.
-            }
+                    options.DefaultScheme = "HotelDruid";
+                    options.DefaultChallengeScheme = "HotelDruid";
+                })
+                .AddPolicyScheme("HotelDruid", "HotelDruid", options =>
+                {
+                    options.ForwardDefaultSelector = context =>
+                        HasBearer(context) ? JwtBearerDefaults.AuthenticationScheme : WindowsSchemeName();
+                })
+                .AddJwtBearer(options => ConfigureJwt(options, builder.Configuration));
+            AddWindows(builder.Services.AddAuthentication());
+            return;
         }
 
-        roles.Add(text);
+        if (oidc)
+        {
+            builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+                .AddJwtBearer(options => ConfigureJwt(options, builder.Configuration));
+            return;
+        }
+
+        var auth = builder.Services.AddAuthentication(WindowsSchemeName());
+        AddWindows(auth);
+    }
+
+    public const string WindowsScheme = "WindowsLocal";
+
+    public static string WindowsSchemeName()
+        => OperatingSystem.IsWindows() ? NegotiateDefaults.AuthenticationScheme : WindowsScheme;
+
+    private static void AddWindows(AuthenticationBuilder auth)
+    {
+        if (OperatingSystem.IsWindows())
+            auth.AddNegotiate();
+        else
+            auth.AddScheme<AuthenticationSchemeOptions, LinuxWindowsAuthenticationHandler>(WindowsScheme, _ => { });
+    }
+
+    public static void ConfigureJwt(JwtBearerOptions options, IConfiguration configuration)
+    {
+        var internalIssuer = configuration["Identity:Issuer"]!.Trim().TrimEnd('/');
+        var browserIssuer = configuration["Identity:BrowserIssuer"]?.Trim().TrimEnd('/');
+        if (string.IsNullOrWhiteSpace(browserIssuer))
+            browserIssuer = internalIssuer;
+
+        options.Authority = browserIssuer;
+        options.RequireHttpsMetadata = browserIssuer.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
+        options.MapInboundClaims = false;
+        options.TokenValidationParameters.ValidateAudience = false;
+        options.TokenValidationParameters.ValidIssuer = browserIssuer;
+        options.TokenValidationParameters.NameClaimType = "preferred_username";
+        if (!string.Equals(browserIssuer, internalIssuer, StringComparison.OrdinalIgnoreCase))
+            options.Backchannel = new HttpClient(new IssuerRewriteHandler(browserIssuer, internalIssuer));
+    }
+
+    private static bool HasBearer(HttpContext context)
+    {
+        var header = context.Request.Headers.Authorization.ToString();
+        return header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase);
     }
 }
 
@@ -98,6 +170,10 @@ public sealed class IssuerRewriteHandler : HttpClientHandler
 
 public sealed class DeskAccessMiddleware
 {
+    public const string ResolvedItem = "HotelDruid.ResolvedAccess";
+    public const string ClaimsItem = "HotelDruid.AccessClaims";
+    public const string RolesItem = "HotelDruid.AccessRoles";
+
     private readonly RequestDelegate _next;
 
     public DeskAccessMiddleware(RequestDelegate next)
@@ -105,15 +181,18 @@ public sealed class DeskAccessMiddleware
         _next = next;
     }
 
-    public async Task InvokeAsync(HttpContext context, IConfiguration configuration)
+    public async Task InvokeAsync(
+        HttpContext context,
+        IConfiguration configuration,
+        AccessDirectory directory)
     {
-        if (!DeskAccessGate.Enforced(configuration) || DeskAccess.IsOpen(context.Request.Path))
+        if (DeskAccess.IsOpen(context.Request.Path) || !DeskAccess.IsGuarded(context.Request.Path))
         {
             await _next(context);
             return;
         }
 
-        if (!DeskAccess.IsGuarded(context.Request.Path))
+        if (!DeskAccessGate.Enforced(configuration))
         {
             await _next(context);
             return;
@@ -125,13 +204,60 @@ public sealed class DeskAccessMiddleware
             return;
         }
 
-        var roles = DeskAccessGate.RolesOf(context.User);
-        if (!DeskAccess.Allows(context.Request.Path, context.Request.Method, roles))
+        var identity = CallerIdentityReader.Read(context.User);
+        if (identity is null)
         {
-            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
             return;
         }
 
-        await _next(context);
+        var path = context.Request.Path.Value;
+        var method = context.Request.Method;
+        var resolved = await directory.ObserveAsync(identity, path ?? "/", method, denied: false);
+        context.Items[ResolvedItem] = resolved;
+        context.Items[ClaimsItem] = resolved.Claims;
+        context.Items[RolesItem] = resolved.Roles;
+
+        var required = RequiredMask(context, path, method);
+        if (resolved.Mask.Allows(required))
+        {
+            await _next(context);
+            return;
+        }
+
+        await directory.ObserveAsync(identity, path ?? "/", method, denied: true);
+        context.Response.StatusCode = StatusCodes.Status403Forbidden;
+        context.Response.ContentType = "application/json";
+        await context.Response.WriteAsJsonAsync(new
+        {
+            error = "access-denied",
+            required = DeskAccess.RequiredLabel(path, method)
+        });
     }
+
+    private static DeskRoleMask RequiredMask(HttpContext context, string? path, string method)
+    {
+        var metadata = context.GetEndpoint()?.Metadata.GetMetadata<HasRoleMetadata>();
+        if (metadata is not null)
+            return metadata.Mask;
+        return DeskAccess.RequiredMask(path, method);
+    }
+}
+
+/// <summary>
+/// Negotiate is a Windows feature. On Linux the hotel still compiles and starts;
+/// a test host can replace this scheme with a Windows principal.
+/// </summary>
+public sealed class LinuxWindowsAuthenticationHandler : AuthenticationHandler<AuthenticationSchemeOptions>
+{
+    public LinuxWindowsAuthenticationHandler(
+        IOptionsMonitor<AuthenticationSchemeOptions> options,
+        ILoggerFactory logger,
+        UrlEncoder encoder)
+        : base(options, logger, encoder)
+    {
+    }
+
+    protected override Task<AuthenticateResult> HandleAuthenticateAsync()
+        => Task.FromResult(AuthenticateResult.NoResult());
 }

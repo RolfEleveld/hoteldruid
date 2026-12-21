@@ -31,6 +31,8 @@ internal static class TestLocalizationSupport
         tariffApi.Setup(x => x.ResolveTariffAsync(It.IsAny<string>(), It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), It.IsAny<int>()))
             .ReturnsAsync((TariffResolutionDto?)null);
         services.AddScoped(_ => tariffApi.Object);
+        if (services.All(descriptor => descriptor.ServiceType != typeof(AccessMode)))
+            services.AddSingleton(new AccessMode(enforced: false));
 
         return services;
     }

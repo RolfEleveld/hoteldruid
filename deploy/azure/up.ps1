@@ -78,7 +78,6 @@ function New-HotelRealmFile {
         email = $env:HOTEL_ADMIN_EMAIL
         enabled = $true
         emailVerified = $true
-        groups = @('/administrator')
         requiredActions = @('UPDATE_PASSWORD', 'CONFIGURE_TOTP')
     }
     if (-not $WithoutPassword) {
@@ -131,6 +130,7 @@ try {
         '<HOTEL_DATA_SHARE>' = $env:HOTEL_DATA_SHARE
         '<CERTS_SHARE>' = $env:CERTS_SHARE
         '<KEYCLOAK_IMPORT_SHARE>' = $env:KEYCLOAK_IMPORT_SHARE
+        '<IDENTITY_ADMINS>' = (@($env:HOTEL_ADMIN_USERNAME, $env:HOTEL_ADMIN_EMAIL) | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }) -join ','
     }
     foreach ($key in $map.Keys) {
         $yaml = $yaml.Replace($key, $map[$key])

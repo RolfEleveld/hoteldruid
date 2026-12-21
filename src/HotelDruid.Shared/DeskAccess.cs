@@ -13,41 +13,6 @@ public static class DeskAccess
     public const string Reports = "reports";
     public const string Messages = "messages";
 
-    private static readonly string[] ClerkOnly = [Clerk];
-    private static readonly string[] ClerkAndReports = [Clerk, Reports];
-    private static readonly string[] ClerkAndHouse = [Clerk, RoomService];
-    private static readonly string[] HouseOnly = [RoomService];
-    private static readonly string[] ClerkAndMessages = [Clerk, Messages];
-    private static readonly string[] DeskPeople = [Clerk, RoomService];
-
-    private static readonly (string Prefix, string[] Roles)[] Folders =
-    [
-        ("/api/ledger/lines", ClerkAndReports),
-        ("/api/rooms", ClerkAndHouse),
-        ("/api/calendar", ClerkAndHouse),
-        ("/api/bookings", ClerkAndHouse),
-        ("/api/booking-guests", ClerkAndHouse),
-        ("/api/cancelled-bookings", ClerkAndHouse),
-        ("/api/stay-groups", ClerkAndHouse),
-        ("/api/guest-files", ClerkAndHouse),
-        ("/api/inventory", HouseOnly),
-        ("/api/clients", ClerkOnly),
-        ("/api/bookers", ClerkOnly),
-        ("/api/tariffs", ClerkOnly),
-        ("/api/tariff-assignments", ClerkOnly),
-        ("/api/tariff-seasons", ClerkOnly),
-        ("/api/extra-costs", ClerkOnly),
-        ("/api/assignment-rules", ClerkOnly),
-        ("/api/booking-costs", ClerkOnly),
-        ("/api/cash-registers", ClerkOnly),
-        ("/api/expenses", ClerkOnly),
-        ("/api/pos-sales", ClerkOnly),
-        ("/api/ledger", ClerkOnly),
-        ("/api/reports", ClerkAndReports),
-        ("/api/documents", ClerkOnly),
-        ("/api/messages", ClerkAndMessages),
-    ];
-
     public static bool IsOpen(string? path)
     {
         var value = Normalize(path);
@@ -78,41 +43,104 @@ public static class DeskAccess
             || value.StartsWith("/mcp/", StringComparison.Ordinal);
     }
 
+    public static bool IsSelf(string? path)
+        => Normalize(path) == "/api/me";
+
     public static bool Allows(string? path, string? method, IEnumerable<string>? roles)
+        => DeskRoleMaskExtensions.ToMask(roles).Allows(RequiredMask(path, method));
+
+    public static DeskRoleMask RequiredMask(string? path, string? method)
     {
-        if (Has(roles, Administrator))
-            return true;
-
         var value = Normalize(path);
-        if (value == "/mcp" || value.StartsWith("/mcp/", StringComparison.Ordinal))
-            return Has(roles, Clerk) || Has(roles, RoomService);
+        var read = IsRead(method);
 
-        if (IsUnder(value, "/api/ledger/lines") || IsUnder(value, "/api/money-history"))
+        if (IsSelf(value))
+            return DeskRoleMask.AnySignedIn;
+
+        if (value == "/mcp" || value.StartsWith("/mcp/", StringComparison.Ordinal))
+            return DeskRoleMask.Clerk | DeskRoleMask.RoomService;
+
+        if (IsUnder(value, "/api/rooms") && value.EndsWith("/condition", StringComparison.OrdinalIgnoreCase)
+            && string.Equals(method, "PUT", StringComparison.OrdinalIgnoreCase))
+            return DeskRoleMask.Clerk | DeskRoleMask.RoomService;
+
+        if (IsUnder(value, "/api/rooms"))
         {
-            if (IsRead(method))
-                return Has(roles, Clerk) || Has(roles, Reports);
-            return Has(roles, Clerk);
+            if (read)
+                return DeskRoleMask.Clerk | DeskRoleMask.RoomService | DeskRoleMask.CalendarDisplay;
+            return DeskRoleMask.Clerk;
+        }
+
+        if (IsUnder(value, "/api/calendar"))
+        {
+            if (value.StartsWith("/api/calendar/export", StringComparison.OrdinalIgnoreCase))
+                return DeskRoleMask.Clerk | DeskRoleMask.RoomService;
+            return DeskRoleMask.Clerk | DeskRoleMask.RoomService | DeskRoleMask.CalendarDisplay;
+        }
+
+        if (IsUnder(value, "/api/bookings")
+            || IsUnder(value, "/api/booking-guests")
+            || IsUnder(value, "/api/cancelled-bookings")
+            || IsUnder(value, "/api/stay-groups")
+            || IsUnder(value, "/api/guest-files"))
+        {
+            if (read)
+                return DeskRoleMask.Clerk | DeskRoleMask.RoomService | DeskRoleMask.CalendarDisplay;
+            return DeskRoleMask.Clerk;
+        }
+
+        if (IsUnder(value, "/api/inventory"))
+            return DeskRoleMask.RoomService;
+
+        if (IsUnder(value, "/api/ledger/lines") || IsUnder(value, "/api/money-history") || IsUnder(value, "/api/ledger"))
+        {
+            if (IsUnder(value, "/api/money-history") && !read)
+                return DeskRoleMask.Clerk;
+            if (read)
+                return DeskRoleMask.Clerk | DeskRoleMask.Reports;
+            return DeskRoleMask.Clerk;
         }
 
         if (IsUnder(value, "/api/dispatch"))
         {
-            if (IsRead(method))
-                return Has(roles, Clerk) || Has(roles, RoomService) || Has(roles, Reports) || Has(roles, Messages);
-            return Has(roles, Clerk) || Has(roles, Messages);
+            if (read)
+                return DeskRoleMask.Clerk | DeskRoleMask.RoomService | DeskRoleMask.Reports | DeskRoleMask.Messages;
+            return DeskRoleMask.Clerk | DeskRoleMask.Messages;
         }
 
         if (IsUnder(value, "/api/system/ask/query")
-            || (value == "/api/system/ask" && IsRead(method)))
-            return Has(roles, Clerk) || Has(roles, RoomService) || Has(roles, Reports);
+            || (value == "/api/system/ask" && read))
+            return DeskRoleMask.Clerk | DeskRoleMask.RoomService | DeskRoleMask.Reports;
 
-        foreach (var folder in Folders)
-        {
-            if (!Matches(value, folder.Prefix))
-                continue;
-            return folder.Roles.Any(role => Has(roles, role));
-        }
+        if (IsUnder(value, "/api/reports"))
+            return DeskRoleMask.Clerk | DeskRoleMask.Reports;
 
-        return false;
+        if (IsUnder(value, "/api/clients") || IsUnder(value, "/api/bookers")
+            || IsUnder(value, "/api/tariffs") || IsUnder(value, "/api/tariff-assignments")
+            || IsUnder(value, "/api/tariff-seasons") || IsUnder(value, "/api/extra-costs")
+            || IsUnder(value, "/api/assignment-rules") || IsUnder(value, "/api/booking-costs")
+            || IsUnder(value, "/api/cash-registers") || IsUnder(value, "/api/expenses")
+            || IsUnder(value, "/api/pos-sales") || IsUnder(value, "/api/documents")
+            || IsUnder(value, "/api/contract-templates") || IsUnder(value, "/api/periods")
+            || IsUnder(value, "/api/night-audits"))
+            return DeskRoleMask.Clerk;
+
+        if (IsUnder(value, "/api/messages"))
+            return DeskRoleMask.Clerk;
+
+        if (IsUnder(value, "/api/access") || value == "/api/role-confirmations")
+            return DeskRoleMask.Administrator;
+
+        return DeskRoleMask.Administrator;
+    }
+
+    public static string RequiredLabel(string? path, string? method)
+    {
+        var mask = RequiredMask(path, method);
+        if ((mask & DeskRoleMask.AnySignedIn) != 0)
+            return "signed-in";
+        var names = mask.Names();
+        return names.Count == 0 ? Administrator : string.Join(",", names);
     }
 
     public static bool AllowsPage(string? path, IEnumerable<string>? roles)
@@ -127,9 +155,10 @@ public static class DeskAccess
         if (value == "/profile" || value == "/protocol")
             return Has(roles, Clerk) || Has(roles, RoomService) || Has(roles, Reports);
 
+        if (value == "/access")
+            return Has(roles, Administrator);
+
         var api = "/api/" + FolderForPage(value);
-        if (api == "/api/ledger/lines")
-            return Allows(api, "GET", roles);
         return Allows(api, "GET", roles);
     }
 
@@ -153,8 +182,6 @@ public static class DeskAccess
         => path.Equals(prefix, StringComparison.OrdinalIgnoreCase)
             || path.StartsWith(prefix + "/", StringComparison.OrdinalIgnoreCase);
 
-    private static bool Matches(string path, string prefix) => IsUnder(path, prefix);
-
     private static bool IsRead(string? method)
         => string.Equals(method, "GET", StringComparison.OrdinalIgnoreCase)
             || string.Equals(method, "HEAD", StringComparison.OrdinalIgnoreCase);
@@ -171,7 +198,7 @@ public static class DeskAccess
         return false;
     }
 
-    private static string Normalize(string? path)
+    public static string Normalize(string? path)
     {
         if (string.IsNullOrWhiteSpace(path))
             return "/";

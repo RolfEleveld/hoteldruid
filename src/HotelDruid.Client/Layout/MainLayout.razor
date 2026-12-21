@@ -138,6 +138,10 @@
                 {
                     @Body
                 }
+                else if (clockReady && pending)
+                {
+                    <p role="status">@L["access.pending", "This sign-in has no hotel role yet. An administrator assigns roles on Access."]</p>
+                }
                 else if (clockReady)
                 {
                     <p role="status">@L["access.refused", "This page is not in your role."]</p>
@@ -173,6 +177,8 @@
     private int departureCount;
     private int messageCount;
     private IReadOnlyCollection<string> roles = [];
+    private IReadOnlyCollection<string> claims = [];
+    private bool pending;
     private bool pageAllowed = true;
 
     protected override void OnInitialized()
@@ -187,12 +193,17 @@
         {
             var state = await Auth.GetAuthenticationStateAsync();
             var signedIn = state.User.Identity?.IsAuthenticated == true;
-            roles = ReadRoles(state.User);
-            if (!signedIn && !IsAuthenticationPath(PagePath()))
+            if (!signedIn && !Access.Windows && !IsAuthenticationPath(PagePath()))
             {
                 Navigation.NavigateToLogin("authentication/login");
                 return;
             }
+            await LoadMeAsync();
+        }
+        else
+        {
+            roles = [DeskAccess.Administrator];
+            claims = DeskClaims.All;
         }
 
         pageAllowed = Can(PagePath());
@@ -438,15 +449,21 @@
         _ = InvokeAsync(StateHasChanged);
     }
 
-    private static IReadOnlyCollection<string> ReadRoles(ClaimsPrincipal user)
+    private async Task LoadMeAsync()
     {
-        var found = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var claim in user.FindAll("hoteldruid_roles").Concat(user.FindAll("role")))
+        try
         {
-            if (!string.IsNullOrWhiteSpace(claim.Value))
-                found.Add(claim.Value.Trim());
+            var me = await Http.GetFromJsonAsync<MeProfile>("/api/me");
+            roles = me?.Roles ?? [];
+            claims = me?.Claims ?? [];
+            pending = me?.Pending == true;
         }
-        return found;
+        catch
+        {
+            roles = [];
+            claims = [];
+            pending = true;
+        }
     }
 
     public void Dispose()
