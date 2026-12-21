@@ -1136,6 +1136,8 @@
   <data name="reports.balances.blurb" xml:space="preserve"><value>Addebito camera, deposito incassato e quanto resta.</value></data>
   <data name="reports.performance.title" xml:space="preserve"><value>Rendimento</value></data>
   <data name="reports.performance.blurb" xml:space="preserve"><value>Occupazione, tariffa media e ricavo per camera disponibile.</value></data>
+  <data name="reports.calendarHtml.title" xml:space="preserve"><value>Calendario mensile</value></data>
+  <data name="reports.calendarHtml.blurb" xml:space="preserve"><value>Calendario camere di un mese in un file HTML autonomo, adatto a Excel.</value></data>
   <data name="reports.tax.title" xml:space="preserve"><value>Imposta</value></data>
   <data name="reports.tax.blurb" xml:space="preserve"><value>Ricavi camera e altri del mese. La data di libro è il momento d'imposta. L'IVA compare quando l'hotel ha un'aliquota.</value></data>
   <data name="reports.statistics.title" xml:space="preserve"><value>Statistica ospiti</value></data>

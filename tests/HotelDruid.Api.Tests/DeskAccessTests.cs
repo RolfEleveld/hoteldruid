@@ -8,6 +8,10 @@ public class DeskAccessTests
     [InlineData("/api/calendar/export/html", "GET", DeskAccess.Clerk, true)]
     [InlineData("/api/calendar/export/html", "GET", DeskAccess.RoomService, true)]
     [InlineData("/api/calendar/export/html", "GET", DeskAccess.Reports, false)]
+    [InlineData("/api/reports/calendar-html", "GET", DeskAccess.Reports, true)]
+    [InlineData("/api/reports/calendar-html/buildings", "GET", DeskAccess.Reports, true)]
+    [InlineData("/api/reports/calendar-html", "GET", DeskAccess.Clerk, true)]
+    [InlineData("/api/rooms", "GET", DeskAccess.Reports, false)]
     [InlineData("/api/bookings", "GET", DeskAccess.Clerk, true)]
     [InlineData("/api/bookings/1/2", "POST", DeskAccess.RoomService, true)]
     [InlineData("/api/system/configuration", "GET", DeskAccess.Clerk, false)]
@@ -46,6 +50,8 @@ public class DeskAccessTests
         Assert.True(DeskAccess.AllowsPage("/money-history", [DeskAccess.Reports]));
         Assert.False(DeskAccess.AllowsPage("/", [DeskAccess.Reports]));
         Assert.True(DeskAccess.AllowsPage("/setup", [DeskAccess.Administrator]));
+        Assert.True(DeskAccess.Allows("/api/reports/calendar-html", "GET", ["reports"]));
+        Assert.True(DeskAccess.AllowsPage("/reports/calendar-html", [DeskAccess.Reports]));
     }
 
     [Fact]

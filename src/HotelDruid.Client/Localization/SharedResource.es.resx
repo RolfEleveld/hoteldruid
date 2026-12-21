@@ -1136,6 +1136,8 @@
   <data name="reports.balances.blurb" xml:space="preserve"><value>Cargo de habitación, depósito cobrado y lo que falta.</value></data>
   <data name="reports.performance.title" xml:space="preserve"><value>Rendimiento</value></data>
   <data name="reports.performance.blurb" xml:space="preserve"><value>Ocupación, tarifa media e ingreso por habitación disponible.</value></data>
+  <data name="reports.calendarHtml.title" xml:space="preserve"><value>Calendario mensual</value></data>
+  <data name="reports.calendarHtml.blurb" xml:space="preserve"><value>Calendario de habitaciones de un mes en un archivo HTML independiente, apto para Excel.</value></data>
   <data name="reports.tax.title" xml:space="preserve"><value>Impuesto</value></data>
   <data name="reports.tax.blurb" xml:space="preserve"><value>Ingresos de habitación y otros del mes. La fecha del libro es el devengo. El IVA aparece cuando el hotel tiene un tipo.</value></data>
   <data name="reports.statistics.title" xml:space="preserve"><value>Estadística de huéspedes</value></data>

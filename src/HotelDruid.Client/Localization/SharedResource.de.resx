@@ -1144,6 +1144,8 @@
   <data name="reports.balances.blurb" xml:space="preserve"><value>Angesetzter Zimmerpreis, angenommene Anzahlung und der noch offene Betrag.</value></data>
   <data name="reports.performance.title" xml:space="preserve"><value>Leistung</value></data>
   <data name="reports.performance.blurb" xml:space="preserve"><value>Auslastung, Durchschnittspreis und Erlös je verfügbares Zimmer.</value></data>
+  <data name="reports.calendarHtml.title" xml:space="preserve"><value>Monatskalender</value></data>
+  <data name="reports.calendarHtml.blurb" xml:space="preserve"><value>Excel-freundlicher Zimmerkalender für einen Monat als eigenständige HTML-Datei.</value></data>
   <data name="reports.tax.title" xml:space="preserve"><value>Steuer</value></data>
   <data name="reports.tax.blurb" xml:space="preserve"><value>Zimmer- und sonstiger Erlös des Monats. Das Journaldatum ist der Steuerzeitpunkt. Die Umsatzsteuer erscheint, wenn das Hotel einen Steuersatz hat.</value></data>
   <data name="reports.statistics.title" xml:space="preserve"><value>Gätestatistik</value></data>

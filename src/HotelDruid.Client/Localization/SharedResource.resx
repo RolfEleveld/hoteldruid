@@ -1144,6 +1144,8 @@
   <data name="reports.balances.blurb" xml:space="preserve"><value>Quoted room charge, deposit taken, and the amount still due.</value></data>
   <data name="reports.performance.title" xml:space="preserve"><value>Performance</value></data>
   <data name="reports.performance.blurb" xml:space="preserve"><value>Occupancy, average rate, and revenue per available room.</value></data>
+  <data name="reports.calendarHtml.title" xml:space="preserve"><value>Monthly calendar</value></data>
+  <data name="reports.calendarHtml.blurb" xml:space="preserve"><value>Excel-friendly room calendar for one month, as a standalone HTML file.</value></data>
   <data name="reports.tax.title" xml:space="preserve"><value>Tax</value></data>
   <data name="reports.tax.blurb" xml:space="preserve"><value>Room and other revenue for the month. The ledger date is the tax point. Output tax appears when the hotel has a VAT rate.</value></data>
   <data name="reports.statistics.title" xml:space="preserve"><value>Guest statistics</value></data>

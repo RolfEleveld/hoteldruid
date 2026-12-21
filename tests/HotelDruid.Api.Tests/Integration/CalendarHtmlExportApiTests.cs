@@ -76,6 +76,45 @@ public class CalendarHtmlExportApiTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ReportsCalendarHtml_ReturnsTheSameStandaloneExportAsTheCalendarEndpoint()
+    {
+        var roomA = await CreateRoomAsync("101", "A");
+        var guestA = await CreateClientAsync("Müller", "Anna");
+        await CreateBookingAsync(guestA, roomA, "2026-06-02", "2026-06-05", actualArrival: null, expectedGuests: 2);
+
+        var calendar = await _client.GetAsync("/api/calendar/export/html?year=2026&month=6&buildings=A&lang=en");
+        var reports = await _client.GetAsync("/api/reports/calendar-html?year=2026&month=6&buildings=A&lang=en");
+        var calendarHtml = await calendar.Content.ReadAsStringAsync();
+        var reportsHtml = await reports.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.OK, calendar.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, reports.StatusCode);
+        Assert.Equal("text/html", reports.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("utf-8", reports.Content.Headers.ContentType?.CharSet);
+        Assert.Contains("calendar-2026-06.html", reports.Content.Headers.ContentDisposition?.FileNameStar ?? reports.Content.Headers.ContentDisposition?.FileName ?? string.Empty, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(calendarHtml, reportsHtml);
+        Assert.Contains("Müller, Anna", reportsHtml, StringComparison.Ordinal);
+        Assert.Contains("June 2026", reportsHtml, StringComparison.Ordinal);
+        Assert.Contains("<!DOCTYPE html>", reportsHtml, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task ReportsCalendarHtmlBuildings_ReturnsDistinctSortedBuildingNames()
+    {
+        await CreateRoomAsync("201", "B");
+        await CreateRoomAsync("101", "A");
+        await CreateRoomAsync("102", "A");
+        await CreateRoomAsync("9", "");
+
+        var response = await _client.GetAsync("/api/reports/calendar-html/buildings");
+        var buildings = JsonSerializer.Deserialize<string[]>(await response.Content.ReadAsStringAsync(), Json);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.NotNull(buildings);
+        Assert.Equal(new[] { "A", "B", "" }, buildings);
+    }
+
+    [Fact]
     public async Task ExportHtml_UsesGermanLabelsWhenRequested()
     {
         await CreateRoomAsync("101", "A");

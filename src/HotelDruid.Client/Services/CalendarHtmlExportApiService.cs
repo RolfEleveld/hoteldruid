@@ -5,29 +5,17 @@ namespace HotelDruid.Client.Services;
 
 public interface ICalendarHtmlExportApiService
 {
+    const string CalendarPath = "/api/calendar/export/html";
+    const string ReportsPath = "/api/reports/calendar-html";
+
     Task<CalendarHtmlExportDownload> DownloadAsync(
         int year,
         int month,
         IEnumerable<string> buildings,
-        string? language = null);
-}
+        string? language = null,
+        string? path = null);
 
-public sealed record CalendarHtmlExportDownload(string FileName, string Html);
-
-public sealed class CalendarHtmlExportApiService : ICalendarHtmlExportApiService
-{
-    private readonly HttpClient _httpClient;
-
-    public CalendarHtmlExportApiService(HttpClient httpClient)
-    {
-        _httpClient = httpClient;
-    }
-
-    public async Task<CalendarHtmlExportDownload> DownloadAsync(
-        int year,
-        int month,
-        IEnumerable<string> buildings,
-        string? language = null)
+    static string BuildQuery(int year, int month, IEnumerable<string> buildings, string? language = null)
     {
         var query = new List<string>
         {
@@ -45,7 +33,33 @@ public sealed class CalendarHtmlExportApiService : ICalendarHtmlExportApiService
             query.Add("lang=" + Uri.EscapeDataString(language));
         }
 
-        var response = await _httpClient.GetAsync("/api/calendar/export/html?" + string.Join("&", query));
+        return string.Join("&", query);
+    }
+
+    static string BuildUrl(string path, int year, int month, IEnumerable<string> buildings, string? language = null)
+        => path + "?" + BuildQuery(year, month, buildings, language);
+}
+
+public sealed record CalendarHtmlExportDownload(string FileName, string Html);
+
+public sealed class CalendarHtmlExportApiService : ICalendarHtmlExportApiService
+{
+    private readonly HttpClient _httpClient;
+
+    public CalendarHtmlExportApiService(HttpClient httpClient)
+    {
+        _httpClient = httpClient;
+    }
+
+    public async Task<CalendarHtmlExportDownload> DownloadAsync(
+        int year,
+        int month,
+        IEnumerable<string> buildings,
+        string? language = null,
+        string? path = null)
+    {
+        var endpoint = string.IsNullOrWhiteSpace(path) ? ICalendarHtmlExportApiService.CalendarPath : path;
+        var response = await _httpClient.GetAsync(ICalendarHtmlExportApiService.BuildUrl(endpoint, year, month, buildings, language));
         response.EnsureSuccessStatusCode();
         var html = await response.Content.ReadAsStringAsync();
         var fileName = response.Content.Headers.ContentDisposition?.FileNameStar
