@@ -59,6 +59,10 @@ docker compose -f deploy/container/compose/plain.yml -f deploy/container/compose
 
 The realm file is [keycloak/hoteldruid-realm.json](keycloak/hoteldruid-realm.json). How to finish that setup is [docs/keycloak-setup.md](../../docs/keycloak-setup.md).
 
+`IDENTITY_ADMINS` in [public.env](compose/public.env) is passed to `Identity__Admins` in [plain.yml](compose/plain.yml). It is a comma-separated list of usernames, verified emails, or `sub` values. Those callers are always `administrator`. When `IDENTITY_ADMINS` is unset, the first person who signs in becomes the administrator, once.
+
+Keycloak is the open-source self-hosted sign-in. Any OpenID Connect provider can handle sign-in instead, such as Azure AD / Microsoft Entra ID or an LDAP-backed OIDC bridge. The provider proves identity. Roles are managed inside HotelDruid on the Access page.
+
 ## Reverse proxy
 
 The hotel image, plus nginx. The proxy publishes ports 80 and 443 and forwards to the hotel. Put the certificate at `deploy/container/compose/certs/fullchain.pem` and `privkey.pem`, or set `TLS_CERT_PATH` and `TLS_KEY_PATH`. The proxy expects those files. It does not request a certificate itself.
@@ -89,4 +93,4 @@ The application does not pick the proxy or the certificate. The host does.
 
 - Reverse proxy: the nginx file in this folder, or Caddy, Traefik, or the platform ingress
 - Certificate: a private certificate, or one the host already has
-- Sign-in: none for an internal desk, or Keycloak for a public address
+- Sign-in: none for an internal desk, or an OpenID Connect provider for a public address. Keycloak is the self-hosted option. Azure AD / Microsoft Entra ID and an LDAP-backed OIDC bridge also work. Roles are assigned on the HotelDruid Access page.
