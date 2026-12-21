@@ -1128,13 +1128,13 @@
 
     private string GetDetailsTitle() => selectedDetailsMode switch
     {
-        CalendarDetailsMode.Room => "Room Details",
-        CalendarDetailsMode.Booking => "Reservation Record",
-        _ => "Day Details"
+        CalendarDetailsMode.Room => L["calendar.roomDetails", "Room Details"],
+        CalendarDetailsMode.Booking => L["calendar.reservationRecord", "Reservation Record"],
+        _ => L["calendar.dayDetails", "Day Details"]
     };
 
     private string GetRoomDetailsHeading()
-        => selectedRoom is null ? "Select a room" : $"Room {selectedRoom.Name}";
+        => selectedRoom is null ? L["calendar.selectRoom", "Select a room"].Value : $"{L["calendar.roomPrefix", "Room"]} {selectedRoom.Name}";
 
     private static string GetWeekendClass(DateOnly date) => date.DayOfWeek switch
     {
@@ -1204,24 +1204,24 @@
     {
         if (string.IsNullOrWhiteSpace(roomId))
         {
-            return "Unassigned room";
+            return L["calendar.unassignedRoom", "Unassigned room"];
         }
 
         var room = allRooms.FirstOrDefault(current => string.Equals(current.Id, roomId, StringComparison.OrdinalIgnoreCase));
-        return string.IsNullOrWhiteSpace(room?.Name) ? "Unknown room" : room.Name;
+        return string.IsNullOrWhiteSpace(room?.Name) ? L["calendar.unknownRoom", "Unknown room"].Value : room.Name;
     }
 
     private string GetClientName(string? clientId)
     {
         if (string.IsNullOrWhiteSpace(clientId))
         {
-            return "Unknown client";
+            return L["calendar.unknownClient", "Unknown client"];
         }
 
         var client = clients.FirstOrDefault(current => string.Equals(current.Id, clientId, StringComparison.OrdinalIgnoreCase));
         if (client is null)
         {
-            return clientsLoading ? L["common.loading"] : "Unknown client";
+            return clientsLoading ? L["common.loading"] : L["calendar.unknownClient", "Unknown client"];
         }
 
         if (!string.IsNullOrWhiteSpace(client.LastName) && !string.IsNullOrWhiteSpace(client.FirstName))
@@ -1229,28 +1229,28 @@
             return $"{client.LastName}, {client.FirstName}";
         }
 
-        return client.LastName ?? client.FirstName ?? "Unknown client";
+        return client.LastName ?? client.FirstName ?? L["calendar.unknownClient", "Unknown client"].Value;
     }
 
     private string GetTariffName(string? tariffId)
     {
         if (string.IsNullOrWhiteSpace(tariffId))
         {
-            return "Unknown tariff";
+            return L["calendar.unknownTariff", "Unknown tariff"];
         }
 
         var tariff = knownTariffs.FirstOrDefault(current => string.Equals(current.Id, tariffId, StringComparison.OrdinalIgnoreCase));
-        return tariff?.Name ?? "Unknown tariff";
+        return tariff?.Name ?? L["calendar.unknownTariff", "Unknown tariff"].Value;
     }
 
     private string GetBookingLabel(BookingDto booking)
     {
         if (TryParseDate(booking.ActualArrivalDate).HasValue)
         {
-            return "Stay";
+            return L["calendar.stay", "Stay"];
         }
 
-        return "Reservation";
+        return L["calendar.reservation", "Reservation"];
     }
 
     private string GetBookingBadgeClass(BookingDto booking)

@@ -76,7 +76,8 @@ internal sealed class TestClientCultureService : IClientCultureService
     {
         CultureInfo.GetCultureInfo("en"),
         CultureInfo.GetCultureInfo("es"),
-        CultureInfo.GetCultureInfo("it")
+        CultureInfo.GetCultureInfo("it"),
+        CultureInfo.GetCultureInfo("de")
     };
 
     public CultureInfo CurrentCulture { get; private set; } = CultureInfo.GetCultureInfo("en");

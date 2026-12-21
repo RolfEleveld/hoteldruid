@@ -160,7 +160,7 @@
                                     <h4 class="client-section-title">@L["clients.section.contact", "Contacts"]</h4>
                                     <div class="row g-2">
                                         <div class="col-12">
-                                            <label class="form-label">@L["clients.phoneLabel", "Phone Numbers"]</label>
+                                            <label class="form-label">@L["clients.phoneLabel", "Phone"]</label>
                                             @if (editModel.Phones.Any())
                                             {
                                                 @foreach (var phoneIndex in Enumerable.Range(0, editModel.Phones.Count))
@@ -182,7 +182,7 @@
                                             }
                                         </div>
                                         <div class="col-12">
-                                            <label class="form-label">@L["clients.emailLabel", "Email Addresses"]</label>
+                                            <label class="form-label">@L["clients.emailLabel", "Email"]</label>
                                             @if (editModel.Emails.Any())
                                             {
                                                 @foreach (var emailIndex in Enumerable.Range(0, editModel.Emails.Count))
@@ -285,7 +285,7 @@
                             <section class="client-section client-section-notes">
                                 <h4 class="client-section-title">@L["clients.section.notes", "Notes"]</h4>
                                 <textarea class="form-control" rows="3" @bind="editModel!.Notes" @bind:event="oninput"></textarea>
-                                <small class="form-text text-muted">@L["clients.notesHelp", "Capture anything the front desk needs to remember for this guest."]</small>
+                                <small class="form-text text-muted">@L["clients.notesHelp", "Capture anything the front desk needs to remember for this guest, including notes you will later move into the right fields."]</small>
                             </section>
                         </form>
                     </div>
@@ -980,7 +980,7 @@
 
         if (!string.IsNullOrWhiteSpace(editModel.Language) && !HotelDruid.Shared.ClientFieldMappings.IsSupportedLanguage(editModel.Language))
         {
-            fieldWarnings["Language"] = L["clients.languageInvalid", "Language must be one of the supported values: it, es, en."];
+            fieldWarnings["Language"] = L["clients.languageInvalid", "Language must be one of the supported values: it, es, en, de."];
         }
         else if (string.IsNullOrWhiteSpace(editModel.Language))
         {
@@ -1030,7 +1030,7 @@
         }
         else if (!HotelDruid.Shared.ClientFieldMappings.IsSupportedLanguage(editModel.Language))
         {
-            fieldWarnings["Language"] = L["clients.languageInvalid", "Language must be one of the supported values: it, es, en."];
+            fieldWarnings["Language"] = L["clients.languageInvalid", "Language must be one of the supported values: it, es, en, de."];
         }
 
         editModel.LastName = NormalizeName(editModel.LastName);
