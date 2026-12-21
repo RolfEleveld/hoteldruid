@@ -4965,13 +4965,35 @@ app.MapPost("/api/documents/open/{type}/{number:int}",
         return Results.Ok(new { opened = true });
     }).WithName("OpenDocument");
 
-app.MapGet("/api/calendar/export/html", async (
+app.MapGet("/api/calendar/export/html", (
     int year,
     int month,
     string[]? buildings,
     string? lang,
     ICalendarHtmlExportService export,
-    HttpContext httpContext) =>
+    HttpContext httpContext) => ExportCalendarHtmlAsync(year, month, buildings, lang, export, httpContext))
+.WithName("ExportCalendarHtml");
+
+app.MapGet("/api/reports/calendar-html", (
+    int year,
+    int month,
+    string[]? buildings,
+    string? lang,
+    ICalendarHtmlExportService export,
+    HttpContext httpContext) => ExportCalendarHtmlAsync(year, month, buildings, lang, export, httpContext))
+.WithName("ExportReportsCalendarHtml");
+
+app.MapGet("/api/reports/calendar-html/buildings", async (ICalendarHtmlExportService export) =>
+    Results.Ok(await export.ListBuildingsAsync()))
+.WithName("ReportsCalendarHtmlBuildings");
+
+static async Task<IResult> ExportCalendarHtmlAsync(
+    int year,
+    int month,
+    string[]? buildings,
+    string? lang,
+    ICalendarHtmlExportService export,
+    HttpContext httpContext)
 {
     if (year is < 1 or > 9999 || month is < 1 or > 12)
         return Results.BadRequest(new { error = "Year and month are required." });
@@ -4990,7 +5012,7 @@ app.MapGet("/api/calendar/export/html", async (
     {
         return Results.BadRequest(new { error = ex.Message });
     }
-}).WithName("ExportCalendarHtml");
+}
 
 app.MapMcp("/mcp");
 

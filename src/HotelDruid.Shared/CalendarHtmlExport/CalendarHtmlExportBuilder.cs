@@ -49,6 +49,13 @@ public static class CalendarHtmlExportBuilder
     public static string BuildingKey(string? houseNumber)
         => string.IsNullOrWhiteSpace(houseNumber) ? string.Empty : houseNumber.Trim();
 
+    public static IReadOnlyList<string> DistinctBuildings(IEnumerable<string?> houseNumbers)
+        => houseNumbers
+            .Select(BuildingKey)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(building => building, NaturalBuildingComparer.Instance)
+            .ToList();
+
     public static bool StayOccupies(CalendarExportBooking booking, DateOnly date)
     {
         var start = StayStart(booking);

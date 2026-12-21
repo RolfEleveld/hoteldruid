@@ -13,6 +13,8 @@ public interface ICalendarHtmlExportService
         IReadOnlyList<string>? buildings,
         string? language,
         CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<string>> ListBuildingsAsync(CancellationToken cancellationToken = default);
 }
 
 /// <summary>
@@ -85,6 +87,13 @@ public sealed class CalendarHtmlExportService : ICalendarHtmlExportService
 
         cancellationToken.ThrowIfCancellationRequested();
         return CalendarHtmlExportBuilder.Build(request);
+    }
+
+    public async Task<IReadOnlyList<string>> ListBuildingsAsync(CancellationToken cancellationToken = default)
+    {
+        var rooms = await LoadRoomsAsync();
+        cancellationToken.ThrowIfCancellationRequested();
+        return CalendarHtmlExportBuilder.DistinctBuildings(rooms.Select(room => room.HouseNumber));
     }
 
     private async Task<string> HotelNameAsync()

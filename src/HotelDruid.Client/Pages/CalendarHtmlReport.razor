@@ -1,0 +1,270 @@
+@page "/reports/calendar-html"
+@using System.Globalization
+@using System.Net.Http.Json
+@using HotelDruid.Client.Localization
+@using HotelDruid.Client.Services
+@inject HttpClient Http
+@inject ICalendarHtmlExportApiService CalendarExport
+@inject IClientCultureService Culture
+@inject IDeskPreferenceStore Preferences
+@inject IJSRuntime JS
+@inject IStringLocalizer<SharedResource> L
+
+<PageTitle>@L["reports.calendarHtml.title"]</PageTitle>
+<div class="container-fluid">
+    <div class="row align-items-center mb-2 mt-2">
+        <div class="col">
+            <h5 class="mb-0">@L["reports.calendarHtml.title"]</h5>
+            <p class="text-muted small mb-0">@L["reports.calendarHtml.blurb"]</p>
+        </div>
+        <div class="col-auto no-print">
+            <a class="btn btn-outline-secondary btn-sm" href="/reports">@L["reports.back"]</a>
+        </div>
+    </div>
+
+    <div class="d-flex flex-wrap gap-3 align-items-end mb-3">
+        <div>
+            <label class="form-label small mb-0" for="reports-calendar-html-year">@L["Performance.Year", "Year"]</label>
+            <select id="reports-calendar-html-year"
+                    class="form-select form-select-sm reports-calendar-html-year"
+                    @bind="year">
+                @foreach (var option in YearOptions)
+                {
+                    <option value="@option">@option</option>
+                }
+            </select>
+        </div>
+        <div>
+            <label class="form-label small mb-0" for="reports-calendar-html-month">@L["calendar.monthFilter", "Month"]</label>
+            <select id="reports-calendar-html-month"
+                    class="form-select form-select-sm reports-calendar-html-month"
+                    @bind="month">
+                @for (var option = 1; option <= 12; option++)
+                {
+                    <option value="@option">@MonthName(option)</option>
+                }
+            </select>
+        </div>
+        <button type="button"
+                class="btn btn-primary btn-sm reports-calendar-html-export"
+                disabled="@isExporting"
+                @onclick="ExportHtmlAsync">
+            @L["calendar.exportHtml", "Export HTML"]
+        </button>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(exportError))
+    {
+        <div class="text-danger small reports-calendar-html-error mb-3">@exportError</div>
+    }
+    @if (!string.IsNullOrWhiteSpace(loadError))
+    {
+        <div class="alert alert-warning">@loadError</div>
+    }
+
+    <div class="calendar-building-filter reports-calendar-html-buildings" style="max-width: 24rem;">
+        <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+            <div class="fw-semibold">@L["calendar.buildings", "Buildings"]</div>
+            @if (ShowResetToProfile)
+            {
+                <button type="button"
+                        class="btn btn-sm btn-outline-secondary reports-calendar-html-reset-profile"
+                        @onclick="ResetToProfileBuilding">
+                    @L["calendar.resetToProfile", "My property"]
+                </button>
+            }
+        </div>
+        @if (isLoading)
+        {
+            <div class="text-muted small">@L["common.loading", "Loading..."]</div>
+        }
+        else if (buildings.Count == 0)
+        {
+            <div class="text-muted small">@L["calendar.noBuildings", "No buildings listed."]</div>
+        }
+        else
+        {
+            @foreach (var building in buildings)
+            {
+                var buildingId = BuildingInputId(building);
+                <div class="form-check">
+                    <input class="form-check-input reports-calendar-html-building"
+                           type="checkbox"
+                           id="@buildingId"
+                           checked="@selectedBuildings.Contains(building)"
+                           @onchange="args => ToggleBuilding(building, args)" />
+                    <label class="form-check-label" for="@buildingId">@BuildingLabel(building)</label>
+                </div>
+            }
+        }
+    </div>
+</div>
+
+@code {
+    private readonly DateOnly today = HotelClock.BusinessToday;
+    private int year = HotelClock.BusinessToday.Year;
+    private int month = HotelClock.BusinessToday.Month;
+    private List<string> buildings = new();
+    private HashSet<string> selectedBuildings = new(StringComparer.OrdinalIgnoreCase);
+    private string? profileDefaultBuilding;
+    private bool isLoading = true;
+    private bool isExporting;
+    private string? loadError;
+    private string? exportError;
+
+    private IEnumerable<int> YearOptions
+    {
+        get
+        {
+            var start = Math.Min(today.Year - 5, year);
+            var end = Math.Max(today.Year + 2, year);
+            for (var option = start; option <= end; option++)
+            {
+                yield return option;
+            }
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        year = today.Year;
+        month = today.Month;
+        try
+        {
+            var profile = await Preferences.LoadProfileAsync();
+            profileDefaultBuilding = profile.DefaultBuilding;
+        }
+        catch
+        {
+            profileDefaultBuilding = null;
+        }
+
+        try
+        {
+            buildings = await Http.GetFromJsonAsync<List<string>>("/api/reports/calendar-html/buildings") ?? [];
+            ApplyDefaultBuildings();
+        }
+        catch (Exception ex)
+        {
+            loadError = ex.Message;
+            buildings = [];
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private void ApplyDefaultBuildings()
+    {
+        selectedBuildings.Clear();
+        if (buildings.Count == 0)
+        {
+            return;
+        }
+
+        if (!string.IsNullOrWhiteSpace(profileDefaultBuilding))
+        {
+            var match = buildings.FirstOrDefault(building =>
+                string.Equals(building, profileDefaultBuilding.Trim(), StringComparison.OrdinalIgnoreCase));
+            if (match is not null)
+            {
+                selectedBuildings.Add(match);
+                return;
+            }
+        }
+
+        foreach (var building in buildings)
+        {
+            selectedBuildings.Add(building);
+        }
+    }
+
+    private bool ShowResetToProfile
+    {
+        get
+        {
+            if (buildings.Count == 0 || string.IsNullOrWhiteSpace(profileDefaultBuilding))
+            {
+                return false;
+            }
+
+            var profileBuilding = HotelBuildingCatalog.ResolveDefault(buildings, profileDefaultBuilding);
+            return selectedBuildings.Count != 1
+                || !selectedBuildings.Contains(profileBuilding);
+        }
+    }
+
+    private void ResetToProfileBuilding()
+    {
+        if (buildings.Count == 0)
+        {
+            return;
+        }
+
+        selectedBuildings.Clear();
+        selectedBuildings.Add(HotelBuildingCatalog.ResolveDefault(buildings, profileDefaultBuilding));
+    }
+
+    private void ToggleBuilding(string building, ChangeEventArgs args)
+    {
+        var selected = args.Value is bool flag
+            ? flag
+            : string.Equals(args.Value?.ToString(), "true", StringComparison.OrdinalIgnoreCase);
+
+        if (selected)
+        {
+            selectedBuildings.Add(building);
+        }
+        else
+        {
+            selectedBuildings.Remove(building);
+        }
+    }
+
+    private string BuildingLabel(string building)
+        => string.IsNullOrWhiteSpace(building)
+            ? L["calendar.defaultBuilding", "Default building"]
+            : building;
+
+    private static string BuildingInputId(string building)
+        => string.IsNullOrWhiteSpace(building)
+            ? "reports-calendar-html-building-default"
+            : "reports-calendar-html-building-" + building.Replace(' ', '-');
+
+    private static string MonthName(int value)
+        => CultureInfo.CurrentCulture.DateTimeFormat.GetMonthName(value);
+
+    private async Task ExportHtmlAsync()
+    {
+        if (isExporting)
+        {
+            return;
+        }
+
+        isExporting = true;
+        exportError = null;
+        try
+        {
+            var download = await CalendarExport.DownloadAsync(
+                year,
+                month,
+                selectedBuildings,
+                Culture.CurrentCulture.TwoLetterISOLanguageName,
+                ICalendarHtmlExportApiService.ReportsPath);
+            await JS.InvokeVoidAsync(
+                "hotelDruidApp.downloadTextFile",
+                download.FileName,
+                "text/html;charset=utf-8",
+                download.Html);
+        }
+        catch
+        {
+            exportError = L["calendar.exportHtmlFailed", "Could not export the calendar."];
+        }
+        finally
+        {
+            isExporting = false;
+        }
+    }
+}

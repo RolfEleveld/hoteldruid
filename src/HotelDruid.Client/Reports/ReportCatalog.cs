@@ -17,6 +17,7 @@ public static class ReportCatalog
         new("forecast", "reports.forecast.title", "reports.forecast.blurb"),
         new("balances", "reports.balances.title", "reports.balances.blurb"),
         new("performance", "reports.performance.title", "reports.performance.blurb"),
+        new("calendar-html", "reports.calendarHtml.title", "reports.calendarHtml.blurb"),
         new("tax", "reports.tax.title", "reports.tax.blurb"),
         new("statistics", "reports.statistics.title", "reports.statistics.blurb")
     ];
