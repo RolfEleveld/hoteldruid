@@ -1414,50 +1414,64 @@ The lists the desk reads are `GET /api/bookings/reservations`, `GET /api/booking
 
 Keycloak is a deployment choice, not a compile-time dependency. `IdentityFrontProbe` calls `GET /api/system/identity-front`.
 
-The result is a front only when `Identity:Provider` is `keycloak` and the API receives an OpenID discovery document from `Identity:Issuer`. The browser address of the admin console is `Identity:AdminConsoleUrl` and is not used for the probe. Compose maps these from `IDENTITY_PROVIDER`, `IDENTITY_ISSUER`, and `IDENTITY_ADMIN_CONSOLE_URL`.
+The result is a front when an identity provider is configured. For OpenID Connect that means `Identity:Provider` is `keycloak`, `entra`, `azuread`, `oidc`, or `ldap` and the API receives a discovery document from `Identity:Issuer`. For localhost Windows accounts, `Identity:Provider` is `windows`. The browser address of the admin console is `Identity:AdminConsoleUrl` and is not used for the probe. Compose maps these from `IDENTITY_PROVIDER`, `IDENTITY_ISSUER`, `IDENTITY_ADMIN_CONSOLE_URL`, and `IDENTITY_ADMINS`.
 
-The realm to import is [deploy/container/keycloak/hoteldruid-realm.json](deploy/container/keycloak/hoteldruid-realm.json). It creates the realm `HotelDruid`, the client `HotelDruid-api`, the service client `HotelDruid-messages`, and five groups. Each group carries one realm role. The desk client's mapper writes a person's roles into the token claim `hoteldruid_roles`. The messages client is a service account with no browser sign-in. Every access token it issues carries `hoteldruid_roles` of `messages`, so an integration tool can call the batch inbox, the outbox, and the message cursor without a person signing in. Keycloak generates that client's secret at import. The hotel does not store it.
+The identity provider proves who a caller is. It issues `sub`, `iss`, `preferred_username`, `email`, `email_verified`, and `azp`. It does not decide what the caller may do. HotelDruid owns every role.
 
-Sign-in is one directory, and that directory is Keycloak. The hotel does not create login users, does not assign groups, and does not call the Keycloak admin API. The Identity page only opens the Keycloak admin console in the browser. Who may use that console is a Keycloak administrator, which is not the hotel role `administrator`.
+The realm to import is [deploy/container/keycloak/hoteldruid-realm.json](deploy/container/keycloak/hoteldruid-realm.json). It creates the realm `HotelDruid`, the clients `HotelDruid-api` and `HotelDruid-desk`, and the service client `HotelDruid-messages`. The clients need no role mapper. The messages client is a service account with no browser sign-in. Keycloak generates that client's secret at import. The hotel does not store it.
+
+Sign-in is the identity provider. The hotel does not create login accounts and does not call an identity-provider admin API. Roles are assigned inside the hotel, on the Access page.
 
 ```mermaid
 flowchart LR
-  subgraph keycloak [Keycloak]
-    account[Login account]
-    group[Group and role]
-    token["Token: name and hoteldruid_roles"]
-    account --> group --> token
-  end
-  console[Keycloak admin console]
-  console -->|creates the account and puts it in a group| account
-  identity[HotelDruid Identity page]
-  identity -.->|opens the console in the browser| console
-  token -.->|consumed when a token reaches the hotel| desk[Desk menus]
-  register[Staff register in HotelDruid]
-  register -->|names the person on a cash row| cash[Cash and ledger line]
+  idp[Identity provider]
+  token["Token: sub, name, email"]
+  idp --> token
+  token --> gate[DeskAccessMiddleware]
+  gate --> dir["access_principals: roles"]
+  dir --> claims[Claims]
+  claims -->|checked per path and method| api[API endpoints]
+  claims -->|GET /api/me| ui[Any UI]
 ```
+
+### Access directory
+
+Every caller with a valid token that reaches a guarded route is recorded in `collections/access_principals`, keyed by issuer and `sub`. The record keeps the username, email, client id, `lastSeenAt`, the last path refused with `403`, and the roles assigned in the hotel. A new caller has no roles and is refused, except under the administrator rule below. `lastSeenAt` is written at most once a minute unless the request was denied. The collection stays on this desk: a desk-to-desk export does not carry it.
+
+The Access page lists these records by `lastSeenAt`, newest first. An administrator sees who just tried to sign in at the top and adds or removes roles there. A change takes effect on the caller's next request. Role checks on the request path use an in-memory mask that is replaced as soon as a role is saved.
+
+Each route group or endpoint may declare `[HasRole(...)]` or `.HasRole(...)`. The caller may enter when the profile holds any of those roles. Administrator always passes. `GET /api/me` needs a signed-in caller and no role.
+
+### Administrator rule
+
+A caller is `administrator` when one of these holds:
+
+- The caller matches `Identity:Admins` (`Identity__Admins` or `IDENTITY_ADMINS`), a comma-separated list of usernames, verified emails, or `sub` values. When this list is set, the first-user rule stays off.
+- An identity provider is configured, no stored principal holds `administrator`, no `Identity:Admins` is set, the caller is a person, and `collections/access_principals/_bootstrap.json` does not exist. The grant is taken once, under a lock.
+- No identity provider is configured (`!DeskAccessGate.Enforced`). The desk is open, as before.
+
+### Roles and claims
+
+A role is a set of claims such as `bookings:read`, `bookings:write`, `rooms:housekeeping`, or `reports:read`. Each API route declares the roles that may open it. `GET /api/me` returns the caller's roles and resolved claims, so any UI can adapt while the API enforces every call. Housekeeping changes a room through `PUT /api/rooms/{id}/condition`.
+
+| Role | What that caller may do |
+| --- | --- |
+| `administrator` | The whole hotel, including setup and access |
+| `clerk` | Reservations, guests, arrivals, stays, the cashier, and reports |
+| `room-service` | Read stays and the calendar, change room condition, keep inventory |
+| `reports` | Reports and ledger reads only |
+| `messages` | The batch inbox, the outbox, and the message cursor. Not a person at the desk |
 
 | What | Where it is kept | Who changes it |
 | --- | --- | --- |
-| Who may sign in | Keycloak account | A Keycloak administrator, in the Keycloak console |
-| `administrator`, `clerk`, `room-service`, `reports` | Keycloak group and realm role, then the claim `hoteldruid_roles` | The same console. The hotel only reads the claim |
-| `messages` | Service client `HotelDruid-messages`. The token claim is fixed to that role | The same console, as a client secret. Not a desk login |
+| Who may sign in | Identity-provider account, or a localhost Windows account | An identity administrator, or the Windows machine |
+| Roles and claims | HotelDruid `access_principals` and role definitions | A hotel administrator, on the Access page |
+| Administrator guarantee | `Identity:Admins` | Whoever sets the deployment environment |
 | Name on a cash or ledger line | HotelDruid staff register: Users, groups, privileges | The hotel pages, from the imported PHP register |
-| What the desk shows | Not stored. Derived from `hoteldruid_roles` once a token arrives | Nobody edits this list inside the hotel |
 
-The staff register is the old list of people who worked the desk. It is not a second copy of Keycloak. A cash row still needs a name when no token is present, which is why those pages exist. They do not grant sign-in, and Keycloak does not read them.
+The staff register is the old list of people who worked the desk. It does not grant access.
 
-| Group and role | What that person may do |
-| --- | --- |
-| `administrator` | The whole hotel, including setup |
-| `clerk` | Reservations, guests, arrivals, stays, the cashier, and reports |
-| `room-service` | Room status, who is staying, and who is leaving |
-| `reports` | Reports only |
-| `messages` | The batch inbox, the outbox, and the message cursor. Not a person at the desk |
-
-A person is placed in a group, or given the role directly. More than one role keeps every matching area. When `Identity:Provider` is `keycloak`, the hotel allows an API folder only when `hoteldruid_roles` contains a role for that folder. The same rule hides the matching page. A call does not grant `administrator`. When the provider is absent, the calls are allowed and no claim is written. Localhost does not decide this.
-
-When `isFront` is true, the drawer shows Identity plus the staff-register pages for a person whose role includes them. Those pages edit the register. They do not write to Keycloak. The probe does not sign a desk user in. The hotel checks the token.
+When `isFront` is true, the drawer shows Identity, Access, and the staff-register pages for a person whose role includes them. Those pages edit the register. They do not write to the identity provider. The probe does not sign a desk user in. The hotel checks the token.
 
 When Keycloak is absent, or the probe fails, that whole segment stays out of the drawer. The desk is open: every other menu remains. An operator can still open `/identity` and see that no front is deployed.
 
@@ -1479,7 +1493,9 @@ These groups stay because the ledger and the desk still use them:
 - Expenses, money history, general ledger, chart of accounts. Money history is the cash journal. The ledger is the book. They are not two copies of the same screen.
 - Messages, contract templates, external integrations, settings, and setup.
 
-Users, user groups, privileges, group memberships, and user preferences are the imported staff register. A cash row still names a person from that register. They are not the login directory. Section 22 shows them in the drawer only while Keycloak is the front. Sessions stays under Communication.
+Users, user groups, privileges, group memberships, and user preferences are the imported staff register. A cash row still names a person from that register. They are not the login directory. Section 22 shows them in the drawer only while an identity front is configured. Sessions stays under Communication.
+
+Access is the list of callers who signed in or tried to, newest first, with the roles assigned in the hotel. It is shown only while an identity front is configured and the caller holds `administrator`.
 
 `Shared/NavMenu.razor` was an unused English-only menu and has been removed. `/home` was the unused Blazor template page and has been removed. The unused `/years` maintenance page and `/api/years` are gone; years now grow from the stays themselves. PHP `anni` tables are ignored on import. The desk home is `/`.
 

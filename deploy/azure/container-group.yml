@@ -56,6 +56,8 @@ properties:
             value: "https://<AUTH_DOMAIN>/realms/HotelDruid"
           - name: Identity__AdminConsoleUrl
             value: "https://<AUTH_DOMAIN>/admin/HotelDruid/console"
+          - name: Identity__Admins
+            value: "<IDENTITY_ADMINS>"
         volumeMounts:
           - name: hotel-data
             mountPath: /data

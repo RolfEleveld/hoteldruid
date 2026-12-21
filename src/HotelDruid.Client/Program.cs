@@ -21,8 +21,9 @@ catch (Exception)
     identity = null;
 }
 
-var enforced = identity?.Configured == true && !string.IsNullOrWhiteSpace(identity.BrowserIssuer);
-builder.Services.AddSingleton(new AccessMode(enforced));
+var windows = string.Equals(identity?.Provider, "windows", StringComparison.OrdinalIgnoreCase);
+var enforced = identity?.Configured == true && (windows || !string.IsNullOrWhiteSpace(identity.BrowserIssuer));
+builder.Services.AddSingleton(new AccessMode(enforced, windows));
 builder.Services.AddAuthorizationCore();
 
 builder.Services.AddLocalization();
@@ -30,7 +31,18 @@ builder.Services.AddScoped<IDeskUserService, DeskUserService>();
 builder.Services.AddScoped<IBrowserStorage, BrowserStorage>();
 builder.Services.AddScoped<IDeskPreferenceStore, DeskPreferenceStore>();
 builder.Services.AddScoped<HotelClock>();
-if (enforced)
+if (enforced && windows)
+{
+    builder.Services.AddScoped<AuthenticationStateProvider, WindowsDeskAuthenticationStateProvider>();
+    builder.Services.AddScoped(sp =>
+    {
+        var http = new HttpClient { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress) };
+        if (sp.GetRequiredService<IDeskUserService>() is DeskUserService desk)
+            desk.Attach(http);
+        return http;
+    });
+}
+else if (enforced)
 {
     builder.Services.AddOidcAuthentication(options =>
     {
@@ -38,7 +50,7 @@ if (enforced)
         options.ProviderOptions.ClientId = "HotelDruid-desk";
         options.ProviderOptions.ResponseType = "code";
         options.ProviderOptions.DefaultScopes.Add("profile");
-        options.UserOptions.RoleClaim = "hoteldruid_roles";
+        options.ProviderOptions.DefaultScopes.Add("email");
     });
     builder.Services.AddScoped(sp =>
     {
@@ -114,5 +126,6 @@ internal sealed class IdentityBoot
 {
     public bool Configured { get; set; }
     public string? BrowserIssuer { get; set; }
+    public string? Provider { get; set; }
 }
 

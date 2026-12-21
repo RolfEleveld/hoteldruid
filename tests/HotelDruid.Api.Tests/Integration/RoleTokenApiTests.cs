@@ -1,8 +1,10 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text;
+using System.Text.Json;
 using HotelDruid.Api;
 using HotelDruid.Shared;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -19,7 +21,6 @@ namespace HotelDruid.Api.Tests.Integration;
 public class RoleTokenApiTests : IAsyncLifetime
 {
     private const string Issuer = "http://127.0.0.1:9/realms/HotelDruid";
-
     private static readonly SymmetricSecurityKey Key = new(Encoding.UTF8.GetBytes("hoteldruid-test-signing-key-32b!"));
 
     private WebApplicationFactory<Program> _factory = null!;
@@ -35,6 +36,7 @@ public class RoleTokenApiTests : IAsyncLifetime
                 builder.UseSetting("DataRoot", _root);
                 builder.UseSetting("Identity:Provider", "keycloak");
                 builder.UseSetting("Identity:Issuer", Issuer);
+                builder.UseSetting("Identity:Admins", "hotel-admin");
                 builder.ConfigureTestServices(services =>
                 {
                     services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
@@ -67,9 +69,11 @@ public class RoleTokenApiTests : IAsyncLifetime
 
     [Theory]
     [MemberData(nameof(RoleCalls))]
-    public async Task Token_claim_opens_only_that_roles_folders(string role, string method, string path, bool allowed)
+    public async Task Assigned_role_opens_only_that_roles_folders(string role, string method, string path, bool allowed)
     {
-        var response = await SendAsync([role], method, path);
+        await EnsureAdminAsync();
+        await AssignAsync(role, [role]);
+        var response = await SendAsync(role, method, path);
         if (allowed)
             Assert.NotEqual(HttpStatusCode.Forbidden, response.StatusCode);
         else
@@ -78,25 +82,27 @@ public class RoleTokenApiTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Two_claims_keep_each_folder()
+    public async Task Two_roles_keep_each_folder()
     {
-        var read = await SendAsync([DeskAccess.Reports, DeskAccess.Clerk], "GET", "/api/reports");
-        var payment = await SendAsync([DeskAccess.Reports, DeskAccess.Clerk], "POST", "/api/money-history");
-        var rooms = await SendAsync([DeskAccess.Reports], "GET", "/api/rooms");
+        await EnsureAdminAsync();
+        await AssignAsync("reports-clerk", [DeskAccess.Reports, DeskAccess.Clerk]);
+        await AssignAsync("reports-only", [DeskAccess.Reports]);
+        var read = await SendAsync("reports-clerk", "GET", "/api/reports");
+        var payment = await SendAsync("reports-clerk", "POST", "/api/money-history");
+        var rooms = await SendAsync("reports-only", "GET", "/api/rooms");
         Assert.NotEqual(HttpStatusCode.Forbidden, read.StatusCode);
         Assert.NotEqual(HttpStatusCode.Forbidden, payment.StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, rooms.StatusCode);
     }
 
     [Fact]
-    public async Task Json_array_claim_is_read_as_several_roles()
+    public async Task Token_hoteldruid_roles_are_ignored()
     {
+        await EnsureAdminAsync();
         var client = _factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", TokenWithRawClaim("[\"clerk\",\"reports\"]"));
-        var payment = await client.PostAsync("/api/money-history", new StringContent("{}", System.Text.Encoding.UTF8, "application/json"));
-        var setup = await client.GetAsync("/api/system/configuration");
-        Assert.NotEqual(HttpStatusCode.Forbidden, payment.StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, setup.StatusCode);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Token("token-role-user", ["clerk"]));
+        var payment = await client.PostAsync("/api/money-history", new StringContent("{}", Encoding.UTF8, "application/json"));
+        Assert.Equal(HttpStatusCode.Forbidden, payment.StatusCode);
     }
 
     public static IEnumerable<object[]> RoleCalls()
@@ -119,6 +125,7 @@ public class RoleTokenApiTests : IAsyncLifetime
         yield return Row(DeskAccess.RoomService, "GET", "/api/warehouses", false);
         yield return Row(DeskAccess.RoomService, "GET", "/api/tariffs", false);
         yield return Row(DeskAccess.RoomService, "POST", "/api/money-history", false);
+        yield return Row(DeskAccess.RoomService, "POST", "/api/bookings", false);
 
         yield return Row(DeskAccess.Reports, "GET", "/api/money-history", true);
         yield return Row(DeskAccess.Reports, "GET", "/api/reports", true);
@@ -127,8 +134,9 @@ public class RoleTokenApiTests : IAsyncLifetime
         yield return Row(DeskAccess.Reports, "POST", "/api/dispatch", false);
         yield return Row(DeskAccess.Reports, "GET", "/api/bookings", false);
 
-        yield return Row(DeskAccess.Messages, "GET", "/api/messages", true);
+        yield return Row(DeskAccess.Messages, "GET", "/api/dispatch", true);
         yield return Row(DeskAccess.Messages, "POST", "/api/dispatch", true);
+        yield return Row(DeskAccess.Messages, "GET", "/api/messages", false);
         yield return Row(DeskAccess.Messages, "GET", "/api/rooms", false);
         yield return Row(DeskAccess.Messages, "GET", "/api/bookings", false);
 
@@ -139,28 +147,53 @@ public class RoleTokenApiTests : IAsyncLifetime
 
     private static object[] Row(string role, string method, string path, bool allowed) => [role, method, path, allowed];
 
-    private async Task<HttpResponseMessage> SendAsync(string[] roles, string method, string path)
+    private async Task EnsureAdminAsync()
+    {
+        var client = AdminClient();
+        var me = await client.GetAsync("/api/me");
+        me.EnsureSuccessStatusCode();
+    }
+
+    private async Task AssignAsync(string subject, string[] roles)
+    {
+        var caller = _factory.CreateClient();
+        caller.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Token(subject, roles));
+        await caller.GetAsync("/api/me");
+
+        var admin = AdminClient();
+        var list = await admin.GetFromJsonAsync<List<JsonElement>>("/api/access/principals");
+        var id = list!.First(row => row.GetProperty("Subject").GetString() == subject).GetProperty("Id").GetString();
+        var saved = await admin.PutAsJsonAsync($"/api/access/principals/{id}/roles", new { roles });
+        saved.EnsureSuccessStatusCode();
+    }
+
+    private HttpClient AdminClient()
     {
         var client = _factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Token(roles));
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Token("hotel-admin", []));
+        return client;
+    }
+
+    private async Task<HttpResponseMessage> SendAsync(string subject, string method, string path)
+    {
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Token(subject, []));
         var request = new HttpRequestMessage(new HttpMethod(method), path);
         if (method is "POST" or "PUT")
             request.Content = new StringContent("{}", Encoding.UTF8, "application/json");
         return await client.SendAsync(request);
     }
 
-    private static string Token(IEnumerable<string> roles)
+    private static string Token(string subject, IEnumerable<string> tokenRoles)
     {
-        var claims = roles.Select(role => new Claim("hoteldruid_roles", role)).ToList();
-        claims.Add(new Claim("preferred_username", "desk"));
-        return Write(claims);
-    }
-
-    private static string TokenWithRawClaim(string raw)
-        => Write([new Claim("hoteldruid_roles", raw), new Claim("preferred_username", "desk")]);
-
-    private static string Write(IEnumerable<Claim> claims)
-    {
+        var claims = new List<Claim>
+        {
+            new("sub", subject),
+            new("preferred_username", subject),
+            new("iss", Issuer)
+        };
+        foreach (var role in tokenRoles)
+            claims.Add(new Claim("hoteldruid_roles", role));
         var token = new JwtSecurityToken(
             issuer: Issuer,
             claims: claims,

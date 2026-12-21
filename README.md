@@ -40,7 +40,19 @@ A chain has one publisher. Every other desk is a subscriber and calls the publis
 
 Rooms, stays, guests, money history, and ledger lines travel. Users, tariffs, and the link settings stay on the desk that wrote them. A subscriber can keep every building or only the ones it names. A phone keeps the guest cards, its rooms, the open stays, and the previous guest in each room. A guest name that is not on the desk is asked of the publisher and then kept, so a new reservation can use that guest. The Hotel link page shows, on the publisher, each subscriber’s last request and sequence, and on a subscriber its own sequence and the last time a page arrived with records.
 
-Sign-in stays in Keycloak. Watching the channel stays with a SIEM. The log lines already travel on `POST /api/link/log`.
+Sign-in stays with the identity provider. Watching the channel stays with a SIEM. The log lines already travel on `POST /api/link/log`.
+
+## Authentication and authorization
+
+The identity provider proves who a caller is. HotelDruid decides what that caller may do.
+
+When no identity provider is configured, the desk stays open and every caller is an administrator. When a provider is configured, a guarded API call needs a proven identity. OpenID Connect covers Keycloak, Azure AD / Microsoft Entra ID, and LDAP through Keycloak federation or an OIDC bridge. On localhost Windows, `Identity:Provider=windows` accepts the Windows account. The hotel stores that caller in `collections/access_principals` under issuer `windows-local`.
+
+HotelDruid keeps every role in its own store. Token roles, groups, and identity-provider admin APIs are not used. A new caller is recorded even when the API answers `403`. The Access page lists callers by last seen, newest first, and an administrator assigns `administrator`, `clerk`, `room-service`, `reports`, or `messages` there.
+
+A caller is `administrator` when the name, verified email, or `sub` is in `IDENTITY_ADMINS` / `Identity:Admins`; or when no environment admin is set, no local administrator exists yet, the caller is the first person, and the bootstrap marker is absent; or when no identity provider is configured. `GET /api/me` returns the caller's roles and claims. Route groups declare the roles that may open them with `[HasRole(...)]` or `.HasRole(...)`. Housekeeping changes a room through `PUT /api/rooms/{id}/condition`.
+
+The longer model is [ARCHITECTURE.md](ARCHITECTURE.md) sections 22 and 23. Keycloak setup is [docs/keycloak-setup.md](docs/keycloak-setup.md).
 
 When the publisher machine is lost, or is the wrong size, the replacement continues the same sequence and the desks keep the publisher name. The app does not change DNS. The old machine must stop accepting stays before the name moves.
 

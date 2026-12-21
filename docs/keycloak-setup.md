@@ -58,31 +58,21 @@ curl -X POST http://localhost:8081/realms/HotelDruid/protocol/openid-connect/tok
   -d "grant_type=client_credentials"
 ```
 
-## 5. Import the desk roles
+## 5. Import the realm
 
-The realm file `deploy/container/keycloak/hoteldruid-realm.json` creates the realm, the client `HotelDruid-api`, five groups, and the claim the hotel reads.
+The realm file `deploy/container/keycloak/hoteldruid-realm.json` creates the realm and the three clients. It does not create hotel roles. Roles are assigned in HotelDruid on the Access page.
 
 In the admin console: **Realm settings** is not required first. From the realm dropdown, **Create realm**, then **Browse** the file and **Create**. On an existing `HotelDruid` realm, use **Partial import** and choose the same file.
 
-Each group carries one realm role. Put a person in the group, or assign the role directly. The client mapper writes that role into the token claim `hoteldruid_roles`.
-
-| Group and role | What that person may do |
-| --- | --- |
-| `administrator` | The whole hotel, including setup. Sign-in accounts are created in this console, not by the hotel role |
-| `clerk` | Reservations, guests, arrivals, stays, the cashier, and reports |
-| `room-service` | Room status, who is staying, and who is leaving |
-| `reports` | Reports only |
-| `messages` | The batch inbox, the outbox, and the message cursor. Used by the service client in section 5a, not by a person at the desk |
-
-A person in more than one group keeps every matching area. `reports` is the smallest grant. Without Keycloak in front of the hotel, HotelDruid does not apply these roles: the desk is open, and the user-management menus stay hidden.
+Without an identity provider in front of the hotel, HotelDruid does not apply roles: the desk is open, and the user-management menus stay hidden.
 
 ## 5a. Service account for the message APIs
 
-The same realm file creates a second client, `HotelDruid-messages`, and a fifth role, `messages`. This client has no browser sign-in. Service accounts are on, and the standard login flow is off. An integration tool asks Keycloak for a token with `grant_type=client_credentials`, then calls the hotel.
+The same realm file creates the client `HotelDruid-messages`. This client has no browser sign-in. Service accounts are on, and the standard login flow is off. An integration tool asks Keycloak for a token with `grant_type=client_credentials`, then calls the hotel.
 
-Every access token from this client carries `hoteldruid_roles` of `messages`. That role is the batch inbox, the outbox, and the message cursor: read what is ready, post an incoming message, write the time a message was relayed, and read the cursor. It may also call structured inbox processing. The hotel still runs that processing only when deploy or an administrator has turned automation on. The role does not open the desk.
+The first call records the service account on Access as Pending. An administrator then assigns the `messages` role in HotelDruid. That role is the batch inbox, the outbox, and the message cursor: read what is ready, post an incoming message, write the time a message was relayed, and read the cursor. It may also call structured inbox processing. The hotel still runs that processing only when deploy or an administrator has turned automation on. The role does not open the desk.
 
-Keycloak creates the client secret when the realm is imported. Copy it from the client's **Credentials** tab. It is not in the realm file and it is not stored by the hotel. The group `messages` exists so a person can be given the same role while testing. A PHP import never proposes this role for a member of staff.
+Keycloak creates the client secret when the realm is imported. Copy it from the client's **Credentials** tab. It is not in the realm file and it is not stored by the hotel. A PHP import never proposes this role for a member of staff.
 
 ```bash
 curl -X POST http://localhost:8081/realms/HotelDruid/protocol/openid-connect/token \
@@ -109,32 +99,19 @@ curl -X POST http://localhost:8081/realms/HotelDruid/protocol/openid-connect/tok
 
 Repeat for additional users.
 
-## 7. Assign Roles to Users
+## 7. Assign hotel roles
 
-1. In the Users list, click the user (e.g., `john.staff`)
-2. Go to the **Role mapping** tab
-3. Under **Assign roles**, click **Assign role**
-4. Filter and select `clerk` (or `administrator`, `room-service`, `reports`)
-5. Click **Assign**
+Keycloak creates the login account. HotelDruid assigns the role.
 
-The user now has the selected role.
+1. Set `IDENTITY_ADMINS` to the hotel administrator's username, verified email, or `sub`.
+2. The person signs in to the desk.
+3. An administrator opens **Access**, finds the caller at the top of the list, and turns on `clerk`, `room-service`, `reports`, `messages`, or `administrator`.
 
-## 8. Configure Scope and Role Mappings (Client)
+A change takes effect on the next request. Token roles are ignored.
 
-1. In the Clients list, click **HotelDruid-api**
-2. Go to the **Client scopes** tab
-3. Click **HotelDruid-api-dedicated**
-4. Go to the **Mappers** tab
-5. Click **Configure a new mapper** and select **User Roles**
-6. Fill in:
-   - **Name**: `hoteldruid-roles`
-   - **Token Claim Name**: `hoteldruid_roles`
-   - **Add to ID token**: ✅
-   - **Add to access token**: ✅
-   - **Add to userinfo**: ✅
-7. Click **Save**
+## 8. Token claims the hotel reads
 
-This ensures role information is included in ID tokens.
+The hotel reads `sub`, `iss`, `preferred_username`, `email`, `email_verified`, and `azp`. Standard `profile` and `email` scopes already carry the name and email. No role mapper is required.
 
 ## 9. Test User Login
 
@@ -227,12 +204,12 @@ Use these URLs in your application or proxy configuration.
 
 **User login fails:**
 - Verify password is set and not temporary
-- Check user is assigned at least one role
 - Verify client credentials are correct
 
-**Roles not in token:**
-- Confirm role mapper is configured on client scope
-- Verify user is assigned role in role mapping
+**Caller appears as Pending on Access:**
+- The person signed in, and HotelDruid recorded the caller with no roles
+- An administrator assigns roles on the Access page
+- If `IDENTITY_ADMINS` names this person, confirm the username, verified email, or `sub` matches
 
 **CORS issues:**
 - Configure **Web Origins** in client settings to allow browser requests
@@ -250,7 +227,7 @@ HotelDruid treats Keycloak as the sign-in front only when both of these are true
 1. The API process has `Identity:Provider=keycloak` (compose variable `IDENTITY_PROVIDER`).
 2. The API can read `{Identity:Issuer}/.well-known/openid-configuration` (compose variable `IDENTITY_ISSUER`).
 
-`GET /api/system/identity-front` returns `configured`, `reachable`, `isFront`, `realm`, `issuer`, `adminConsoleUrl`, and `accountUrl`. `accountUrl` is the browser account page on the same host as the admin console, at `/realms/{realm}/account`. The desk header opens that page when this front is active, so a person can sign out and sign in. It is absent when the admin console address is not set. The Blazor menu adds **Identity** only when `isFront` is true. That page states the realm and opens `IDENTITY_ADMIN_CONSOLE_URL` in the browser. User and role changes stay in the Keycloak admin console. The hotel API does not call the Keycloak admin API and does not keep the admin password.
+`GET /api/system/identity-front` returns `configured`, `reachable`, `isFront`, `realm`, `issuer`, `adminConsoleUrl`, and `accountUrl`. `accountUrl` is the browser account page on the same host as the admin console, at `/realms/{realm}/account`. The desk header opens that page when this front is active, so a person can sign out and sign in. It is absent when the admin console address is not set. The Blazor menu adds **Identity** only when `isFront` is true. That page states the realm and opens `IDENTITY_ADMIN_CONSOLE_URL` in the browser. Login accounts stay in the Keycloak admin console. Hotel roles are assigned on Access. The hotel API does not call the Keycloak admin API and does not keep the admin password.
 
 The probe only detects the front. It does not sign a desk user in. Requiring a token is still the reverse proxy's job (section 10).
 

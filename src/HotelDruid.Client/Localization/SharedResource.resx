@@ -209,6 +209,26 @@
   <data name="profile.workingAs" xml:space="preserve"><value>Working as {0}</value></data>
   <data name="access.role" xml:space="preserve"><value>Role: {0}</value></data>
   <data name="access.noRole" xml:space="preserve"><value>No role</value></data>
+  <data name="access.refused" xml:space="preserve"><value>This page is not in your role.</value></data>
+  <data name="access.pending" xml:space="preserve"><value>This sign-in has no hotel role yet. An administrator assigns roles on Access.</value></data>
+  <data name="access.title" xml:space="preserve"><value>Access</value></data>
+  <data name="access.lead" xml:space="preserve"><value>Callers who signed in or tried to, newest first. Roles are assigned here.</value></data>
+  <data name="access.search" xml:space="preserve"><value>Search name, email, or client</value></data>
+  <data name="access.empty" xml:space="preserve"><value>No caller has reached this hotel yet.</value></data>
+  <data name="access.name" xml:space="preserve"><value>Name</value></data>
+  <data name="access.kind" xml:space="preserve"><value>Kind</value></data>
+  <data name="access.email" xml:space="preserve"><value>Email</value></data>
+  <data name="access.status" xml:space="preserve"><value>Status</value></data>
+  <data name="access.lastSeen" xml:space="preserve"><value>Last seen</value></data>
+  <data name="access.lastDenied" xml:space="preserve"><value>Last refused</value></data>
+  <data name="access.roles" xml:space="preserve"><value>Roles</value></data>
+  <data name="access.saveFailed" xml:space="preserve"><value>The roles could not be saved.</value></data>
+  <data name="access.status.pending" xml:space="preserve"><value>Pending</value></data>
+  <data name="access.status.active" xml:space="preserve"><value>Active</value></data>
+  <data name="access.status.envAdmin" xml:space="preserve"><value>Admin (environment)</value></data>
+  <data name="access.status.firstUser" xml:space="preserve"><value>Admin (first user)</value></data>
+  <data name="Nav.Access" xml:space="preserve"><value>Access</value></data>
+  <data name="profile.roles" xml:space="preserve"><value>Hotel roles</value></data>
   <data name="profile.signInOut" xml:space="preserve"><value>Sign out or sign in</value></data>
   <data name="profile.invalid" xml:space="preserve"><value>That name cannot be stored. Use letters, digits, spaces, apostrophes, dots, or hyphens.</value></data>
   <data name="ledger.recordedBy" xml:space="preserve"><value>Recorded by</value></data>
@@ -895,7 +915,7 @@
   <data name="identity.title" xml:space="preserve"><value>Identity</value></data>
   <data name="identity.notFront" xml:space="preserve"><value>No identity front is deployed. This installation does not hand sign-in to Keycloak.</value></data>
   <data name="identity.unreachable" xml:space="preserve"><value>Keycloak is configured as the identity front, but this API cannot reach its discovery document.</value></data>
-  <data name="identity.front" xml:space="preserve"><value>Keycloak is the identity front for this installation. Login users and roles are managed there.</value></data>
+  <data name="identity.front" xml:space="preserve"><value>The identity provider proves who a caller is. Hotel roles are assigned on Access.</value></data>
   <data name="identity.realm" xml:space="preserve"><value>Realm</value></data>
   <data name="identity.issuer" xml:space="preserve"><value>Issuer the API probes</value></data>
   <data name="identity.admin" xml:space="preserve"><value>Open identity admin</value></data>

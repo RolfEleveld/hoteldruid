@@ -4,47 +4,6 @@
   "sslRequired": "external",
   "registrationAllowed": false,
   "loginWithEmailAllowed": true,
-  "roles": {
-    "realm": [
-      {
-        "name": "administrator",
-        "description": "The whole hotel, including setup and who may sign in.",
-        "composite": false,
-        "clientRole": false
-      },
-      {
-        "name": "clerk",
-        "description": "The desk: reservations, guests, arrivals, stays, the cashier, and reports.",
-        "composite": false,
-        "clientRole": false
-      },
-      {
-        "name": "room-service",
-        "description": "The house: room status, who is staying, and who is leaving.",
-        "composite": false,
-        "clientRole": false
-      },
-      {
-        "name": "reports",
-        "description": "Reports only. No changes to the hotel.",
-        "composite": false,
-        "clientRole": false
-      },
-      {
-        "name": "messages",
-        "description": "The batch inbox and outbox. Query ready messages, post incoming messages, write the relay time, read the cursor, and run structured inbox processing when the hotel has automation on.",
-        "composite": false,
-        "clientRole": false
-      }
-    ]
-  },
-  "groups": [
-    { "name": "administrator", "realmRoles": ["administrator"] },
-    { "name": "clerk", "realmRoles": ["clerk"] },
-    { "name": "room-service", "realmRoles": ["room-service"] },
-    { "name": "reports", "realmRoles": ["reports"] },
-    { "name": "messages", "realmRoles": ["messages"] }
-  ],
   "clients": [
     {
       "clientId": "HotelDruid-api",
@@ -60,23 +19,7 @@
         "https://localhost:5001/*",
         "http://localhost:5001/*"
       ],
-      "webOrigins": ["+"],
-      "protocolMappers": [
-        {
-          "name": "hoteldruid-roles",
-          "protocol": "openid-connect",
-          "protocolMapper": "oidc-usermodel-realm-role-mapper",
-          "consentRequired": false,
-          "config": {
-            "claim.name": "hoteldruid_roles",
-            "jsonType.label": "String",
-            "multivalued": "true",
-            "access.token.claim": "true",
-            "id.token.claim": "true",
-            "userinfo.token.claim": "true"
-          }
-        }
-      ]
+      "webOrigins": ["+"]
     },
     {
       "clientId": "HotelDruid-desk",
@@ -96,23 +39,7 @@
       "webOrigins": ["+"],
       "attributes": {
         "pkce.code.challenge.method": "S256"
-      },
-      "protocolMappers": [
-        {
-          "name": "hoteldruid-roles",
-          "protocol": "openid-connect",
-          "protocolMapper": "oidc-usermodel-realm-role-mapper",
-          "consentRequired": false,
-          "config": {
-            "claim.name": "hoteldruid_roles",
-            "jsonType.label": "String",
-            "multivalued": "true",
-            "access.token.claim": "true",
-            "id.token.claim": "true",
-            "userinfo.token.claim": "true"
-          }
-        }
-      ]
+      }
     },
     {
       "clientId": "HotelDruid-messages",
@@ -125,24 +52,7 @@
       "standardFlowEnabled": false,
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": false,
-      "serviceAccountsEnabled": true,
-      "protocolMappers": [
-        {
-          "name": "hoteldruid-messages-role",
-          "protocol": "openid-connect",
-          "protocolMapper": "oidc-hardcoded-claim-mapper",
-          "consentRequired": false,
-          "config": {
-            "claim.name": "hoteldruid_roles",
-            "claim.value": "messages",
-            "jsonType.label": "String",
-            "multivalued": "true",
-            "access.token.claim": "true",
-            "id.token.claim": "false",
-            "userinfo.token.claim": "false"
-          }
-        }
-      ]
+      "serviceAccountsEnabled": true
     }
   ]
 }

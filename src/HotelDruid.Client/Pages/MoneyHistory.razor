@@ -4,6 +4,7 @@
 @inject IMoneyHistoryApiService MoneyHistoryApi
 @inject AccessMode Access
 @inject AuthenticationStateProvider Auth
+@inject HttpClient Http
 @using Microsoft.AspNetCore.Components.Authorization
 @using System.Security.Claims
 
@@ -117,10 +118,15 @@
         if (Access.Enforced)
         {
             var state = await Auth.GetAuthenticationStateAsync();
-            var held = state.User.FindAll("hoteldruid_roles").Concat(state.User.FindAll("role"))
-                .Select(claim => claim.Value)
-                .Where(value => !string.IsNullOrWhiteSpace(value));
-            canWrite = DeskAccess.Allows("/api/money-history", "POST", held);
+            try
+            {
+                var me = await Http.GetFromJsonAsync<MeProfile>("/api/me");
+                canWrite = DeskAccess.Allows("/api/money-history", "POST", me?.Roles);
+            }
+            catch
+            {
+                canWrite = false;
+            }
         }
 
         await LoadAll();

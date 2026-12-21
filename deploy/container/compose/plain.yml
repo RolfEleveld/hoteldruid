@@ -19,6 +19,7 @@ services:
       Identity__Provider: ${IDENTITY_PROVIDER:-none}
       Identity__Issuer: ${IDENTITY_ISSUER:-}
       Identity__AdminConsoleUrl: ${IDENTITY_ADMIN_CONSOLE_URL:-}
+      Identity__Admins: ${IDENTITY_ADMINS:-}
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
       interval: 30s

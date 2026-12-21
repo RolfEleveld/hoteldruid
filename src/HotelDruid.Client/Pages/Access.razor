@@ -1,0 +1,181 @@
+@page "/access"
+@using System.Net.Http.Json
+@using HotelDruid.Shared
+@inject HttpClient Http
+@inject IStringLocalizer<SharedResource> L
+
+<PageTitle>@L["access.title", "Access"]</PageTitle>
+
+<div class="container-fluid">
+    <div class="row mt-2 mb-3">
+        <div class="col-lg-10">
+            <h5 class="mb-1">@L["access.title", "Access"]</h5>
+            <p class="text-muted">@L["access.lead", "Callers who signed in or tried to, newest first. Roles are assigned here."]</p>
+
+            <div class="mb-3" style="max-width: 24rem">
+                <input class="form-control" placeholder="@L["access.search", "Search name, email, or client"]" @bind="search" @bind:event="oninput" />
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(error))
+            {
+                <div class="alert alert-warning py-2">@error</div>
+            }
+
+            @if (principals is null)
+            {
+                <p><em>@L["common.loading", "Loading..."]</em></p>
+            }
+            else if (Filtered.Count == 0)
+            {
+                <p class="text-muted">@L["access.empty", "No caller has reached this hotel yet."]</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle">
+                        <thead>
+                            <tr>
+                                <th>@L["access.name", "Name"]</th>
+                                <th>@L["access.kind", "Kind"]</th>
+                                <th>@L["access.email", "Email"]</th>
+                                <th>@L["access.status", "Status"]</th>
+                                <th>@L["access.lastSeen", "Last seen"]</th>
+                                <th>@L["access.lastDenied", "Last refused"]</th>
+                                <th>@L["access.roles", "Roles"]</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var row in Filtered)
+                            {
+                                <tr>
+                                    <td>@DisplayName(row)</td>
+                                    <td>@row.Kind</td>
+                                    <td>@row.Email</td>
+                                    <td><span class="badge text-bg-secondary">@StatusLabel(row.Status)</span></td>
+                                    <td>@FormatTime(row.LastSeenAt)</td>
+                                    <td>@row.LastDeniedPath</td>
+                                    <td>
+                                        <div class="d-flex flex-wrap gap-2">
+                                            @foreach (var role in AssignableRoles)
+                                            {
+                                                var held = Holds(row, role);
+                                                var locked = IsEnvironmentAdmin(row) && role == DeskAccess.Administrator;
+                                                <label class="form-check form-check-inline mb-0">
+                                                    <input class="form-check-input" type="checkbox" checked="@held" disabled="@locked"
+                                                           @onchange="e => ToggleAsync(row, role, (bool)(e.Value ?? false))" />
+                                                    <span class="form-check-label">@role</span>
+                                                </label>
+                                            }
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    private List<AccessRow>? principals;
+    private string search = "";
+    private string? error;
+    private static readonly string[] AssignableRoles =
+    [
+        DeskAccess.Administrator, DeskAccess.Clerk, DeskAccess.RoomService, DeskAccess.Reports, DeskAccess.Messages
+    ];
+
+    private List<AccessRow> Filtered
+    {
+        get
+        {
+            if (principals is null)
+                return [];
+            if (string.IsNullOrWhiteSpace(search))
+                return principals;
+            var term = search.Trim();
+            return principals.Where(row =>
+                Contains(row.Username, term) || Contains(row.Email, term) || Contains(row.ClientId, term) || Contains(row.Subject, term)).ToList();
+        }
+    }
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        error = null;
+        try
+        {
+            principals = await Http.GetFromJsonAsync<List<AccessRow>>("/api/access/principals") ?? [];
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+            principals = [];
+        }
+    }
+
+    private async Task ToggleAsync(AccessRow row, string role, bool on)
+    {
+        error = null;
+        var next = row.Roles.ToList();
+        if (on && !next.Contains(role, StringComparer.OrdinalIgnoreCase))
+            next.Add(role);
+        if (!on)
+            next.RemoveAll(value => string.Equals(value, role, StringComparison.OrdinalIgnoreCase));
+
+        var response = await Http.PutAsJsonAsync($"/api/access/principals/{row.Id}/roles", new { roles = next });
+        if (!response.IsSuccessStatusCode)
+        {
+            var body = await response.Content.ReadAsStringAsync();
+            error = string.IsNullOrWhiteSpace(body)
+                ? L["access.saveFailed", "The roles could not be saved."]
+                : body;
+            await LoadAsync();
+            return;
+        }
+
+        await LoadAsync();
+    }
+
+    private static bool Holds(AccessRow row, string role)
+        => row.Roles.Any(value => string.Equals(value, role, StringComparison.OrdinalIgnoreCase));
+
+    private static bool IsEnvironmentAdmin(AccessRow row)
+        => string.Equals(row.BootstrapSource, "env", StringComparison.OrdinalIgnoreCase);
+
+    private static string DisplayName(AccessRow row)
+        => !string.IsNullOrWhiteSpace(row.Username) ? row.Username! : row.ClientId ?? row.Subject ?? "";
+
+    private string StatusLabel(string? status) => status switch
+    {
+        "Pending" => L["access.status.pending", "Pending"],
+        "Active" => L["access.status.active", "Active"],
+        "Admin (environment)" => L["access.status.envAdmin", "Admin (environment)"],
+        "Admin (first user)" => L["access.status.firstUser", "Admin (first user)"],
+        _ => status ?? ""
+    };
+
+    private static string FormatTime(DateTimeOffset? value)
+        => value is null ? "" : value.Value.ToLocalTime().ToString("g");
+
+    private static bool Contains(string? value, string term)
+        => !string.IsNullOrWhiteSpace(value) && value.Contains(term, StringComparison.OrdinalIgnoreCase);
+
+    private sealed class AccessRow
+    {
+        public string Id { get; set; } = "";
+        public string? Subject { get; set; }
+        public string? Kind { get; set; }
+        public string? Username { get; set; }
+        public string? Email { get; set; }
+        public string? ClientId { get; set; }
+        public DateTimeOffset? LastSeenAt { get; set; }
+        public string? LastDeniedPath { get; set; }
+        public List<string> Roles { get; set; } = [];
+        public string? BootstrapSource { get; set; }
+        public string? Status { get; set; }
+    }
+}

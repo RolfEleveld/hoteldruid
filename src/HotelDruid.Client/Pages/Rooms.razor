@@ -11,6 +11,7 @@
 @inject TariffServices.ITariffApiService TariffApi
 @inject TariffServices.ITariffAssignmentApiService TariffAssignmentApi
 @inject TariffServices.IBookingApiService BookingApi
+@inject AccessMode Access
 @implements IAsyncDisposable
 
 <PageTitle>@L["rooms.title", "Top Rooms"]</PageTitle>
@@ -28,9 +29,12 @@
                         <a class="btn btn-outline-secondary btn-sm flex-grow-1" href="/reports/room-status">@L["reports.rooms.title", "Room status"]</a>
                         <a class="btn btn-outline-secondary btn-sm flex-grow-1" href="/reports/room-board">@L["reports.roomBoard.title", "Room board"]</a>
                     </div>
+                    @if (canManageRooms)
+                    {
                     <button class="btn btn-success btn-sm w-100 mb-3" @onclick="AddNewRoom">
                         <span class="bi bi-plus"></span> @L["rooms.add", "Add Room"]
                     </button>
+                    }
 
                     @if (rooms == null)
                     {
@@ -527,6 +531,8 @@
     private RoomDto? selectedRoom;
     private RoomEditModel? editModel;
     private bool isSaving = false;
+    private bool canManageRooms = true;
+    private bool canHousekeep = true;
     private bool isSaved = true;
     private string? lastError;
     private string? lastWarning;
@@ -575,9 +581,32 @@
         }
     }
 
+    private async Task LoadAccessAsync()
+    {
+        if (!Access.Enforced)
+        {
+            canManageRooms = true;
+            canHousekeep = true;
+            return;
+        }
+
+        try
+        {
+            var me = await Http.GetFromJsonAsync<MeProfile>("/api/me");
+            canManageRooms = me?.Claims.Contains(DeskClaims.RoomsManage) == true || me?.IsAdministrator == true;
+            canHousekeep = me?.Claims.Contains(DeskClaims.RoomsHousekeeping) == true || canManageRooms;
+        }
+        catch
+        {
+            canManageRooms = false;
+            canHousekeep = false;
+        }
+    }
+
     protected override async Task OnInitializedAsync()
     {
         statusMessage = L["common.noChanges", "No changes"];
+        await LoadAccessAsync();
         await LoadRooms();
         ApplySelectedRoomFromQuery();
         initAutoSaveTimer();
@@ -948,6 +977,10 @@
             {
                 // Create new
                 response = await Http.PostAsJsonAsync("/api/rooms", roomDto);
+            }
+            else if (!canManageRooms && canHousekeep)
+            {
+                response = await Http.PutAsJsonAsync($"/api/rooms/{editModel.Id}/condition", new { condition = editModel.Condition });
             }
             else
             {
