@@ -1376,4 +1376,74 @@
   <data name="clients.commission" xml:space="preserve"><value>Comisión %</value></data>
   <data name="clients.discount" xml:space="preserve"><value>Descuento %</value></data>
   <data name="clients.commissionHelp" xml:space="preserve"><value>Porcentaje que retiene una agencia o una empresa. El descuento se resta antes del precio de la habitación.</value></data>
+  <data name="Dashboard.Reservations.NoDeparture" xml:space="preserve"><value>Sin salida</value></data>
+  <data name="ask.looking" xml:space="preserve"><value>Buscando…</value></data>
+  <data name="ask.submit" xml:space="preserve"><value>Preguntar</value></data>
+  <data name="inventory.searchLabel" xml:space="preserve"><value>Filtrar inventario</value></data>
+  <data name="setup.askEnabled" xml:space="preserve"><value>Mostrar la barra de preguntas</value></data>
+  <data name="setup.askInterface" xml:space="preserve"><value>Interfaz</value></data>
+  <data name="setup.askKey" xml:space="preserve"><value>Clave de API</value></data>
+  <data name="setup.askKeyKept" xml:space="preserve"><value>Hay una clave guardada. Déjelo en blanco para conservarla.</value></data>
+  <data name="setup.askLocal" xml:space="preserve"><value>En este equipo</value></data>
+  <data name="setup.askModel" xml:space="preserve"><value>Nombre del modelo</value></data>
+  <data name="setup.askModelHelp" xml:space="preserve"><value>Cualquier nombre que el programa del modelo ya tenga. Este mostrador no elige uno por ti.</value></data>
+  <data name="setup.askOff" xml:space="preserve"><value>Sin usar</value></data>
+  <data name="setup.askOpenAi" xml:space="preserve"><value>Compatible con OpenAI</value></data>
+  <data name="setup.askReady" xml:space="preserve"><value>El modelo respondió.</value></data>
+  <data name="setup.askRemote" xml:space="preserve"><value>En una dirección</value></data>
+  <data name="setup.askSave" xml:space="preserve"><value>Guardar modelo de lenguaje</value></data>
+  <data name="setup.askSaved" xml:space="preserve"><value>Modelo de lenguaje guardado. Recarga el mostrador para mostrar u ocultar la barra de preguntas.</value></data>
+  <data name="setup.askTest" xml:space="preserve"><value>Probar dirección</value></data>
+  <data name="setup.askUrl" xml:space="preserve"><value>Dirección</value></data>
+  <data name="setup.askWhere" xml:space="preserve"><value>Modelo de lenguaje</value></data>
+  <data name="setup.askWhereHelp" xml:space="preserve"><value>El modelo es un programa independiente. La carpeta de datos del hotel no lo contiene. Al abrir el mostrador, la barra pregunta qué atender sin bloquear la página.</value></data>
+  <data name="clients.secondNationalityLabel" xml:space="preserve"><value>Segunda nacionalidad</value></data>
+  <data name="dispatch.queued" xml:space="preserve"><value>El documento está en la lista de envío.</value></data>
+  <data name="dispatch.queueFailed" xml:space="preserve"><value>No se pudo poner el documento en la lista de envío.</value></data>
+  <data name="nightAudit.guestFile" xml:space="preserve"><value>Ficha de huéspedes</value></data>
+  <data name="setup.spainLetter" xml:space="preserve"><value>España utiliza la carta de registro española. Al guardar se marca esa carta para el check-in. El texto sigue siendo editable en Cartas.</value></data>
+  <data name="setup.timezone" xml:space="preserve"><value>Zona horaria del hotel</value></data>
+  <data name="setup.timezoneHelp" xml:space="preserve"><value>En blanco utiliza la zona horaria del equipo donde funciona el hotel. El día operativo y las horas en pantalla siguen esta zona.</value></data>
+  <data name="bookings.prepaidMethodPlaceholder" xml:space="preserve"><value>efectivo, tarjeta, banco, OTA...</value></data>
+  <data name="bookings.prepaidReferencePlaceholder" xml:space="preserve"><value>últimos 4 dígitos / ID de transacción</value></data>
+  <data name="bookings.preAuthReferencePlaceholder" xml:space="preserve"><value>código de autorización o ref. OTA</value></data>
+  <data name="bookings.preAuthMethodPlaceholder" xml:space="preserve"><value>tarjeta de crédito, OTA, acuerdo...</value></data>
+  <data name="bookings.sourcePlaceholder" xml:space="preserve"><value>mostrador, teléfono, correo, web, Booking.com</value></data>
+  <data name="calendar.dayDetails" xml:space="preserve"><value>Detalles del día</value></data>
+  <data name="calendar.roomDetails" xml:space="preserve"><value>Detalles de la habitación</value></data>
+  <data name="calendar.reservationRecord" xml:space="preserve"><value>Registro de reserva</value></data>
+  <data name="calendar.selectRoom" xml:space="preserve"><value>Seleccione una habitación</value></data>
+  <data name="calendar.unassignedRoom" xml:space="preserve"><value>Habitación sin asignar</value></data>
+  <data name="calendar.unknownRoom" xml:space="preserve"><value>Habitación desconocida</value></data>
+  <data name="calendar.unknownClient" xml:space="preserve"><value>Cliente desconocido</value></data>
+  <data name="calendar.unknownTariff" xml:space="preserve"><value>Tarifa desconocida</value></data>
+  <data name="calendar.stay" xml:space="preserve"><value>Estancia</value></data>
+  <data name="calendar.reservation" xml:space="preserve"><value>Reserva</value></data>
+  <data name="common.saveFailed" xml:space="preserve"><value>Error al guardar.</value></data>
+  <data name="common.deleteFailed" xml:space="preserve"><value>Error al eliminar.</value></data>
+  <data name="groupMemberships.filter" xml:space="preserve"><value>Filtrar</value></data>
+  <data name="groupMemberships.newButton" xml:space="preserve"><value>+ Nuevo</value></data>
+  <data name="groupMemberships.loadPrompt" xml:space="preserve"><value>Cargue las pertenencias por ID de usuario arriba</value></data>
+  <data name="groupMemberships.empty" xml:space="preserve"><value>Sin pertenencias a grupos</value></data>
+  <data name="groupMemberships.group" xml:space="preserve"><value>Grupo</value></data>
+  <data name="groupMemberships.newTitle" xml:space="preserve"><value>Nueva pertenencia</value></data>
+  <data name="groupMemberships.groupId" xml:space="preserve"><value>ID de grupo</value></data>
+  <data name="groupMemberships.requiredError" xml:space="preserve"><value>Se requieren el ID de usuario y el ID de grupo.</value></data>
+  <data name="userRelations.lookupLabel" xml:space="preserve"><value>Buscar ID de usuario</value></data>
+  <data name="userRelations.lookupButton" xml:space="preserve"><value>Buscar</value></data>
+  <data name="userRelations.newTitle" xml:space="preserve"><value>Nueva preferencia</value></data>
+  <data name="userRelations.editTitle" xml:space="preserve"><value>Editar preferencia</value></data>
+  <data name="userRelations.nationId" xml:space="preserve"><value>ID de país</value></data>
+  <data name="userRelations.regionId" xml:space="preserve"><value>ID de región</value></data>
+  <data name="userRelations.cityId" xml:space="preserve"><value>ID de ciudad</value></data>
+  <data name="userRelations.docTypeId" xml:space="preserve"><value>ID de tipo de documento</value></data>
+  <data name="userRelations.familyRelId" xml:space="preserve"><value>ID de parentesco</value></data>
+  <data name="userRelations.superiorId" xml:space="preserve"><value>ID de superior</value></data>
+  <data name="userRelations.isDefault" xml:space="preserve"><value>Predeterminado</value></data>
+  <data name="userRelations.notFound" xml:space="preserve"><value>No hay preferencias para el usuario {0}</value></data>
+  <data name="userRelations.userIdRequired" xml:space="preserve"><value>Se requiere el ID de usuario.</value></data>
+  <data name="chart.role.output-tax" xml:space="preserve"><value>IVA repercutido</value></data>
+  <data name="chart.role.city-tax" xml:space="preserve"><value>Tasa turística</value></data>
+  <data name="chart.role.output-tax.use" xml:space="preserve"><value>IVA cobrado sobre los cargos de los huéspedes. Los ingresos por habitación y otros ingresos se registran sin este impuesto.</value></data>
+  <data name="chart.role.city-tax.use" xml:space="preserve"><value>Tasa turística cobrada para el municipio. No es ingreso de habitación y queda fuera del IVA.</value></data>
 </root>

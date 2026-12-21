@@ -1376,4 +1376,74 @@
   <data name="clients.commission" xml:space="preserve"><value>Commissione %</value></data>
   <data name="clients.discount" xml:space="preserve"><value>Sconto %</value></data>
   <data name="clients.commissionHelp" xml:space="preserve"><value>Percentuale trattenuta da un'agenzia o da un'azienda. Lo sconto si toglie prima dal prezzo della camera.</value></data>
+  <data name="Dashboard.Reservations.NoDeparture" xml:space="preserve"><value>Nessuna partenza</value></data>
+  <data name="ask.looking" xml:space="preserve"><value>Ricerca in corso…</value></data>
+  <data name="ask.submit" xml:space="preserve"><value>Chiedi</value></data>
+  <data name="inventory.searchLabel" xml:space="preserve"><value>Filtra inventario</value></data>
+  <data name="setup.askEnabled" xml:space="preserve"><value>Mostra la barra delle domande</value></data>
+  <data name="setup.askInterface" xml:space="preserve"><value>Interfaccia</value></data>
+  <data name="setup.askKey" xml:space="preserve"><value>Chiave API</value></data>
+  <data name="setup.askKeyKept" xml:space="preserve"><value>È salvata una chiave. Lascia vuoto per mantenerla.</value></data>
+  <data name="setup.askLocal" xml:space="preserve"><value>Su questo computer</value></data>
+  <data name="setup.askModel" xml:space="preserve"><value>Nome del modello</value></data>
+  <data name="setup.askModelHelp" xml:space="preserve"><value>Qualsiasi nome già presente nel programma del modello. Questo desk non ne sceglie uno per te.</value></data>
+  <data name="setup.askOff" xml:space="preserve"><value>Non utilizzato</value></data>
+  <data name="setup.askOpenAi" xml:space="preserve"><value>Compatibile con OpenAI</value></data>
+  <data name="setup.askReady" xml:space="preserve"><value>Il modello ha risposto.</value></data>
+  <data name="setup.askRemote" xml:space="preserve"><value>A un indirizzo</value></data>
+  <data name="setup.askSave" xml:space="preserve"><value>Salva modello linguistico</value></data>
+  <data name="setup.askSaved" xml:space="preserve"><value>Modello linguistico salvato. Ricarica il desk per mostrare o nascondere la barra delle domande.</value></data>
+  <data name="setup.askTest" xml:space="preserve"><value>Prova indirizzo</value></data>
+  <data name="setup.askUrl" xml:space="preserve"><value>Indirizzo</value></data>
+  <data name="setup.askWhere" xml:space="preserve"><value>Modello linguistico</value></data>
+  <data name="setup.askWhereHelp" xml:space="preserve"><value>Il modello è un programma separato. La cartella dati dell'hotel non lo contiene. All'apertura del desk, la barra chiede cosa seguire senza bloccare la pagina.</value></data>
+  <data name="clients.secondNationalityLabel" xml:space="preserve"><value>Seconda nazionalità</value></data>
+  <data name="dispatch.queued" xml:space="preserve"><value>Il documento è nell'elenco pronto per l'invio.</value></data>
+  <data name="dispatch.queueFailed" xml:space="preserve"><value>Impossibile accodare il documento per l'invio.</value></data>
+  <data name="nightAudit.guestFile" xml:space="preserve"><value>Scheda ospiti</value></data>
+  <data name="setup.spainLetter" xml:space="preserve"><value>La Spagna utilizza la lettera di registrazione spagnola. Il salvataggio imposta quella lettera per il check-in. Il testo rimane modificabile in Lettere.</value></data>
+  <data name="setup.timezone" xml:space="preserve"><value>Fuso orario dell'hotel</value></data>
+  <data name="setup.timezoneHelp" xml:space="preserve"><value>Vuoto usa il fuso orario del computer su cui gira l'hotel. Il giorno operativo e gli orari sullo schermo seguono questa zona.</value></data>
+  <data name="bookings.prepaidMethodPlaceholder" xml:space="preserve"><value>contanti, carta, bonifico, OTA...</value></data>
+  <data name="bookings.prepaidReferencePlaceholder" xml:space="preserve"><value>ultime 4 cifre / ID transazione</value></data>
+  <data name="bookings.preAuthReferencePlaceholder" xml:space="preserve"><value>codice autorizzazione o rif. OTA</value></data>
+  <data name="bookings.preAuthMethodPlaceholder" xml:space="preserve"><value>carta di credito, OTA, accordo...</value></data>
+  <data name="bookings.sourcePlaceholder" xml:space="preserve"><value>reception, telefono, email, sito web, Booking.com</value></data>
+  <data name="calendar.dayDetails" xml:space="preserve"><value>Dettagli del giorno</value></data>
+  <data name="calendar.roomDetails" xml:space="preserve"><value>Dettagli camera</value></data>
+  <data name="calendar.reservationRecord" xml:space="preserve"><value>Scheda prenotazione</value></data>
+  <data name="calendar.selectRoom" xml:space="preserve"><value>Seleziona una camera</value></data>
+  <data name="calendar.unassignedRoom" xml:space="preserve"><value>Camera non assegnata</value></data>
+  <data name="calendar.unknownRoom" xml:space="preserve"><value>Camera sconosciuta</value></data>
+  <data name="calendar.unknownClient" xml:space="preserve"><value>Ospite sconosciuto</value></data>
+  <data name="calendar.unknownTariff" xml:space="preserve"><value>Tariffa sconosciuta</value></data>
+  <data name="calendar.stay" xml:space="preserve"><value>Soggiorno</value></data>
+  <data name="calendar.reservation" xml:space="preserve"><value>Prenotazione</value></data>
+  <data name="common.saveFailed" xml:space="preserve"><value>Salvataggio non riuscito.</value></data>
+  <data name="common.deleteFailed" xml:space="preserve"><value>Eliminazione non riuscita.</value></data>
+  <data name="groupMemberships.filter" xml:space="preserve"><value>Filtra</value></data>
+  <data name="groupMemberships.newButton" xml:space="preserve"><value>+ Nuovo</value></data>
+  <data name="groupMemberships.loadPrompt" xml:space="preserve"><value>Carica le appartenenze per ID utente qui sopra</value></data>
+  <data name="groupMemberships.empty" xml:space="preserve"><value>Nessuna appartenenza a gruppi</value></data>
+  <data name="groupMemberships.group" xml:space="preserve"><value>Gruppo</value></data>
+  <data name="groupMemberships.newTitle" xml:space="preserve"><value>Nuova appartenenza</value></data>
+  <data name="groupMemberships.groupId" xml:space="preserve"><value>ID gruppo</value></data>
+  <data name="groupMemberships.requiredError" xml:space="preserve"><value>ID utente e ID gruppo sono obbligatori.</value></data>
+  <data name="userRelations.lookupLabel" xml:space="preserve"><value>Cerca ID utente</value></data>
+  <data name="userRelations.lookupButton" xml:space="preserve"><value>Cerca</value></data>
+  <data name="userRelations.newTitle" xml:space="preserve"><value>Nuova preferenza</value></data>
+  <data name="userRelations.editTitle" xml:space="preserve"><value>Modifica preferenza</value></data>
+  <data name="userRelations.nationId" xml:space="preserve"><value>ID nazione</value></data>
+  <data name="userRelations.regionId" xml:space="preserve"><value>ID regione</value></data>
+  <data name="userRelations.cityId" xml:space="preserve"><value>ID città</value></data>
+  <data name="userRelations.docTypeId" xml:space="preserve"><value>ID tipo documento</value></data>
+  <data name="userRelations.familyRelId" xml:space="preserve"><value>ID relazione familiare</value></data>
+  <data name="userRelations.superiorId" xml:space="preserve"><value>ID superiore</value></data>
+  <data name="userRelations.isDefault" xml:space="preserve"><value>Predefinito</value></data>
+  <data name="userRelations.notFound" xml:space="preserve"><value>Nessuna preferenza per l'utente {0}</value></data>
+  <data name="userRelations.userIdRequired" xml:space="preserve"><value>L'ID utente è obbligatorio.</value></data>
+  <data name="chart.role.output-tax" xml:space="preserve"><value>IVA a debito</value></data>
+  <data name="chart.role.city-tax" xml:space="preserve"><value>Tassa di soggiorno</value></data>
+  <data name="chart.role.output-tax.use" xml:space="preserve"><value>IVA riscossa sugli addebiti agli ospiti. I ricavi camere e gli altri ricavi sono registrati al netto di questa imposta.</value></data>
+  <data name="chart.role.city-tax.use" xml:space="preserve"><value>Tassa di soggiorno riscossa per il comune. Non è ricavo camere ed è esclusa dall'IVA.</value></data>
 </root>

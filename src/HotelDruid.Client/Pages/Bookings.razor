@@ -105,10 +105,10 @@
                             <div class="col-6"><label class="form-label">@L["bookings.expectedGuestCount", "Expected Guests"]</label><input class="form-control" type="number" min="1" @bind="form.ExpectedGuestCount" @bind:event="oninput" @bind:after="RefreshTariffPreviewAsync" /></div>
                             <div class="col-6"><label class="form-label">@L["bookings.actualGuestCount", "Guests On Arrival"]</label><input class="form-control" type="number" min="1" @bind="form.ActualGuestCount" @bind:event="oninput" @bind:after="RefreshTariffPreviewAsync" /></div>
                              <div class="col-6"><label class="form-label">@L["bookings.prepaidAmount", "Prepaid Amount"]</label><input class="form-control" type="number" min="0" step="0.01" @bind="form.PrepaidAmount" @bind:event="oninput" /></div>
-                             <div class="col-6"><label class="form-label">@L["bookings.prepaidMethod", "Prepaid Method"]</label><input class="form-control" @bind="form.PrepaidMethod" placeholder="cash, card, bank, ota..." /></div>
-                             <div class="col-6"><label class="form-label">@L["bookings.prepaidReference", "Prepaid Reference"]</label><input class="form-control" @bind="form.PrepaidReference" placeholder="last 4 digits / txn id" /></div>
-                             <div class="col-6"><label class="form-label">@L["bookings.preAuthReference", "Guarantee / Pre-auth"]</label><input class="form-control" @bind="form.PreAuthReference" placeholder="auth code or OTA ref" /></div>
-                             <div class="col-6"><label class="form-label">@L["bookings.preAuthMethod", "Guarantee Method"]</label><input class="form-control" @bind="form.PreAuthMethod" placeholder="credit-card, ota, agreement..." /></div>
+                             <div class="col-6"><label class="form-label">@L["bookings.prepaidMethod", "Prepaid Method"]</label><input class="form-control" @bind="form.PrepaidMethod" placeholder="@L["bookings.prepaidMethodPlaceholder", "cash, card, bank, ota..."]" /></div>
+                             <div class="col-6"><label class="form-label">@L["bookings.prepaidReference", "Prepaid Reference"]</label><input class="form-control" @bind="form.PrepaidReference" placeholder="@L["bookings.prepaidReferencePlaceholder", "last 4 digits / txn id"]" /></div>
+                             <div class="col-6"><label class="form-label">@L["bookings.preAuthReference", "Guarantee / Pre-auth"]</label><input class="form-control" @bind="form.PreAuthReference" placeholder="@L["bookings.preAuthReferencePlaceholder", "auth code or OTA ref"]" /></div>
+                             <div class="col-6"><label class="form-label">@L["bookings.preAuthMethod", "Guarantee Method"]</label><input class="form-control" @bind="form.PreAuthMethod" placeholder="@L["bookings.preAuthMethodPlaceholder", "credit-card, ota, agreement..."]" /></div>
                              <div class="col-6">
                                  <label class="form-label">@L["bookingFinance.totalDue", "Total due"]</label>
                                 <button type="button" class="form-control text-start" @onclick="OpenFinance" disabled="@(selected is null || isNew)">
@@ -124,7 +124,7 @@
                                 </div>
                             }
                              <div class="col-12"><label class="form-label">@L["bookings.notes", "Notes"]</label><input class="form-control" @bind="form.Notes" /></div>
-                             <div class="col-6"><label class="form-label">@L["bookings.source", "Source"]</label><input class="form-control" @bind="form.Source" placeholder="desk, phone, email, homepage, Booking.com" /></div>
+                             <div class="col-6"><label class="form-label">@L["bookings.source", "Source"]</label><input class="form-control" @bind="form.Source" placeholder="@L["bookings.sourcePlaceholder", "desk, phone, email, homepage, Booking.com"]" /></div>
                              <div class="col-6"><label class="form-label">@L["bookings.externalReference", "External reference"]</label><input class="form-control" @bind="form.ExternalReference" /></div>
                              <div class="col-6">
                                  <label class="form-label">@L["bookings.groupCode", "Group"]</label>
@@ -313,7 +313,7 @@
                             <div class="col-12 mt-2"><h6 class="text-muted mb-1">@L["bookings.clientSearchLabel", "Find existing client"]</h6></div>
                             <div class="col-12">
                                 <input class="form-control" value="@clientSearch"
-                                       placeholder="@L["bookings.clientSearchPlaceholder", "Type last name, first name, email, or phone"]"
+                                       placeholder="@L["bookings.clientSearchPlaceholder", "Type last name, first name, email, phone, or ID"]"
                                        @oninput="OnClientSearchChanged" />
                             </div>
                             @if (clientMatches.Count > 0)
@@ -489,7 +489,7 @@
                                 }
                                 else { <text>-</text> }
                             </dd>
-                            <dt>@L["bookings.room", "Room"]</dt>
+                            <dt>@L["bookings.room", "Room ID"]</dt>
                             <dd>
                                 @if (GuestIsInHouse)
                                 {

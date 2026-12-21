@@ -1403,4 +1403,53 @@
   <data name="clients.commission" xml:space="preserve"><value>Commission %</value></data>
   <data name="clients.discount" xml:space="preserve"><value>Discount %</value></data>
   <data name="clients.commissionHelp" xml:space="preserve"><value>Percent an agency or a company keeps. The discount comes off the room total first.</value></data>
+  <data name="clients.secondNationalityLabel" xml:space="preserve"><value>Second nationality</value></data>
+  <data name="dispatch.queued" xml:space="preserve"><value>The document is on the ready-to-send list.</value></data>
+  <data name="dispatch.queueFailed" xml:space="preserve"><value>The document could not be queued.</value></data>
+  <data name="nightAudit.guestFile" xml:space="preserve"><value>Guest file</value></data>
+  <data name="setup.spainLetter" xml:space="preserve"><value>Spain uses the Spanish registration letter. Saving marks that letter for check-in. The wording stays editable under Letters.</value></data>
+  <data name="setup.timezone" xml:space="preserve"><value>Hotel timezone</value></data>
+  <data name="setup.timezoneHelp" xml:space="preserve"><value>Blank uses the timezone of the computer that runs the hotel. The business day and the times on screen follow this zone.</value></data>
+  <data name="bookings.prepaidMethodPlaceholder" xml:space="preserve"><value>cash, card, bank, ota...</value></data>
+  <data name="bookings.prepaidReferencePlaceholder" xml:space="preserve"><value>last 4 digits / txn id</value></data>
+  <data name="bookings.preAuthReferencePlaceholder" xml:space="preserve"><value>auth code or OTA ref</value></data>
+  <data name="bookings.preAuthMethodPlaceholder" xml:space="preserve"><value>credit-card, ota, agreement...</value></data>
+  <data name="bookings.sourcePlaceholder" xml:space="preserve"><value>desk, phone, email, homepage, Booking.com</value></data>
+  <data name="calendar.dayDetails" xml:space="preserve"><value>Day Details</value></data>
+  <data name="calendar.roomDetails" xml:space="preserve"><value>Room Details</value></data>
+  <data name="calendar.reservationRecord" xml:space="preserve"><value>Reservation Record</value></data>
+  <data name="calendar.selectRoom" xml:space="preserve"><value>Select a room</value></data>
+  <data name="calendar.unassignedRoom" xml:space="preserve"><value>Unassigned room</value></data>
+  <data name="calendar.unknownRoom" xml:space="preserve"><value>Unknown room</value></data>
+  <data name="calendar.unknownClient" xml:space="preserve"><value>Unknown client</value></data>
+  <data name="calendar.unknownTariff" xml:space="preserve"><value>Unknown tariff</value></data>
+  <data name="calendar.stay" xml:space="preserve"><value>Stay</value></data>
+  <data name="calendar.reservation" xml:space="preserve"><value>Reservation</value></data>
+  <data name="common.saveFailed" xml:space="preserve"><value>Save failed.</value></data>
+  <data name="common.deleteFailed" xml:space="preserve"><value>Delete failed.</value></data>
+  <data name="groupMemberships.filter" xml:space="preserve"><value>Filter</value></data>
+  <data name="groupMemberships.newButton" xml:space="preserve"><value>+ New</value></data>
+  <data name="groupMemberships.loadPrompt" xml:space="preserve"><value>Load memberships by user ID above</value></data>
+  <data name="groupMemberships.empty" xml:space="preserve"><value>No group memberships</value></data>
+  <data name="groupMemberships.group" xml:space="preserve"><value>Group</value></data>
+  <data name="groupMemberships.newTitle" xml:space="preserve"><value>New Membership</value></data>
+  <data name="groupMemberships.groupId" xml:space="preserve"><value>Group ID</value></data>
+  <data name="groupMemberships.requiredError" xml:space="preserve"><value>User ID and Group ID are required.</value></data>
+  <data name="userRelations.lookupLabel" xml:space="preserve"><value>Look up User ID</value></data>
+  <data name="userRelations.lookupButton" xml:space="preserve"><value>Lookup</value></data>
+  <data name="userRelations.newTitle" xml:space="preserve"><value>New Preference</value></data>
+  <data name="userRelations.editTitle" xml:space="preserve"><value>Edit Preference</value></data>
+  <data name="userRelations.nationId" xml:space="preserve"><value>Nation ID</value></data>
+  <data name="userRelations.regionId" xml:space="preserve"><value>Region ID</value></data>
+  <data name="userRelations.cityId" xml:space="preserve"><value>City ID</value></data>
+  <data name="userRelations.docTypeId" xml:space="preserve"><value>Doc Type ID</value></data>
+  <data name="userRelations.familyRelId" xml:space="preserve"><value>Family Rel ID</value></data>
+  <data name="userRelations.superiorId" xml:space="preserve"><value>Superior ID</value></data>
+  <data name="userRelations.isDefault" xml:space="preserve"><value>Is Default</value></data>
+  <data name="userRelations.notFound" xml:space="preserve"><value>No preference for user {0}</value></data>
+  <data name="userRelations.userIdRequired" xml:space="preserve"><value>User ID is required.</value></data>
+  <data name="chart.role.output-tax" xml:space="preserve"><value>Output tax</value></data>
+  <data name="chart.role.city-tax" xml:space="preserve"><value>City tax</value></data>
+  <data name="chart.role.output-tax.use" xml:space="preserve"><value>Value-added tax collected on guest charges. Room revenue and other income are recorded net of this tax.</value></data>
+  <data name="chart.role.city-tax.use" xml:space="preserve"><value>Tourist tax collected for the municipality. It is not room revenue and it is outside value-added tax.</value></data>
 </root>

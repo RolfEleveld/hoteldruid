@@ -30,7 +30,7 @@
                 <option value="">@L["ledger.allAccounts", "All accounts"]</option>
                 @foreach (var account in accounts)
                 {
-                    <option value="@account.Code">@account.Code · @L[$"chart.account.{account.Code}"]</option>
+                    <option value="@account.Code">@account.Code · @AccountLabel(account)</option>
                 }
             </select>
             <label class="mt-2">@L["ledger.booking", "Booking reference"]</label>
@@ -194,6 +194,20 @@
         {
             rooms = [];
         }
+    }
+
+    private string AccountLabel(ChartAccountDto account)
+    {
+        if (!string.IsNullOrWhiteSpace(account.Role))
+        {
+            var byRole = L[$"chart.role.{account.Role}"];
+            if (!byRole.ResourceNotFound)
+                return byRole.Value;
+        }
+        var byCode = L[$"chart.account.{account.Code}"];
+        if (!byCode.ResourceNotFound)
+            return byCode.Value;
+        return string.IsNullOrWhiteSpace(account.Name) ? account.Code : account.Name;
     }
 
     private string BookingLabel(string? id)

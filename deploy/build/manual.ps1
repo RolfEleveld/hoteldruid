@@ -29,7 +29,7 @@ if (-not $Capture -and -not $Build) {
 }
 
 $root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
-$manual = Join-Path $root 'docs\manual'
+$manual = Join-Path (Join-Path $root 'docs') 'manual'
 $chapterDir = Join-Path $manual 'chapters'
 $imageDir = Join-Path $manual 'images'
 $outDir = Join-Path $manual 'out'
@@ -54,9 +54,27 @@ function Get-KeptImages {
 function Get-Edge {
     $candidates = @(
         "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe",
-        "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
+        "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe",
+        '/usr/bin/microsoft-edge',
+        '/usr/bin/google-chrome',
+        '/usr/bin/chromium',
+        '/usr/bin/chromium-browser'
     )
-    return $candidates | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+    $found = $candidates | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+    if ($found) { return $found }
+    $pwRoot = Join-Path $HOME '.cache/ms-playwright'
+    if (Test-Path $pwRoot) {
+        $pwChrome = Get-ChildItem -Path $pwRoot -Directory -Filter 'chromium-*' -ErrorAction SilentlyContinue |
+            Sort-Object Name -Descending |
+            ForEach-Object {
+                @(
+                    (Join-Path $_.FullName 'chrome-linux64/chrome'),
+                    (Join-Path $_.FullName 'chrome-linux/chrome')
+                )
+            } | Where-Object { Test-Path $_ } | Select-Object -First 1
+        if ($pwChrome) { return $pwChrome }
+    }
+    return $null
 }
 
 function Get-SampleStay([string]$Url) {
@@ -174,18 +192,22 @@ function Update-Pictures {
     $shots = Get-Content $catalogPath -Raw | ConvertFrom-Json
     New-Item -ItemType Directory -Force -Path $imageDir | Out-Null
 
-    $profile = Join-Path $env:TEMP 'hd-manual-edge'
+    $profile = Join-Path ([IO.Path]::GetTempPath()) 'hd-manual-edge'
     if (Test-Path $profile) { Remove-Item $profile -Recurse -Force -ErrorAction SilentlyContinue }
-    $browser = Start-Process -FilePath $edge -ArgumentList @(
+    $browserArgs = @(
         '--headless=new',
         '--disable-gpu',
         '--hide-scrollbars',
         '--ignore-certificate-errors',
+        '--no-sandbox',
         '--window-size=1440,1200',
         "--user-data-dir=$profile",
         '--remote-debugging-port=9223',
         'about:blank'
-    ) -PassThru -WindowStyle Hidden
+    )
+    $startParams = @{ FilePath = $edge; ArgumentList = $browserArgs; PassThru = $true }
+    if ($IsWindows) { $startParams.WindowStyle = 'Hidden' }
+    $browser = Start-Process @startParams
     $socket = $null
     try {
         $version = $null
