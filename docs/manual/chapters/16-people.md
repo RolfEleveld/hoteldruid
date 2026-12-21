@@ -14,6 +14,6 @@ On Home, **Set your name**, or open **Profile**. That name is written on ledger 
 
 **Users**, **User Groups**, and privileges exist when the hotel uses an identity provider. A desk with no sign-in hides that work and uses the profile name instead.
 
-Roles and the public sign-in server are [Keycloak](../../keycloak-setup.md). Putting the desk on a public address is the [deployment runbook](../../deployment-runbook.md).
+The public sign-in server, [Keycloak](../../keycloak-setup.md) or another OpenID Connect provider, proves who a person is. Roles are assigned inside HotelDruid on the Access page. Putting the desk on a public address is the [deployment runbook](../../deployment-runbook.md).
 
 Back to [Deploy](01-deploy.md).
