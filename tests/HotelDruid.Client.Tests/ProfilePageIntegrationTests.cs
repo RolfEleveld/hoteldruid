@@ -4,6 +4,7 @@ using HotelDruid.Client.Pages;
 using HotelDruid.Client.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
+using System.Net.Http;
 using Xunit;
 
 namespace HotelDruid.Client.Tests.Integration.Pages;
@@ -32,6 +33,7 @@ public class ProfilePageIntegrationTests : BunitContext
         Services.AddScoped(_ => rooms.Object);
         Services.AddSingleton<IBrowserStorage>(storage);
         Services.AddScoped<IDeskPreferenceStore, DeskPreferenceStore>();
+        Services.AddScoped(_ => new HttpClient(new ProfileMeHandler()) { BaseAddress = new Uri("http://localhost/") });
     }
 
     [Fact]
@@ -70,5 +72,24 @@ public class ProfilePageIntegrationTests : BunitContext
             storage.Local["hoteldruid.profile"].Should().Contain("\"defaultBuilding\":\"B\"");
             component.Markup.Should().Contain("common.saved");
         });
+    }
+
+    private sealed class ProfileMeHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (request.RequestUri?.AbsolutePath == "/api/me")
+            {
+                return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+                {
+                    Content = new StringContent(
+                        """{"enforced":false,"roles":["administrator"],"claims":[],"isAdministrator":true,"pending":false}""",
+                        System.Text.Encoding.UTF8,
+                        "application/json")
+                });
+            }
+
+            return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.NotFound));
+        }
     }
 }
