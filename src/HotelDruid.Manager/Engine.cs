@@ -39,7 +39,7 @@ public sealed class Engine
             if (smoke.Passed)
                 continue;
 
-            if (house.State is "switching" && !string.IsNullOrWhiteSpace(house.PreviousLabel))
+            if (house.State is "switching" && _runtime.HasBuild(house.PreviousLabel))
             {
                 await RollbackHouseAsync(document, house, cancellationToken);
                 house.LastError = "The machine restarted during a switch. The previous build was started again.";
@@ -239,20 +239,19 @@ public sealed class Engine
         var document = _store.Load();
         foreach (var house in document.Houses)
         {
-            await RollbackHouseAsync(document, house, cancellationToken);
-            if (house.SwitchSmoke?.Passed == true)
+            try
             {
-                house.State = "idle";
-                house.LastError = null;
+                await RollbackOneAsync(document, house, cancellationToken);
             }
-            else
+            catch (Exception ex)
             {
                 house.State = "needs attention";
-                house.LastError = house.SwitchSmoke?.Detail ?? house.LastError;
+                house.LastError = ex.Message;
+                await RestartInstalledAsync(document, house, cancellationToken);
             }
+            ResortStatus.RefreshMixed(document);
+            _store.Save(document);
         }
-        ResortStatus.RefreshMixed(document);
-        _store.Save(document);
     }
 
     public void ConfirmMixed()
@@ -386,13 +385,13 @@ public sealed class Engine
             return;
 
         house.State = "switching";
-        var previousLabel = house.InstalledLabel ?? "previous";
+        var previousLabel = string.IsNullOrWhiteSpace(house.InstalledLabel) ? null : house.InstalledLabel;
         var previousBuild = house.InstalledBuild;
         var label = house.StagedLabel;
         house.PreviousLabel = previousLabel;
         house.PreviousBuild = previousBuild;
         _store.Save(document);
-        _runtime.CopyData(house, previousLabel);
+        _runtime.CopyData(house, BackupLabel(previousLabel));
         _runtime.StopHouse(house);
 
         Process process;
@@ -467,20 +466,75 @@ public sealed class Engine
         _store.Save(document);
     }
 
+    private async Task RollbackOneAsync(ManagerDocument document, ManagerHouse house, CancellationToken cancellationToken)
+    {
+        if (!_runtime.HasBuild(house.PreviousLabel))
+        {
+            if (house.State is "staged" or "scheduled")
+                return;
+
+            house.LastError = house.Name + " has no previous build to roll back to.";
+            return;
+        }
+
+        await RollbackHouseAsync(document, house, cancellationToken);
+        if (house.SwitchSmoke?.Passed == true)
+        {
+            house.State = "idle";
+            house.LastError = null;
+        }
+        else
+        {
+            house.State = "needs attention";
+            house.LastError = house.SwitchSmoke?.Detail ?? house.LastError;
+        }
+    }
+
     private async Task RollbackHouseAsync(ManagerDocument document, ManagerHouse house, CancellationToken cancellationToken)
     {
         _runtime.StopHouse(house);
-        var previous = house.PreviousLabel ?? house.InstalledLabel;
-        if (string.IsNullOrWhiteSpace(previous))
+        var previous = house.PreviousLabel;
+        if (!_runtime.HasBuild(previous))
+        {
+            _runtime.RestoreData(house, BackupLabel(previous));
+            house.PublicPid = null;
+            house.SidePid = null;
+            house.SwitchSmoke = new ManagerSmoke
+            {
+                Passed = false,
+                Detail = house.Name + " has no previous build to roll back to.",
+                AtUtc = DateTime.UtcNow.ToString("o")
+            };
             return;
-        _runtime.RestoreData(house, previous);
-        var process = _runtime.StartHouse(document, house, previous, PublicPort(house), standby: false, UseHttps(document, house));
+        }
+
+        _runtime.RestoreData(house, previous!);
+        var process = _runtime.StartHouse(document, house, previous!, PublicPort(house), standby: false, UseHttps(document, house));
         house.PublicPid = process.Id;
         house.InstalledLabel = previous;
         house.InstalledBuild = Versioning.RestoredBuild(house.PreviousBuild, previous);
         house.SidePid = null;
-        house.SwitchSmoke = await _runtime.SmokeAsync(house, PublicPort(house), previous, UseHttps(document, house), cancellationToken);
+        house.SwitchSmoke = await _runtime.SmokeAsync(house, PublicPort(house), previous!, UseHttps(document, house), cancellationToken);
     }
+
+    private async Task RestartInstalledAsync(ManagerDocument document, ManagerHouse house, CancellationToken cancellationToken)
+    {
+        if (!_runtime.HasBuild(house.InstalledLabel) || _runtime.ProcessIsRunning(house))
+            return;
+        try
+        {
+            var process = _runtime.StartHouse(document, house, house.InstalledLabel!, PublicPort(house), standby: false, UseHttps(document, house));
+            house.PublicPid = process.Id;
+            house.SwitchSmoke = await _runtime.SmokeAsync(house, PublicPort(house), house.InstalledLabel!, UseHttps(document, house), cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            house.LastError = ex.Message;
+        }
+    }
+
+    private static string BackupLabel(string? previousLabel)
+        => string.IsNullOrWhiteSpace(previousLabel) ? "unknown" : previousLabel;
 
     private static int PublicPort(ManagerHouse house) => house.HttpsPort > 0 ? house.HttpsPort : house.HttpPort;
 

@@ -18,6 +18,24 @@ public sealed class HouseRuntime
 
     public string VersionDir(string label) => Path.Combine(_store.Root, "versions", label);
 
+    public bool HasBuild(string? label)
+    {
+        if (string.IsNullOrWhiteSpace(label))
+            return false;
+        var dir = VersionDir(label);
+        if (!Directory.Exists(dir))
+            return false;
+        try
+        {
+            FindExecutable(dir);
+            return true;
+        }
+        catch (FileNotFoundException)
+        {
+            return false;
+        }
+    }
+
     public void Unpack(string zipPath, string label)
     {
         var dest = VersionDir(label);

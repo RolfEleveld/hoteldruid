@@ -19,6 +19,50 @@ need python3
 running() { docker ps --format '{{.Names}}' | grep -qx "$1"; }
 exists() { docker ps -a --format '{{.Names}}' | grep -qx "$1"; }
 
+resolve_data() {
+  case "$1" in
+    /*)
+      printf '%s\n' "$1"
+      ;;
+    ./*|../*|*/*)
+      dir="$(dirname "$1")"
+      base="$(basename "$1")"
+      mkdir -p "$dir"
+      printf '%s\n' "$(CDPATH= cd -- "$dir" && pwd)/$base"
+      ;;
+    *)
+      if [ -d "$1" ]; then
+        printf '%s\n' "$(CDPATH= cd -- "$1" && pwd)"
+      else
+        printf '%s\n' "$1"
+      fi
+      ;;
+  esac
+}
+
+shared_network() {
+  python3 - "$1" "$2" <<'PY'
+import json, subprocess, sys
+
+def networks(name):
+    if not name:
+        return []
+    raw = subprocess.check_output(["docker", "inspect", name], text=True)
+    info = json.loads(raw)[0]
+    return list((info.get("NetworkSettings") or {}).get("Networks") or {})
+
+proxy = networks(sys.argv[1])
+live = set(networks(sys.argv[2]))
+shared = [name for name in proxy if name in live]
+if shared:
+    print(shared[0])
+elif proxy:
+    print(proxy[0])
+elif live:
+    print(next(iter(live)))
+PY
+}
+
 current_upstream() {
   python3 - "$NGINX_CONF" <<'PY'
 import pathlib, re, sys
@@ -48,6 +92,22 @@ PY
 proxy_healthy() {
   curl -kfsS https://127.0.0.1/health >/dev/null 2>&1 || curl -fsS http://127.0.0.1/health >/dev/null 2>&1
 }
+
+restore_proxy() {
+  if [ -n "${PREVIOUS_UPSTREAM:-}" ]; then
+    if ! point_proxy "$PREVIOUS_UPSTREAM"; then
+      echo "nginx could not be pointed back at $PREVIOUS_UPSTREAM."
+    fi
+  fi
+}
+
+remove_incoming() {
+  if [ -n "${INCOMING_NAME:-}" ]; then
+    docker rm -f "$INCOMING_NAME" >/dev/null 2>&1 || true
+  fi
+}
+
+DATA="$(resolve_data "$DATA")"
 
 WORKDIR="$(mktemp -d)"
 trap 'rm -rf "$WORKDIR"' EXIT
@@ -102,9 +162,9 @@ if exists "$INCOMING_NAME" && [ "$INCOMING_NAME" != "$LIVE_NAME" ]; then
 fi
 NETWORK=""
 if running HotelDruid-proxy; then
-  NETWORK="$(docker inspect HotelDruid-proxy --format '{{range $k, $v := .NetworkSettings.Networks}}{{$k}}{{end}}')"
+  NETWORK="$(shared_network HotelDruid-proxy "${LIVE_NAME:-}")"
 elif [ -n "$LIVE_NAME" ]; then
-  NETWORK="$(docker inspect "$LIVE_NAME" --format '{{range $k, $v := .NetworkSettings.Networks}}{{$k}}{{end}}')"
+  NETWORK="$(shared_network "$LIVE_NAME" "$LIVE_NAME")"
 fi
 NETWORK_ARGS=""
 if [ -n "$NETWORK" ]; then
@@ -132,27 +192,23 @@ while [ "$i" -lt 40 ]; do
 done
 if [ "$ok" -ne 1 ]; then
   echo "$INCOMING_NAME failed its smoke test."
-  docker rm -f "$INCOMING_NAME" >/dev/null 2>&1 || true
+  remove_incoming
   exit 1
 fi
 
 if running HotelDruid-proxy; then
   echo "Pointing nginx at $INCOMING_NAME"
-    if ! point_proxy "$INCOMING_NAME"; then
+  if ! point_proxy "$INCOMING_NAME"; then
     echo "nginx could not be pointed at $INCOMING_NAME."
-    if [ -n "$PREVIOUS_UPSTREAM" ]; then
-      point_proxy "$PREVIOUS_UPSTREAM"
-    fi
-    docker rm -f "$INCOMING_NAME" >/dev/null 2>&1 || true
+    restore_proxy
+    remove_incoming
     exit 1
   fi
   sleep 1
   if ! proxy_healthy; then
     echo "Proxy smoke test failed. Rolling back to ${PREVIOUS_UPSTREAM:-the previous container}."
-    if [ -n "$PREVIOUS_UPSTREAM" ]; then
-      point_proxy "$PREVIOUS_UPSTREAM"
-    fi
-    docker rm -f "$INCOMING_NAME" >/dev/null 2>&1 || true
+    restore_proxy
+    remove_incoming
     exit 1
   fi
 fi
@@ -168,8 +224,8 @@ if ! docker exec "$INCOMING_NAME" curl -fsS -X POST http://127.0.0.1:8080/api/sy
   if [ -n "$LIVE_NAME" ]; then
     docker start "$LIVE_NAME" >/dev/null 2>&1 || true
   fi
-  if running HotelDruid-proxy && [ -n "$PREVIOUS_UPSTREAM" ]; then
-    point_proxy "$PREVIOUS_UPSTREAM"
+  if running HotelDruid-proxy; then
+    restore_proxy
   fi
   docker stop "$INCOMING_NAME" >/dev/null 2>&1 || true
   exit 1
