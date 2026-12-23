@@ -33,6 +33,7 @@ public sealed partial class LinkHub
     private readonly ILogger<LinkHub> _logger;
     private readonly HttpClient _http;
     private readonly object _countGate = new();
+    private readonly SemaphoreSlim _subscriberGate = new(1, 1);
     private readonly Queue<DateTimeOffset> _sent = new();
     private readonly Queue<DateTimeOffset> _received = new();
     private TaskCompletionSource<long> _pulse = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -236,6 +237,7 @@ public sealed partial class LinkHub
         var settings = await _settings.ReadAsync();
         if (!settings.Enabled || settings.Role != "subscriber")
             return;
+        await _subscriberGate.WaitAsync(cancellationToken);
         try
         {
             await HeartbeatAsync(settings, cancellationToken);
@@ -254,6 +256,10 @@ public sealed partial class LinkHub
             _logger.LogWarning(ex, "Link sync failed for {Node}", settings.NodeId);
             throw;
         }
+        finally
+        {
+            _subscriberGate.Release();
+        }
     }
 
     public async Task RunSubscriberOnceAsync(CancellationToken cancellationToken)
@@ -261,6 +267,7 @@ public sealed partial class LinkHub
         var settings = await _settings.ReadAsync();
         if (!settings.Enabled || settings.Role != "subscriber")
             return;
+        await _subscriberGate.WaitAsync(cancellationToken);
         try
         {
             await HeartbeatAsync(settings, cancellationToken);
@@ -277,6 +284,10 @@ public sealed partial class LinkHub
         {
             _lastError = ex.Message;
             _logger.LogWarning(ex, "Link subscriber {Node} could not reach the publisher", settings.NodeId);
+        }
+        finally
+        {
+            _subscriberGate.Release();
         }
     }
 

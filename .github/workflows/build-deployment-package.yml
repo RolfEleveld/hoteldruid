@@ -91,6 +91,65 @@ jobs:
           path: version.json
           retention-days: 14
 
+  test:
+    needs: build-deployment-package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install the .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Run the API, client, manager, MCP, and migration tests
+        run: |
+          mkdir -p artifacts/test-results
+          failed=0
+          for proj in \
+            tests/HotelDruid.Api.Tests/HotelDruid.Api.Tests.csproj \
+            tests/HotelDruid.Client.Tests/HotelDruid.Client.Tests.csproj \
+            tests/HotelDruid.Manager.Tests/HotelDruid.Manager.Tests.csproj \
+            tests/HotelDruid.Mcp.Tests/HotelDruid.Mcp.Tests.csproj \
+            tests/HotelDruid.Migration.Tests/HotelDruid.Migration.Tests.csproj
+          do
+            name=$(basename "$proj" .csproj)
+            echo "Running $name"
+            if ! dotnet test "$proj" -c Release --nologo \
+              --logger "trx;LogFileName=${name}.trx" \
+              --results-directory artifacts/test-results
+            then
+              failed=1
+            fi
+          done
+          exit "$failed"
+
+      - name: Note the browser tests that this runner does not execute
+        if: always()
+        run: |
+          {
+            echo '## HotelDruid tests'
+            echo
+            echo 'This job runs the xUnit projects: API, client, manager, MCP, and migration.'
+            echo
+            echo 'Playwright browser tests in `tests/HotelDruid.Client.Tests/Playwright` are not compiled into the client test project (`Compile Remove` in the csproj). They need a browser, a running desk, and unfinished booking-finance steps, so this runner does not execute them.'
+            echo
+            echo 'The MCP live probe `LiveHotelProbe.Against_the_running_hotel` returns immediately unless `HOTELDRUID_MCP_LIVE=1`. CI leaves that unset, so the probe does not call a live hotel.'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hoteldruid-test-results-${{ github.run_number }}
+          path: artifacts/test-results/
+          retention-days: 14
+          if-no-files-found: warn
+
   container:
     runs-on: ubuntu-latest
     permissions:
@@ -139,7 +198,7 @@ jobs:
 
   publish-release:
     if: github.event_name != 'pull_request'
-    needs: [build-deployment-package, container]
+    needs: [build-deployment-package, container, test]
     runs-on: windows-latest
     permissions:
       contents: write

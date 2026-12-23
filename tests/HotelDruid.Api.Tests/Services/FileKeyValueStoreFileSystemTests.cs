@@ -1,4 +1,5 @@
 using System.Text.Json;
+using HotelDruid.Shared;
 using Xunit;
 using Microsoft.Extensions.Logging;
 using Moq;
@@ -56,6 +57,10 @@ public class FileKeyValueStoreFileSystemTests : IAsyncLifetime
         await Task.CompletedTask;
     }
 
+    private string RoomsDirectory => Path.Combine(_tempDataRoot, "collections", "rooms");
+
+    private string RoomFile(string id) => StoreLayout.DocumentPath(RoomsDirectory, id);
+
     [Fact]
     public async Task CreateAsync_CreatesFileOnDisk()
     {
@@ -67,7 +72,7 @@ public class FileKeyValueStoreFileSystemTests : IAsyncLifetime
         _eventLogger.LogDataOperation("CREATE", "rooms", id, "Room1");
 
         // Assert - File exists on disk
-        var filePath = Path.Combine(_tempDataRoot, "collections", "rooms", $"{id}.json");
+        var filePath = RoomFile(id);
         Assert.True(File.Exists(filePath), $"File not found: {filePath}");
 
         // Assert - File content is valid JSON
@@ -127,7 +132,7 @@ public class FileKeyValueStoreFileSystemTests : IAsyncLifetime
             PropertyNameCaseInsensitive = true,
             PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase
         };
-        var filePath = Path.Combine(_tempDataRoot, "collections", "rooms", $"{id}.json");
+        var filePath = RoomFile(id);
         var fileContent = await File.ReadAllTextAsync(filePath);
         var parsed = JsonSerializer.Deserialize<TestDocument>(fileContent, jsonOptions);
         
@@ -141,7 +146,7 @@ public class FileKeyValueStoreFileSystemTests : IAsyncLifetime
         // Arrange
         var doc = new TestDocument { Name = "Room1", Value = 50 };
         var id = await _store.CreateAsync("rooms", "Room1", doc);
-        var filePath = Path.Combine(_tempDataRoot, "collections", "rooms", $"{id}.json");
+        var filePath = RoomFile(id);
         
         Assert.True(File.Exists(filePath));
 
@@ -224,7 +229,7 @@ public class FileKeyValueStoreFileSystemTests : IAsyncLifetime
         var id = await _store.CreateAsync("rooms", "Suite-101", doc);
 
         // Assert - Verify JSON structure and content
-        var filePath = Path.Combine(_tempDataRoot, "collections", "rooms", $"{id}.json");
+        var filePath = RoomFile(id);
         var json = await File.ReadAllTextAsync(filePath);
         
         // Should be valid JSON
@@ -248,9 +253,9 @@ public class FileKeyValueStoreFileSystemTests : IAsyncLifetime
             await _store.CreateAsync("rooms", $"Room{i}", doc);
         }
 
-        // Assert - Directory has 5 data files + 1 index file
-        var collectionPath = Path.Combine(_tempDataRoot, "collections", "rooms");
-        var files = Directory.GetFiles(collectionPath, "*.json");
+        // Assert - Directory has 5 data files + 1 index file. Documents sit in shard folders.
+        var collectionPath = RoomsDirectory;
+        var files = Directory.GetFiles(collectionPath, "*.json", SearchOption.AllDirectories);
         Assert.Equal(6, files.Length);  // 5 data + 1 index
 
         // Act
@@ -267,7 +272,7 @@ public class FileKeyValueStoreFileSystemTests : IAsyncLifetime
         // Arrange
         var doc = new TestDocument { Name = "Room1", Value = 50 };
         var id = await _store.CreateAsync("rooms", "Room1", doc);
-        var filePath = Path.Combine(_tempDataRoot, "collections", "rooms", $"{id}.json");
+        var filePath = RoomFile(id);
 
         // Assert - File exists
         Assert.True(File.Exists(filePath));
@@ -292,9 +297,9 @@ public class FileKeyValueStoreFileSystemTests : IAsyncLifetime
             await _store.CreateAsync("rooms", $"Room{i}", doc);
         }
 
-        var collectionPath = Path.Combine(_tempDataRoot, "collections", "rooms");
+        var collectionPath = RoomsDirectory;
         Assert.True(Directory.Exists(collectionPath));
-        Assert.NotEmpty(Directory.GetFiles(collectionPath));
+        Assert.NotEmpty(Directory.GetFiles(collectionPath, "*.json", SearchOption.AllDirectories));
 
         // Act
         await _store.DeleteCollectionAsync("rooms");
@@ -311,11 +316,11 @@ public class FileKeyValueStoreFileSystemTests : IAsyncLifetime
 
         // Act - Create document (uses atomic write pattern)
         var id = await _store.CreateAsync("rooms", "Room1", doc);
-        var filePath = Path.Combine(_tempDataRoot, "collections", "rooms", $"{id}.json");
+        var filePath = RoomFile(id);
 
         // Assert - No temporary files left behind
-        var tempPath = filePath + ".tmp";
-        Assert.False(File.Exists(tempPath), "Temp file should not exist after successful write");
+        var shardDirectory = Path.GetDirectoryName(filePath)!;
+        Assert.Empty(Directory.GetFiles(shardDirectory, "*.tmp"));
 
         // Assert - Actual file is valid
         Assert.True(File.Exists(filePath));
@@ -341,10 +346,10 @@ public class FileKeyValueStoreFileSystemTests : IAsyncLifetime
         var ids = await Task.WhenAll(tasks);
 
         // Assert - All files exist and are valid JSON
-        var collectionPath = Path.Combine(_tempDataRoot, "collections", "rooms");
+        var collectionPath = RoomsDirectory;
         foreach (var id in ids)
         {
-            var filePath = Path.Combine(collectionPath, $"{id}.json");
+            var filePath = RoomFile(id);
             Assert.True(File.Exists(filePath), $"File not found: {filePath}");
             
             var content = await File.ReadAllTextAsync(filePath);

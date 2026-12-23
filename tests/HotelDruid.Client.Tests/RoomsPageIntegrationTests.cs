@@ -124,7 +124,7 @@ namespace HotelDruid.Client.Tests.Integration.Pages
             link.TextContent.Should().Contain("01.01");
             component.Markup.Should().NotContain("selectedId=stay-other");
 
-            _bookingApi.Verify(s => s.ListAsync(null, true, null, null, null, null), Times.Once);
+            _bookingApi.Verify(s => s.ListAsync(null, false, today.AddYears(-1), today.AddYears(5), null, null), Times.Once);
             _bookingApi.Verify(s => s.GetByIdAsync(It.IsAny<string>()), Times.Never);
             _bookingApi.Verify(s => s.UpdateAsync(It.IsAny<int>(), It.IsAny<string>(), It.IsAny<BookingDto>()), Times.Never);
         }

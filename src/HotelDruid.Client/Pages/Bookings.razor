@@ -810,7 +810,7 @@
             var bookingsTask = LoadBookingsForRangeAsync();
             var rangeClientsTask = ClientApi.GetAllAsync(from: rangeFrom, to: rangeTo);
             await bookingsTask;
-            knownClients = await rangeClientsTask;
+            knownClients = await rangeClientsTask ?? new();
             await EnsureClientsForListedBookingsAsync();
         }
         else
@@ -940,7 +940,7 @@
         var bookingsTask = LoadBookingsForRangeAsync();
         var clientsTask = ClientApi.GetAllAsync(from: rangeFrom, to: rangeTo);
         await bookingsTask;
-        knownClients = await clientsTask;
+        knownClients = await clientsTask ?? new();
         await EnsureClientsForListedBookingsAsync();
     }
 
@@ -1733,12 +1733,13 @@
 
     private async Task RefreshKnownClients()
     {
-        knownClients = await ClientApi.GetAllAsync(from: rangeFrom, to: rangeTo);
+        knownClients = await ClientApi.GetAllAsync(from: rangeFrom, to: rangeTo) ?? new();
         await EnsureClientsForListedBookingsAsync();
     }
 
     private async Task EnsureClientsForListedBookingsAsync()
     {
+        knownClients ??= new();
         var needed = (records ?? [])
             .SelectMany(booking => new[] { booking.ClientId, booking.BookerId })
             .Where(id => !string.IsNullOrWhiteSpace(id))
