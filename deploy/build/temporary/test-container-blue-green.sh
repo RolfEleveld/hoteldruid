@@ -25,7 +25,8 @@ cleanup() {
   fi
   docker rm -f hoteldruid-green hoteldruid-blue HotelDruid-api HotelDruid-proxy >/dev/null 2>&1 || true
   docker compose -f "$COMPOSE_DIR/plain.yml" -f "$COMPOSE_DIR/proxy.yml" -f "$COMPOSE_DIR/blue-green.yml" down -v >/dev/null 2>&1 || true
-  rm -rf "$WORK"
+  docker run --rm -v "$WORK:/cleanup" alpine:3.20 rm -rf /cleanup/data >/dev/null 2>&1 || true
+  rm -rf "$WORK" || true
   exit "$status"
 }
 trap cleanup EXIT
@@ -124,6 +125,7 @@ HOTELDRUID_VERSION_URL="http://127.0.0.1:18081/version.json" \
 
 GREEN_STATUS="$(curl -kfsS https://127.0.0.1/api/status)"
 echo "$GREEN_STATUS" | grep -q "4.10.9.$GREEN_BUILD" || { echo "nginx did not serve green: $GREEN_STATUS"; exit 1; }
+grep -q 'proxy_pass http://hoteldruid-green:8080;' "$COMPOSE_DIR/nginx/default.conf" || { echo "The host nginx config was not updated."; exit 1; }
 if docker ps --format '{{.Names}}' | grep -qx hoteldruid-blue || docker ps --format '{{.Names}}' | grep -qx HotelDruid-api; then
   echo "The old container is still running after the switch."
   exit 1
@@ -144,6 +146,7 @@ if HOTELDRUID_VERSION_URL="http://127.0.0.1:18081/version.json" \
 fi
 AFTER_FAIL="$(curl -kfsS https://127.0.0.1/api/status)"
 echo "$AFTER_FAIL" | grep -q "4.10.9.$GREEN_BUILD" || { echo "nginx did not keep the previous build: $AFTER_FAIL"; exit 1; }
+grep -q 'proxy_pass http://hoteldruid-green:8080;' "$COMPOSE_DIR/nginx/default.conf" || { echo "The failed update changed the host nginx config."; exit 1; }
 
 kill "$SERVER_PID" >/dev/null 2>&1 || true
 echo "Container blue-green test passed."
