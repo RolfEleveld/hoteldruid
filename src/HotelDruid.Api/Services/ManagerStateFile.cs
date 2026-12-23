@@ -81,9 +81,12 @@ public static class ManagerStateFile
     public static ManagerDocument Load(string root)
     {
         var path = ManagerPaths.ManagerJson(root);
+        using var held = Lock(path);
         if (!File.Exists(path))
             return new ManagerDocument();
         var json = File.ReadAllText(path);
+        if (string.IsNullOrWhiteSpace(json))
+            return new ManagerDocument();
         return JsonSerializer.Deserialize<ManagerDocument>(json, Json) ?? new ManagerDocument();
     }
 
@@ -91,9 +94,33 @@ public static class ManagerStateFile
     {
         var path = ManagerPaths.ManagerJson(root);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        var tmp = path + ".tmp";
-        File.WriteAllText(tmp, JsonSerializer.Serialize(document, Json));
-        File.Copy(tmp, path, overwrite: true);
-        File.Delete(tmp);
+        using var held = Lock(path);
+        var tmp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            File.WriteAllText(tmp, JsonSerializer.Serialize(document, Json));
+            File.Move(tmp, path, overwrite: true);
+        }
+        finally
+        {
+            if (File.Exists(tmp))
+                File.Delete(tmp);
+        }
+    }
+
+    private static FileStream Lock(string path)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(30);
+        while (true)
+        {
+            try
+            {
+                return new FileStream(path + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+            }
+            catch (IOException) when (DateTime.UtcNow < deadline)
+            {
+                Thread.Sleep(20);
+            }
+        }
     }
 }

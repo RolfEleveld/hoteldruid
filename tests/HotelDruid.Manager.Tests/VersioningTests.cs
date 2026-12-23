@@ -184,6 +184,17 @@ public class StoreTests
             Assert.Equal("resort", loaded.HouseMode);
             Assert.True(loaded.AutoUpdate);
             Assert.Equal("belvedere", loaded.Houses[0].Name);
+
+            Parallel.For(0, 20, index =>
+            {
+                var copy = store.Load();
+                copy.LastChangedBy = "writer-" + index;
+                store.Save(copy);
+                var again = store.Load();
+                Assert.False(string.IsNullOrWhiteSpace(again.HouseMode));
+                Assert.Equal("belvedere", again.Houses[0].Name);
+            });
+            Assert.True(new FileInfo(store.JsonPath).Length > 0);
         }
         finally
         {

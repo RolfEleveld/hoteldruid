@@ -29,6 +29,16 @@ public class ManagerStateFileTests
             using var saved = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "manager", "manager.json")));
             Assert.Equal("http://127.0.0.1:18080", saved.RootElement.GetProperty("packageBaseUrl").GetString());
             Assert.Equal("keep-me", saved.RootElement.GetProperty("customFlag").GetString());
+
+            Parallel.For(0, 20, index =>
+            {
+                var copy = ManagerStateFile.Load(root);
+                copy.LastChangedBy = "writer-" + index;
+                ManagerStateFile.Save(root, copy);
+                var again = ManagerStateFile.Load(root);
+                Assert.Equal("http://127.0.0.1:18080", again.PackageBaseUrl);
+                Assert.True(new FileInfo(Path.Combine(root, "manager", "manager.json")).Length > 0);
+            });
         }
         finally
         {

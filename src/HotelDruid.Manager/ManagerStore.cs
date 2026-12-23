@@ -28,16 +28,45 @@ public sealed class ManagerStore
 
     public ManagerDocument Load()
     {
+        using var held = Lock();
         if (!File.Exists(JsonPath))
             return new ManagerDocument();
-        return JsonSerializer.Deserialize<ManagerDocument>(File.ReadAllText(JsonPath), Json) ?? new ManagerDocument();
+        var json = File.ReadAllText(JsonPath);
+        if (string.IsNullOrWhiteSpace(json))
+            return new ManagerDocument();
+        return JsonSerializer.Deserialize<ManagerDocument>(json, Json) ?? new ManagerDocument();
     }
 
     public void Save(ManagerDocument document)
     {
-        var tmp = JsonPath + ".tmp";
-        File.WriteAllText(tmp, JsonSerializer.Serialize(document, Json));
-        File.Copy(tmp, JsonPath, overwrite: true);
-        File.Delete(tmp);
+        using var held = Lock();
+        var tmp = JsonPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            File.WriteAllText(tmp, JsonSerializer.Serialize(document, Json));
+            File.Move(tmp, JsonPath, overwrite: true);
+        }
+        finally
+        {
+            if (File.Exists(tmp))
+                File.Delete(tmp);
+        }
+    }
+
+    private FileStream Lock()
+    {
+        var path = JsonPath + ".lock";
+        var deadline = DateTime.UtcNow.AddSeconds(30);
+        while (true)
+        {
+            try
+            {
+                return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+            }
+            catch (IOException) when (DateTime.UtcNow < deadline)
+            {
+                Thread.Sleep(20);
+            }
+        }
     }
 }
