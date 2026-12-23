@@ -48,10 +48,11 @@ COPY --from=api-build /artifacts/api ./
 COPY --from=client-build /artifacts/client/wwwroot ./wwwroot/
 
 USER root
-RUN apk add --no-cache curl \
+RUN apk add --no-cache curl su-exec \
  && mkdir -p /data \
  && chown app:app /data
-USER app
+COPY deploy/container/entrypoint.sh /entrypoint.sh
+RUN chmod +x /entrypoint.sh
 
 ENV ASPNETCORE_URLS=http://+:8080
 ENV ASPNETCORE_ENVIRONMENT=Production
@@ -61,5 +62,5 @@ EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=10s --start-period=20s --retries=3 \
     CMD curl -f http://localhost:8080/health || exit 1
 
-ENTRYPOINT ["dotnet", "HotelDruid.Api.dll"]
+ENTRYPOINT ["/entrypoint.sh"]
 

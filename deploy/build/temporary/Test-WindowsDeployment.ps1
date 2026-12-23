@@ -71,7 +71,7 @@ function Invoke-Manager([string]$Arguments) {
 
 function Show-FailureLogs {
     Write-Host "---- scheduled tasks ----"
-    foreach ($name in @('HotelDruid', 'HotelDruid Manager', 'HotelDruid Backup')) {
+    foreach ($name in @('HotelDruid', 'HotelDruid Manager')) {
         $task = Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue
         if ($task) {
             $task | Format-List * | Out-String | Write-Host
@@ -80,6 +80,12 @@ function Show-FailureLogs {
         } else {
             Write-Host "Task $name is missing."
         }
+    }
+    $backup = Get-ScheduledTask -TaskName 'HotelDruid Backup' -ErrorAction SilentlyContinue
+    if ($backup) {
+        $backup | Format-List * | Out-String | Write-Host
+    } else {
+        Write-Host "HotelDruid Backup is optional and was not registered."
     }
     Write-Host "---- logs ----"
     $logs = Join-Path $managerRoot 'logs'
@@ -117,7 +123,7 @@ function Publish-Build([int]$Build, [string]$Destination) {
     New-Item -ItemType Directory -Path $Destination -Force | Out-Null
     $target = Join-Path $Destination "HotelDruid-selfcontained-win-x64-$Build.zip"
     Copy-Item $zip $target -Force
-    return [string]$target
+    Write-Output -NoEnumerate ([string]$target)
 }
 
 try {
