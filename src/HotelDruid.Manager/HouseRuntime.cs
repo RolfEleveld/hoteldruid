@@ -145,9 +145,84 @@ public sealed class HouseRuntime
         }
     }
 
+    public bool ProcessIsRunning(ManagerHouse house)
+    {
+        if (PidAlive(house.PublicPid))
+            return true;
+        return ListenerPids(house.HttpPort).Count > 0 || ListenerPids(house.HttpsPort).Count > 0;
+    }
+
+    public async Task<bool> AnswersAsync(int port, bool https, CancellationToken cancellationToken)
+    {
+        var scheme = https ? "https" : "http";
+        var handler = new HttpClientHandler
+        {
+            ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator
+        };
+        using var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(2) };
+        try
+        {
+            using var response = await client.GetAsync($"{scheme}://127.0.0.1:{port}/health", cancellationToken);
+            return true;
+        }
+        catch (Exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            return false;
+        }
+    }
+
+    public static List<int> ParseNetstatListeners(string output, int port)
+    {
+        var pids = new List<int>();
+        foreach (var raw in output.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
+        {
+            var parts = raw.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length < 5)
+                continue;
+            if (!parts[0].StartsWith("TCP", StringComparison.OrdinalIgnoreCase))
+                continue;
+            if (!parts.Any(part => part.Equals("LISTENING", StringComparison.OrdinalIgnoreCase)))
+                continue;
+            if (!LocalPortMatches(parts[1], port))
+                continue;
+            if (int.TryParse(parts[^1], out var pid) && pid > 0)
+                pids.Add(pid);
+        }
+        return pids.Distinct().ToList();
+    }
+
+    private static bool LocalPortMatches(string localAddress, int port)
+    {
+        var colon = localAddress.LastIndexOf(':');
+        if (colon < 0)
+            return false;
+        return int.TryParse(localAddress[(colon + 1)..], out var found) && found == port;
+    }
+
+    private static bool PidAlive(int? pid)
+    {
+        if (pid is null or <= 0)
+            return false;
+        try
+        {
+            var process = Process.GetProcessById(pid.Value);
+            return !process.HasExited;
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
+    }
+
     private static List<int> ListenerPids(int port)
     {
         var pids = new List<int>();
+        if (port <= 0)
+            return pids;
         try
         {
             if (OperatingSystem.IsLinux())
@@ -191,12 +266,42 @@ public sealed class HouseRuntime
                     }
                 }
             }
+            else if (OperatingSystem.IsWindows())
+            {
+                pids.AddRange(WindowsListenerPids(port));
+            }
         }
         catch (IOException)
         {
         }
 
         return pids.Distinct().ToList();
+    }
+
+    private static List<int> WindowsListenerPids(int port)
+    {
+        try
+        {
+            var start = new ProcessStartInfo
+            {
+                FileName = "netstat",
+                Arguments = "-ano -p tcp",
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+                CreateNoWindow = true
+            };
+            using var process = Process.Start(start);
+            if (process is null)
+                return [];
+            var output = process.StandardOutput.ReadToEnd();
+            process.WaitForExit(10000);
+            return ParseNetstatListeners(output, port);
+        }
+        catch (Exception)
+        {
+            return [];
+        }
     }
 
     public void StopHouse(ManagerHouse house)
@@ -244,7 +349,7 @@ public sealed class HouseRuntime
                     var expectedBuild = expectedLabel.Split('.').Last();
                     if (!build.EndsWith("." + expectedBuild, StringComparison.Ordinal) && build != expectedLabel)
                     {
-                        return Fail($" /api/status reported {build}, expected {expectedLabel}");
+                        return Fail($"/api/status reported {build}, expected {expectedLabel}");
                     }
                 }
 

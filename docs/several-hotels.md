@@ -75,13 +75,14 @@ server {
     location / {
         proxy_pass http://127.0.0.1:8080;
         proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
     }
 }
 ```
 
-The second hotel is the same pair of blocks with `server_name second.internal` and `proxy_pass http://127.0.0.1:8081`. Adding a hotel is a new data folder, the next port, a new pair of server blocks, and a name that resolves to this machine.
+The second hotel is the same pair of blocks with `server_name second.internal` and `proxy_pass http://127.0.0.1:8081`. Adding a hotel is a new data folder, the next port, a new pair of server blocks, and a name that resolves to this machine. The proxy must forward `X-Forwarded-For`, `Forwarded`, or `X-Real-IP`. HotelDruid treats a request that carries those headers as not local, so activate and the update trigger stay closed to callers who arrive through nginx.
 
 One container that started every hotel inside itself would still need this proxy, and one restart would stop every hotel.
 

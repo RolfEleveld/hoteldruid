@@ -54,6 +54,27 @@ public class StandbyApiTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
     }
 
+    [Theory]
+    [InlineData("X-Forwarded-For", "203.0.113.9")]
+    [InlineData("Forwarded", "for=203.0.113.9")]
+    [InlineData("X-Real-IP", "203.0.113.9")]
+    public async Task Activate_and_trigger_refuse_a_proxied_local_request(string header, string value)
+    {
+        using var activate = new HttpRequestMessage(HttpMethod.Post, "/api/system/activate");
+        activate.Headers.TryAddWithoutValidation(header, value);
+        var activateResponse = await _client.SendAsync(activate);
+        Assert.Equal(HttpStatusCode.Forbidden, activateResponse.StatusCode);
+
+        using var trigger = new HttpRequestMessage(HttpMethod.Post, "/api/system/update/trigger");
+        trigger.Headers.TryAddWithoutValidation(header, value);
+        var triggerResponse = await _client.SendAsync(trigger);
+        Assert.Equal(HttpStatusCode.Forbidden, triggerResponse.StatusCode);
+
+        var status = await _client.GetFromJsonAsync<StatusDto>("/api/status");
+        Assert.NotNull(status);
+        Assert.True(status!.Standby);
+    }
+
     [Fact]
     public async Task Activate_leaves_standby_without_a_restart()
     {

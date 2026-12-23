@@ -145,18 +145,32 @@ public sealed class Engine
         var document = _store.Load();
         foreach (var house in document.Houses.Where(h => string.IsNullOrWhiteSpace(houseName) || string.Equals(h.Name, houseName, StringComparison.OrdinalIgnoreCase)))
         {
-            house.SwitchSmoke = await _runtime.SmokeAsync(house, PublicPort(house), house.InstalledLabel ?? "", UseHttps(document, house), cancellationToken);
+            var https = UseHttps(document, house);
+            var port = PublicPort(house);
+            house.SwitchSmoke = await _runtime.SmokeAsync(house, port, house.InstalledLabel ?? "", https, cancellationToken);
             if (!house.SwitchSmoke.Passed && !string.IsNullOrWhiteSpace(house.InstalledLabel))
             {
-                _runtime.StopHouse(house);
-                var process = _runtime.StartHouse(document, house, house.InstalledLabel, PublicPort(house), standby: false, UseHttps(document, house));
-                house.PublicPid = process.Id;
-                house.SwitchSmoke = await _runtime.SmokeAsync(house, PublicPort(house), house.InstalledLabel, UseHttps(document, house), cancellationToken);
+                var running = _runtime.ProcessIsRunning(house);
+                var answering = running && await _runtime.AnswersAsync(port, https, cancellationToken);
+                if (!running || !answering)
+                {
+                    _runtime.StopHouse(house);
+                    var process = _runtime.StartHouse(document, house, house.InstalledLabel, port, standby: false, https);
+                    house.PublicPid = process.Id;
+                    house.SwitchSmoke = await _runtime.SmokeAsync(house, port, house.InstalledLabel, https, cancellationToken);
+                }
             }
-            if (house.SwitchSmoke.Passed && house.State is "needs attention" or "rolled back")
+
+            // A restart must not clear a failed house that is still behind the resort build.
+            if (house.SwitchSmoke.Passed
+                && ResortStatus.IsFailed(house.State)
+                && ResortStatus.CanBecomeIdle(document, house))
+            {
                 house.State = "idle";
+                house.LastError = null;
+            }
         }
-        RefreshMixed(document);
+        ResortStatus.RefreshMixed(document);
         _store.Save(document);
     }
 
@@ -209,7 +223,7 @@ public sealed class Engine
                 house.LastError = house.SwitchSmoke.Detail;
             }
         }
-        RefreshMixed(document);
+        ResortStatus.RefreshMixed(document);
         _store.Save(document);
     }
 
@@ -217,9 +231,20 @@ public sealed class Engine
     {
         var document = _store.Load();
         foreach (var house in document.Houses)
+        {
             await RollbackHouseAsync(document, house, cancellationToken);
-        document.MixedState = null;
-        document.MixedHouses = [];
+            if (house.SwitchSmoke?.Passed == true)
+            {
+                house.State = "idle";
+                house.LastError = null;
+            }
+            else
+            {
+                house.State = "needs attention";
+                house.LastError = house.SwitchSmoke?.Detail ?? house.LastError;
+            }
+        }
+        ResortStatus.RefreshMixed(document);
         _store.Save(document);
     }
 
@@ -423,7 +448,7 @@ public sealed class Engine
         foreach (var house in document.Houses)
             await SwitchHouseAsync(document, house, cancellationToken);
 
-        RefreshMixed(document);
+        ResortStatus.RefreshMixed(document);
         _store.Save(document);
     }
 
@@ -440,29 +465,6 @@ public sealed class Engine
         house.InstalledBuild = house.PreviousBuild > 0 ? house.PreviousBuild : house.InstalledBuild;
         house.SidePid = null;
         house.SwitchSmoke = await _runtime.SmokeAsync(house, PublicPort(house), previous, UseHttps(document, house), cancellationToken);
-    }
-
-    private static void RefreshMixed(ManagerDocument document)
-    {
-        if (!string.Equals(document.HouseMode, "resort", StringComparison.OrdinalIgnoreCase))
-        {
-            document.MixedState = null;
-            document.MixedHouses = [];
-            return;
-        }
-
-        var labels = document.Houses.Select(h => h.InstalledLabel ?? "").Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        var failed = document.Houses.Where(h => h.State is "needs attention" or "rolled back").Select(h => h.Name).ToList();
-        if (labels.Count > 1 || failed.Count > 0)
-        {
-            document.MixedState = "needs attention";
-            document.MixedHouses = failed.Count > 0 ? failed : document.Houses.Select(h => h.Name).ToList();
-        }
-        else
-        {
-            document.MixedState = null;
-            document.MixedHouses = [];
-        }
     }
 
     private static int PublicPort(ManagerHouse house) => house.HttpsPort > 0 ? house.HttpsPort : house.HttpPort;

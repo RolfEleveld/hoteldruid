@@ -310,11 +310,11 @@
                                             <td>@(house.StagedLabel ?? "—")</td>
                                             <td>@StateLabel(house.State)</td>
                                             <td>
-                                                @(house.StagedSmoke?.Detail ?? "—")
-                                                <div class="small text-muted">@(house.SwitchSmoke?.Detail ?? "")</div>
+                                                @(string.IsNullOrWhiteSpace(house.StagedSmoke?.Detail) ? "—" : SmokeDetail(house.StagedSmoke.Detail))
+                                                <div class="small text-muted">@SmokeDetail(house.SwitchSmoke?.Detail)</div>
                                                 @if (!string.IsNullOrWhiteSpace(house.LastError))
                                                 {
-                                                    <div class="small text-danger">@house.LastError</div>
+                                                    <div class="small text-danger">@SmokeDetail(house.LastError)</div>
                                                 }
                                                 @if (!string.IsNullOrWhiteSpace(house.PreloadWarning))
                                                 {
@@ -733,6 +733,41 @@
         "needs attention" => L["setup.updatesStateNeedsAttention", "needs attention"],
         _ => state ?? ""
     };
+
+    private string SmokeDetail(string? detail)
+    {
+        if (string.IsNullOrWhiteSpace(detail))
+            return "";
+
+        var text = detail.Trim();
+        const string healthOk = "health ok, build ";
+        if (text.StartsWith(healthOk, StringComparison.OrdinalIgnoreCase))
+            return string.Format(L["setup.updatesSmokeHealthOk", "Health ok, build {0}"], text[healthOk.Length..]);
+
+        const string statusPrefix = "/api/status reported ";
+        const string statusMiddle = ", expected ";
+        if (text.StartsWith(statusPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            var rest = text[statusPrefix.Length..];
+            var split = rest.IndexOf(statusMiddle, StringComparison.OrdinalIgnoreCase);
+            if (split >= 0)
+            {
+                return string.Format(
+                    L["setup.updatesSmokeStatusMismatch", "/api/status reported {0}, expected {1}"],
+                    rest[..split],
+                    rest[(split + statusMiddle.Length)..]);
+            }
+        }
+
+        const string healthReturned = "/health returned ";
+        if (text.StartsWith(healthReturned, StringComparison.OrdinalIgnoreCase))
+            return string.Format(L["setup.updatesSmokeHealthStatus", "/health returned {0}"], text[healthReturned.Length..]);
+
+        if (string.Equals(text, "The house did not answer.", StringComparison.OrdinalIgnoreCase))
+            return L["setup.updatesSmokeNoAnswer", "The house did not answer."];
+
+        return text;
+    }
 
     private string ChartError(string? code) => code switch
     {

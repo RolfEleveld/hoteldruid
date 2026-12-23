@@ -72,6 +72,74 @@ public class CliArgsTests
     }
 }
 
+public class ResortStatusTests
+{
+    [Fact]
+    public void Retest_does_not_idle_a_house_that_is_behind_the_successful_build()
+    {
+        var document = MixedResort();
+        var beta = document.Houses.Single(house => house.Name == "beta");
+        Assert.False(ResortStatus.CanBecomeIdle(document, beta));
+        Assert.True(ResortStatus.CanBecomeIdle(document, document.Houses.Single(house => house.Name == "desk")));
+    }
+
+    [Fact]
+    public void Mixed_state_lists_the_houses_that_are_behind_or_failed()
+    {
+        var document = MixedResort();
+        ResortStatus.RefreshMixed(document);
+        Assert.Equal("needs attention", document.MixedState);
+        Assert.Equal(["beta"], document.MixedHouses);
+
+        document.Houses.Single(house => house.Name == "beta").State = "idle";
+        ResortStatus.RefreshMixed(document);
+        Assert.Equal("needs attention", document.MixedState);
+        Assert.Equal(["beta"], document.MixedHouses);
+    }
+
+    [Fact]
+    public void Rollback_clears_mixed_state_when_every_house_is_back_on_the_same_build()
+    {
+        var document = MixedResort();
+        foreach (var house in document.Houses)
+        {
+            house.InstalledLabel = "4.10.9.200";
+            house.InstalledBuild = 200;
+            house.State = "idle";
+        }
+        ResortStatus.RefreshMixed(document);
+        Assert.Null(document.MixedState);
+        Assert.Empty(document.MixedHouses);
+    }
+
+    private static ManagerDocument MixedResort() => new()
+    {
+        HouseMode = "resort",
+        LatestLabel = "4.10.9.300",
+        Houses =
+        [
+            new ManagerHouse { Name = "desk", InstalledLabel = "4.10.9.300", InstalledBuild = 300, State = "idle" },
+            new ManagerHouse { Name = "beta", InstalledLabel = "4.10.9.200", InstalledBuild = 200, State = "needs attention" }
+        ]
+    };
+}
+
+public class NetstatTests
+{
+    [Fact]
+    public void Parse_netstat_finds_the_listening_pid_for_the_port()
+    {
+        const string output = """
+              TCP    127.0.0.1:5001         0.0.0.0:0              LISTENING       4242
+              TCP    [::1]:5001             [::]:0                 LISTENING       4242
+              TCP    127.0.0.1:15001        0.0.0.0:0              LISTENING       99
+              TCP    127.0.0.1:5001         203.0.113.9:1234       ESTABLISHED     4242
+            """;
+        Assert.Equal([4242], HouseRuntime.ParseNetstatListeners(output, 5001));
+        Assert.Equal([99], HouseRuntime.ParseNetstatListeners(output, 15001));
+    }
+}
+
 public class StoreTests
 {
     [Fact]

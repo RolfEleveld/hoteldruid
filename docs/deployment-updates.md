@@ -50,7 +50,7 @@ Other computers trust the public certificate file.
 
 `/setup` on any house of the machine lists every house and port. An administrator can check now, switch one house or all houses, set a switch time, change the daily check or an interval of at least one hour, and turn auto update on. Auto update is off by default. Independent houses is the default mode. Resort mode moves every house together and flags a mixed result.
 
-The house offers a local-only trigger that needs no login. The update page calls it for Check now. The trigger only starts the Manager task.
+The house offers a local-only trigger that needs no login. The update page calls it for Check now. The trigger only starts the Manager task. Activate, the trigger, and the other local-only update endpoints accept a direct call from this machine. A request that carries `X-Forwarded-For`, `Forwarded`, or `X-Real-IP` is not treated as local, even when the TCP connection comes from `127.0.0.1`. A reverse proxy in front of the house must forward those headers. Direct local calls, including `/setup` dashboard actions and the Manager's own activate call, do not send them.
 
 ## Containers
 
@@ -60,7 +60,7 @@ Blue-green update behind the existing nginx proxy:
 ./deploy/container/blue-green.sh
 ```
 
-Green starts in standby, blue turns off, green leaves standby while it keeps running, and nginx points at green. If the smoke test through the proxy fails, nginx points back at blue.
+Green starts in standby, blue turns off, green leaves standby while it keeps running, and nginx points at green. Activate is called from inside the container, without forwarded headers. If the smoke test through the proxy fails, nginx points back at blue. The proxy must forward `X-Forwarded-For`, `Forwarded`, or `X-Real-IP` so a public caller cannot use the local-only endpoints.
 
 A plain container without the proxy replaces the old container on the same published port.
 

@@ -12,7 +12,7 @@ Several houses or resorts on servers that nobody signs in to:
 
 - Run the Manager task under a service account, or with stored credentials, so it runs without a signed-in user.
 - Deploy and update through the organization's software deployment tools.
-- Put the houses behind nginx with one certificate, as in [several hotels](several-hotels.md).
+- Put the houses behind nginx with one certificate, as in [several hotels](several-hotels.md). The proxy must forward `X-Forwarded-For`, `Forwarded`, or `X-Real-IP`. Local-only update endpoints refuse a request that carries those headers.
 - Use resort mode so all houses move together.
 
 Keep the Local Service startup task for the desk. The deploying user's scheduled task runs only the Manager.

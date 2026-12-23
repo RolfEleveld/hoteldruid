@@ -182,6 +182,12 @@ public static class CertificateBinding
 
     public static bool IsLoopback(HttpContext context)
     {
+        // A reverse proxy on this machine connects from 127.0.0.1. Forwarded client
+        // headers mean the caller is not a direct local request, even when
+        // HOTELDRUID_TRUST_PROXY is off.
+        if (HasForwardedClient(context.Request))
+            return false;
+
         var address = context.Items.TryGetValue(OriginalRemoteIpItem, out var stored)
             ? stored as System.Net.IPAddress
             : context.Connection.RemoteIpAddress;
@@ -193,6 +199,15 @@ public static class CertificateBinding
             address = address.MapToIPv4();
         return IPAddress.IsLoopback(address);
     }
+
+    public static bool HasForwardedClient(HttpRequest request)
+        => HasHeader(request, "X-Forwarded-For")
+            || HasHeader(request, "Forwarded")
+            || HasHeader(request, "X-Real-IP");
+
+    private static bool HasHeader(HttpRequest request, string name)
+        => request.Headers.TryGetValue(name, out var values)
+            && values.Any(value => !string.IsNullOrWhiteSpace(value));
 
     private static string? FirstNonEmpty(params string?[] values)
     {

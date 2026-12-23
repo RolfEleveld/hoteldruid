@@ -1498,4 +1498,8 @@
   <data name="setup.updatesStateSwitching" xml:space="preserve"><value>wird umgeschaltet</value></data>
   <data name="setup.updatesStateRolledBack" xml:space="preserve"><value>zurückgesetzt</value></data>
   <data name="setup.updatesStateNeedsAttention" xml:space="preserve"><value>braucht Aufmerksamkeit</value></data>
+  <data name="setup.updatesSmokeHealthOk" xml:space="preserve"><value>Health in Ordnung, Build {0}</value></data>
+  <data name="setup.updatesSmokeStatusMismatch" xml:space="preserve"><value>/api/status meldete {0}, erwartet {1}</value></data>
+  <data name="setup.updatesSmokeHealthStatus" xml:space="preserve"><value>/health lieferte {0}</value></data>
+  <data name="setup.updatesSmokeNoAnswer" xml:space="preserve"><value>Das Haus hat nicht geantwortet.</value></data>
 </root>

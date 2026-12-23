@@ -38,4 +38,17 @@ public class LoopbackTests
         context.Connection.RemoteIpAddress = IPAddress.Loopback;
         Assert.False(CertificateBinding.IsLoopback(context));
     }
+
+    [Theory]
+    [InlineData("X-Forwarded-For", "203.0.113.9")]
+    [InlineData("Forwarded", "for=203.0.113.9")]
+    [InlineData("X-Real-IP", "203.0.113.9")]
+    public void Forwarded_client_header_is_not_local_even_from_loopback(string header, string value)
+    {
+        var context = new DefaultHttpContext();
+        context.Connection.RemoteIpAddress = IPAddress.Loopback;
+        context.Items[CertificateBinding.OriginalRemoteIpItem] = IPAddress.Loopback;
+        context.Request.Headers[header] = value;
+        Assert.False(CertificateBinding.IsLoopback(context));
+    }
 }
