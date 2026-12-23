@@ -44,7 +44,7 @@ public class LinkStandbyTests
         Assert.True(ready.Standby);
         Assert.Equal(ready.UpstreamHead, ready.Head);
         Assert.Equal(ready.Head, ready.Cursor);
-        Assert.True(Directory.GetFiles(Path.Combine(standby.Root, "link", "feed"), "*.json").Length > 0);
+        Assert.True(Directory.GetFiles(Path.Combine(standby.Root, "link", "feed"), "*.json", SearchOption.AllDirectories).Length > 0);
         Assert.False(Directory.Exists(Path.Combine(desk.Root, "link", "feed")));
 
         var refused = await desk.Http.PostAsync("/api/link/promote", JsonContent.Create(new { }));

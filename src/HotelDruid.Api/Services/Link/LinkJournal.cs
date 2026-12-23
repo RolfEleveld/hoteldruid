@@ -93,16 +93,31 @@ public sealed class LinkJournal
 
     public async Task SaveOutboxAsync(LinkOutboxItem item)
     {
-        Directory.CreateDirectory(OutboxDir());
-        await WriteAtomicAsync(Path.Combine(OutboxDir(), Safe(item.Envelope.TxId) + ".json"), item);
+        await _gate.WaitAsync();
+        try
+        {
+            Directory.CreateDirectory(OutboxDir());
+            await WriteAtomicAsync(Path.Combine(OutboxDir(), Safe(item.Envelope.TxId) + ".json"), item);
+        }
+        finally
+        {
+            _gate.Release();
+        }
     }
 
     public async Task RemoveOutboxAsync(string txId)
     {
-        var path = Path.Combine(OutboxDir(), Safe(txId) + ".json");
-        if (File.Exists(path))
-            File.Delete(path);
-        await Task.CompletedTask;
+        await _gate.WaitAsync();
+        try
+        {
+            var path = Path.Combine(OutboxDir(), Safe(txId) + ".json");
+            if (File.Exists(path))
+                File.Delete(path);
+        }
+        finally
+        {
+            _gate.Release();
+        }
     }
 
     public async Task<List<LinkOutboxItem>> ListOutboxAsync()
@@ -134,26 +149,55 @@ public sealed class LinkJournal
 
     public async Task WriteCursorAsync(long seq)
     {
-        Directory.CreateDirectory(_root);
-        await WriteAtomicAsync(Path.Combine(_root, "cursor.txt"), seq.ToString());
+        await _gate.WaitAsync();
+        try
+        {
+            Directory.CreateDirectory(_root);
+            await WriteAtomicAsync(Path.Combine(_root, "cursor.txt"), seq.ToString());
+        }
+        finally
+        {
+            _gate.Release();
+        }
     }
 
     public async Task TouchPeerAsync(string nodeId, long? sequence = null)
     {
         if (string.IsNullOrWhiteSpace(nodeId))
             return;
-        var peers = await ReadPeersAsync();
-        if (!peers.TryGetValue(nodeId, out var mark))
-            mark = new LinkPeerMark();
-        mark.LastSeen = DateTimeOffset.UtcNow;
-        if (sequence is not null)
-            mark.Sequence = sequence.Value;
-        peers[nodeId] = mark;
-        Directory.CreateDirectory(_root);
-        await WriteAtomicAsync(Path.Combine(_root, "peers.json"), peers);
+        await _gate.WaitAsync();
+        try
+        {
+            var peers = await ReadPeersUnlockedAsync();
+            if (!peers.TryGetValue(nodeId, out var mark))
+                mark = new LinkPeerMark();
+            mark.LastSeen = DateTimeOffset.UtcNow;
+            if (sequence is not null)
+                mark.Sequence = sequence.Value;
+            peers[nodeId] = mark;
+            Directory.CreateDirectory(_root);
+            await WriteAtomicAsync(Path.Combine(_root, "peers.json"), peers);
+        }
+        finally
+        {
+            _gate.Release();
+        }
     }
 
     public async Task<Dictionary<string, LinkPeerMark>> ReadPeersAsync()
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            return await ReadPeersUnlockedAsync();
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    private async Task<Dictionary<string, LinkPeerMark>> ReadPeersUnlockedAsync()
     {
         var path = Path.Combine(_root, "peers.json");
         if (!File.Exists(path))
@@ -182,8 +226,16 @@ public sealed class LinkJournal
 
     public async Task NoteDataAsync()
     {
-        Directory.CreateDirectory(_root);
-        await WriteAtomicAsync(Path.Combine(_root, "lastdata.txt"), DateTimeOffset.UtcNow.ToString("o"));
+        await _gate.WaitAsync();
+        try
+        {
+            Directory.CreateDirectory(_root);
+            await WriteAtomicAsync(Path.Combine(_root, "lastdata.txt"), DateTimeOffset.UtcNow.ToString("o"));
+        }
+        finally
+        {
+            _gate.Release();
+        }
     }
 
     public async Task MirrorAsync(LinkEnvelope entry)
@@ -218,8 +270,16 @@ public sealed class LinkJournal
 
     public async Task NoteUpstreamAsync(long head)
     {
-        Directory.CreateDirectory(_root);
-        await WriteAtomicAsync(Path.Combine(_root, "upstream.txt"), head.ToString());
+        await _gate.WaitAsync();
+        try
+        {
+            Directory.CreateDirectory(_root);
+            await WriteAtomicAsync(Path.Combine(_root, "upstream.txt"), head.ToString());
+        }
+        finally
+        {
+            _gate.Release();
+        }
     }
 
     public async Task<long> ReadUpstreamAsync()
@@ -242,16 +302,37 @@ public sealed class LinkJournal
 
     public async Task AddConflictAsync(LinkConflict conflict)
     {
-        var all = await ReadConflictsAsync();
-        all.RemoveAll(item => item.TxId == conflict.TxId);
-        all.Add(conflict);
-        if (all.Count > 50)
-            all = all.Skip(all.Count - 50).ToList();
-        Directory.CreateDirectory(_root);
-        await WriteAtomicAsync(Path.Combine(_root, "conflicts.json"), all);
+        await _gate.WaitAsync();
+        try
+        {
+            var all = await ReadConflictsUnlockedAsync();
+            all.RemoveAll(item => item.TxId == conflict.TxId);
+            all.Add(conflict);
+            if (all.Count > 50)
+                all = all.Skip(all.Count - 50).ToList();
+            Directory.CreateDirectory(_root);
+            await WriteAtomicAsync(Path.Combine(_root, "conflicts.json"), all);
+        }
+        finally
+        {
+            _gate.Release();
+        }
     }
 
     public async Task<List<LinkConflict>> ReadConflictsAsync()
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            return await ReadConflictsUnlockedAsync();
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    private async Task<List<LinkConflict>> ReadConflictsUnlockedAsync()
     {
         var path = Path.Combine(_root, "conflicts.json");
         if (!File.Exists(path))
@@ -269,16 +350,31 @@ public sealed class LinkJournal
 
     public async Task WriteViewAsync(LinkViewState state)
     {
-        Directory.CreateDirectory(_root);
-        await WriteAtomicAsync(Path.Combine(_root, "view.json"), state);
+        await _gate.WaitAsync();
+        try
+        {
+            Directory.CreateDirectory(_root);
+            await WriteAtomicAsync(Path.Combine(_root, "view.json"), state);
+        }
+        finally
+        {
+            _gate.Release();
+        }
     }
 
-    public Task ResetViewAsync()
+    public async Task ResetViewAsync()
     {
-        var path = Path.Combine(_root, "view.json");
-        if (File.Exists(path))
-            File.Delete(path);
-        return Task.CompletedTask;
+        await _gate.WaitAsync();
+        try
+        {
+            var path = Path.Combine(_root, "view.json");
+            if (File.Exists(path))
+                File.Delete(path);
+        }
+        finally
+        {
+            _gate.Release();
+        }
     }
 
     public async Task<LinkHistoryState> ReadHistoryAsync()
@@ -291,23 +387,46 @@ public sealed class LinkJournal
 
     public async Task WriteHistoryAsync(LinkHistoryState state)
     {
-        Directory.CreateDirectory(_root);
-        await WriteAtomicAsync(Path.Combine(_root, "history.json"), state);
+        await _gate.WaitAsync();
+        try
+        {
+            Directory.CreateDirectory(_root);
+            await WriteAtomicAsync(Path.Combine(_root, "history.json"), state);
+        }
+        finally
+        {
+            _gate.Release();
+        }
     }
 
-    public Task ResetHistoryAsync()
+    public async Task ResetHistoryAsync()
     {
-        var path = Path.Combine(_root, "history.json");
-        if (File.Exists(path))
-            File.Delete(path);
-        return Task.CompletedTask;
+        await _gate.WaitAsync();
+        try
+        {
+            var path = Path.Combine(_root, "history.json");
+            if (File.Exists(path))
+                File.Delete(path);
+        }
+        finally
+        {
+            _gate.Release();
+        }
     }
 
     public async Task FileSiemAsync(LinkEnvelope entry)
     {
-        var dir = Path.Combine(_root, "siem");
-        Directory.CreateDirectory(dir);
-        await WriteAtomicAsync(Path.Combine(dir, entry.Seq.ToString("000000000000") + ".json"), entry);
+        await _gate.WaitAsync();
+        try
+        {
+            var dir = Path.Combine(_root, "siem");
+            Directory.CreateDirectory(dir);
+            await WriteAtomicAsync(Path.Combine(dir, entry.Seq.ToString("000000000000") + ".json"), entry);
+        }
+        finally
+        {
+            _gate.Release();
+        }
     }
 
     private long EnsureHead()
@@ -326,7 +445,7 @@ public sealed class LinkJournal
 
         if (!Directory.Exists(FeedDir()))
             return _head;
-        foreach (var file in Directory.GetFiles(FeedDir(), "*.json"))
+        foreach (var file in Directory.GetFiles(FeedDir(), "*.json", SearchOption.AllDirectories))
         {
             var name = Path.GetFileNameWithoutExtension(file);
             if (long.TryParse(name, out var seq) && seq > _head)
@@ -365,9 +484,17 @@ public sealed class LinkJournal
         if (!string.IsNullOrEmpty(directory))
             Directory.CreateDirectory(directory);
         var json = value is string text ? text : JsonSerializer.Serialize(value, LinkSettingsStore.Json);
-        var temp = path + ".tmp";
-        await File.WriteAllTextAsync(temp, json);
-        File.Move(temp, path, overwrite: true);
+        var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            await File.WriteAllTextAsync(temp, json);
+            File.Move(temp, path, overwrite: true);
+        }
+        finally
+        {
+            if (File.Exists(temp))
+                File.Delete(temp);
+        }
     }
 
     private static async Task<T?> ReadAsync<T>(string path)

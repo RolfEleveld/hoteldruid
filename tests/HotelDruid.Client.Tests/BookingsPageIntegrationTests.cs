@@ -63,11 +63,15 @@ public class BookingsPageIntegrationTests : BunitContext
             new("dep-1", 2026, "client-1", "room-1", new DateOnly(2026, 8, 6), new DateOnly(2026, 8, 8), "Confirmed", "Departure", new DateOnly(2026, 8, 6), 2, null, null, null, new DateOnly(2026, 8, 8), null, null, null, null, null, OpenDue: 0m)
         });
 
-        clientApi.Setup(x => x.GetAllAsync(It.IsAny<string?>())).ReturnsAsync(new List<HotelDruid.Client.Services.ClientDto>
+        var knownClients = new List<HotelDruid.Client.Services.ClientDto>
         {
             new("client-1", "Adams", "Anna"),
             new("client-2", "Brown", "Ben")
-        });
+        };
+        clientApi.Setup(x => x.GetAllAsync(It.IsAny<string?>(), It.IsAny<DateOnly?>(), It.IsAny<DateOnly?>()))
+            .ReturnsAsync(knownClients);
+        clientApi.Setup(x => x.GetByIdAsync(It.IsAny<string>()))
+            .ReturnsAsync((string id) => knownClients.FirstOrDefault(client => string.Equals(client.Id, id, StringComparison.OrdinalIgnoreCase)));
         roomApi.Setup(x => x.GetRoomsAsync()).ReturnsAsync(new List<HotelDruid.Client.Services.RoomDto>
         {
             new HotelDruid.Client.Services.RoomDto("room-77", "Room 77", 2, 1, "A", 1, 0, true),

@@ -68,9 +68,17 @@ public sealed class LinkSettingsStore
         {
             Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
             var json = JsonSerializer.Serialize(settings, Json);
-            var temp = _path + ".tmp";
-            await File.WriteAllTextAsync(temp, json);
-            File.Move(temp, _path, overwrite: true);
+            var temp = _path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                await File.WriteAllTextAsync(temp, json);
+                File.Move(temp, _path, overwrite: true);
+            }
+            finally
+            {
+                if (File.Exists(temp))
+                    File.Delete(temp);
+            }
             _cache = Clone(settings);
             return Clone(_cache);
         }
