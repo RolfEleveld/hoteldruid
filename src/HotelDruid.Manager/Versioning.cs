@@ -24,6 +24,12 @@ public static class Versioning
     public static int RestoredBuild(int previousBuild, string? previousLabel)
         => previousBuild > 0 ? previousBuild : ParseBuild(previousLabel);
 
+    public const string NoPreviousBuild = "This house has no previous build to roll back to.";
+
+    public static bool IsNoPreviousBuild(string? error)
+        => !string.IsNullOrWhiteSpace(error)
+            && error.Trim().EndsWith("has no previous build to roll back to.", StringComparison.OrdinalIgnoreCase);
+
     public static string PackageKey()
     {
         if (OperatingSystem.IsWindows())

@@ -1502,4 +1502,5 @@
   <data name="setup.updatesSmokeStatusMismatch" xml:space="preserve"><value>/api/status reported {0}, expected {1}</value></data>
   <data name="setup.updatesSmokeHealthStatus" xml:space="preserve"><value>/health returned {0}</value></data>
   <data name="setup.updatesSmokeNoAnswer" xml:space="preserve"><value>The house did not answer.</value></data>
+  <data name="setup.updatesNoPreviousBuild" xml:space="preserve"><value>This house has no previous build to roll back to.</value></data>
 </root>

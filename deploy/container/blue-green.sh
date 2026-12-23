@@ -31,11 +31,8 @@ resolve_data() {
       printf '%s\n' "$(CDPATH= cd -- "$dir" && pwd)/$base"
       ;;
     *)
-      if [ -d "$1" ]; then
-        printf '%s\n' "$(CDPATH= cd -- "$1" && pwd)"
-      else
-        printf '%s\n' "$1"
-      fi
+      # A bare name is a Docker volume, matching docker compose.
+      printf '%s\n' "$1"
       ;;
   esac
 }

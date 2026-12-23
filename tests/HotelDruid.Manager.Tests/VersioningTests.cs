@@ -19,6 +19,14 @@ public class VersioningTests
     }
 
     [Fact]
+    public void No_previous_build_error_is_recognized_with_or_without_the_house_name()
+    {
+        Assert.True(Versioning.IsNoPreviousBuild(Versioning.NoPreviousBuild));
+        Assert.True(Versioning.IsNoPreviousBuild("gamma has no previous build to roll back to."));
+        Assert.False(Versioning.IsNoPreviousBuild("The house did not answer."));
+    }
+
+    [Fact]
     public void Rollback_derives_the_build_from_the_restored_label_when_previous_build_is_zero()
     {
         Assert.Equal(200, Versioning.RestoredBuild(0, "4.10.9.200"));

@@ -81,6 +81,8 @@ public sealed class Engine
 
         document.LastCheckUtc = DateTime.UtcNow.ToString("o");
         document.NextCheckUtc = NextCheck(document).ToString("o");
+        foreach (var house in document.Houses.Where(house => house.State == "idle" && Versioning.IsNoPreviousBuild(house.LastError)))
+            house.LastError = null;
         _store.Save(document);
 
         var newer = document.Houses.Where(house => Versioning.IsNewer(house.InstalledBuild, version.Build)).ToList();
@@ -170,6 +172,10 @@ public sealed class Engine
                 && ResortStatus.CanBecomeIdle(document, house))
             {
                 house.State = "idle";
+                house.LastError = null;
+            }
+            else if (retestSmoke.Passed && house.State == "idle" && Versioning.IsNoPreviousBuild(house.LastError))
+            {
                 house.LastError = null;
             }
             else if (keepFailedSwitch && failedSwitchSmoke is not null)
@@ -406,7 +412,7 @@ public sealed class Engine
             house.SwitchSmoke = failedSmoke;
             await RollbackHouseAsync(document, house, cancellationToken);
             house.SwitchSmoke = failedSmoke;
-            house.State = string.Equals(document.HouseMode, "resort", StringComparison.OrdinalIgnoreCase) ? "needs attention" : "rolled back";
+            house.State = FailedSwitchState(document, previousLabel);
             house.LastError = ex.Message;
             return;
         }
@@ -437,7 +443,7 @@ public sealed class Engine
             var failedSmoke = house.SwitchSmoke;
             await RollbackHouseAsync(document, house, cancellationToken);
             house.SwitchSmoke = failedSmoke;
-            house.State = "rolled back";
+            house.State = FailedSwitchState(document, previousLabel);
             house.LastError = failedSmoke.Detail;
         }
         _runtime.KeepCurrentAndPrevious(document);
@@ -473,11 +479,15 @@ public sealed class Engine
             if (house.State is "staged" or "scheduled")
                 return;
 
-            house.LastError = house.Name + " has no previous build to roll back to.";
+            house.LastError = Versioning.NoPreviousBuild;
             return;
         }
 
         await RollbackHouseAsync(document, house, cancellationToken);
+        house.StagedLabel = null;
+        house.StagedBuild = 0;
+        house.StagedSmoke = null;
+        house.ScheduledSwitchUtc = null;
         if (house.SwitchSmoke?.Passed == true)
         {
             house.State = "idle";
@@ -502,7 +512,7 @@ public sealed class Engine
             house.SwitchSmoke = new ManagerSmoke
             {
                 Passed = false,
-                Detail = house.Name + " has no previous build to roll back to.",
+                Detail = Versioning.NoPreviousBuild,
                 AtUtc = DateTime.UtcNow.ToString("o")
             };
             return;
@@ -531,6 +541,13 @@ public sealed class Engine
         {
             house.LastError = ex.Message;
         }
+    }
+
+    private string FailedSwitchState(ManagerDocument document, string? previousLabel)
+    {
+        if (!_runtime.HasBuild(previousLabel))
+            return "needs attention";
+        return string.Equals(document.HouseMode, "resort", StringComparison.OrdinalIgnoreCase) ? "needs attention" : "rolled back";
     }
 
     private static string BackupLabel(string? previousLabel)

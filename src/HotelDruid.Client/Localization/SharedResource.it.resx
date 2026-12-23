@@ -1496,4 +1496,5 @@
   <data name="setup.updatesSmokeStatusMismatch" xml:space="preserve"><value>/api/status ha riportato {0}, previsto {1}</value></data>
   <data name="setup.updatesSmokeHealthStatus" xml:space="preserve"><value>/health ha restituito {0}</value></data>
   <data name="setup.updatesSmokeNoAnswer" xml:space="preserve"><value>La casa non ha risposto.</value></data>
+  <data name="setup.updatesNoPreviousBuild" xml:space="preserve"><value>Questa casa non ha una build precedente a cui tornare.</value></data>
 </root>

@@ -7,7 +7,8 @@ public static class UpdateSmokeText
         string healthOkFormat,
         string statusMismatchFormat,
         string healthStatusFormat,
-        string noAnswerText)
+        string noAnswerText,
+        string noPreviousBuildText)
     {
         if (string.IsNullOrWhiteSpace(detail))
             return "";
@@ -50,6 +51,9 @@ public static class UpdateSmokeText
 
             if (string.Equals(text, "The house did not answer.", StringComparison.OrdinalIgnoreCase))
                 return noAnswerText;
+
+            if (text.EndsWith("has no previous build to roll back to.", StringComparison.OrdinalIgnoreCase))
+                return string.IsNullOrWhiteSpace(noPreviousBuildText) ? text : noPreviousBuildText;
         }
         catch (FormatException)
         {
