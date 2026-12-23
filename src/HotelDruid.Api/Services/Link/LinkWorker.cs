@@ -7,15 +7,18 @@ public sealed class LinkWorker : BackgroundService
 {
     private readonly LinkHub _link;
     private readonly LinkSettingsStore _settings;
+    private readonly StandbyState _standby;
 
-    public LinkWorker(LinkHub link, LinkSettingsStore settings)
+    public LinkWorker(LinkHub link, LinkSettingsStore settings, StandbyState standby)
     {
         _link = link;
         _settings = settings;
+        _standby = standby;
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        await _standby.WaitUntilActiveAsync(stoppingToken);
         while (!stoppingToken.IsCancellationRequested)
         {
             try

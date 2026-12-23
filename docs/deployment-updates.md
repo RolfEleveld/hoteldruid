@@ -1,0 +1,71 @@
+# Deployment and updates
+
+A fresh install stays one command. After that, the HotelDruid Manager checks `version.json` on the moving `blazor-latest` release, stages a newer build, and switches when an administrator asks or when auto update is on.
+
+## Version file
+
+CI uploads the packages first and `version.json` last:
+
+```
+https://github.com/RolfEleveld/hoteldruid/releases/download/blazor-latest/version.json
+```
+
+The file names the version, the CI build number, the label (`4.10.9.412`), the commit, the package SHA-256 hashes, and the container image digest. An installed build is older when its build number is lower.
+
+## Fresh install
+
+Windows:
+
+```powershell
+iex (irm https://github.com/RolfEleveld/hoteldruid/releases/download/blazor-latest/install.ps1)
+```
+
+Linux:
+
+```sh
+curl -fsSL https://github.com/RolfEleveld/hoteldruid/releases/download/blazor-latest/install.sh | sh
+```
+
+The Windows install keeps the Local Service startup task for the desk. The Manager is a scheduled task under the account that ran the install, like the nightly backup task. With the interactive logon type, that Manager task runs while that user is signed in. A check at 03:00 waits until the next sign-in if the user was signed out. The desk itself still starts at boot as Local Service.
+
+Linux uses a systemd timer, or cron when systemd is not available. Those services start at boot without a signed-in user.
+
+## Existing installs
+
+An existing Windows install has no update console. Run the new one-line installer once. It reads `install-meta.json`, keeps the data folder, ports, certificate, `ask\settings.json`, exports, imports, and the backup task, copies the data folder to `backups`, installs the Manager, and starts the house on the same ports.
+
+Copy-folder hotels have no `install-meta.json`. Add each one once on `/setup`, with its port and data folder. The folder stays where it is.
+
+## Certificates
+
+A certificate belongs to names, not to ports. The same certificate works on 5001, 5003, or a staged build on 15001.
+
+Windows: `HotelDruid.cmd Install` creates the certificate. Other computers use `desk-certificate.ps1`.
+
+Linux: `desk-certificate.sh` creates a self-signed certificate for `localhost` and the machine name. The Manager passes that file to every house, including staged builds. nginx can also hold one certificate and forward to each hotel HTTP port, as in [several hotels](several-hotels.md).
+
+Other computers trust the public certificate file.
+
+## Update dashboard
+
+`/setup` on any house of the machine lists every house and port. An administrator can check now, switch one house or all houses, set a switch time, change the daily check or an interval of at least one hour, and turn auto update on. Auto update is off by default. Independent houses is the default mode. Resort mode moves every house together and flags a mixed result.
+
+The house offers a local-only trigger that needs no login. The update page calls it for Check now. The trigger only starts the Manager task.
+
+## Containers
+
+Blue-green update behind the existing nginx proxy:
+
+```sh
+./deploy/container/blue-green.sh
+```
+
+Green starts in standby, blue turns off, green leaves standby while it keeps running, and nginx points at green. If the smoke test through the proxy fails, nginx points back at blue.
+
+A plain container without the proxy replaces the old container on the same published port.
+
+## Switch and rollback
+
+The Manager copies the data folder, stops the staged build and the old build, starts the new build on the public port, and checks `/health` and `/api/status`. A failed check on an independent house rolls that house back. A resort flags the mixed state for the administrator.
+
+Only the current and previous builds stay on the machine.

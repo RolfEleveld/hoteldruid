@@ -79,6 +79,10 @@ foreach ($name in @('HotelDruid.cmd', 'HotelDruid.ps1', 'install.ps1', 'Load-Dem
     Copy-Item -Path (Join-Path $desktop $name) -Destination (Join-Path $apiOut $name) -Force
 }
 Copy-Item -Path (Join-Path $PSScriptRoot 'desk-certificate.ps1') -Destination (Join-Path $apiOut 'desk-certificate.ps1') -Force
+$managerOut = Join-Path $apiOut 'manager'
+Ensure-Dir $managerOut
+& dotnet publish (Join-Path $root 'src\HotelDruid.Manager\HotelDruid.Manager.csproj') -c $Configuration -o $managerOut @props --nologo
+if ($LASTEXITCODE -ne 0) { throw "Manager publish failed (exit $LASTEXITCODE)." }
 @'
 HotelDruid desk package.
 

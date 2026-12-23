@@ -73,6 +73,8 @@ docker compose -f deploy/container/compose/plain.yml -f deploy/container/compose
 
 The hotel port from the plain file stays published as well.
 
+An update is a blue-green switch: `./deploy/container/blue-green.sh`. Green starts in standby, blue turns off, green leaves standby, and nginx points at green.
+
 ## Public
 
 The hotel image, the reverse proxy, and Keycloak. This is the stack for a public address. Use the published image by setting `HOTELDRUID_IMAGE` and replacing `--build` with `--pull always --no-build`.

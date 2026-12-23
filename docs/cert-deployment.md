@@ -16,6 +16,16 @@ The desk is served at `https://localhost:5001/`. Windows needs a certificate for
 
 After the desk is installed, the network step is `C:\ProgramData\HotelDruid\app\desk-certificate.ps1`. The steps are in [deploy/README.md](../deploy/README.md).
 
+## Linux
+
+`desk-certificate.sh` creates a self-signed certificate for `localhost` and the machine name. The private key is readable only by the service account. The public certificate is written so other computers can trust it. The same certificate works on every port, including a staged build.
+
+Kestrel reads a PFX, or a PEM certificate and key. nginx can hold the certificate instead and forward to each hotel HTTP port.
+
+## One certificate, every port
+
+A desk on another port, a second house, or a staged build on 15001 uses the same certificate. Other computers trust the public certificate.
+
 ## Development copy
 
 `./deploy/build/deploy.ps1` creates a localhost certificate for the current user and trusts it in that user's root store.

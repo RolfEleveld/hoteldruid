@@ -36,62 +36,13 @@ var resolvedDataRootSource = dataRootFromEnvironment is not null
         ? "configuration:DataRoot"
         : "default:TempPath/hoteldruid";
 
-// Optional: bind Kestrel to a LocalMachine certificate when a thumbprint is provided
-var certThumbprint = Environment.GetEnvironmentVariable("ASPNETCORE_Kestrel__Certificates__Default__Thumbprint");
-certThumbprint = certThumbprint?.Replace(" ", "", StringComparison.OrdinalIgnoreCase);
-var hasLocalCert = false;
-if (!string.IsNullOrEmpty(certThumbprint))
+// Load the desk certificate and apply it through HTTPS defaults so the configured ports stay in use.
+var loadedCertificate = CertificateBinding.Load(out var certificateSource);
+var hasLocalCert = loadedCertificate is not null;
+if (loadedCertificate is not null)
 {
-    try
-    {
-        X509Certificate2? cert = null;
-        // Try LocalMachine first
-        using (var store = new X509Store(StoreName.My, StoreLocation.LocalMachine))
-        {
-            store.Open(OpenFlags.ReadOnly);
-            cert = store.Certificates.Find(X509FindType.FindByThumbprint, certThumbprint, false).OfType<X509Certificate2>().FirstOrDefault();
-            store.Close();
-        }
-
-        // If not found or lacks private key, try CurrentUser store as a fallback
-        if (cert is null || !cert.HasPrivateKey)
-        {
-            if (cert is not null && !cert.HasPrivateKey)
-            {
-                Console.WriteLine($"Certificate {certThumbprint} found in LocalMachine\\My but has no private key.");
-            }
-            using (var store = new X509Store(StoreName.My, StoreLocation.CurrentUser))
-            {
-                store.Open(OpenFlags.ReadOnly);
-                var certCu = store.Certificates.Find(X509FindType.FindByThumbprint, certThumbprint, false).OfType<X509Certificate2>().FirstOrDefault();
-                store.Close();
-                if (certCu is not null && certCu.HasPrivateKey)
-                {
-                    cert = certCu;
-                    Console.WriteLine($"Certificate {certThumbprint} found in CurrentUser\\My and will be used.");
-                }
-            }
-        }
-
-        if (cert is not null && cert.HasPrivateKey)
-        {
-            builder.WebHost.ConfigureKestrel(options =>
-            {
-                options.ListenLocalhost(5000);                                                    // HTTP
-                options.ListenLocalhost(5001, listenOptions => listenOptions.UseHttps(cert));     // HTTPS
-            });
-            Console.WriteLine($"Kestrel: HTTP -> http://localhost:5000   HTTPS -> https://localhost:5001");
-            hasLocalCert = true;
-        }
-        else
-        {
-            Console.WriteLine($"Certificate with thumbprint {certThumbprint} not found or has no private key in LocalMachine\\My or CurrentUser\\My.");
-        }
-    }
-    catch (Exception ex)
-    {
-        Console.WriteLine($"Error loading certificate {certThumbprint}: {ex.Message}");
-    }
+    CertificateBinding.ApplyHttpsDefaults(builder, loadedCertificate);
+    Console.WriteLine($"Kestrel: HTTPS certificate from {certificateSource}; ports come from the configured URLs.");
 }
 
 // Add services to the container.
@@ -117,6 +68,7 @@ builder.Services.AddSingleton<ILogger>(sp => sp.GetRequiredService<ILoggerFactor
 builder.Services.AddSingleton(new LinkSettingsStore(resolvedDataRoot));
 builder.Services.AddSingleton(new LinkJournal(resolvedDataRoot));
 builder.Services.AddSingleton<LinkHub>();
+builder.Services.AddSingleton<StandbyState>();
 builder.Services.AddHostedService<LinkWorker>();
 builder.Services.AddSingleton<IKeyValueStore>(sp =>
 {
@@ -217,7 +169,10 @@ builder.Services.AddSingleton<IDocumentRenderService, DocumentRenderService>();
 builder.Services.AddSingleton<DispatchService>();
 builder.Services.AddSingleton<ICalendarHtmlExportService, CalendarHtmlExportService>();
 HotelMcpHost.Add(builder.Services, builder.Configuration);
-builder.Services.AddHostedService<DocumentTemplateSeeder>();
+builder.Services.AddSingleton<DocumentTemplateSeeder>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<DocumentTemplateSeeder>());
+builder.Services.AddSingleton<CachePreloader>();
+builder.Services.AddHostedService<CachePreloadHostedService>();
 builder.Services.AddHttpClient<IIdentityFrontProbe, IdentityFrontProbe>((sp, client) =>
 {
     var seconds = sp.GetRequiredService<IConfiguration>().GetValue("Identity:ProbeTimeoutSeconds", 2);
@@ -263,6 +218,7 @@ if (trustProxy)
 if (DeskAccessGate.Enforced(app.Configuration))
     app.UseAuthentication();
 app.UseMiddleware<DeskAccessMiddleware>();
+app.UseMiddleware<StandbyWriteMiddleware>();
 
 var configuredMinCacheHours = builder.Configuration.GetValue<int>("StaticAssetCaching:MinHours", 8);
 var configuredMaxCacheHours = builder.Configuration.GetValue<int>("StaticAssetCaching:MaxHours", 20);
@@ -389,7 +345,18 @@ app.Use(async (context, next) =>
 });
 
 // Basic root & health endpoints for quick validation
-app.MapGet("/health", () => Results.Ok(new { status = "Healthy" }));
+app.MapGet("/health", (StandbyState standby, CachePreloader preloader) =>
+{
+    if (string.Equals(Environment.GetEnvironmentVariable("HOTELDRUID_SMOKE_FAIL"), "true", StringComparison.OrdinalIgnoreCase))
+        return Results.Json(new { status = "Unhealthy" }, statusCode: StatusCodes.Status503ServiceUnavailable);
+    return Results.Ok(new
+    {
+        status = "Healthy",
+        standby = standby.IsStandby,
+        preload = preloader.LastSucceeded,
+        preloadError = preloader.LastError
+    });
+});
 app.MapGet("/health/warmup", (ICacheWarmupState warmup) => Results.Ok(new
 {
     warmup.IsEnabled,
@@ -436,7 +403,7 @@ static string HotelDruidBuildNumber()
     return $"{HotelDruidVersion()}.{build.Trim()}";
 }
 
-app.MapGet("/api/status", (HttpContext httpContext) =>
+app.MapGet("/api/status", (HttpContext httpContext, StandbyState standby) =>
 {
     return Results.Ok(new
     {
@@ -446,6 +413,7 @@ app.MapGet("/api/status", (HttpContext httpContext) =>
         Version = $"HotelDruid {HotelDruidVersion()}",
         VersionLabel = $"HotelDruid {HotelDruidVersion()}. Blazor",
         BuildNumber = HotelDruidBuildNumber(),
+        Standby = standby.IsStandby,
         SandboxDemo = string.Equals(Environment.GetEnvironmentVariable("HOTELDRUID_SANDBOX_DEMO"), "true", StringComparison.OrdinalIgnoreCase),
         SandboxHost = Environment.GetEnvironmentVariable("HOTELDRUID_SANDBOX_HOST"),
         SandboxPort = Environment.GetEnvironmentVariable("HOTELDRUID_SANDBOX_PORT"),
@@ -5014,6 +4982,7 @@ app.MapMcp("/mcp").HasRole(DeskRole.Administrator, DeskRole.Clerk, DeskRole.Room
 
 LinkEndpoints.Map(app);
 AccessEndpoints.Map(app);
+UpdateEndpoints.Map(app);
 
 app.Run();
 

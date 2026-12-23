@@ -77,6 +77,8 @@ This is updated work from that program. On 22 November 2026 I published version 
 
 ## How to deploy
 
+Updates after that install are in [docs/deployment-updates.md](docs/deployment-updates.md). Larger deployments are in [docs/enterprise-deployment.md](docs/enterprise-deployment.md).
+
 The port and the data folder are arguments of the start. [Port and data folder](#port-and-data-folder) is the short form: one installed desk, or several hotels from the copy folder. [deploy/README.md](deploy/README.md) walks both on one machine.
 
 ### Desktop

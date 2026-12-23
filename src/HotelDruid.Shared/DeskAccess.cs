@@ -20,6 +20,8 @@ public static class DeskAccess
             || value.StartsWith("/health/", StringComparison.Ordinal)
             || value == "/api/status"
             || value == "/api/system/identity-front"
+            || value == "/api/system/activate"
+            || value == "/api/system/update/trigger"
             || IsLinkChannel(value);
     }
 

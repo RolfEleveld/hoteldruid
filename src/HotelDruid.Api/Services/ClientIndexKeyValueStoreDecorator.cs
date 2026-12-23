@@ -8,7 +8,7 @@ namespace HotelDruid.Api.Services;
 /// Individual JSON files stay the source of truth: writes persist first, then
 /// the matching index is updated in place. Other collections pass through unchanged.
 /// </summary>
-public sealed class ClientIndexKeyValueStoreDecorator : IKeyValueStore, IIndexedReadStore, IDisposable
+public sealed class ClientIndexKeyValueStoreDecorator : IKeyValueStore, IIndexedReadStore, ICacheReload, IDisposable
 {
     public const string ClientsCollection = "clients";
     public const string BookingCostsCollection = "booking_costs";
@@ -63,6 +63,27 @@ public sealed class ClientIndexKeyValueStoreDecorator : IKeyValueStore, IIndexed
     public static int LoadParallelism => Math.Clamp(Environment.ProcessorCount * 2, 4, 16);
 
     public bool IsWarm => _clients.IsWarm;
+
+    public async Task ReloadAllAsync()
+    {
+        foreach (var index in _indexes.Values)
+            await index.ForceReloadAsync();
+    }
+
+    public async Task WarmAsync()
+    {
+        foreach (var collection in _indexes.Keys)
+            await GetIndexAsync(collection);
+        await ListAsync<Models.ClientStorageModel>(ClientsCollection);
+        await ListAsync<Models.BookingStorageModel>(BookingsCollection);
+        await ListAsync<Models.BookingCostStorageModel>(BookingCostsCollection);
+        await ListAsync<Models.BookingGuestStorageModel>(BookingGuestsCollection);
+        await ListAsync<Models.StayGroupStorageModel>(StayGroupsCollection);
+        await ListAsync<Models.CancelledBookingStorageModel>(CancelledBookingsCollection);
+        await ListAsync<Models.ExpenseStorageModel>(ExpensesCollection);
+    }
+
+    public Task ReloadAsync() => ReloadAllAsync();
 
     public int CachedGuestCount => _clients.Count;
 
@@ -407,6 +428,7 @@ public sealed class ClientIndexKeyValueStoreDecorator : IKeyValueStore, IIndexed
         bool IsWarm { get; }
         int Count { get; }
         Task EnsureWarmAsync();
+        Task ForceReloadAsync();
         Task RememberAsync(string id, object document, string? indexKey, bool assignIdWhenMissing = false);
         Task RemoveAsync(string id);
         Task ClearAndMarkWarmAsync();
@@ -575,6 +597,22 @@ public sealed class ClientIndexKeyValueStoreDecorator : IKeyValueStore, IIndexed
                     return;
 
                 await LoadIndexAsync();
+            }
+            finally
+            {
+                _warmLock.Release();
+            }
+        }
+
+        public async Task ForceReloadAsync()
+        {
+            await _warmLock.WaitAsync();
+            try
+            {
+                _documents.Clear();
+                _warmed = false;
+                await LoadAsync();
+                _warmed = true;
             }
             finally
             {

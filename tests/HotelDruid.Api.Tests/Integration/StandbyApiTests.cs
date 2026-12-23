@@ -1,0 +1,81 @@
+using System.Net;
+using System.Net.Http.Json;
+using HotelDruid.Api;
+using Microsoft.AspNetCore.Mvc.Testing;
+
+namespace HotelDruid.Api.Tests.Integration;
+
+[Collection("Sequential")]
+public class StandbyApiTests : IAsyncLifetime
+{
+    private WebApplicationFactory<Program> _factory = null!;
+    private HttpClient _client = null!;
+    private string _testDataRoot = null!;
+
+    public Task InitializeAsync()
+    {
+        _testDataRoot = Path.Combine(Path.GetTempPath(), $"api-standby-tests-{Guid.NewGuid()}");
+        Directory.CreateDirectory(_testDataRoot);
+        _factory = new WebApplicationFactory<Program>()
+            .WithWebHostBuilder(builder =>
+            {
+                builder.UseSetting("DataRoot", _testDataRoot);
+                builder.UseSetting("Standby", "true");
+            });
+        _client = _factory.CreateClient();
+        return Task.CompletedTask;
+    }
+
+    public Task DisposeAsync()
+    {
+        _client.Dispose();
+        _factory.Dispose();
+        if (Directory.Exists(_testDataRoot))
+        {
+            try { Directory.Delete(_testDataRoot, recursive: true); } catch { }
+        }
+        return Task.CompletedTask;
+    }
+
+    [Fact]
+    public async Task Standby_answers_health_and_status()
+    {
+        var health = await _client.GetAsync("/health");
+        Assert.Equal(HttpStatusCode.OK, health.StatusCode);
+        var status = await _client.GetFromJsonAsync<StatusDto>("/api/status");
+        Assert.NotNull(status);
+        Assert.True(status!.Standby);
+    }
+
+    [Fact]
+    public async Task Standby_rejects_writes()
+    {
+        var response = await _client.PutAsJsonAsync("/api/system/configuration", new { Id = "system", DefaultCurrency = "EUR" });
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Activate_leaves_standby_without_a_restart()
+    {
+        var activate = await _client.PostAsync("/api/system/activate", null);
+        Assert.Equal(HttpStatusCode.OK, activate.StatusCode);
+
+        var status = await _client.GetFromJsonAsync<StatusDto>("/api/status");
+        Assert.NotNull(status);
+        Assert.False(status!.Standby);
+
+        var write = await _client.PutAsJsonAsync("/api/system/configuration", new
+        {
+            Id = "system",
+            DefaultCurrency = "EUR",
+            DefaultYear = DateTime.UtcNow.Year
+        });
+        Assert.True(write.IsSuccessStatusCode || write.StatusCode == HttpStatusCode.BadRequest);
+    }
+
+    private sealed class StatusDto
+    {
+        public bool Standby { get; set; }
+        public string? BuildNumber { get; set; }
+    }
+}

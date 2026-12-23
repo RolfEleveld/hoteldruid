@@ -7,4 +7,5 @@ public interface IListPayloadCache
 {
     Task<byte[]> GetOrCreateAsync(string key, IReadOnlyCollection<string> tags, Func<Task<byte[]>> factory);
     void InvalidateTag(string tag);
+    void Clear();
 }

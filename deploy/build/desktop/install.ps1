@@ -56,8 +56,25 @@ $app = Join-Path $stage 'app'
 New-Item -ItemType Directory -Path $app -Force | Out-Null
 $zip = Join-Path $stage 'HotelDruid-desktop.zip'
 
+$versionUrl = "https://github.com/$repository/releases/download/blazor-latest/version.json"
+$expectedHash = ''
+try {
+    $versionFile = Invoke-RestMethod -Uri $versionUrl
+    if ($versionFile.packages.desktop.sha256) { $expectedHash = [string]$versionFile.packages.desktop.sha256 }
+    if ($versionFile.label) { Write-Host "Installing build $($versionFile.label)" -ForegroundColor Cyan }
+}
+catch {
+    Write-Host "version.json was not read. The download continues without a recorded build." -ForegroundColor Yellow
+}
+
 Write-Host "Downloading $packageUrl" -ForegroundColor Cyan
 Invoke-WebRequest -Uri $packageUrl -OutFile $zip
+if ($expectedHash) {
+    $actual = (Get-FileHash -Path $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($actual -ne $expectedHash.ToLowerInvariant()) {
+        throw "The download hash does not match version.json."
+    }
+}
 Expand-Archive -Path $zip -DestinationPath $app -Force
 if (-not (Test-PackageRoot $app)) {
     throw 'The release package did not contain HotelDruid.Api.dll and HotelDruid.ps1.'

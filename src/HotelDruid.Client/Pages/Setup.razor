@@ -13,7 +13,7 @@
 
 <div class="container py-4">
     <div class="row justify-content-center">
-        <div class="col-12 col-lg-8">
+        <div class="col-12 col-lg-10">
             <div class="card shadow-sm">
                 <div class="card-body">
                     <h1 class="h3 mb-3">@L["Setup.Header"]</h1>
@@ -195,6 +195,163 @@
                     </div>
                 </div>
             </div>
+
+            <div class="card shadow-sm mt-4">
+                <div class="card-body">
+                    <h2 class="h4 mb-3">@L["setup.updates", "Updates"]</h2>
+                    <p class="text-muted">@L["setup.updatesHelp", "This machine lists every house and port. An administrator can check for a newer build, stage it, and switch now or at a chosen time."]</p>
+
+                    @if (!string.IsNullOrWhiteSpace(updateError))
+                    {
+                        <div class="alert alert-danger">@updateError</div>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(updateMessage))
+                    {
+                        <div class="alert alert-success">@updateMessage</div>
+                    }
+
+                    @if (update?.Installed != true)
+                    {
+                        <p>@L["setup.updatesMissing", "The HotelDruid Manager is not installed on this machine. Run the current installer once to add updates."]</p>
+                    }
+                    else if (update.Document is not null)
+                    {
+                        @if (string.Equals(update.Document.MixedState, "needs attention", StringComparison.OrdinalIgnoreCase)
+                            || string.Equals(update.Document.MixedState, "confirmed", StringComparison.OrdinalIgnoreCase))
+                        {
+                            <div class="alert alert-warning">
+                                @L["setup.updatesMixed", "The resort is in a mixed state. Some houses run the new build and some run the previous one."]
+                                @if (update.Document.MixedHouses is { Count: > 0 })
+                                {
+                                    <span> @string.Join(", ", update.Document.MixedHouses)</span>
+                                }
+                                <div class="d-flex flex-wrap gap-2 mt-2">
+                                    <button class="btn btn-sm btn-outline-primary" @onclick='() => RunActionAsync("retest")'>@L["setup.updatesRetest", "Retest failed houses"]</button>
+                                    <button class="btn btn-sm btn-outline-primary" @onclick='() => RunActionAsync("retry")'>@L["setup.updatesRetry", "Retry failed houses"]</button>
+                                    <button class="btn btn-sm btn-outline-danger" @onclick='() => RunActionAsync("rollback-all")'>@L["setup.updatesRollbackAll", "Roll back all houses"]</button>
+                                    <button class="btn btn-sm btn-outline-secondary" @onclick='() => RunActionAsync("confirm-mixed")'>@L["setup.updatesConfirmMixed", "Confirm mixed state"]</button>
+                                </div>
+                            </div>
+                        }
+
+                        <dl class="row">
+                            <dt class="col-sm-4">@L["setup.updatesLatest", "Latest available build"]</dt>
+                            <dd class="col-sm-8">@(update.Document.LatestLabel ?? "—") @(update.Document.LatestPublishedUtc)</dd>
+                            <dt class="col-sm-4">@L["setup.updatesLastCheck", "Last check"]</dt>
+                            <dd class="col-sm-8">
+                                @(update.Document.LastCheckUtc ?? "—")
+                                @if (update.Document.LastCheckFailed)
+                                {
+                                    <span class="text-danger"> @(update.Document.LastCheckError ?? L["setup.updatesCheckFailed", "The last check failed."])</span>
+                                }
+                            </dd>
+                            <dt class="col-sm-4">@L["setup.updatesNextCheck", "Next check"]</dt>
+                            <dd class="col-sm-8">@(update.Document.NextCheckUtc ?? "—")</dd>
+                        </dl>
+
+                        <div class="row g-2 mb-3">
+                            <div class="col-md-4">
+                                <label class="form-label">@L["setup.updatesMode", "House mode"]</label>
+                                <select class="form-select" @bind="updateMode">
+                                    <option value="independent">@L["setup.updatesIndependent", "Independent houses"]</option>
+                                    <option value="resort">@L["setup.updatesResort", "Resort"]</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">@L["setup.updatesCheckKind", "Check schedule"]</label>
+                                <select class="form-select" @bind="updateCheckKind">
+                                    <option value="daily">@L["setup.updatesDaily", "Once a day"]</option>
+                                    <option value="interval">@L["setup.updatesInterval", "Every so many hours"]</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                @if (updateCheckKind == "interval")
+                                {
+                                    <label class="form-label">@L["setup.updatesHours", "Hours"]</label>
+                                    <input class="form-control" type="number" min="1" @bind="updateIntervalHours" />
+                                }
+                                else
+                                {
+                                    <label class="form-label">@L["setup.updatesCheckAt", "Check time"]</label>
+                                    <input class="form-control" @bind="updateCheckAt" />
+                                }
+                            </div>
+                        </div>
+                        <div class="form-check mb-3">
+                            <input class="form-check-input" type="checkbox" id="autoUpdate" @bind="updateAuto" />
+                            <label class="form-check-label" for="autoUpdate">@L["setup.updatesAuto", "Switch automatically when a newer build is found"]</label>
+                        </div>
+                        <div class="d-flex flex-wrap gap-2 mb-3">
+                            <button class="btn btn-outline-primary" @onclick="SaveUpdateSettingsAsync">@L["setup.updatesSave", "Save update settings"]</button>
+                            <button class="btn btn-primary" @onclick="CheckNowAsync">@L["setup.updatesCheckNow", "Check now"]</button>
+                            <button class="btn btn-outline-primary" @onclick='() => RunActionAsync("switch")'>@L["setup.updatesSwitchAll", "Switch all"]</button>
+                        </div>
+
+                        <div class="table-responsive">
+                            <table class="table table-sm">
+                                <thead>
+                                    <tr>
+                                        <th>@L["setup.updatesHouse", "House"]</th>
+                                        <th>@L["setup.updatesPorts", "Ports"]</th>
+                                        <th>@L["setup.updatesInstalled", "Installed"]</th>
+                                        <th>@L["setup.updatesStaged", "Staged"]</th>
+                                        <th>@L["setup.updatesState", "State"]</th>
+                                        <th>@L["setup.updatesSmoke", "Smoke test"]</th>
+                                        <th></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var house in update.Document.Houses)
+                                    {
+                                        <tr>
+                                            <td>@house.Name</td>
+                                            <td>@house.HttpPort / @house.HttpsPort / @house.SidePort</td>
+                                            <td>@(house.InstalledLabel ?? "—")</td>
+                                            <td>@(house.StagedLabel ?? "—")</td>
+                                            <td>@house.State</td>
+                                            <td>
+                                                @(house.StagedSmoke?.Detail ?? "—")
+                                                <div class="small text-muted">@(house.SwitchSmoke?.Detail ?? "")</div>
+                                                @if (!string.IsNullOrWhiteSpace(house.LastError))
+                                                {
+                                                    <div class="small text-danger">@house.LastError</div>
+                                                }
+                                                @if (!string.IsNullOrWhiteSpace(house.PreloadWarning))
+                                                {
+                                                    <div class="small text-warning">@house.PreloadWarning</div>
+                                                }
+                                            </td>
+                                            <td>
+                                                <button class="btn btn-sm btn-outline-primary" @onclick="() => SwitchHouseAsync(house.Name)">@L["setup.updatesSwitchNow", "Switch now"]</button>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div class="row g-2">
+                            <div class="col-md-6">
+                                <label class="form-label">@L["setup.updatesSwitchTime", "Switch time"]</label>
+                                <input class="form-control" type="datetime-local" @bind="updateSwitchLocal" />
+                            </div>
+                            <div class="col-md-6 d-flex align-items-end">
+                                <button class="btn btn-outline-secondary" @onclick="SaveSwitchTimeAsync">@L["setup.updatesSetSwitch", "Set switch time"]</button>
+                            </div>
+                        </div>
+
+                        <hr />
+                        <h3 class="h6">@L["setup.updatesAddHouse", "Add a copy-folder house"]</h3>
+                        <div class="row g-2">
+                            <div class="col-md-3"><input class="form-control" placeholder="@L["setup.updatesHouse", "House"]" @bind="addHouseName" /></div>
+                            <div class="col-md-2"><input class="form-control" type="number" placeholder="HTTP" @bind="addHouseHttp" /></div>
+                            <div class="col-md-2"><input class="form-control" type="number" placeholder="HTTPS" @bind="addHouseHttps" /></div>
+                            <div class="col-md-3"><input class="form-control" placeholder="@L["Setup.Storage.Label"]" @bind="addHouseData" /></div>
+                            <div class="col-md-2"><button class="btn btn-outline-primary w-100" @onclick="AddHouseAsync">@L["setup.updatesAdd", "Add"]</button></div>
+                        </div>
+                    }
+                </div>
+            </div>
         </div>
     </div>
 </div>
@@ -239,6 +396,19 @@
     private StorageInfoResponse? storageInfo;
     private string? message;
     private string? error;
+    private UpdateEnvelope? update;
+    private string? updateError;
+    private string? updateMessage;
+    private string updateMode = "independent";
+    private string updateCheckKind = "daily";
+    private string updateCheckAt = "03:00";
+    private int updateIntervalHours = 24;
+    private bool updateAuto;
+    private DateTime? updateSwitchLocal;
+    private string addHouseName = "";
+    private int addHouseHttp = 8080;
+    private int addHouseHttps;
+    private string addHouseData = "";
 
     protected override async Task OnInitializedAsync()
     {
@@ -280,6 +450,122 @@
 
         model.RegistrationStandard ??= GuestRegistration.NoneId;
         await LoadAskAsync();
+        await LoadUpdatesAsync();
+    }
+
+    private async Task LoadUpdatesAsync()
+    {
+        try
+        {
+            update = await Http.GetFromJsonAsync<UpdateEnvelope>("/api/system/update");
+            if (update?.Document is not null)
+            {
+                updateMode = update.Document.HouseMode ?? "independent";
+                updateCheckKind = update.Document.CheckKind ?? "daily";
+                updateCheckAt = update.Document.CheckAt ?? "03:00";
+                updateIntervalHours = update.Document.CheckIntervalHours <= 0 ? 24 : update.Document.CheckIntervalHours;
+                updateAuto = update.Document.AutoUpdate;
+            }
+        }
+        catch (Exception ex)
+        {
+            updateError = ex.Message;
+        }
+    }
+
+    private async Task SaveUpdateSettingsAsync()
+    {
+        updateError = null;
+        var response = await Http.PutAsJsonAsync("/api/system/update/settings", new
+        {
+            HouseMode = updateMode,
+            AutoUpdate = updateAuto,
+            CheckKind = updateCheckKind,
+            CheckAt = updateCheckAt,
+            CheckIntervalHours = updateIntervalHours
+        });
+        if (!response.IsSuccessStatusCode)
+        {
+            updateError = await response.Content.ReadAsStringAsync();
+            return;
+        }
+        updateMessage = L["setup.updatesSaved", "Update settings saved."];
+        await LoadUpdatesAsync();
+    }
+
+    private async Task CheckNowAsync()
+    {
+        updateError = null;
+        var trigger = await Http.PostAsync("/api/system/update/trigger", null);
+        if (!trigger.IsSuccessStatusCode)
+        {
+            var fallback = await Http.PostAsJsonAsync("/api/system/update/action", new { Action = "check" });
+            if (!fallback.IsSuccessStatusCode)
+            {
+                updateError = await fallback.Content.ReadAsStringAsync();
+                return;
+            }
+        }
+        updateMessage = L["setup.updatesCheckStarted", "The Manager is checking for a newer build."];
+        await Task.Delay(500);
+        await LoadUpdatesAsync();
+    }
+
+    private async Task RunActionAsync(string action)
+    {
+        updateError = null;
+        var response = await Http.PostAsJsonAsync("/api/system/update/action", new { Action = action });
+        if (!response.IsSuccessStatusCode)
+        {
+            updateError = await response.Content.ReadAsStringAsync();
+            return;
+        }
+        await Task.Delay(500);
+        await LoadUpdatesAsync();
+    }
+
+    private async Task SwitchHouseAsync(string name)
+    {
+        updateError = null;
+        var response = await Http.PostAsJsonAsync("/api/system/update/action", new { Action = "switch", House = name });
+        if (!response.IsSuccessStatusCode)
+        {
+            updateError = await response.Content.ReadAsStringAsync();
+            return;
+        }
+        await Task.Delay(500);
+        await LoadUpdatesAsync();
+    }
+
+    private async Task SaveSwitchTimeAsync()
+    {
+        if (updateSwitchLocal is null)
+            return;
+        var utc = DateTime.SpecifyKind(updateSwitchLocal.Value, DateTimeKind.Local).ToUniversalTime().ToString("o");
+        var response = await Http.PutAsJsonAsync("/api/system/update/settings", new { ScheduledSwitchUtc = utc });
+        if (!response.IsSuccessStatusCode)
+        {
+            updateError = await response.Content.ReadAsStringAsync();
+            return;
+        }
+        await LoadUpdatesAsync();
+    }
+
+    private async Task AddHouseAsync()
+    {
+        var response = await Http.PostAsJsonAsync("/api/system/update/houses", new
+        {
+            Name = addHouseName,
+            HttpPort = addHouseHttp,
+            HttpsPort = addHouseHttps,
+            DataFolder = addHouseData
+        });
+        if (!response.IsSuccessStatusCode)
+        {
+            updateError = await response.Content.ReadAsStringAsync();
+            return;
+        }
+        await LoadUpdatesAsync();
     }
 
     private async Task LoadAskAsync()
@@ -389,6 +675,51 @@
     {
         var localized = L[$"chart.role.{role}"];
         return localized.ResourceNotFound ? role : localized.Value;
+    }
+
+    private sealed class UpdateEnvelope
+    {
+        public bool Installed { get; set; }
+        public UpdateDocument? Document { get; set; }
+    }
+
+    private sealed class UpdateDocument
+    {
+        public string? HouseMode { get; set; }
+        public bool AutoUpdate { get; set; }
+        public string? CheckKind { get; set; }
+        public string? CheckAt { get; set; }
+        public int CheckIntervalHours { get; set; }
+        public string? LastCheckUtc { get; set; }
+        public string? NextCheckUtc { get; set; }
+        public bool LastCheckFailed { get; set; }
+        public string? LastCheckError { get; set; }
+        public string? LatestLabel { get; set; }
+        public string? LatestPublishedUtc { get; set; }
+        public string? MixedState { get; set; }
+        public List<string>? MixedHouses { get; set; }
+        public List<UpdateHouse> Houses { get; set; } = [];
+    }
+
+    private sealed class UpdateHouse
+    {
+        public string Name { get; set; } = "";
+        public int HttpPort { get; set; }
+        public int HttpsPort { get; set; }
+        public int SidePort { get; set; }
+        public string? InstalledLabel { get; set; }
+        public string? StagedLabel { get; set; }
+        public string? State { get; set; }
+        public string? LastError { get; set; }
+        public string? PreloadWarning { get; set; }
+        public UpdateSmoke? StagedSmoke { get; set; }
+        public UpdateSmoke? SwitchSmoke { get; set; }
+    }
+
+    private sealed class UpdateSmoke
+    {
+        public bool Passed { get; set; }
+        public string? Detail { get; set; }
     }
 
     private string ChartError(string? code) => code switch

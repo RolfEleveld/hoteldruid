@@ -1,0 +1,92 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace HotelDruid.Api.Services;
+
+public sealed class ManagerDocument
+{
+    public string HouseMode { get; set; } = "independent";
+    public bool AutoUpdate { get; set; }
+    public string CheckKind { get; set; } = "daily";
+    public string CheckAt { get; set; } = "03:00";
+    public int CheckIntervalHours { get; set; } = 24;
+    public string? LastCheckUtc { get; set; }
+    public string? NextCheckUtc { get; set; }
+    public bool LastCheckFailed { get; set; }
+    public string? LastCheckError { get; set; }
+    public string? LatestLabel { get; set; }
+    public string? LatestPublishedUtc { get; set; }
+    public string? MixedState { get; set; }
+    public List<string> MixedHouses { get; set; } = [];
+    public string? LastChangedBy { get; set; }
+    public string? LastChangedUtc { get; set; }
+    public int LoopbackPort { get; set; } = ManagerPaths.DefaultLoopbackPort;
+    public string? DeployedBy { get; set; }
+    public string? CertificatePath { get; set; }
+    public string? CertificateKeyPath { get; set; }
+    public string? CertificatePassword { get; set; }
+    public string? CertificateThumbprint { get; set; }
+    public string? VersionUrl { get; set; }
+    public List<ManagerHouse> Houses { get; set; } = [];
+}
+
+public sealed class ManagerHouse
+{
+    public string Name { get; set; } = "";
+    public int HttpPort { get; set; }
+    public int HttpsPort { get; set; }
+    public string DataFolder { get; set; } = "";
+    public string? InstalledLabel { get; set; }
+    public int InstalledBuild { get; set; }
+    public string? PreviousLabel { get; set; }
+    public int PreviousBuild { get; set; }
+    public string? StagedLabel { get; set; }
+    public int StagedBuild { get; set; }
+    public int SidePort { get; set; }
+    public string State { get; set; } = "idle";
+    public string? ScheduledSwitchUtc { get; set; }
+    public string? PreloadWarning { get; set; }
+    public string? LastError { get; set; }
+    public ManagerSmoke? StagedSmoke { get; set; }
+    public ManagerSmoke? SwitchSmoke { get; set; }
+    public int? PublicPid { get; set; }
+    public int? SidePid { get; set; }
+    public bool ForceSmokeFailure { get; set; }
+}
+
+public sealed class ManagerSmoke
+{
+    public bool Passed { get; set; }
+    public string? Detail { get; set; }
+    public string? AtUtc { get; set; }
+}
+
+public static class ManagerStateFile
+{
+    public static readonly JsonSerializerOptions Json = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        PropertyNameCaseInsensitive = true,
+        WriteIndented = true,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
+    };
+
+    public static ManagerDocument Load(string root)
+    {
+        var path = ManagerPaths.ManagerJson(root);
+        if (!File.Exists(path))
+            return new ManagerDocument();
+        var json = File.ReadAllText(path);
+        return JsonSerializer.Deserialize<ManagerDocument>(json, Json) ?? new ManagerDocument();
+    }
+
+    public static void Save(string root, ManagerDocument document)
+    {
+        var path = ManagerPaths.ManagerJson(root);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var tmp = path + ".tmp";
+        File.WriteAllText(tmp, JsonSerializer.Serialize(document, Json));
+        File.Copy(tmp, path, overwrite: true);
+        File.Delete(tmp);
+    }
+}

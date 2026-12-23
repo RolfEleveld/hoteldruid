@@ -1200,6 +1200,7 @@ function Invoke-Install {
     $meta | ConvertTo-Json -Depth 5 | Set-Content -Path $MetaPath -Encoding UTF8
 
     Register-DeskTask -CommandPath $cmdPath
+    Install-HotelDruidManager -AppDir $MachineApp -DataDir $installData -HttpPort $installHttp -HttpsPort $installHttps -Thumbprint $cert.Thumbprint -Version $version
     if ($BackupFolder) {
         $backupScript = Join-Path $MachineApp 'Backup-HotelDruid.ps1'
         Register-BackupTask -Folder $BackupFolder -ScriptPath $backupScript
@@ -1247,6 +1248,93 @@ function Invoke-Install {
     Write-Host "Hotel data: $installData"
 }
 
+function Install-HotelDruidManager {
+    param(
+        [string]$AppDir,
+        [string]$DataDir,
+        [int]$HttpPort,
+        [int]$HttpsPort,
+        [string]$Thumbprint,
+        [string]$Version
+    )
+
+    $managerDir = Join-Path $MachineRoot 'manager'
+    Ensure-Dir $managerDir
+    $sourceManager = Join-Path $AppDir 'manager'
+    if (Test-Path $sourceManager) {
+        Copy-Item -Path (Join-Path $sourceManager '*') -Destination $managerDir -Recurse -Force
+    }
+
+    $existingMeta = Read-JsonFile $MetaPath
+    $migrating = $false
+    if ($existingMeta -and -not (Test-Path (Join-Path $managerDir 'manager.json'))) {
+        $migrating = $true
+        $backup = Join-Path $MachineRoot ("backups\desk\" + $(if ($existingMeta.version) { [string]$existingMeta.version } else { 'previous' }))
+        Ensure-Dir $backup
+        if (Test-Path $DataDir) {
+            Copy-Item -Path (Join-Path $DataDir '*') -Destination $backup -Recurse -Force -ErrorAction SilentlyContinue
+        }
+        Write-Host "Existing install found. Data stays in $DataDir. A copy is in $backup." -ForegroundColor Cyan
+    }
+
+    $label = $Version
+    $build = 0
+    if ($Version -match '\.(\d+)$') { $build = [int]$Matches[1] }
+    $versionsDir = Join-Path $MachineRoot "versions\$label"
+    Ensure-Dir $versionsDir
+    Copy-Item -Path (Join-Path $AppDir '*') -Destination $versionsDir -Recurse -Force
+
+    $document = [ordered]@{
+        houseMode = 'independent'
+        autoUpdate = $false
+        checkKind = 'daily'
+        checkAt = '03:00'
+        checkIntervalHours = 24
+        deployedBy = "$env:USERDOMAIN\$env:USERNAME"
+        certificateThumbprint = $Thumbprint
+        houses = @(
+            [ordered]@{
+                name = 'desk'
+                httpPort = $HttpPort
+                httpsPort = $HttpsPort
+                dataFolder = $DataDir
+                installedLabel = $label
+                installedBuild = $build
+                state = 'idle'
+            }
+        )
+    }
+    $document | ConvertTo-Json -Depth 6 | Set-Content -Path (Join-Path $managerDir 'manager.json') -Encoding UTF8
+
+    $managerExe = Join-Path $managerDir 'HotelDruid.Manager.exe'
+    $managerDll = Join-Path $managerDir 'HotelDruid.Manager.dll'
+    $actionExe = $managerExe
+    $actionArg = "tick --root `"$MachineRoot`""
+    if (-not (Test-Path $managerExe) -and (Test-Path $managerDll)) {
+        $dotnet = Get-DotnetExe
+        $actionExe = $dotnet
+        $actionArg = "`"$managerDll`" tick --root `"$MachineRoot`""
+    }
+    if (Test-Path $actionExe) {
+        $action = New-ScheduledTaskAction -Execute $actionExe -Argument $actionArg -WorkingDirectory $managerDir
+        $trigger = New-ScheduledTaskTrigger -Daily -At '03:00'
+        $principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Limited
+        $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Hours 2)
+        Register-ScheduledTask -TaskName 'HotelDruid Manager' -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force -Description 'Checks for a newer HotelDruid build, stages it, and switches when asked.' | Out-Null
+    }
+
+    $meta = Read-JsonFile $MetaPath
+    if ($meta) {
+        $meta | Add-Member -NotePropertyName deployedBy -NotePropertyValue "$env:USERDOMAIN\$env:USERNAME" -Force
+        $meta | Add-Member -NotePropertyName thumbprint -NotePropertyValue $Thumbprint -Force
+        $meta | ConvertTo-Json -Depth 6 | Set-Content -Path $MetaPath -Encoding UTF8
+    }
+
+    if ($migrating) {
+        Write-Host 'The Manager is installed. The desk startup task still runs as Local Service.' -ForegroundColor Green
+    }
+}
+
 function Invoke-Uninstall {
     if (-not (Test-MachineInstalled) -and (Get-TaskState) -eq 'NotInstalled') {
         Write-Host 'HotelDruid is not installed on this computer.' -ForegroundColor Yellow
@@ -1271,6 +1359,7 @@ function Invoke-Uninstall {
     Stop-HotelDruidAt -AppDir $MachineApp
     Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
     Unregister-ScheduledTask -TaskName $BackupTaskName -Confirm:$false -ErrorAction SilentlyContinue
+    Unregister-ScheduledTask -TaskName 'HotelDruid Manager' -Confirm:$false -ErrorAction SilentlyContinue
 
     Remove-MachineCert -Thumbprint $thumb -CreatedByHotelDruid $created
 
