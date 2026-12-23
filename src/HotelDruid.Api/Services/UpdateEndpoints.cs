@@ -282,8 +282,9 @@ public static class UpdateEndpoints
             exe = File.Exists(windows) ? windows : linux;
         }
 
-        var pending = Path.Combine(root, "manager", "pending-command.txt");
-        Directory.CreateDirectory(Path.GetDirectoryName(pending)!);
+        var pendingDir = Path.Combine(root, "manager", "pending");
+        Directory.CreateDirectory(pendingDir);
+        var pending = Path.Combine(pendingDir, DateTime.UtcNow.Ticks.ToString("D20") + "-" + Guid.NewGuid().ToString("N") + ".cmd");
         File.WriteAllText(pending, arguments);
 
         if (OperatingSystem.IsWindows())

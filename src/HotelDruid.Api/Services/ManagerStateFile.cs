@@ -84,10 +84,8 @@ public static class ManagerStateFile
         using var held = Lock(path);
         if (!File.Exists(path))
             return new ManagerDocument();
-        var json = File.ReadAllText(path);
-        if (string.IsNullOrWhiteSpace(json))
-            return new ManagerDocument();
-        return JsonSerializer.Deserialize<ManagerDocument>(json, Json) ?? new ManagerDocument();
+        return ReadDocument(path) ?? ReadDocument(path + ".bak")
+            ?? throw new InvalidOperationException("manager.json exists but is empty or unreadable.");
     }
 
     public static void Save(string root, ManagerDocument document)
@@ -99,12 +97,31 @@ public static class ManagerStateFile
         try
         {
             File.WriteAllText(tmp, JsonSerializer.Serialize(document, Json));
+            if (File.Exists(path) && ReadDocument(path) is not null)
+                File.Copy(path, path + ".bak", overwrite: true);
             File.Move(tmp, path, overwrite: true);
         }
         finally
         {
             if (File.Exists(tmp))
                 File.Delete(tmp);
+        }
+    }
+
+    private static ManagerDocument? ReadDocument(string path)
+    {
+        if (!File.Exists(path))
+            return null;
+        try
+        {
+            var json = File.ReadAllText(path);
+            if (string.IsNullOrWhiteSpace(json))
+                return null;
+            return JsonSerializer.Deserialize<ManagerDocument>(json, Json);
+        }
+        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
+        {
+            return null;
         }
     }
 

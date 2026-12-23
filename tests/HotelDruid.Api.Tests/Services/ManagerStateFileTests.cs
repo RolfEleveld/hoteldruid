@@ -39,6 +39,10 @@ public class ManagerStateFileTests
                 Assert.Equal("http://127.0.0.1:18080", again.PackageBaseUrl);
                 Assert.True(new FileInfo(Path.Combine(root, "manager", "manager.json")).Length > 0);
             });
+
+            File.WriteAllText(Path.Combine(root, "manager", "manager.json"), "");
+            var recovered = ManagerStateFile.Load(root);
+            Assert.Equal("http://127.0.0.1:18080", recovered.PackageBaseUrl);
         }
         finally
         {

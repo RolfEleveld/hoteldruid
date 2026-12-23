@@ -6,40 +6,52 @@ set -eu
 data="${HOTELDRUID_DATAROOT:-/data}"
 mkdir -p "$data"
 
-# Hotel data is live desk data. A file or folder the app owns but cannot read
-# or write is not repaired by chown, and the desk must list and update it.
 repair_owned_modes() {
+  # Repair a folder before listing it. An unreadable folder cannot be walked,
+  # and chown does not change mode bits. Globs keep a newline in a name intact.
   su-exec app sh -c '
-    listing="$(find "$1" ! -type l -print)" || exit 0
-    printf "%s\n" "$listing" | while IFS= read -r path; do
-      [ -n "$path" ] || continue
+    repair_tree() {
+      path="$1"
+      if [ -L "$path" ]; then
+        return 0
+      fi
       if [ -d "$path" ]; then
         chmod u+rwx "$path" 2>/dev/null || true
+        for child in "$path"/* "$path"/.[!.]* "$path"/..?*; do
+          if [ -e "$child" ] || [ -L "$child" ]; then
+            repair_tree "$child"
+          fi
+        done
       elif [ -f "$path" ]; then
         chmod u+rw "$path" 2>/dev/null || true
       fi
-    done
+    }
+    repair_tree "$1"
   ' sh "$data"
 }
 
 ready_for_app() {
-  # Ask the app user itself. A failed listing or check is not ready.
+  # Ask the app user itself. A folder that cannot be listed is not ready.
   # Symlinks are not followed, so a loop or a broken link cannot stop startup.
   su-exec app sh -c '
-    listing="$(find "$1" -print)" || exit 1
-    while IFS= read -r path; do
-      [ -n "$path" ] || continue
+    ready_tree() {
+      path="$1"
       if [ -L "$path" ]; then
-        continue
+        return 0
       fi
       if [ -d "$path" ]; then
-        test -r "$path" && test -w "$path" && test -x "$path" || exit 1
+        test -r "$path" && test -w "$path" && test -x "$path" || return 1
+        for child in "$path"/* "$path"/.[!.]* "$path"/..?*; do
+          if [ -e "$child" ] || [ -L "$child" ]; then
+            ready_tree "$child" || return 1
+          fi
+        done
       elif [ -e "$path" ]; then
-        test -r "$path" && test -w "$path" || exit 1
+        test -r "$path" && test -w "$path" || return 1
       fi
-    done <<EOF
-$listing
-EOF
+      return 0
+    }
+    ready_tree "$1"
   ' sh "$data"
 }
 

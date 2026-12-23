@@ -3,13 +3,7 @@ using HotelDruid.Manager;
 var root = CliArgs.Option(args, "--root")
     ?? Environment.GetEnvironmentVariable("HOTELDRUID_MANAGER_ROOT")
     ?? DefaultRoot();
-var pendingPath = Path.Combine(root, "manager", "pending-command.txt");
-string? pending = null;
-if (File.Exists(pendingPath))
-{
-    pending = File.ReadAllText(pendingPath).Trim();
-    File.Delete(pendingPath);
-}
+string? pending = ClaimPendingCommand(root);
 
 var parsed = CliArgs.Parse(args);
 var command = parsed.Command;
@@ -75,6 +69,61 @@ catch (Exception ex)
 }
 
 return 0;
+
+static string? ClaimPendingCommand(string root)
+{
+    var pendingDir = Path.Combine(root, "manager", "pending");
+    if (Directory.Exists(pendingDir))
+    {
+        foreach (var file in Directory.GetFiles(pendingDir, "*.cmd").OrderBy(path => path, StringComparer.Ordinal))
+        {
+            var claimed = file + ".claimed";
+            try
+            {
+                File.Move(file, claimed);
+            }
+            catch (IOException)
+            {
+                continue;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                continue;
+            }
+
+            try
+            {
+                return File.ReadAllText(claimed).Trim();
+            }
+            finally
+            {
+                try { File.Delete(claimed); } catch (IOException) { }
+            }
+        }
+    }
+
+    var legacy = Path.Combine(root, "manager", "pending-command.txt");
+    var legacyClaimed = legacy + ".claimed";
+    try
+    {
+        if (!File.Exists(legacy))
+            return null;
+        File.Move(legacy, legacyClaimed);
+        return File.ReadAllText(legacyClaimed).Trim();
+    }
+    catch (IOException)
+    {
+        return null;
+    }
+    catch (UnauthorizedAccessException)
+    {
+        return null;
+    }
+    finally
+    {
+        try { if (File.Exists(legacyClaimed)) File.Delete(legacyClaimed); } catch (IOException) { }
+    }
+}
 
 static string DefaultRoot()
 {

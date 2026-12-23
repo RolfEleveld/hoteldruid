@@ -195,6 +195,10 @@ public class StoreTests
                 Assert.Equal("belvedere", again.Houses[0].Name);
             });
             Assert.True(new FileInfo(store.JsonPath).Length > 0);
+
+            File.WriteAllText(store.JsonPath, "   ");
+            var recovered = store.Load();
+            Assert.Equal("belvedere", recovered.Houses[0].Name);
         }
         finally
         {
