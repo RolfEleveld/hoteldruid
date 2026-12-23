@@ -43,15 +43,23 @@ public sealed class DocumentTemplateSeeder : IHostedService
 
     private readonly IKeyValueStore _store;
     private readonly ILogger<DocumentTemplateSeeder> _logger;
+    private readonly StandbyState _standby;
 
-    public DocumentTemplateSeeder(IKeyValueStore store, ILogger<DocumentTemplateSeeder> logger)
+    public DocumentTemplateSeeder(IKeyValueStore store, ILogger<DocumentTemplateSeeder> logger, StandbyState standby)
     {
         _store = store;
         _logger = logger;
+        _standby = standby;
     }
 
     public async Task StartAsync(CancellationToken cancellationToken)
     {
+        if (_standby.IsStandby)
+        {
+            _logger.LogInformation("Standby skipped document template seeding.");
+            return;
+        }
+
         var assembly = Assembly.GetExecutingAssembly();
         var idx = await _store.GetIndexAsync("contract_templates");
 

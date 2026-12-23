@@ -11,6 +11,8 @@ The model of the hotel is [ARCHITECTURE.md](../ARCHITECTURE.md). These notes are
 - [Hotel link](link-replication.md) — one publisher, subscribers, and the two fallbacks
 - [Keycloak](keycloak-setup.md)
 - [Certificates](cert-deployment.md)
+- [Deployment and updates](deployment-updates.md)
+- [Enterprise deployment](enterprise-deployment.md)
 - [MCP](mcp.md)
 - [Tests](TESTING_QUICK_START.md)
 - [Desk bar scenarios](desk-bar-scenarios.md)

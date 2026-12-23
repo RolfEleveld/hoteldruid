@@ -8,7 +8,7 @@ namespace HotelDruid.Api.Services;
 /// Day folders and sequence files stay the source of truth: writes persist
 /// first, then the matching day is updated in place.
 /// </summary>
-public sealed class CachingLedgerRepository : ILedgerRepository, ILedgerSnapshotReader, IDisposable
+public sealed class CachingLedgerRepository : ILedgerRepository, ILedgerSnapshotReader, ICacheReload, IDisposable
 {
     private readonly ILedgerRepository _inner;
     private readonly string _dataRoot;
@@ -34,6 +34,26 @@ public sealed class CachingLedgerRepository : ILedgerRepository, ILedgerSnapshot
     public static int LoadParallelism => Math.Clamp(Environment.ProcessorCount * 2, 4, 16);
 
     public bool IsWarm => _warmed;
+
+    public Task WarmAsync() => EnsureWarmAsync();
+
+    Task ICacheReload.ReloadAsync() => ReloadAsync();
+
+    public async Task ReloadAsync()
+    {
+        await _warmLock.WaitAsync();
+        try
+        {
+            _days.Clear();
+            _warmed = false;
+            await LoadAsync();
+            _warmed = true;
+        }
+        finally
+        {
+            _warmLock.Release();
+        }
+    }
 
     public int CachedDayCount => _days.Count;
 

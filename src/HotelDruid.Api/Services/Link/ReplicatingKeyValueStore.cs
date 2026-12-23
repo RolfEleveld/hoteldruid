@@ -6,7 +6,7 @@ namespace HotelDruid.Api.Services.Link;
 /// <summary>
 /// Queues a local save onto the link. A save that came from the feed is already inside <see cref="LinkApply"/> and is not queued.
 /// </summary>
-public sealed class ReplicatingKeyValueStore : IKeyValueStore, IIndexedReadStore
+public sealed class ReplicatingKeyValueStore : IKeyValueStore, IIndexedReadStore, ICacheReload
 {
     private readonly IKeyValueStore _inner;
     private readonly LinkHub _link;
@@ -79,6 +79,12 @@ public sealed class ReplicatingKeyValueStore : IKeyValueStore, IIndexedReadStore
 
         return null;
     }
+
+    public Task WarmAsync()
+        => _inner is ICacheReload reload ? reload.WarmAsync() : Task.CompletedTask;
+
+    public Task ReloadAsync()
+        => _inner is ICacheReload reload ? reload.ReloadAsync() : Task.CompletedTask;
 
     private async Task<object?> ReadPriorAsync(string collectionName, string id)
     {

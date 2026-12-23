@@ -68,6 +68,18 @@ Logs are `C:\ProgramData\HotelDruid\logs\api-yyyyMMdd.log`. Copies and daily log
 
 `.\HotelDruid.cmd Uninstall` writes an export into the current user's Temp folder, then removes the program, the task, and the icon. It does not remove Ollama or a model you installed.
 
+## Updates
+
+After the Manager is installed, `/setup` shows the installed build and the latest available build. A newer build downloads and stages on a side port. An administrator switches now or at a chosen time. The longer notes are in [Deployment and updates](../../deployment-updates.md).
+
+## Linux install
+
+```sh
+curl -fsSL https://github.com/RolfEleveld/hoteldruid/releases/download/blazor-latest/install.sh | sh
+```
+
+That installs the Manager with a systemd timer, or cron, creates a certificate with `desk-certificate.sh` when none exists, and starts the first house.
+
 ## Container
 
 The hotel runs as one image. Open `http://localhost:8080/`. The hotel files are the `/data` mount. `HOTELDRUID_PORT` changes the host port. The commands for each scenario are in the container notes beside the compose files.

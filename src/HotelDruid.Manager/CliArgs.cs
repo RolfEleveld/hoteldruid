@@ -1,0 +1,36 @@
+namespace HotelDruid.Manager;
+
+public static class CliArgs
+{
+    public static string? Option(string[] args, string name)
+    {
+        for (var i = 0; i < args.Length - 1; i++)
+        {
+            if (args[i] == name)
+                return args[i + 1];
+        }
+        return null;
+    }
+
+    public static (string Command, string? House) Parse(string[] args)
+    {
+        var positional = new List<string>();
+        for (var i = 0; i < args.Length; i++)
+        {
+            if (args[i] == "--root")
+            {
+                i++;
+                continue;
+            }
+
+            if (args[i].StartsWith("--", StringComparison.Ordinal))
+                continue;
+
+            positional.Add(args[i]);
+        }
+
+        var command = positional.Count > 0 ? positional[0] : "tick";
+        var house = positional.Count > 1 ? positional[1] : null;
+        return (command, house);
+    }
+}

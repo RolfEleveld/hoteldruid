@@ -1,0 +1,25 @@
+# Blue-green pair behind the existing nginx proxy.
+# docker compose -f deploy/container/compose/plain.yml -f deploy/container/compose/proxy.yml -f deploy/container/compose/blue-green.yml up
+
+services:
+  api:
+    container_name: hoteldruid-blue
+    environment:
+      HOTELDRUID_STANDBY: "false"
+
+  green:
+    image: ${HOTELDRUID_IMAGE:-hoteldruid:local}
+    container_name: hoteldruid-green
+    profiles: ["green"]
+    volumes:
+      - ${HOTELDRUID_DATA:-hoteldruid_data}:/data
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      HOTELDRUID_DATAROOT: /data
+      HOTELDRUID_STANDBY: "true"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s

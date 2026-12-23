@@ -26,6 +26,7 @@ public sealed class AccessDirectory
     private readonly AccessAdmins _admins;
     private readonly string _dataRoot;
     private readonly ILogger<AccessDirectory> _logger;
+    private readonly StandbyState? _standby;
     private readonly ConcurrentDictionary<string, CacheEntry> _cache = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, DateTimeOffset> _seenWrites = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim _bootstrapLock = new(1, 1);
@@ -35,12 +36,14 @@ public sealed class AccessDirectory
         IKeyValueStore store,
         AccessAdmins admins,
         HotelDataRoot dataRoot,
-        ILogger<AccessDirectory> logger)
+        ILogger<AccessDirectory> logger,
+        StandbyState? standby = null)
     {
         _store = store;
         _admins = admins;
         _dataRoot = dataRoot.Path;
         _logger = logger;
+        _standby = standby;
     }
 
     public AccessAdmins Admins => _admins;
@@ -71,12 +74,13 @@ public sealed class AccessDirectory
                     principal.Roles.Add(DeskAccess.Administrator);
             }
 
-            var writeSeen = denied
+            var recordSeen = _standby?.RecordLastSeen != false;
+            var writeSeen = recordSeen && (denied
                 || !_seenWrites.TryGetValue(id, out var lastWrite)
                 || now - lastWrite >= SeenThrottle
-                || principal.FirstSeenAt == principal.LastSeenAt && principal.LastSeenAt == default;
+                || principal.FirstSeenAt == principal.LastSeenAt && principal.LastSeenAt == default);
 
-            if (writeSeen || principal.FirstSeenAt == default)
+            if (recordSeen && (writeSeen || principal.FirstSeenAt == default))
             {
                 if (principal.FirstSeenAt == default)
                     principal.FirstSeenAt = now;
@@ -89,7 +93,8 @@ public sealed class AccessDirectory
                 principal.LastDeniedPath = method.ToUpperInvariant() + " " + DeskAccess.Normalize(path);
             }
 
-            await SaveAsync(principal);
+            if (recordSeen || denied)
+                await SaveAsync(principal);
             if (writeSeen)
                 _seenWrites[id] = now;
 

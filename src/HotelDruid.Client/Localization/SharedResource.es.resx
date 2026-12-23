@@ -1446,4 +1446,55 @@
   <data name="chart.role.city-tax" xml:space="preserve"><value>Tasa turística</value></data>
   <data name="chart.role.output-tax.use" xml:space="preserve"><value>IVA cobrado sobre los cargos de los huéspedes. Los ingresos por habitación y otros ingresos se registran sin este impuesto.</value></data>
   <data name="chart.role.city-tax.use" xml:space="preserve"><value>Tasa turística cobrada para el municipio. No es ingreso de habitación y queda fuera del IVA.</value></data>
+  <data name="setup.updates" xml:space="preserve"><value>Actualizaciones</value></data>
+  <data name="setup.updatesHelp" xml:space="preserve"><value>Este equipo lista cada casa y cada puerto. Un administrador puede buscar una versión más nueva, prepararla y cambiar ahora o a una hora elegida.</value></data>
+  <data name="setup.updatesMissing" xml:space="preserve"><value>HotelDruid Manager no está instalado en este equipo. Ejecute el instalador actual una vez para añadir las actualizaciones.</value></data>
+  <data name="setup.updatesMixed" xml:space="preserve"><value>El resort está en un estado mixto. Algunas casas ejecutan la versión nueva y otras la anterior.</value></data>
+  <data name="setup.updatesRetest" xml:space="preserve"><value>Volver a probar las casas fallidas</value></data>
+  <data name="setup.updatesRetry" xml:space="preserve"><value>Reintentar las casas fallidas</value></data>
+  <data name="setup.updatesRollbackAll" xml:space="preserve"><value>Revertir todas las casas</value></data>
+  <data name="setup.updatesConfirmMixed" xml:space="preserve"><value>Confirmar el estado mixto</value></data>
+  <data name="setup.updatesLatest" xml:space="preserve"><value>Última versión disponible</value></data>
+  <data name="setup.updatesLastCheck" xml:space="preserve"><value>Última comprobación</value></data>
+  <data name="setup.updatesCheckFailed" xml:space="preserve"><value>La última comprobación falló.</value></data>
+  <data name="setup.updatesNextCheck" xml:space="preserve"><value>Siguiente comprobación</value></data>
+  <data name="setup.updatesMode" xml:space="preserve"><value>Modo de casa</value></data>
+  <data name="setup.updatesIndependent" xml:space="preserve"><value>Casas independientes</value></data>
+  <data name="setup.updatesResort" xml:space="preserve"><value>Resort</value></data>
+  <data name="setup.updatesCheckKind" xml:space="preserve"><value>Horario de comprobación</value></data>
+  <data name="setup.updatesDaily" xml:space="preserve"><value>Una vez al día</value></data>
+  <data name="setup.updatesInterval" xml:space="preserve"><value>Cada ciertas horas</value></data>
+  <data name="setup.updatesHours" xml:space="preserve"><value>Horas</value></data>
+  <data name="setup.updatesCheckAt" xml:space="preserve"><value>Hora de comprobación</value></data>
+  <data name="setup.updatesAuto" xml:space="preserve"><value>Cambiar automáticamente cuando se encuentre una versión más nueva</value></data>
+  <data name="setup.updatesSave" xml:space="preserve"><value>Guardar ajustes de actualización</value></data>
+  <data name="setup.updatesCheckNow" xml:space="preserve"><value>Comprobar ahora</value></data>
+  <data name="setup.updatesSwitchAll" xml:space="preserve"><value>Cambiar todas</value></data>
+  <data name="setup.updatesHouse" xml:space="preserve"><value>Casa</value></data>
+  <data name="setup.updatesPorts" xml:space="preserve"><value>Puertos</value></data>
+  <data name="setup.updatesInstalled" xml:space="preserve"><value>Instalada</value></data>
+  <data name="setup.updatesStaged" xml:space="preserve"><value>Preparada</value></data>
+  <data name="setup.updatesState" xml:space="preserve"><value>Estado</value></data>
+  <data name="setup.updatesSmoke" xml:space="preserve"><value>Prueba de humo</value></data>
+  <data name="setup.updatesSwitchNow" xml:space="preserve"><value>Cambiar ahora</value></data>
+  <data name="setup.updatesSwitchTime" xml:space="preserve"><value>Hora de cambio</value></data>
+  <data name="setup.updatesSetSwitch" xml:space="preserve"><value>Fijar hora de cambio</value></data>
+  <data name="setup.updatesAddHouse" xml:space="preserve"><value>Añadir una casa de carpeta copiada</value></data>
+  <data name="setup.updatesAdd" xml:space="preserve"><value>Añadir</value></data>
+  <data name="setup.updatesSaved" xml:space="preserve"><value>Ajustes de actualización guardados.</value></data>
+  <data name="setup.updatesCheckStarted" xml:space="preserve"><value>El Manager está buscando una versión más nueva.</value></data>
+  <data name="setup.updatesHttpPort" xml:space="preserve"><value>HTTP</value></data>
+  <data name="setup.updatesHttpsPort" xml:space="preserve"><value>HTTPS</value></data>
+  <data name="setup.updatesStateIdle" xml:space="preserve"><value>inactiva</value></data>
+  <data name="setup.updatesStateDownloading" xml:space="preserve"><value>descargando</value></data>
+  <data name="setup.updatesStateStaged" xml:space="preserve"><value>preparada</value></data>
+  <data name="setup.updatesStateScheduled" xml:space="preserve"><value>programada</value></data>
+  <data name="setup.updatesStateSwitching" xml:space="preserve"><value>cambiando</value></data>
+  <data name="setup.updatesStateRolledBack" xml:space="preserve"><value>revertida</value></data>
+  <data name="setup.updatesStateNeedsAttention" xml:space="preserve"><value>necesita atención</value></data>
+  <data name="setup.updatesSmokeHealthOk" xml:space="preserve"><value>Salud correcta, versión {0}</value></data>
+  <data name="setup.updatesSmokeStatusMismatch" xml:space="preserve"><value>/api/status informó {0}, se esperaba {1}</value></data>
+  <data name="setup.updatesSmokeHealthStatus" xml:space="preserve"><value>/health devolvió {0}</value></data>
+  <data name="setup.updatesSmokeNoAnswer" xml:space="preserve"><value>La casa no respondió.</value></data>
+  <data name="setup.updatesNoPreviousBuild" xml:space="preserve"><value>Esta casa no tiene una versión anterior a la que revertir.</value></data>
 </root>

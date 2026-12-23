@@ -76,57 +76,20 @@ jobs:
           path: artifacts/HotelDruid-selfcontained-linux-x64.zip
           retention-days: 14
 
-      - name: Publish the desk install
-        if: github.event_name != 'pull_request'
+      - name: Write version.json for this build
         env:
-          GH_TOKEN: ${{ github.token }}
+          HOTELDRUID_BUILD_NUMBER: ${{ github.run_number }}
         run: |
-          $tag = 'blazor-latest'
-          $title = 'HotelDruid desk'
-          $installUrl = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/blazor-latest/install.ps1"
-          $image = 'ghcr.io/' + $env:GITHUB_REPOSITORY.ToLowerInvariant()
-          $notes = @"
-          Install the desk on this computer:
-
-          ```powershell
-          iex (irm $installUrl)
-          ```
-
-          Approve the administrator prompt. The command downloads HotelDruid-desktop.zip, installs the runtime when it is missing, and starts the desk at every boot.
-
-          HotelDruid-selfcontained-win-x64.zip is the Windows copy folder. Unzip it and run Start-HotelDruid.cmd. The runtime is in the folder. The desk listens at http://127.0.0.1:8080/. Start-HotelDruid.cmd -Port 8081 -Data C:\Hotels\Second\data is a second hotel.
-
-          HotelDruid-selfcontained-linux-x64.zip is the Linux copy folder for Ubuntu, Debian, Fedora, or RHEL. Unzip it and run ./start-hoteldruid.sh. The desk listens at the same address. ./start-hoteldruid.sh -Port 8081 -Data /var/hotels/second/data is a second hotel.
-
-          HotelDruid.HotelDruid.yaml is the winget manifest for the desktop zip, with its hash filled in. Submit that file to the Windows Package Manager community repository to enable ``winget install HotelDruid.HotelDruid``.
-
-          The hotel container is ``${image}:blazor``.
-          "@
           Copy-Item ./artifacts/HotelDruid-package.zip ./HotelDruid-desktop.zip -Force
-          $hash = (Get-FileHash ./HotelDruid-desktop.zip -Algorithm SHA256).Hash.ToLowerInvariant()
-          $installer = (Get-Content ./deploy/build/desktop/install.ps1 -Raw).Replace('__GITHUB_REPOSITORY__', $env:GITHUB_REPOSITORY)
-          [System.IO.File]::WriteAllText((Join-Path (Get-Location) 'install.ps1'), $installer)
-          $manifest = (Get-Content ./deploy/winget/HotelDruid.HotelDruid.yaml -Raw).Replace('__GITHUB_REPOSITORY__', $env:GITHUB_REPOSITORY).Replace('0000000000000000000000000000000000000000000000000000000000000000', $hash)
-          [System.IO.File]::WriteAllText((Join-Path (Get-Location) 'HotelDruid.HotelDruid.yaml'), $manifest)
-          $assets = @(
-            './HotelDruid-desktop.zip',
-            './artifacts/HotelDruid-selfcontained-win-x64.zip',
-            './artifacts/HotelDruid-selfcontained-linux-x64.zip',
-            './install.ps1',
-            './HotelDruid.HotelDruid.yaml',
-            './deployment-package/sbom/HotelDruid.Api.sbom.cdx.json',
-            './deployment-package/sbom/HotelDruid.Client.sbom.cdx.json'
-          )
-          gh release view $tag *> $null
-          if ($LASTEXITCODE -eq 0) {
-            gh release upload $tag @assets --clobber
-            gh release edit $tag --title $title --notes $notes --target $env:GITHUB_SHA
-          } else {
-            gh release create $tag @assets --title $title --notes $notes --target $env:GITHUB_SHA
-          }
-          git tag -f $tag $env:GITHUB_SHA
-          git push origin "refs/tags/$tag" --force
+          ./deploy/build/write-version-json.ps1 -OutFile ./version.json -Build ${{ github.run_number }} -Commit $env:GITHUB_SHA -DesktopZip ./HotelDruid-desktop.zip -WinZip ./artifacts/HotelDruid-selfcontained-win-x64.zip -LinuxZip ./artifacts/HotelDruid-selfcontained-linux-x64.zip -Image ("ghcr.io/" + $env:GITHUB_REPOSITORY.ToLowerInvariant() + ":blazor")
         shell: pwsh
+
+      - name: Upload version.json artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: hoteldruid-version-${{ github.run_number }}
+          path: version.json
+          retention-days: 14
 
   container:
     runs-on: ubuntu-latest
@@ -161,8 +124,125 @@ jobs:
           docker tag hoteldruid:local "$image:blazor"
           docker push "$image:sha-${GITHUB_SHA}"
           docker push "$image:blazor"
+          docker inspect --format='{{index .RepoDigests 0}}' "$image:blazor" > container-digest.txt
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+
+      - name: Upload the container digest
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: hoteldruid-container-digest-${{ github.run_number }}
+          path: container-digest.txt
+          retention-days: 14
+
+  publish-release:
+    if: github.event_name != 'pull_request'
+    needs: [build-deployment-package, container]
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download the desktop package
+        uses: actions/download-artifact@v4
+        with:
+          name: hoteldruid-deployment-package-${{ github.run_number }}
+          path: deployment-package
+
+      - name: Download the Windows self-contained copy
+        uses: actions/download-artifact@v4
+        with:
+          name: hoteldruid-selfcontained-win-x64-${{ github.run_number }}
+          path: packages
+
+      - name: Download the Linux self-contained copy
+        uses: actions/download-artifact@v4
+        with:
+          name: hoteldruid-selfcontained-linux-x64-${{ github.run_number }}
+          path: packages
+
+      - name: Download the container digest
+        uses: actions/download-artifact@v4
+        with:
+          name: hoteldruid-container-digest-${{ github.run_number }}
+          path: digest
+
+      - name: Publish the desk install
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HOTELDRUID_BUILD_NUMBER: ${{ github.run_number }}
+        run: |
+          $tag = 'blazor-latest'
+          $title = 'HotelDruid desk'
+          $installUrl = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/blazor-latest/install.ps1"
+          $linuxUrl = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/blazor-latest/install.sh"
+          $image = 'ghcr.io/' + $env:GITHUB_REPOSITORY.ToLowerInvariant()
+          $notes = @"
+          Install the desk on this computer:
+
+          ```powershell
+          iex (irm $installUrl)
+          ```
+
+          Approve the administrator prompt. The command downloads HotelDruid-desktop.zip, installs the runtime when it is missing, installs the Manager, and starts the desk at every boot.
+
+          Linux:
+
+          ```sh
+          curl -fsSL $linuxUrl | sh
+          ```
+
+          HotelDruid-selfcontained-win-x64.zip is the Windows copy folder. Unzip it and run Start-HotelDruid.cmd. The runtime is in the folder. The desk listens at http://127.0.0.1:8080/. Start-HotelDruid.cmd -Port 8081 -Data C:\Hotels\Second\data is a second hotel.
+
+          HotelDruid-selfcontained-linux-x64.zip is the Linux copy folder for Ubuntu, Debian, Fedora, or RHEL. Unzip it and run ./start-hoteldruid.sh. The desk listens at the same address. ./start-hoteldruid.sh -Port 8081 -Data /var/hotels/second/data is a second hotel.
+
+          HotelDruid.HotelDruid.yaml is the winget manifest for the desktop zip, with its hash filled in. Submit that file to the Windows Package Manager community repository to enable ``winget install HotelDruid.HotelDruid``.
+
+          The hotel container is ``${image}:blazor``. version.json names that image and its digest.
+          "@
+          Copy-Item ./deployment-package/HotelDruid-package.zip ./HotelDruid-desktop.zip -Force
+          Copy-Item ./packages/HotelDruid-selfcontained-win-x64.zip ./HotelDruid-selfcontained-win-x64.zip -Force
+          Copy-Item ./packages/HotelDruid-selfcontained-linux-x64.zip ./HotelDruid-selfcontained-linux-x64.zip -Force
+          $hash = (Get-FileHash ./HotelDruid-desktop.zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          $installer = (Get-Content ./deploy/build/desktop/install.ps1 -Raw).Replace('__GITHUB_REPOSITORY__', $env:GITHUB_REPOSITORY)
+          [System.IO.File]::WriteAllText((Join-Path (Get-Location) 'install.ps1'), $installer)
+          $linux = (Get-Content ./deploy/build/linux/install.sh -Raw).Replace('RolfEleveld/hoteldruid', $env:GITHUB_REPOSITORY)
+          [System.IO.File]::WriteAllText((Join-Path (Get-Location) 'install.sh'), $linux.Replace("`r`n", "`n"))
+          Copy-Item ./deploy/build/desk-certificate.sh ./desk-certificate.sh -Force
+          $manifest = (Get-Content ./deploy/winget/HotelDruid.HotelDruid.yaml -Raw).Replace('__GITHUB_REPOSITORY__', $env:GITHUB_REPOSITORY).Replace('0000000000000000000000000000000000000000000000000000000000000000', $hash)
+          [System.IO.File]::WriteAllText((Join-Path (Get-Location) 'HotelDruid.HotelDruid.yaml'), $manifest)
+          $digest = ''
+          if (Test-Path ./digest/container-digest.txt) {
+            $digestLine = (Get-Content ./digest/container-digest.txt -Raw).Trim()
+            if ($digestLine -match 'sha256:[0-9a-f]+') { $digest = $Matches[0] }
+          }
+          $assets = @(
+            './HotelDruid-desktop.zip',
+            './HotelDruid-selfcontained-win-x64.zip',
+            './HotelDruid-selfcontained-linux-x64.zip',
+            './install.ps1',
+            './install.sh',
+            './desk-certificate.sh',
+            './HotelDruid.HotelDruid.yaml',
+            './deployment-package/sbom/HotelDruid.Api.sbom.cdx.json',
+            './deployment-package/sbom/HotelDruid.Client.sbom.cdx.json'
+          )
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag @assets --clobber
+            gh release edit $tag --title $title --notes $notes --target $env:GITHUB_SHA
+          } else {
+            gh release create $tag @assets --title $title --notes $notes --target $env:GITHUB_SHA
+          }
+          ./deploy/build/write-version-json.ps1 -OutFile ./version.json -Build ${{ github.run_number }} -Commit $env:GITHUB_SHA -DesktopZip ./HotelDruid-desktop.zip -WinZip ./HotelDruid-selfcontained-win-x64.zip -LinuxZip ./HotelDruid-selfcontained-linux-x64.zip -Image "${image}:blazor" -Digest $digest
+          gh release upload $tag ./version.json --clobber
+          git tag -f $tag $env:GITHUB_SHA
+          git push origin "refs/tags/$tag" --force
+        shell: pwsh
 
   performance:
     runs-on: windows-latest

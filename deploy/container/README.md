@@ -1,6 +1,6 @@
 # Container
 
-The GitHub build publishes one hotel image. It listens on port 8080 inside the container. The hotel files are written under `/data`. `HOTELDRUID_PORT` changes the host port. `HOTELDRUID_DATA` points `/data` at a folder. `HOTELDRUID_IMAGE` selects the image.
+The GitHub build publishes one hotel image. It listens on port 8080 inside the container. The hotel files are written under `/data`. At start the container makes that folder writable by the desk user, including when `HOTELDRUID_DATA` is a host folder. `HOTELDRUID_PORT` changes the host port. `HOTELDRUID_DATA` points `/data` at a folder. `HOTELDRUID_IMAGE` selects the image.
 
 Every scenario below runs that same image. Keycloak and the proxy are the extra images a scenario adds beside it.
 
@@ -72,6 +72,8 @@ docker compose -f deploy/container/compose/plain.yml -f deploy/container/compose
 ```
 
 The hotel port from the plain file stays published as well.
+
+An update is a blue-green switch: `./deploy/container/blue-green.sh`. Green starts in standby, blue turns off, green leaves standby, and nginx points at green.
 
 ## Public
 

@@ -6,7 +6,7 @@ namespace HotelDruid.Api.Services.Link;
 /// <summary>
 /// Queues ledger lines the desk posted. A line copied from the feed is appended once and not queued.
 /// </summary>
-public sealed class ReplicatingLedgerRepository : ILedgerRepository, ILedgerSnapshotReader
+public sealed class ReplicatingLedgerRepository : ILedgerRepository, ILedgerSnapshotReader, ICacheReload
 {
     private readonly ILedgerRepository _inner;
     private readonly LinkHub _link;
@@ -59,4 +59,10 @@ public sealed class ReplicatingLedgerRepository : ILedgerRepository, ILedgerSnap
         await _link.NoteLedgerAsync(date, saved);
         return saved;
     }
+
+    public Task WarmAsync()
+        => _inner is ICacheReload reload ? reload.WarmAsync() : Task.CompletedTask;
+
+    public Task ReloadAsync()
+        => _inner is ICacheReload reload ? reload.ReloadAsync() : Task.CompletedTask;
 }

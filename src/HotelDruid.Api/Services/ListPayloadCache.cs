@@ -64,6 +64,12 @@ public sealed class ListPayloadCache : IListPayloadCache
         _logger?.LogDebug("List payload cache invalidated by tag: {Tag}", tag);
     }
 
+    public void Clear()
+    {
+        _entries.Clear();
+        _logger?.LogDebug("List payload cache cleared");
+    }
+
     private bool TryGetFresh(string key, IReadOnlyCollection<string> tags, out byte[] payload)
     {
         if (_entries.TryGetValue(key, out var hit) && VersionsMatch(tags, hit.Versions))

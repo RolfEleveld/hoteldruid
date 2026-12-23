@@ -28,7 +28,8 @@ Write-Host "Running all tests..."
 $testProjects = @(
     'tests/HotelDruid.Api.Tests/HotelDruid.Api.Tests.csproj',
     'tests/HotelDruid.Client.Tests/HotelDruid.Client.Tests.csproj',
-    'tests/HotelDruid.Migration.Tests/HotelDruid.Migration.Tests.csproj'
+    'tests/HotelDruid.Migration.Tests/HotelDruid.Migration.Tests.csproj',
+    'tests/HotelDruid.Manager.Tests/HotelDruid.Manager.Tests.csproj'
 )
 
 if ($Clean) {
