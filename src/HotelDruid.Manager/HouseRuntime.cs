@@ -285,7 +285,7 @@ public sealed class HouseRuntime
             var start = new ProcessStartInfo
             {
                 FileName = "netstat",
-                Arguments = "-ano -p tcp",
+                Arguments = "-ano",
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
                 UseShellExecute = false,

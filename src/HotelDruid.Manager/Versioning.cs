@@ -13,6 +13,17 @@ public static class Versioning
     public static bool IsNewer(int installedBuild, int availableBuild)
         => availableBuild > installedBuild;
 
+    public static int ParseBuild(string? label)
+    {
+        if (string.IsNullOrWhiteSpace(label))
+            return 0;
+        var last = label.Split('.').Last();
+        return int.TryParse(last, out var build) ? build : 0;
+    }
+
+    public static int RestoredBuild(int previousBuild, string? previousLabel)
+        => previousBuild > 0 ? previousBuild : ParseBuild(previousLabel);
+
     public static string PackageKey()
     {
         if (OperatingSystem.IsWindows())

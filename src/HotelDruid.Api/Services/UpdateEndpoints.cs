@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Net.Http.Json;
 using HotelDruid.Shared;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -79,7 +80,7 @@ public static class UpdateEndpoints
             return Results.Ok(document);
         });
 
-        app.MapPost("/api/system/update/houses", (HttpContext context, AddHouseRequest request) =>
+        app.MapPost("/api/system/update/houses", async (HttpContext context, AddHouseRequest request) =>
         {
             if (!IsAdministrator(context))
                 return Results.Json(new { error = "access-denied" }, statusCode: StatusCodes.Status403Forbidden);
@@ -94,13 +95,27 @@ public static class UpdateEndpoints
             if (document.Houses.Any(house => string.Equals(house.Name, request.Name, StringComparison.OrdinalIgnoreCase)))
                 return Results.Conflict(new { error = "exists" });
 
+            var installedLabel = request.InstalledLabel;
+            var installedBuild = ParseBuild(installedLabel);
+            if (installedBuild <= 0)
+            {
+                installedLabel = await ProbeBuildAsync(request.HttpPort, request.HttpsPort, context.RequestAborted) ?? installedLabel;
+                installedBuild = ParseBuild(installedLabel);
+            }
+            if (installedBuild <= 0)
+            {
+                installedLabel = CurrentBuildLabel();
+                installedBuild = ParseBuild(installedLabel);
+            }
+
             document.Houses.Add(new ManagerHouse
             {
                 Name = request.Name.Trim(),
                 HttpPort = request.HttpPort,
                 HttpsPort = request.HttpsPort,
                 DataFolder = request.DataFolder.Trim(),
-                InstalledLabel = request.InstalledLabel,
+                InstalledLabel = installedLabel,
+                InstalledBuild = installedBuild,
                 State = "idle"
             });
             document.LastChangedBy = ActorName(context);
@@ -175,6 +190,66 @@ public static class UpdateEndpoints
 
     private static string ActorName(HttpContext context)
         => RequestActor.KnownName(context) ?? "admin";
+
+    private static int ParseBuild(string? label)
+    {
+        if (string.IsNullOrWhiteSpace(label))
+            return 0;
+        var last = label.Split('.').Last();
+        return int.TryParse(last, out var build) ? build : 0;
+    }
+
+    private static string CurrentBuildLabel()
+    {
+        var informational = typeof(UpdateEndpoints).Assembly
+            .GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
+            .OfType<System.Reflection.AssemblyInformationalVersionAttribute>()
+            .FirstOrDefault()?.InformationalVersion;
+        if (!string.IsNullOrWhiteSpace(informational) && informational.Split('.').Length >= 4)
+            return informational.Split('+')[0];
+
+        var version = string.IsNullOrWhiteSpace(informational) ? "0.0.0" : informational.Split('+')[0];
+        var parts = version.Split('.');
+        var prefix = parts.Length >= 3 ? string.Join('.', parts[..3]) : version;
+        var build = Environment.GetEnvironmentVariable("HOTELDRUID_BUILD_NUMBER")
+            ?? Environment.GetEnvironmentVariable("GITHUB_RUN_NUMBER")
+            ?? "0";
+        return prefix + "." + build.Trim();
+    }
+
+    private static async Task<string?> ProbeBuildAsync(int httpPort, int httpsPort, CancellationToken cancellationToken)
+    {
+        var urls = new List<string>();
+        if (httpsPort > 0)
+            urls.Add($"https://127.0.0.1:{httpsPort}/api/status");
+        if (httpPort > 0)
+            urls.Add($"http://127.0.0.1:{httpPort}/api/status");
+
+        foreach (var url in urls)
+        {
+            try
+            {
+                var handler = new HttpClientHandler
+                {
+                    ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator
+                };
+                using var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(2) };
+                var status = await client.GetFromJsonAsync<StatusProbe>(url, cancellationToken);
+                if (!string.IsNullOrWhiteSpace(status?.BuildNumber))
+                    return status.BuildNumber;
+            }
+            catch (Exception) when (!cancellationToken.IsCancellationRequested)
+            {
+            }
+        }
+
+        return null;
+    }
+
+    private sealed class StatusProbe
+    {
+        public string? BuildNumber { get; set; }
+    }
 
     internal static void StartManager(string root, string arguments)
     {

@@ -58,21 +58,40 @@ public class StandbyApiTests : IAsyncLifetime
     [InlineData("X-Forwarded-For", "203.0.113.9")]
     [InlineData("Forwarded", "for=203.0.113.9")]
     [InlineData("X-Real-IP", "203.0.113.9")]
-    public async Task Activate_and_trigger_refuse_a_proxied_local_request(string header, string value)
+    public async Task Activate_refuses_a_proxied_local_request(string header, string value)
     {
         using var activate = new HttpRequestMessage(HttpMethod.Post, "/api/system/activate");
         activate.Headers.TryAddWithoutValidation(header, value);
         var activateResponse = await _client.SendAsync(activate);
         Assert.Equal(HttpStatusCode.Forbidden, activateResponse.StatusCode);
 
-        using var trigger = new HttpRequestMessage(HttpMethod.Post, "/api/system/update/trigger");
-        trigger.Headers.TryAddWithoutValidation(header, value);
-        var triggerResponse = await _client.SendAsync(trigger);
-        Assert.Equal(HttpStatusCode.Forbidden, triggerResponse.StatusCode);
-
         var status = await _client.GetFromJsonAsync<StatusDto>("/api/status");
         Assert.NotNull(status);
         Assert.True(status!.Standby);
+    }
+
+    [Theory]
+    [InlineData("X-Forwarded-For", "203.0.113.9")]
+    [InlineData("Forwarded", "for=203.0.113.9")]
+    [InlineData("X-Real-IP", "203.0.113.9")]
+    public async Task Trigger_refuses_a_proxied_local_request(string header, string value)
+    {
+        var dataRoot = Path.Combine(Path.GetTempPath(), $"api-trigger-tests-{Guid.NewGuid()}");
+        Directory.CreateDirectory(dataRoot);
+        using var factory = new WebApplicationFactory<Program>()
+            .WithWebHostBuilder(builder => builder.UseSetting("DataRoot", dataRoot));
+        using var client = factory.CreateClient();
+        try
+        {
+            using var trigger = new HttpRequestMessage(HttpMethod.Post, "/api/system/update/trigger");
+            trigger.Headers.TryAddWithoutValidation(header, value);
+            var triggerResponse = await client.SendAsync(trigger);
+            Assert.Equal(HttpStatusCode.Forbidden, triggerResponse.StatusCode);
+        }
+        finally
+        {
+            try { Directory.Delete(dataRoot, recursive: true); } catch { }
+        }
     }
 
     [Fact]

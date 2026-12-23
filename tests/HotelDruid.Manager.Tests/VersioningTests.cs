@@ -13,6 +13,14 @@ public class VersioningTests
     }
 
     [Fact]
+    public void Rollback_derives_the_build_from_the_restored_label_when_previous_build_is_zero()
+    {
+        Assert.Equal(200, Versioning.RestoredBuild(0, "4.10.9.200"));
+        Assert.Equal(200, Versioning.RestoredBuild(200, "4.10.9.300"));
+        Assert.Equal(250, Versioning.ParseBuild("4.10.9.250"));
+    }
+
+    [Fact]
     public void Hash_matches_the_file()
     {
         var path = Path.GetTempFileName();
@@ -132,6 +140,8 @@ public class NetstatTests
         const string output = """
               TCP    127.0.0.1:5001         0.0.0.0:0              LISTENING       4242
               TCP    [::1]:5001             [::]:0                 LISTENING       4242
+              TCP    [fe80::1]:5001         [::]:0                 LISTENING       4242
+              UDP    127.0.0.1:5001         *:*                                    7
               TCP    127.0.0.1:15001        0.0.0.0:0              LISTENING       99
               TCP    127.0.0.1:5001         203.0.113.9:1234       ESTABLISHED     4242
             """;

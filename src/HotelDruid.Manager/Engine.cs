@@ -261,6 +261,8 @@ public sealed class Engine
         var house = document.Houses.FirstOrDefault(h => string.Equals(h.Name, name, StringComparison.OrdinalIgnoreCase));
         if (house is null || string.IsNullOrWhiteSpace(house.InstalledLabel))
             return;
+        if (house.InstalledBuild <= 0)
+            house.InstalledBuild = Versioning.ParseBuild(house.InstalledLabel);
         var process = _runtime.StartHouse(document, house, house.InstalledLabel, PublicPort(house), standby: false, UseHttps(document, house));
         house.PublicPid = process.Id;
         _store.Save(document);
@@ -394,8 +396,10 @@ public sealed class Engine
         catch (Exception ex)
         {
             house.PublicPid = null;
-            house.SwitchSmoke = new ManagerSmoke { Passed = false, Detail = ex.Message, AtUtc = DateTime.UtcNow.ToString("o") };
+            var failedSmoke = new ManagerSmoke { Passed = false, Detail = ex.Message, AtUtc = DateTime.UtcNow.ToString("o") };
+            house.SwitchSmoke = failedSmoke;
             await RollbackHouseAsync(document, house, cancellationToken);
+            house.SwitchSmoke = failedSmoke;
             house.State = string.Equals(document.HouseMode, "resort", StringComparison.OrdinalIgnoreCase) ? "needs attention" : "rolled back";
             house.LastError = ex.Message;
             return;
@@ -416,15 +420,19 @@ public sealed class Engine
         }
         else if (string.Equals(document.HouseMode, "resort", StringComparison.OrdinalIgnoreCase))
         {
+            var failedSmoke = house.SwitchSmoke;
             await RollbackHouseAsync(document, house, cancellationToken);
+            house.SwitchSmoke = failedSmoke;
             house.State = "needs attention";
-            house.LastError = house.SwitchSmoke.Detail;
+            house.LastError = failedSmoke.Detail;
         }
         else
         {
+            var failedSmoke = house.SwitchSmoke;
             await RollbackHouseAsync(document, house, cancellationToken);
+            house.SwitchSmoke = failedSmoke;
             house.State = "rolled back";
-            house.LastError = house.SwitchSmoke.Detail;
+            house.LastError = failedSmoke.Detail;
         }
         _runtime.KeepCurrentAndPrevious(document);
     }
@@ -462,7 +470,7 @@ public sealed class Engine
         var process = _runtime.StartHouse(document, house, previous, PublicPort(house), standby: false, UseHttps(document, house));
         house.PublicPid = process.Id;
         house.InstalledLabel = previous;
-        house.InstalledBuild = house.PreviousBuild > 0 ? house.PreviousBuild : house.InstalledBuild;
+        house.InstalledBuild = Versioning.RestoredBuild(house.PreviousBuild, previous);
         house.SidePid = null;
         house.SwitchSmoke = await _runtime.SmokeAsync(house, PublicPort(house), previous, UseHttps(document, house), cancellationToken);
     }
@@ -491,11 +499,5 @@ public sealed class Engine
         return TimeZoneInfo.ConvertTimeToUtc(nextLocal, TimeZoneInfo.Local);
     }
 
-    private static int ParseBuild(string? label)
-    {
-        if (string.IsNullOrWhiteSpace(label))
-            return 0;
-        var last = label.Split('.').Last();
-        return int.TryParse(last, out var build) ? build : 0;
-    }
+    private static int ParseBuild(string? label) => Versioning.ParseBuild(label);
 }
