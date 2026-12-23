@@ -3,8 +3,22 @@ using HotelDruid.Manager;
 var root = ReadOption(args, "--root")
     ?? Environment.GetEnvironmentVariable("HOTELDRUID_MANAGER_ROOT")
     ?? DefaultRoot();
+var pendingPath = Path.Combine(root, "manager", "pending-command.txt");
+string? pending = null;
+if (File.Exists(pendingPath))
+{
+    pending = File.ReadAllText(pendingPath).Trim();
+    File.Delete(pendingPath);
+}
+
 var command = args.FirstOrDefault(a => !a.StartsWith("--", StringComparison.Ordinal) && a != root) ?? "tick";
 var house = args.SkipWhile(a => a != command).Skip(1).FirstOrDefault(a => !a.StartsWith("--", StringComparison.Ordinal));
+if (!string.IsNullOrWhiteSpace(pending))
+{
+    var parts = pending.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
+    command = parts[0];
+    house = parts.Length > 1 ? parts[1] : house;
+}
 
 var store = new ManagerStore(root);
 using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };

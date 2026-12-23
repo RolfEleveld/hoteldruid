@@ -115,12 +115,38 @@ OnBootSec=2min
 [Install]
 WantedBy=timers.target
 EOF
+  cat > /etc/systemd/system/hoteldruid-desk.service <<EOF
+[Unit]
+Description=HotelDruid desk
+After=network-online.target
+
+[Service]
+Type=simple
+Environment=HOTELDRUID_MANAGER_ROOT=$DATA_ROOT
+Environment=HOTELDRUID_PROGRAM_ROOT=$PROGRAM_ROOT
+ExecStart=/bin/sh $PROGRAM_ROOT/start-installed.sh $HOUSE_NAME
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
+EOF
+  cp "$(dirname "$0")/start-installed.sh" "$PROGRAM_ROOT/start-installed.sh" 2>/dev/null || true
+  if [ -f "$PROGRAM_ROOT/versions/$LABEL/start-installed.sh" ]; then
+    cp "$PROGRAM_ROOT/versions/$LABEL/start-installed.sh" "$PROGRAM_ROOT/start-installed.sh"
+  fi
+  chmod +x "$PROGRAM_ROOT/start-installed.sh" || true
   systemctl daemon-reload
   systemctl enable --now hoteldruid-manager.timer
+  systemctl enable --now hoteldruid-desk.service
 elif command -v crontab >/dev/null 2>&1; then
   (crontab -l 2>/dev/null | grep -v hoteldruid-manager; echo "0 3 * * * HOTELDRUID_MANAGER_ROOT=$DATA_ROOT $MANAGER tick --root $DATA_ROOT") | crontab -
 fi
 
-HOTELDRUID_MANAGER_ROOT="$DATA_ROOT" $MANAGER start-house "$HOUSE_NAME" --root "$DATA_ROOT" || true
+if [ "$(id -u)" -eq 0 ] && command -v systemctl >/dev/null 2>&1 && [ -f /etc/systemd/system/hoteldruid-desk.service ]; then
+  systemctl restart hoteldruid-desk.service || true
+else
+  HOTELDRUID_MANAGER_ROOT="$DATA_ROOT" $MANAGER start-house "$HOUSE_NAME" --root "$DATA_ROOT" || true
+fi
 echo "HotelDruid $LABEL is installed. Data is in $DATA_ROOT."
 echo "Existing copy-folder hotels stay where they are. Add each one once on /setup."

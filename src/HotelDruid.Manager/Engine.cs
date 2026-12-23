@@ -309,21 +309,26 @@ public sealed class Engine
             return;
 
         house.State = "switching";
-        _store.Save(document);
         var previousLabel = house.InstalledLabel ?? "previous";
+        var previousBuild = house.InstalledBuild;
+        var label = house.StagedLabel;
+        house.PreviousLabel = previousLabel;
+        house.PreviousBuild = previousBuild;
+        house.InstalledLabel = label;
+        house.InstalledBuild = house.StagedBuild;
+        _store.Save(document);
         _runtime.CopyData(house, previousLabel);
         _runtime.StopPid(house.SidePid);
         _runtime.StopPid(house.PublicPid);
         house.SidePid = null;
 
-        var label = house.StagedLabel;
         var process = _runtime.StartHouse(document, house, label, PublicPort(house), standby: false, UseHttps(document, house));
         house.PublicPid = process.Id;
         house.SwitchSmoke = await _runtime.SmokeAsync(house, PublicPort(house), label, UseHttps(document, house), cancellationToken);
         if (house.SwitchSmoke.Passed)
         {
-            house.PreviousLabel = house.InstalledLabel;
-            house.PreviousBuild = house.InstalledBuild;
+            house.PreviousLabel = previousLabel;
+            house.PreviousBuild = previousBuild;
             house.InstalledLabel = label;
             house.InstalledBuild = house.StagedBuild;
             house.StagedLabel = null;
@@ -412,7 +417,9 @@ public sealed class Engine
     private static int PublicPort(ManagerHouse house) => house.HttpsPort > 0 ? house.HttpsPort : house.HttpPort;
 
     private static bool UseHttps(ManagerDocument document, ManagerHouse house)
-        => house.HttpsPort > 0 && !string.IsNullOrWhiteSpace(document.CertificatePath);
+        => house.HttpsPort > 0
+            && (!string.IsNullOrWhiteSpace(document.CertificatePath)
+                || !string.IsNullOrWhiteSpace(document.CertificateThumbprint));
 
     private static DateTime NextCheck(ManagerDocument document)
         => NextCheckFrom(document, DateTime.UtcNow);

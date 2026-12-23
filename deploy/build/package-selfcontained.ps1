@@ -123,7 +123,7 @@ try {
 function Set-LinuxZipModes([string]$ZipPath) {
     Add-Type -AssemblyName System.IO.Compression
     Add-Type -AssemblyName System.IO.Compression.FileSystem
-    $names = @('HotelDruid.Api', 'HotelDruid.Manager', 'start-hoteldruid.sh', 'desk-certificate.sh')
+    $names = @('HotelDruid.Api', 'HotelDruid.Manager', 'start-hoteldruid.sh', 'start-installed.sh', 'desk-certificate.sh')
     # 0100755, little-endian, so the high word survives a signed int property.
     $modeBytes = [byte[]](0, 0, 0xED, 0x81)
     $signedMode = [BitConverter]::ToInt32($modeBytes, 0)
@@ -194,6 +194,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "Manager publish failed for $rid (exit $LASTEXITCODE)." }
 } finally { Pop-Location }
 Copy-Item -Path (Join-Path $PSScriptRoot 'desk-certificate.sh') -Destination (Join-Path $apiOut 'desk-certificate.sh') -Force
+Copy-Item -Path (Join-Path $PSScriptRoot 'linux\start-installed.sh') -Destination (Join-Path $apiOut 'start-installed.sh') -Force
 
 Write-Host 'Embedding the client...' -ForegroundColor Cyan
 Embed-Client -ApiOut $apiOut

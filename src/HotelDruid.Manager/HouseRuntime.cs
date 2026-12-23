@@ -65,11 +65,14 @@ public sealed class HouseRuntime
             CreateNoWindow = true
         };
 
-        var scheme = https && !string.IsNullOrWhiteSpace(document.CertificatePath) ? "https" : "http";
+        var scheme = https && (!string.IsNullOrWhiteSpace(document.CertificatePath) || !string.IsNullOrWhiteSpace(document.CertificateThumbprint)) ? "https" : "http";
         start.Environment["HOTELDRUID_DATAROOT"] = house.DataFolder;
         start.Environment["HOTELDRUID_LOGDIR"] = Path.Combine(Path.GetDirectoryName(house.DataFolder.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)) ?? house.DataFolder, "logs");
         start.Environment["ASPNETCORE_ENVIRONMENT"] = "Production";
-        start.Environment["ASPNETCORE_URLS"] = $"{scheme}://127.0.0.1:{port}";
+        if (!standby && house.HttpPort > 0 && house.HttpsPort > 0 && scheme == "https")
+            start.Environment["ASPNETCORE_URLS"] = $"http://127.0.0.1:{house.HttpPort};https://127.0.0.1:{house.HttpsPort}";
+        else
+            start.Environment["ASPNETCORE_URLS"] = $"{scheme}://127.0.0.1:{port}";
         start.Environment["HOTELDRUID_MANAGER_ROOT"] = _store.Root;
         if (standby)
             start.Environment["HOTELDRUID_STANDBY"] = "true";

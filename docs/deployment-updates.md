@@ -26,13 +26,13 @@ Linux:
 curl -fsSL https://github.com/RolfEleveld/hoteldruid/releases/download/blazor-latest/install.sh | sh
 ```
 
-The Windows install keeps the Local Service startup task for the desk. The Manager is a scheduled task under the account that ran the install, like the nightly backup task. With the interactive logon type, that Manager task runs while that user is signed in. A check at 03:00 waits until the next sign-in if the user was signed out. The desk itself still starts at boot as Local Service.
+The Windows install keeps the Local Service startup task for the desk. That task starts the build `manager.json` records as installed, so a reboot keeps the switched build. The Manager is a scheduled task under the account that ran the install, like the nightly backup task. With the interactive logon type, that Manager task runs while that user is signed in. A check at 03:00 waits until the next sign-in if the user was signed out. The desk itself still starts at boot as Local Service.
 
 Linux uses a systemd timer, or cron when systemd is not available. Those services start at boot without a signed-in user.
 
 ## Existing installs
 
-An existing Windows install has no update console. Run the new one-line installer once. It reads `install-meta.json`, keeps the data folder, ports, certificate, `ask\settings.json`, exports, imports, and the backup task, copies the data folder to `backups`, installs the Manager, and starts the house on the same ports.
+An existing Windows install has no update console. Run the new one-line installer once. It reads `install-meta.json`, keeps the data folder, ports, certificate, `ask\settings.json`, exports, imports, and the backup task, copies the data folder to `backups`, installs the Manager, and starts the house on the same ports. The Local Service startup task then starts the installed build recorded by the Manager.
 
 Copy-folder hotels have no `install-meta.json`. Add each one once on `/setup`, with its port and data folder. The folder stays where it is.
 

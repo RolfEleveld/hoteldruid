@@ -1330,8 +1330,29 @@ function Install-HotelDruidManager {
         $meta | ConvertTo-Json -Depth 6 | Set-Content -Path $MetaPath -Encoding UTF8
     }
 
+    $supervisor = Join-Path $AppDir 'Start-InstalledDesk.ps1'
+    if (-not (Test-Path $supervisor)) {
+        $supervisor = Join-Path $PSScriptRoot 'Start-InstalledDesk.ps1'
+        if (Test-Path $supervisor) {
+            Copy-Item -Path $supervisor -Destination (Join-Path $AppDir 'Start-InstalledDesk.ps1') -Force
+            $supervisor = Join-Path $AppDir 'Start-InstalledDesk.ps1'
+        }
+    }
+    if (Test-Path $supervisor) {
+        $hostExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+        $cmdPath = Join-Path $AppDir 'run-service.cmd'
+        $content = @"
+@echo off
+"$hostExe" -NoProfile -ExecutionPolicy Bypass -File "$supervisor"
+"@
+        Set-Content -Path $cmdPath -Value $content -Encoding ASCII
+        Protect-ServiceFolder -Path (Join-Path $MachineRoot 'versions') -Rights 'ReadAndExecute'
+        Protect-ServiceFolder -Path $managerDir -Rights 'ReadAndExecute'
+        Register-DeskTask -CommandPath $cmdPath
+    }
+
     if ($migrating) {
-        Write-Host 'The Manager is installed. The desk startup task still runs as Local Service.' -ForegroundColor Green
+        Write-Host 'The Manager is installed. The desk startup task still runs as Local Service and starts the installed build.' -ForegroundColor Green
     }
 }
 

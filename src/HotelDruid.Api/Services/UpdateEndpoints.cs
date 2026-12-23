@@ -106,7 +106,7 @@ public static class UpdateEndpoints
             document.LastChangedBy = ActorName(context);
             document.LastChangedUtc = DateTime.UtcNow.ToString("o");
             ManagerStateFile.Save(root, document);
-            StartManager(root, "start-house", request.Name.Trim());
+            StartManager(root, "start-house " + request.Name.Trim());
             return Results.Ok(document);
         });
 
@@ -185,6 +185,10 @@ public static class UpdateEndpoints
             var linux = Path.Combine(root, "manager", "HotelDruid.Manager");
             exe = File.Exists(windows) ? windows : linux;
         }
+
+        var pending = Path.Combine(root, "manager", "pending-command.txt");
+        Directory.CreateDirectory(Path.GetDirectoryName(pending)!);
+        File.WriteAllText(pending, arguments);
 
         if (OperatingSystem.IsWindows())
         {
