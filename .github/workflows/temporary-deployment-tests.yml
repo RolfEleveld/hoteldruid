@@ -1,0 +1,39 @@
+name: Temporary deployment tests
+
+on:
+  pull_request:
+    branches:
+      - blazor
+  workflow_dispatch:
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  temporary-windows-deployment:
+    name: Temporary Windows deployment
+    runs-on: windows-latest
+    timeout-minutes: 75
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run the temporary Windows deployment test
+        shell: pwsh
+        run: ./deploy/build/temporary/Test-WindowsDeployment.ps1
+
+  temporary-container-blue-green:
+    name: Temporary container blue-green
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run the temporary container blue-green test
+        shell: bash
+        run: bash ./deploy/build/temporary/test-container-blue-green.sh

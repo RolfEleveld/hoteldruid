@@ -104,7 +104,7 @@ public static class UpdateEndpoints
             }
             if (installedBuild <= 0)
             {
-                installedLabel = CurrentBuildLabel();
+                installedLabel = ReadHouseVersion(request.DataFolder) ?? installedLabel;
                 installedBuild = ParseBuild(installedLabel);
             }
 
@@ -199,22 +199,43 @@ public static class UpdateEndpoints
         return int.TryParse(last, out var build) ? build : 0;
     }
 
-    private static string CurrentBuildLabel()
+    private static string? ReadHouseVersion(string? dataFolder)
     {
-        var informational = typeof(UpdateEndpoints).Assembly
-            .GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
-            .OfType<System.Reflection.AssemblyInformationalVersionAttribute>()
-            .FirstOrDefault()?.InformationalVersion;
-        if (!string.IsNullOrWhiteSpace(informational) && informational.Split('.').Length >= 4)
-            return informational.Split('+')[0];
+        if (string.IsNullOrWhiteSpace(dataFolder))
+            return null;
 
-        var version = string.IsNullOrWhiteSpace(informational) ? "0.0.0" : informational.Split('+')[0];
-        var parts = version.Split('.');
-        var prefix = parts.Length >= 3 ? string.Join('.', parts[..3]) : version;
-        var build = Environment.GetEnvironmentVariable("HOTELDRUID_BUILD_NUMBER")
-            ?? Environment.GetEnvironmentVariable("GITHUB_RUN_NUMBER")
-            ?? "0";
-        return prefix + "." + build.Trim();
+        foreach (var directory in new[] { dataFolder, Path.GetDirectoryName(dataFolder.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)) })
+        {
+            if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory))
+                continue;
+
+            var versionFile = Path.Combine(directory, "version.json");
+            if (File.Exists(versionFile))
+            {
+                try
+                {
+                    using var document = System.Text.Json.JsonDocument.Parse(File.ReadAllText(versionFile));
+                    if (document.RootElement.TryGetProperty("label", out var label) && !string.IsNullOrWhiteSpace(label.GetString()))
+                        return label.GetString();
+                }
+                catch (Exception)
+                {
+                }
+            }
+
+            foreach (var name in new[] { "HotelDruid.Api.dll", "HotelDruid.Api.exe", "HotelDruid.Api" })
+            {
+                var path = Path.Combine(directory, name);
+                if (!File.Exists(path))
+                    continue;
+                var info = System.Diagnostics.FileVersionInfo.GetVersionInfo(path);
+                var product = info.ProductVersion?.Split('+')[0];
+                if (!string.IsNullOrWhiteSpace(product) && ParseBuild(product) > 0)
+                    return product;
+            }
+        }
+
+        return null;
     }
 
     private static async Task<string?> ProbeBuildAsync(int httpPort, int httpsPort, CancellationToken cancellationToken)

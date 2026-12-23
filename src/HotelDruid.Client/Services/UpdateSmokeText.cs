@@ -17,7 +17,11 @@ public static class UpdateSmokeText
         {
             const string healthOk = "health ok, build ";
             if (text.StartsWith(healthOk, StringComparison.OrdinalIgnoreCase))
+            {
+                if (!HasPlaceholders(healthOkFormat, 1))
+                    return text;
                 return string.Format(healthOkFormat, text[healthOk.Length..]);
+            }
 
             const string statusPrefix = "/api/status reported ";
             const string statusMiddle = ", expected ";
@@ -27,6 +31,8 @@ public static class UpdateSmokeText
                 var split = rest.IndexOf(statusMiddle, StringComparison.OrdinalIgnoreCase);
                 if (split >= 0)
                 {
+                    if (!HasPlaceholders(statusMismatchFormat, 2))
+                        return text;
                     return string.Format(
                         statusMismatchFormat,
                         rest[..split],
@@ -36,7 +42,11 @@ public static class UpdateSmokeText
 
             const string healthReturned = "/health returned ";
             if (text.StartsWith(healthReturned, StringComparison.OrdinalIgnoreCase))
+            {
+                if (!HasPlaceholders(healthStatusFormat, 1))
+                    return text;
                 return string.Format(healthStatusFormat, text[healthReturned.Length..]);
+            }
 
             if (string.Equals(text, "The house did not answer.", StringComparison.OrdinalIgnoreCase))
                 return noAnswerText;
@@ -46,5 +56,18 @@ public static class UpdateSmokeText
         }
 
         return text;
+    }
+
+    private static bool HasPlaceholders(string format, int count)
+    {
+        if (string.IsNullOrEmpty(format))
+            return false;
+        for (var index = 0; index < count; index++)
+        {
+            if (!format.Contains("{" + index + "}", StringComparison.Ordinal)
+                && !format.Contains("{" + index + ":", StringComparison.Ordinal))
+                return false;
+        }
+        return true;
     }
 }

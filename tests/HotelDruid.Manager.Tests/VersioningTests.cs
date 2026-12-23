@@ -13,6 +13,12 @@ public class VersioningTests
     }
 
     [Fact]
+    public void Unknown_installed_build_is_older_than_the_latest()
+    {
+        Assert.True(Versioning.IsNewer(0, 300));
+    }
+
+    [Fact]
     public void Rollback_derives_the_build_from_the_restored_label_when_previous_build_is_zero()
     {
         Assert.Equal(200, Versioning.RestoredBuild(0, "4.10.9.200"));

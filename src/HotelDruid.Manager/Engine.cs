@@ -147,8 +147,10 @@ public sealed class Engine
         {
             var https = UseHttps(document, house);
             var port = PublicPort(house);
-            house.SwitchSmoke = await _runtime.SmokeAsync(house, port, house.InstalledLabel ?? "", https, cancellationToken);
-            if (!house.SwitchSmoke.Passed && !string.IsNullOrWhiteSpace(house.InstalledLabel))
+            var failedSwitchSmoke = house.SwitchSmoke;
+            var keepFailedSwitch = ResortStatus.IsFailed(house.State) || !ResortStatus.CanBecomeIdle(document, house);
+            var retestSmoke = await _runtime.SmokeAsync(house, port, house.InstalledLabel ?? "", https, cancellationToken);
+            if (!retestSmoke.Passed && !string.IsNullOrWhiteSpace(house.InstalledLabel))
             {
                 var running = _runtime.ProcessIsRunning(house);
                 var answering = running && await _runtime.AnswersAsync(port, https, cancellationToken);
@@ -157,17 +159,22 @@ public sealed class Engine
                     _runtime.StopHouse(house);
                     var process = _runtime.StartHouse(document, house, house.InstalledLabel, port, standby: false, https);
                     house.PublicPid = process.Id;
-                    house.SwitchSmoke = await _runtime.SmokeAsync(house, port, house.InstalledLabel, https, cancellationToken);
+                    retestSmoke = await _runtime.SmokeAsync(house, port, house.InstalledLabel, https, cancellationToken);
                 }
             }
 
+            house.SwitchSmoke = retestSmoke;
             // A restart must not clear a failed house that is still behind the resort build.
-            if (house.SwitchSmoke.Passed
+            if (retestSmoke.Passed
                 && ResortStatus.IsFailed(house.State)
                 && ResortStatus.CanBecomeIdle(document, house))
             {
                 house.State = "idle";
                 house.LastError = null;
+            }
+            else if (keepFailedSwitch && failedSwitchSmoke is not null)
+            {
+                house.SwitchSmoke = failedSwitchSmoke;
             }
         }
         ResortStatus.RefreshMixed(document);
