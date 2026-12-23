@@ -137,8 +137,16 @@ public sealed class Engine
         var houses = document.Houses
             .Where(house => string.IsNullOrWhiteSpace(houseName) || string.Equals(house.Name, houseName, StringComparison.OrdinalIgnoreCase))
             .ToList();
+        var switched = false;
         foreach (var house in houses)
+        {
+            var staged = house.StagedLabel;
             await SwitchHouseAsync(document, house, cancellationToken);
+            if (!string.IsNullOrWhiteSpace(staged) && house.State == "idle" && string.IsNullOrWhiteSpace(house.StagedLabel))
+                switched = true;
+        }
+        if (switched)
+            ClearStaleNoPreviousBuild(document);
         _store.Save(document);
     }
 
@@ -465,9 +473,17 @@ public sealed class Engine
             return;
         }
 
+        var switched = false;
         foreach (var house in document.Houses)
+        {
+            var staged = house.StagedLabel;
             await SwitchHouseAsync(document, house, cancellationToken);
+            if (!string.IsNullOrWhiteSpace(staged) && house.State == "idle" && string.IsNullOrWhiteSpace(house.StagedLabel))
+                switched = true;
+        }
 
+        if (switched)
+            ClearStaleNoPreviousBuild(document);
         ResortStatus.RefreshMixed(document);
         _store.Save(document);
     }
@@ -479,6 +495,12 @@ public sealed class Engine
             if (house.State is "staged" or "scheduled")
                 return;
 
+            if (string.IsNullOrWhiteSpace(house.StagedLabel))
+            {
+                house.StagedSmoke = null;
+                house.StagedBuild = 0;
+                house.SidePid = null;
+            }
             house.LastError = Versioning.NoPreviousBuild;
             return;
         }
@@ -541,6 +563,12 @@ public sealed class Engine
         {
             house.LastError = ex.Message;
         }
+    }
+
+    private static void ClearStaleNoPreviousBuild(ManagerDocument document)
+    {
+        foreach (var house in document.Houses.Where(house => house.State == "idle" && Versioning.IsNoPreviousBuild(house.LastError)))
+            house.LastError = null;
     }
 
     private string FailedSwitchState(ManagerDocument document, string? previousLabel)

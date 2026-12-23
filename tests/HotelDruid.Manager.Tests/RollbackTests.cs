@@ -242,7 +242,133 @@ public class RollbackTests
             var desk = store.Load().Houses.Single();
             Assert.Null(desk.StagedLabel);
             Assert.Equal(0, desk.StagedBuild);
+            Assert.Null(desk.StagedSmoke);
             Assert.Equal("4.10.9.200", desk.InstalledLabel);
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task Rollback_all_clears_a_leftover_staged_smoke_when_there_is_no_previous_build()
+    {
+        var root = NewRoot();
+        try
+        {
+            var store = new ManagerStore(root);
+            store.Save(new ManagerDocument
+            {
+                HouseMode = "resort",
+                Houses =
+                [
+                    new ManagerHouse
+                    {
+                        Name = "theta",
+                        HttpPort = 18086,
+                        DataFolder = Path.Combine(root, "theta"),
+                        InstalledLabel = "4.10.9.300",
+                        InstalledBuild = 300,
+                        PreviousLabel = null,
+                        State = "idle",
+                        StagedSmoke = new ManagerSmoke { Passed = true, Detail = "health ok, build 4.10.9.300" }
+                    }
+                ]
+            });
+
+            var engine = new Engine(store, new HouseRuntime(store, new HttpClient()), new HttpClient());
+            await engine.RollbackAllAsync(CancellationToken.None);
+
+            var theta = store.Load().Houses.Single();
+            Assert.Equal("idle", theta.State);
+            Assert.Equal(Versioning.NoPreviousBuild, theta.LastError);
+            Assert.Null(theta.StagedLabel);
+            Assert.Null(theta.StagedSmoke);
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task Successful_switch_clears_a_stale_no_previous_build_error_on_another_house()
+    {
+        if (OperatingSystem.IsWindows())
+            return;
+
+        var root = NewRoot();
+        try
+        {
+            var store = new ManagerStore(root);
+            var versionDir = Path.Combine(root, "versions", "4.10.9.300");
+            Directory.CreateDirectory(versionDir);
+            Directory.CreateDirectory(Path.Combine(root, "desk"));
+            var exe = Path.Combine(versionDir, "HotelDruid.Api");
+            await File.WriteAllTextAsync(exe, """
+                #!/usr/bin/env python3
+                import json, os
+                from http.server import BaseHTTPRequestHandler, HTTPServer
+                urls = os.environ.get("ASPNETCORE_URLS", "http://127.0.0.1:18087")
+                port = int(urls.rsplit(":", 1)[-1])
+                class Handler(BaseHTTPRequestHandler):
+                    def do_GET(self):
+                        if self.path.startswith("/health"):
+                            self.send_response(200); self.end_headers(); self.wfile.write(b"ok"); return
+                        if self.path.startswith("/api/status"):
+                            body = json.dumps({"BuildNumber": "4.10.9.300", "Standby": False}).encode()
+                            self.send_response(200); self.send_header("Content-Type", "application/json"); self.end_headers(); self.wfile.write(body); return
+                        self.send_response(404); self.end_headers()
+                    def log_message(self, format, *args):
+                        pass
+                HTTPServer(("127.0.0.1", port), Handler).serve_forever()
+                """);
+            File.SetUnixFileMode(exe, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+
+            store.Save(new ManagerDocument
+            {
+                Houses =
+                [
+                    new ManagerHouse
+                    {
+                        Name = "gamma",
+                        HttpPort = 18088,
+                        DataFolder = Path.Combine(root, "gamma"),
+                        InstalledLabel = "4.10.9.300",
+                        InstalledBuild = 300,
+                        State = "idle",
+                        LastError = Versioning.NoPreviousBuild
+                    },
+                    new ManagerHouse
+                    {
+                        Name = "desk",
+                        HttpPort = 18087,
+                        DataFolder = Path.Combine(root, "desk"),
+                        InstalledLabel = "4.10.9.200",
+                        InstalledBuild = 200,
+                        StagedLabel = "4.10.9.300",
+                        StagedBuild = 300,
+                        State = "staged"
+                    }
+                ]
+            });
+
+            var engine = new Engine(store, new HouseRuntime(store, new HttpClient()), new HttpClient());
+            try
+            {
+                await engine.SwitchAsync("desk", CancellationToken.None);
+                var saved = store.Load();
+                Assert.Equal("idle", saved.Houses.Single(house => house.Name == "desk").State);
+                Assert.Null(saved.Houses.Single(house => house.Name == "gamma").LastError);
+            }
+            finally
+            {
+                foreach (var house in store.Load().Houses)
+                    new HouseRuntime(store, new HttpClient()).StopHouse(house);
+            }
         }
         finally
         {

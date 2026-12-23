@@ -7,10 +7,23 @@ data="${HOTELDRUID_DATAROOT:-/data}"
 mkdir -p "$data"
 
 ready_for_app() {
+  # Ask the app user itself. A failed check is not ready.
   su-exec app sh -c '
-    test -w "$1" && test -x "$1" || exit 1
-    blocked="$(find "$1" \( ! -writable -o \( -type d ! -executable \) \) -print 2>/dev/null | head -n 1)"
-    test -z "$blocked"
+    walk() {
+      path="$1"
+      if [ -d "$path" ]; then
+        test -w "$path" && test -x "$path" || return 1
+        for child in "$path"/* "$path"/.[!.]* "$path"/..?*; do
+          if [ -e "$child" ] || [ -L "$child" ]; then
+            walk "$child" || return 1
+          fi
+        done
+      else
+        test -w "$path" || return 1
+      fi
+      return 0
+    }
+    walk "$1"
   ' sh "$data"
 }
 
