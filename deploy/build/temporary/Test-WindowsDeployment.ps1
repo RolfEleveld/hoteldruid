@@ -110,14 +110,14 @@ function Clear-HotelDruid {
 
 function Publish-Build([int]$Build, [string]$Destination) {
     $env:HOTELDRUID_BUILD_NUMBER = [string]$Build
-    & (Join-Path $root 'deploy\build\package-selfcontained.ps1') -Runtime 'win-x64'
+    & (Join-Path $root 'deploy\build\package-selfcontained.ps1') -Runtime 'win-x64' | Out-Host
     if ($LASTEXITCODE -ne 0) { Fail "Self-contained publish failed for build $Build." }
     $zip = Join-Path $root 'artifacts\HotelDruid-selfcontained-win-x64.zip'
     if (-not (Test-Path $zip)) { Fail "The Windows self-contained zip was not written." }
     New-Item -ItemType Directory -Path $Destination -Force | Out-Null
     $target = Join-Path $Destination "HotelDruid-selfcontained-win-x64-$Build.zip"
     Copy-Item $zip $target -Force
-    return $target
+    return [string]$target
 }
 
 try {
@@ -126,7 +126,7 @@ try {
 
     Write-Step "Build the desktop installer package and the first Windows self-contained copy"
     $env:HOTELDRUID_BUILD_NUMBER = [string]$baseBuild
-    & (Join-Path $root 'deploy\build\package-desktop.ps1')
+    & (Join-Path $root 'deploy\build\package-desktop.ps1') | Out-Host
     if ($LASTEXITCODE -ne 0) { Fail 'Desktop package build failed.' }
     $desktopZip = Join-Path $root 'artifacts\HotelDruid-desktop.zip'
     if (-not (Test-Path $desktopZip)) { Fail 'HotelDruid-desktop.zip was not written.' }
@@ -161,7 +161,7 @@ try {
     Write-Step "Serve a newer build and switch"
     $secondZip = Publish-Build -Build $nextBuild -Destination $serve
     $versionPath = Join-Path $serve 'version.json'
-    & (Join-Path $root 'deploy\build\write-version-json.ps1') -OutFile $versionPath -Build $nextBuild -Commit 'temporary-windows' -WinZip $secondZip
+    & (Join-Path $root 'deploy\build\write-version-json.ps1') -OutFile $versionPath -Build $nextBuild -Commit 'temporary-windows' -WinZip ([string]$secondZip) | Out-Host
     $python = Get-Command python -ErrorAction SilentlyContinue
     if (-not $python) { $python = Get-Command python3 -ErrorAction SilentlyContinue }
     if (-not $python) { Fail 'Python is required to serve version.json.' }
@@ -200,7 +200,7 @@ try {
     Wait-Status "https://localhost:$httpsPort/api/status" $nextLabel | Out-Null
 
     $failZip = Publish-Build -Build $failBuild -Destination $serve
-    & (Join-Path $root 'deploy\build\write-version-json.ps1') -OutFile $versionPath -Build $failBuild -Commit 'temporary-windows-fail' -WinZip $failZip
+    & (Join-Path $root 'deploy\build\write-version-json.ps1') -OutFile $versionPath -Build $failBuild -Commit 'temporary-windows-fail' -WinZip ([string]$failZip) | Out-Host
     Invoke-Manager 'check'
     $document = Read-Manager
     $document.houses[0].forceSmokeFailure = $true
@@ -233,7 +233,7 @@ try {
     Write-Manager $document
     Invoke-Manager 'start-house beta'
     Wait-Status 'https://localhost:5011/api/status' $nextLabel | Out-Null
-    & (Join-Path $root 'deploy\build\write-version-json.ps1') -OutFile $versionPath -Build $failBuild -Commit 'temporary-windows-all' -WinZip $failZip
+    & (Join-Path $root 'deploy\build\write-version-json.ps1') -OutFile $versionPath -Build $failBuild -Commit 'temporary-windows-all' -WinZip ([string]$failZip) | Out-Host
     Invoke-Manager 'check'
     Invoke-Manager 'switch'
     $failLabel = "4.10.9.$failBuild"
