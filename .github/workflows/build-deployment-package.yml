@@ -128,6 +128,14 @@ jobs:
           done
           exit "$failed"
 
+      - name: Repeat the link tests that used to flake
+        run: |
+          for i in $(seq 1 10); do
+            echo "Link flake check $i/10"
+            dotnet test tests/HotelDruid.Api.Tests/HotelDruid.Api.Tests.csproj -c Release --nologo --no-restore \
+              --filter "FullyQualifiedName~LinkStandbyTests|FullyQualifiedName~LinkFeedStatusTests"
+          done
+
       - name: Note the browser tests that this runner does not execute
         if: always()
         run: |
