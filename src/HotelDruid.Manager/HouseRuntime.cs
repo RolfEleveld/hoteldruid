@@ -84,7 +84,10 @@ public sealed class HouseRuntime
         {
             start.Environment["HOTELDRUID_CERT_PATH"] = document.CertificatePath;
             start.Environment["ASPNETCORE_Kestrel__Certificates__Default__Path"] = document.CertificatePath;
-            if (!string.IsNullOrWhiteSpace(document.CertificateKeyPath))
+            var pem = document.CertificatePath.EndsWith(".crt", StringComparison.OrdinalIgnoreCase)
+                || document.CertificatePath.EndsWith(".pem", StringComparison.OrdinalIgnoreCase)
+                || document.CertificatePath.EndsWith(".cer", StringComparison.OrdinalIgnoreCase);
+            if (pem && !string.IsNullOrWhiteSpace(document.CertificateKeyPath))
             {
                 start.Environment["HOTELDRUID_CERT_KEY_PATH"] = document.CertificateKeyPath;
                 start.Environment["ASPNETCORE_Kestrel__Certificates__Default__KeyPath"] = document.CertificateKeyPath;

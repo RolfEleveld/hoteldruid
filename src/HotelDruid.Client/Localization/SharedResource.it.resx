@@ -1446,4 +1446,43 @@
   <data name="chart.role.city-tax" xml:space="preserve"><value>Tassa di soggiorno</value></data>
   <data name="chart.role.output-tax.use" xml:space="preserve"><value>IVA riscossa sugli addebiti agli ospiti. I ricavi camere e gli altri ricavi sono registrati al netto di questa imposta.</value></data>
   <data name="chart.role.city-tax.use" xml:space="preserve"><value>Tassa di soggiorno riscossa per il comune. Non è ricavo camere ed è esclusa dall'IVA.</value></data>
+  <data name="setup.updates" xml:space="preserve"><value>Aggiornamenti</value></data>
+  <data name="setup.updatesHelp" xml:space="preserve"><value>Questo computer elenca ogni casa e ogni porta. Un amministratore può cercare una build più recente, prepararla e passare ora o a un orario scelto.</value></data>
+  <data name="setup.updatesMissing" xml:space="preserve"><value>HotelDruid Manager non è installato su questo computer. Eseguire una volta il programma di installazione corrente per aggiungere gli aggiornamenti.</value></data>
+  <data name="setup.updatesMixed" xml:space="preserve"><value>Il resort è in uno stato misto. Alcune case eseguono la build nuova e altre quella precedente.</value></data>
+  <data name="setup.updatesRetest" xml:space="preserve"><value>Riprova le case non riuscite</value></data>
+  <data name="setup.updatesRetry" xml:space="preserve"><value>Riavvia le case non riuscite</value></data>
+  <data name="setup.updatesRollbackAll" xml:space="preserve"><value>Ripristina tutte le case</value></data>
+  <data name="setup.updatesConfirmMixed" xml:space="preserve"><value>Conferma lo stato misto</value></data>
+  <data name="setup.updatesLatest" xml:space="preserve"><value>Ultima build disponibile</value></data>
+  <data name="setup.updatesLastCheck" xml:space="preserve"><value>Ultimo controllo</value></data>
+  <data name="setup.updatesCheckFailed" xml:space="preserve"><value>L'ultimo controllo non è riuscito.</value></data>
+  <data name="setup.updatesNextCheck" xml:space="preserve"><value>Prossimo controllo</value></data>
+  <data name="setup.updatesMode" xml:space="preserve"><value>Modalità casa</value></data>
+  <data name="setup.updatesIndependent" xml:space="preserve"><value>Case indipendenti</value></data>
+  <data name="setup.updatesResort" xml:space="preserve"><value>Resort</value></data>
+  <data name="setup.updatesCheckKind" xml:space="preserve"><value>Pianificazione controllo</value></data>
+  <data name="setup.updatesDaily" xml:space="preserve"><value>Una volta al giorno</value></data>
+  <data name="setup.updatesInterval" xml:space="preserve"><value>Ogni tot ore</value></data>
+  <data name="setup.updatesHours" xml:space="preserve"><value>Ore</value></data>
+  <data name="setup.updatesCheckAt" xml:space="preserve"><value>Ora del controllo</value></data>
+  <data name="setup.updatesAuto" xml:space="preserve"><value>Passa automaticamente quando viene trovata una build più recente</value></data>
+  <data name="setup.updatesSave" xml:space="preserve"><value>Salva impostazioni di aggiornamento</value></data>
+  <data name="setup.updatesCheckNow" xml:space="preserve"><value>Controlla ora</value></data>
+  <data name="setup.updatesSwitchAll" xml:space="preserve"><value>Passa tutte</value></data>
+  <data name="setup.updatesHouse" xml:space="preserve"><value>Casa</value></data>
+  <data name="setup.updatesPorts" xml:space="preserve"><value>Porte</value></data>
+  <data name="setup.updatesInstalled" xml:space="preserve"><value>Installata</value></data>
+  <data name="setup.updatesStaged" xml:space="preserve"><value>Preparata</value></data>
+  <data name="setup.updatesState" xml:space="preserve"><value>Stato</value></data>
+  <data name="setup.updatesSmoke" xml:space="preserve"><value>Test di verifica</value></data>
+  <data name="setup.updatesSwitchNow" xml:space="preserve"><value>Passa ora</value></data>
+  <data name="setup.updatesSwitchTime" xml:space="preserve"><value>Ora del passaggio</value></data>
+  <data name="setup.updatesSetSwitch" xml:space="preserve"><value>Imposta ora del passaggio</value></data>
+  <data name="setup.updatesAddHouse" xml:space="preserve"><value>Aggiungi una casa da cartella copiata</value></data>
+  <data name="setup.updatesAdd" xml:space="preserve"><value>Aggiungi</value></data>
+  <data name="setup.updatesSaved" xml:space="preserve"><value>Impostazioni di aggiornamento salvate.</value></data>
+  <data name="setup.updatesCheckStarted" xml:space="preserve"><value>Il Manager sta cercando una build più recente.</value></data>
+  <data name="setup.updatesHttpPort" xml:space="preserve"><value>HTTP</value></data>
+  <data name="setup.updatesHttpsPort" xml:space="preserve"><value>HTTPS</value></data>
 </root>

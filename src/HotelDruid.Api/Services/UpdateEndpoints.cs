@@ -215,7 +215,7 @@ public static class UpdateEndpoints
         var start = new ProcessStartInfo
         {
             FileName = exe,
-            Arguments = arguments + " --root \"" + root + "\"",
+            Arguments = "--root \"" + root + "\" " + arguments,
             UseShellExecute = false,
             CreateNoWindow = true
         };

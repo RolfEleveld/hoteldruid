@@ -1,6 +1,6 @@
 using HotelDruid.Manager;
 
-var root = ReadOption(args, "--root")
+var root = CliArgs.Option(args, "--root")
     ?? Environment.GetEnvironmentVariable("HOTELDRUID_MANAGER_ROOT")
     ?? DefaultRoot();
 var pendingPath = Path.Combine(root, "manager", "pending-command.txt");
@@ -11,8 +11,9 @@ if (File.Exists(pendingPath))
     File.Delete(pendingPath);
 }
 
-var command = args.FirstOrDefault(a => !a.StartsWith("--", StringComparison.Ordinal) && a != root) ?? "tick";
-var house = args.SkipWhile(a => a != command).Skip(1).FirstOrDefault(a => !a.StartsWith("--", StringComparison.Ordinal));
+var parsed = CliArgs.Parse(args);
+var command = parsed.Command;
+var house = parsed.House;
 if (!string.IsNullOrWhiteSpace(pending))
 {
     var parts = pending.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
@@ -81,15 +82,8 @@ static string DefaultRoot()
         return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "HotelDruid");
     if (Directory.Exists("/var/lib/hoteldruid") || Directory.Exists("/opt/hoteldruid"))
         return Directory.Exists("/var/lib/hoteldruid") ? "/var/lib/hoteldruid" : "/opt/hoteldruid";
+    var userVar = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".hoteldruid", "var");
+    if (Directory.Exists(userVar))
+        return userVar;
     return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".hoteldruid");
-}
-
-static string? ReadOption(string[] args, string name)
-{
-    for (var i = 0; i < args.Length - 1; i++)
-    {
-        if (args[i] == name)
-            return args[i + 1];
-    }
-    return null;
 }

@@ -18,7 +18,8 @@ public static class ManagerPaths
         }
         else
         {
-            foreach (var candidate in new[] { "/var/lib/hoteldruid", "/opt/hoteldruid" })
+            var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            foreach (var candidate in new[] { "/var/lib/hoteldruid", "/opt/hoteldruid", Path.Combine(home, ".hoteldruid", "var"), Path.Combine(home, ".hoteldruid") })
             {
                 if (File.Exists(Path.Combine(candidate, "manager", "manager.json")))
                     return candidate;

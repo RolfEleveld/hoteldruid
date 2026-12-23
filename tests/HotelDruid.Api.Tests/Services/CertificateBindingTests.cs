@@ -27,6 +27,28 @@ public class CertificateBindingTests
     }
 
     [Fact]
+    public void Loads_a_pfx_even_when_a_key_path_is_also_set()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "hd-cert-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        var pfx = Path.Combine(dir, "desk.pfx");
+        var keyPath = Path.Combine(dir, "desk.key");
+        try
+        {
+            using var created = CreateSelfSigned();
+            File.WriteAllBytes(pfx, created.Export(X509ContentType.Pfx, "secret"));
+            File.WriteAllText(keyPath, "not-a-pem-key");
+            var loaded = CertificateBinding.LoadFromFile(pfx, keyPath, "secret");
+            Assert.NotNull(loaded);
+            Assert.True(loaded!.HasPrivateKey);
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Fact]
     public void Loads_a_pem_certificate_and_key()
     {
         var dir = Path.Combine(Path.GetTempPath(), "hd-cert-" + Guid.NewGuid().ToString("N"));

@@ -344,8 +344,8 @@
                         <h3 class="h6">@L["setup.updatesAddHouse", "Add a copy-folder house"]</h3>
                         <div class="row g-2">
                             <div class="col-md-3"><input class="form-control" placeholder="@L["setup.updatesHouse", "House"]" @bind="addHouseName" /></div>
-                            <div class="col-md-2"><input class="form-control" type="number" placeholder="HTTP" @bind="addHouseHttp" /></div>
-                            <div class="col-md-2"><input class="form-control" type="number" placeholder="HTTPS" @bind="addHouseHttps" /></div>
+                            <div class="col-md-2"><input class="form-control" type="number" placeholder="@L["setup.updatesHttpPort", "HTTP"]" @bind="addHouseHttp" /></div>
+                            <div class="col-md-2"><input class="form-control" type="number" placeholder="@L["setup.updatesHttpsPort", "HTTPS"]" @bind="addHouseHttps" /></div>
                             <div class="col-md-3"><input class="form-control" placeholder="@L["Setup.Storage.Label"]" @bind="addHouseData" /></div>
                             <div class="col-md-2"><button class="btn btn-outline-primary w-100" @onclick="AddHouseAsync">@L["setup.updatesAdd", "Add"]</button></div>
                         </div>

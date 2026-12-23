@@ -1452,4 +1452,43 @@
   <data name="chart.role.city-tax" xml:space="preserve"><value>City tax</value></data>
   <data name="chart.role.output-tax.use" xml:space="preserve"><value>Value-added tax collected on guest charges. Room revenue and other income are recorded net of this tax.</value></data>
   <data name="chart.role.city-tax.use" xml:space="preserve"><value>Tourist tax collected for the municipality. It is not room revenue and it is outside value-added tax.</value></data>
+  <data name="setup.updates" xml:space="preserve"><value>Updates</value></data>
+  <data name="setup.updatesHelp" xml:space="preserve"><value>This machine lists every house and port. An administrator can check for a newer build, stage it, and switch now or at a chosen time.</value></data>
+  <data name="setup.updatesMissing" xml:space="preserve"><value>The HotelDruid Manager is not installed on this machine. Run the current installer once to add updates.</value></data>
+  <data name="setup.updatesMixed" xml:space="preserve"><value>The resort is in a mixed state. Some houses run the new build and some run the previous one.</value></data>
+  <data name="setup.updatesRetest" xml:space="preserve"><value>Retest failed houses</value></data>
+  <data name="setup.updatesRetry" xml:space="preserve"><value>Retry failed houses</value></data>
+  <data name="setup.updatesRollbackAll" xml:space="preserve"><value>Roll back all houses</value></data>
+  <data name="setup.updatesConfirmMixed" xml:space="preserve"><value>Confirm mixed state</value></data>
+  <data name="setup.updatesLatest" xml:space="preserve"><value>Latest available build</value></data>
+  <data name="setup.updatesLastCheck" xml:space="preserve"><value>Last check</value></data>
+  <data name="setup.updatesCheckFailed" xml:space="preserve"><value>The last check failed.</value></data>
+  <data name="setup.updatesNextCheck" xml:space="preserve"><value>Next check</value></data>
+  <data name="setup.updatesMode" xml:space="preserve"><value>House mode</value></data>
+  <data name="setup.updatesIndependent" xml:space="preserve"><value>Independent houses</value></data>
+  <data name="setup.updatesResort" xml:space="preserve"><value>Resort</value></data>
+  <data name="setup.updatesCheckKind" xml:space="preserve"><value>Check schedule</value></data>
+  <data name="setup.updatesDaily" xml:space="preserve"><value>Once a day</value></data>
+  <data name="setup.updatesInterval" xml:space="preserve"><value>Every so many hours</value></data>
+  <data name="setup.updatesHours" xml:space="preserve"><value>Hours</value></data>
+  <data name="setup.updatesCheckAt" xml:space="preserve"><value>Check time</value></data>
+  <data name="setup.updatesAuto" xml:space="preserve"><value>Switch automatically when a newer build is found</value></data>
+  <data name="setup.updatesSave" xml:space="preserve"><value>Save update settings</value></data>
+  <data name="setup.updatesCheckNow" xml:space="preserve"><value>Check now</value></data>
+  <data name="setup.updatesSwitchAll" xml:space="preserve"><value>Switch all</value></data>
+  <data name="setup.updatesHouse" xml:space="preserve"><value>House</value></data>
+  <data name="setup.updatesPorts" xml:space="preserve"><value>Ports</value></data>
+  <data name="setup.updatesInstalled" xml:space="preserve"><value>Installed</value></data>
+  <data name="setup.updatesStaged" xml:space="preserve"><value>Staged</value></data>
+  <data name="setup.updatesState" xml:space="preserve"><value>State</value></data>
+  <data name="setup.updatesSmoke" xml:space="preserve"><value>Smoke test</value></data>
+  <data name="setup.updatesSwitchNow" xml:space="preserve"><value>Switch now</value></data>
+  <data name="setup.updatesSwitchTime" xml:space="preserve"><value>Switch time</value></data>
+  <data name="setup.updatesSetSwitch" xml:space="preserve"><value>Set switch time</value></data>
+  <data name="setup.updatesAddHouse" xml:space="preserve"><value>Add a copy-folder house</value></data>
+  <data name="setup.updatesAdd" xml:space="preserve"><value>Add</value></data>
+  <data name="setup.updatesSaved" xml:space="preserve"><value>Update settings saved.</value></data>
+  <data name="setup.updatesCheckStarted" xml:space="preserve"><value>The Manager is checking for a newer build.</value></data>
+  <data name="setup.updatesHttpPort" xml:space="preserve"><value>HTTP</value></data>
+  <data name="setup.updatesHttpsPort" xml:space="preserve"><value>HTTPS</value></data>
 </root>

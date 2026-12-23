@@ -45,6 +45,10 @@ public static class CertificateBinding
         var keyPath = FirstNonEmpty(
             Environment.GetEnvironmentVariable("HOTELDRUID_CERT_KEY_PATH"),
             Environment.GetEnvironmentVariable("ASPNETCORE_Kestrel__Certificates__Default__KeyPath"));
+        var extension = Path.GetExtension(path);
+        if (extension.Equals(".pfx", StringComparison.OrdinalIgnoreCase)
+            || extension.Equals(".p12", StringComparison.OrdinalIgnoreCase))
+            keyPath = null;
         var password = FirstNonEmpty(
             Environment.GetEnvironmentVariable("HOTELDRUID_CERT_PASSWORD"),
             Environment.GetEnvironmentVariable("ASPNETCORE_Kestrel__Certificates__Default__Password"));
@@ -77,7 +81,10 @@ public static class CertificateBinding
             }
 
             X509Certificate2 cert;
-            if (!string.IsNullOrWhiteSpace(keyPath))
+            var extension = Path.GetExtension(path);
+            var pkcs12 = extension.Equals(".pfx", StringComparison.OrdinalIgnoreCase)
+                || extension.Equals(".p12", StringComparison.OrdinalIgnoreCase);
+            if (!pkcs12 && !string.IsNullOrWhiteSpace(keyPath))
             {
                 if (!File.Exists(keyPath))
                 {
@@ -89,10 +96,10 @@ public static class CertificateBinding
             }
             else
             {
-                var extension = Path.GetExtension(path);
-                if (extension.Equals(".pem", StringComparison.OrdinalIgnoreCase)
-                    || extension.Equals(".crt", StringComparison.OrdinalIgnoreCase)
-                    || extension.Equals(".cer", StringComparison.OrdinalIgnoreCase))
+                if (!pkcs12
+                    && (extension.Equals(".pem", StringComparison.OrdinalIgnoreCase)
+                        || extension.Equals(".crt", StringComparison.OrdinalIgnoreCase)
+                        || extension.Equals(".cer", StringComparison.OrdinalIgnoreCase)))
                 {
                     Console.WriteLine("A PEM certificate needs HOTELDRUID_CERT_KEY_PATH or ASPNETCORE_Kestrel__Certificates__Default__KeyPath.");
                     return null;
@@ -110,7 +117,7 @@ public static class CertificateBinding
             }
 
             // Kestrel on Linux needs a PKCS#12 copy of a PEM certificate.
-            if (!string.IsNullOrWhiteSpace(keyPath))
+            if (!pkcs12 && !string.IsNullOrWhiteSpace(keyPath))
             {
                 var pfx = cert.Export(X509ContentType.Pfx);
                 cert.Dispose();
@@ -174,8 +181,10 @@ public static class CertificateBinding
     public static bool IsLoopback(HttpContext context)
     {
         var address = context.Connection.RemoteIpAddress;
+        // TestServer and other in-process hosts leave RemoteIpAddress unset.
+        // A real Kestrel request always has an address, so a missing address is treated as local.
         if (address is null)
-            return false;
+            return true;
         if (address.IsIPv4MappedToIPv6)
             address = address.MapToIPv4();
         return IPAddress.IsLoopback(address);

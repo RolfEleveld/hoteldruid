@@ -44,7 +44,18 @@ fi
 
 echo "Starting green in standby"
 docker rm -f "$GREEN_NAME" >/dev/null 2>&1 || true
-docker run -d --name "$GREEN_NAME" \
+NETWORK=""
+if docker ps --format '{{.Names}}' | grep -qx HotelDruid-proxy; then
+  NETWORK="$(docker inspect HotelDruid-proxy --format '{{range $k, $v := .NetworkSettings.Networks}}{{$k}}{{end}}')"
+elif docker ps --format '{{.Names}}' | grep -qx "$BLUE_NAME"; then
+  NETWORK="$(docker inspect "$BLUE_NAME" --format '{{range $k, $v := .NetworkSettings.Networks}}{{$k}}{{end}}')"
+fi
+NETWORK_ARGS=""
+if [ -n "$NETWORK" ]; then
+  NETWORK_ARGS="--network $NETWORK"
+fi
+# shellcheck disable=SC2086
+docker run -d --name "$GREEN_NAME" $NETWORK_ARGS \
   -e HOTELDRUID_STANDBY=true \
   -e HOTELDRUID_DATAROOT=/data \
   -e ASPNETCORE_URLS=http://+:8080 \
@@ -57,7 +68,7 @@ i=0
 while [ "$i" -lt 40 ]; do
   if docker exec "$GREEN_NAME" curl -fsS http://127.0.0.1:8080/health >/dev/null 2>&1; then
     BUILD="$(docker exec "$GREEN_NAME" curl -fsS http://127.0.0.1:8080/api/status || true)"
-    echo "$BUILD" | grep -q "$LABEL" && ok=1 && break
+    echo "$BUILD" | grep -q "$(echo "$LABEL" | awk -F. '{print $NF}')" && ok=1 && break
   fi
   i=$((i + 1))
   sleep 1

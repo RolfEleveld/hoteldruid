@@ -1452,4 +1452,43 @@
   <data name="chart.role.city-tax" xml:space="preserve"><value>Ortstaxe</value></data>
   <data name="chart.role.output-tax.use" xml:space="preserve"><value>Mehrwertsteuer, die auf Gästebelastungen erhoben wird. Zimmererlös und sonstige Erträge werden ohne diese Steuer erfasst.</value></data>
   <data name="chart.role.city-tax.use" xml:space="preserve"><value>Kurtaxe, die für die Gemeinde eingezogen wird. Sie ist kein Zimmererlös und liegt außerhalb der Mehrwertsteuer.</value></data>
+  <data name="setup.updates" xml:space="preserve"><value>Aktualisierungen</value></data>
+  <data name="setup.updatesHelp" xml:space="preserve"><value>Dieser Rechner listet jedes Haus und jeden Port. Ein Administrator kann nach einem neueren Build suchen, ihn bereitstellen und jetzt oder zu einer gewählten Zeit umschalten.</value></data>
+  <data name="setup.updatesMissing" xml:space="preserve"><value>Der HotelDruid Manager ist auf diesem Rechner nicht installiert. Führen Sie das aktuelle Installationsprogramm einmal aus, um Aktualisierungen hinzuzufügen.</value></data>
+  <data name="setup.updatesMixed" xml:space="preserve"><value>Das Resort ist in einem gemischten Zustand. Einige Häuser laufen mit dem neuen Build, andere mit dem vorherigen.</value></data>
+  <data name="setup.updatesRetest" xml:space="preserve"><value>Fehlgeschlagene Häuser erneut prüfen</value></data>
+  <data name="setup.updatesRetry" xml:space="preserve"><value>Fehlgeschlagene Häuser erneut starten</value></data>
+  <data name="setup.updatesRollbackAll" xml:space="preserve"><value>Alle Häuser zurücksetzen</value></data>
+  <data name="setup.updatesConfirmMixed" xml:space="preserve"><value>Gemischten Zustand bestätigen</value></data>
+  <data name="setup.updatesLatest" xml:space="preserve"><value>Neuester verfügbarer Build</value></data>
+  <data name="setup.updatesLastCheck" xml:space="preserve"><value>Letzte Prüfung</value></data>
+  <data name="setup.updatesCheckFailed" xml:space="preserve"><value>Die letzte Prüfung ist fehlgeschlagen.</value></data>
+  <data name="setup.updatesNextCheck" xml:space="preserve"><value>Nächste Prüfung</value></data>
+  <data name="setup.updatesMode" xml:space="preserve"><value>Hausmodus</value></data>
+  <data name="setup.updatesIndependent" xml:space="preserve"><value>Unabhängige Häuser</value></data>
+  <data name="setup.updatesResort" xml:space="preserve"><value>Resort</value></data>
+  <data name="setup.updatesCheckKind" xml:space="preserve"><value>Prüfplan</value></data>
+  <data name="setup.updatesDaily" xml:space="preserve"><value>Einmal am Tag</value></data>
+  <data name="setup.updatesInterval" xml:space="preserve"><value>Alle paar Stunden</value></data>
+  <data name="setup.updatesHours" xml:space="preserve"><value>Stunden</value></data>
+  <data name="setup.updatesCheckAt" xml:space="preserve"><value>Prüfzeit</value></data>
+  <data name="setup.updatesAuto" xml:space="preserve"><value>Automatisch umschalten, wenn ein neuerer Build gefunden wird</value></data>
+  <data name="setup.updatesSave" xml:space="preserve"><value>Aktualisierungseinstellungen speichern</value></data>
+  <data name="setup.updatesCheckNow" xml:space="preserve"><value>Jetzt prüfen</value></data>
+  <data name="setup.updatesSwitchAll" xml:space="preserve"><value>Alle umschalten</value></data>
+  <data name="setup.updatesHouse" xml:space="preserve"><value>Haus</value></data>
+  <data name="setup.updatesPorts" xml:space="preserve"><value>Ports</value></data>
+  <data name="setup.updatesInstalled" xml:space="preserve"><value>Installiert</value></data>
+  <data name="setup.updatesStaged" xml:space="preserve"><value>Bereitgestellt</value></data>
+  <data name="setup.updatesState" xml:space="preserve"><value>Zustand</value></data>
+  <data name="setup.updatesSmoke" xml:space="preserve"><value>Funktionstest</value></data>
+  <data name="setup.updatesSwitchNow" xml:space="preserve"><value>Jetzt umschalten</value></data>
+  <data name="setup.updatesSwitchTime" xml:space="preserve"><value>Umschaltzeit</value></data>
+  <data name="setup.updatesSetSwitch" xml:space="preserve"><value>Umschaltzeit setzen</value></data>
+  <data name="setup.updatesAddHouse" xml:space="preserve"><value>Ein Haus aus einem Kopierordner hinzufügen</value></data>
+  <data name="setup.updatesAdd" xml:space="preserve"><value>Hinzufügen</value></data>
+  <data name="setup.updatesSaved" xml:space="preserve"><value>Aktualisierungseinstellungen gespeichert.</value></data>
+  <data name="setup.updatesCheckStarted" xml:space="preserve"><value>Der Manager prüft auf einen neueren Build.</value></data>
+  <data name="setup.updatesHttpPort" xml:space="preserve"><value>HTTP</value></data>
+  <data name="setup.updatesHttpsPort" xml:space="preserve"><value>HTTPS</value></data>
 </root>

@@ -3,7 +3,6 @@
 set -eu
 
 ROOT="${HOTELDRUID_MANAGER_ROOT:-/var/lib/hoteldruid}"
-PROGRAM="${HOTELDRUID_PROGRAM_ROOT:-/opt/hoteldruid}"
 MANAGER_JSON="$ROOT/manager/manager.json"
 HOUSE="${1:-desk}"
 
@@ -19,7 +18,7 @@ HTTPS="$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); h=[x for x
 CERT="$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d.get("certificatePath") or "")' "$MANAGER_JSON")"
 KEY="$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d.get("certificateKeyPath") or "")' "$MANAGER_JSON")"
 
-DIR="$PROGRAM/versions/$LABEL"
+DIR="$ROOT/versions/$LABEL"
 if [ ! -x "$DIR/HotelDruid.Api" ] && [ ! -f "$DIR/HotelDruid.Api.dll" ]; then
   echo "Installed build $LABEL was not found in $DIR"
   exit 1
@@ -32,10 +31,14 @@ export ASPNETCORE_ENVIRONMENT=Production
 if [ -n "$CERT" ] && [ "$HTTPS" != "0" ]; then
   export HOTELDRUID_CERT_PATH="$CERT"
   export ASPNETCORE_Kestrel__Certificates__Default__Path="$CERT"
-  if [ -n "$KEY" ]; then
-    export HOTELDRUID_CERT_KEY_PATH="$KEY"
-    export ASPNETCORE_Kestrel__Certificates__Default__KeyPath="$KEY"
-  fi
+  case "$CERT" in
+    *.crt|*.pem|*.cer)
+      if [ -n "$KEY" ]; then
+        export HOTELDRUID_CERT_KEY_PATH="$KEY"
+        export ASPNETCORE_Kestrel__Certificates__Default__KeyPath="$KEY"
+      fi
+      ;;
+  esac
   export ASPNETCORE_URLS="http://127.0.0.1:${HTTP};https://127.0.0.1:${HTTPS}"
 else
   export ASPNETCORE_URLS="http://127.0.0.1:${HTTP}"

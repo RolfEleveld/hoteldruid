@@ -52,6 +52,26 @@ public class PortTests
     }
 }
 
+public class CliArgsTests
+{
+    [Fact]
+    public void Root_after_the_command_is_not_treated_as_the_house_name()
+    {
+        var parsed = CliArgs.Parse(["switch", "--root", "/var/lib/hoteldruid"]);
+        Assert.Equal("switch", parsed.Command);
+        Assert.Null(parsed.House);
+        Assert.Equal("/var/lib/hoteldruid", CliArgs.Option(["switch", "--root", "/var/lib/hoteldruid"], "--root"));
+    }
+
+    [Fact]
+    public void Root_before_the_command_keeps_the_house_name()
+    {
+        var parsed = CliArgs.Parse(["--root", "/var/lib/hoteldruid", "retest", "desk"]);
+        Assert.Equal("retest", parsed.Command);
+        Assert.Equal("desk", parsed.House);
+    }
+}
+
 public class StoreTests
 {
     [Fact]

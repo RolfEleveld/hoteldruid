@@ -1309,11 +1309,11 @@ function Install-HotelDruidManager {
     $managerExe = Join-Path $managerDir 'HotelDruid.Manager.exe'
     $managerDll = Join-Path $managerDir 'HotelDruid.Manager.dll'
     $actionExe = $managerExe
-    $actionArg = "tick --root `"$MachineRoot`""
+    $actionArg = "--root `"$MachineRoot`" tick"
     if (-not (Test-Path $managerExe) -and (Test-Path $managerDll)) {
         $dotnet = Get-DotnetExe
         $actionExe = $dotnet
-        $actionArg = "`"$managerDll`" tick --root `"$MachineRoot`""
+        $actionArg = "`"$managerDll`" --root `"$MachineRoot`" tick"
     }
     if (Test-Path $actionExe) {
         $action = New-ScheduledTaskAction -Execute $actionExe -Argument $actionArg -WorkingDirectory $managerDir
