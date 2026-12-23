@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 namespace HotelDruid.Manager;
 
 public sealed class Engine
