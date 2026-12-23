@@ -308,7 +308,7 @@
                                             <td>@house.HttpPort / @house.HttpsPort / @house.SidePort</td>
                                             <td>@(house.InstalledLabel ?? "—")</td>
                                             <td>@(house.StagedLabel ?? "—")</td>
-                                            <td>@house.State</td>
+                                            <td>@StateLabel(house.State)</td>
                                             <td>
                                                 @(house.StagedSmoke?.Detail ?? "—")
                                                 <div class="small text-muted">@(house.SwitchSmoke?.Detail ?? "")</div>
@@ -721,6 +721,18 @@
         public bool Passed { get; set; }
         public string? Detail { get; set; }
     }
+
+    private string StateLabel(string? state) => (state ?? "idle") switch
+    {
+        "idle" => L["setup.updatesStateIdle", "idle"],
+        "downloading" => L["setup.updatesStateDownloading", "downloading"],
+        "staged" => L["setup.updatesStateStaged", "staged"],
+        "scheduled" => L["setup.updatesStateScheduled", "scheduled"],
+        "switching" => L["setup.updatesStateSwitching", "switching"],
+        "rolled back" => L["setup.updatesStateRolledBack", "rolled back"],
+        "needs attention" => L["setup.updatesStateNeedsAttention", "needs attention"],
+        _ => state ?? ""
+    };
 
     private string ChartError(string? code) => code switch
     {

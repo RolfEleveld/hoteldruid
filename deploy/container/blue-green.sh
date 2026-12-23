@@ -68,7 +68,8 @@ i=0
 while [ "$i" -lt 40 ]; do
   if docker exec "$GREEN_NAME" curl -fsS http://127.0.0.1:8080/health >/dev/null 2>&1; then
     BUILD="$(docker exec "$GREEN_NAME" curl -fsS http://127.0.0.1:8080/api/status || true)"
-    echo "$BUILD" | grep -q "$(echo "$LABEL" | awk -F. '{print $NF}')" && ok=1 && break
+    REPORTED="$(printf '%s' "$BUILD" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("BuildNumber") or "")')"
+    [ "$REPORTED" = "$LABEL" ] && ok=1 && break
   fi
   i=$((i + 1))
   sleep 1

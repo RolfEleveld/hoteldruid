@@ -178,11 +178,15 @@ public static class CertificateBinding
         }
     }
 
+    public const string OriginalRemoteIpItem = "HotelDruid.OriginalRemoteIp";
+
     public static bool IsLoopback(HttpContext context)
     {
-        var address = context.Connection.RemoteIpAddress;
-        // TestServer and other in-process hosts leave RemoteIpAddress unset.
-        // A real Kestrel request always has an address, so a missing address is treated as local.
+        var address = context.Items.TryGetValue(OriginalRemoteIpItem, out var stored)
+            ? stored as System.Net.IPAddress
+            : context.Connection.RemoteIpAddress;
+        // TestServer, Unix sockets, and other local hosts can leave RemoteIpAddress unset.
+        // A Unix socket is reachable only on this machine, so a missing address is treated as local.
         if (address is null)
             return true;
         if (address.IsIPv4MappedToIPv6)

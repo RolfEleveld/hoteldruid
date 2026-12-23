@@ -191,6 +191,20 @@ if (trustProxy)
         options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost;
         options.KnownIPNetworks.Clear();
         options.KnownProxies.Clear();
+        var configured = Environment.GetEnvironmentVariable("HOTELDRUID_TRUSTED_PROXIES");
+        if (string.IsNullOrWhiteSpace(configured))
+        {
+            options.KnownProxies.Add(System.Net.IPAddress.Loopback);
+            options.KnownProxies.Add(System.Net.IPAddress.IPv6Loopback);
+        }
+        else
+        {
+            foreach (var item in configured.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                if (System.Net.IPAddress.TryParse(item, out var address))
+                    options.KnownProxies.Add(address);
+            }
+        }
     });
 }
 
@@ -210,6 +224,11 @@ app.Logger.LogInformation(
     HotelDruidVersion(),
     resolvedDataRoot,
     resolvedDataRootSource);
+app.Use(async (context, next) =>
+{
+    context.Items[CertificateBinding.OriginalRemoteIpItem] = context.Connection.RemoteIpAddress;
+    await next();
+});
 if (trustProxy)
 {
     app.UseForwardedHeaders();

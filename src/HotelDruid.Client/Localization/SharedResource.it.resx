@@ -1485,4 +1485,11 @@
   <data name="setup.updatesCheckStarted" xml:space="preserve"><value>Il Manager sta cercando una build più recente.</value></data>
   <data name="setup.updatesHttpPort" xml:space="preserve"><value>HTTP</value></data>
   <data name="setup.updatesHttpsPort" xml:space="preserve"><value>HTTPS</value></data>
+  <data name="setup.updatesStateIdle" xml:space="preserve"><value>inattiva</value></data>
+  <data name="setup.updatesStateDownloading" xml:space="preserve"><value>download in corso</value></data>
+  <data name="setup.updatesStateStaged" xml:space="preserve"><value>preparata</value></data>
+  <data name="setup.updatesStateScheduled" xml:space="preserve"><value>pianificata</value></data>
+  <data name="setup.updatesStateSwitching" xml:space="preserve"><value>passaggio in corso</value></data>
+  <data name="setup.updatesStateRolledBack" xml:space="preserve"><value>ripristinata</value></data>
+  <data name="setup.updatesStateNeedsAttention" xml:space="preserve"><value>richiede attenzione</value></data>
 </root>

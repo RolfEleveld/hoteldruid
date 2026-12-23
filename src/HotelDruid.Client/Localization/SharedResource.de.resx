@@ -1491,4 +1491,11 @@
   <data name="setup.updatesCheckStarted" xml:space="preserve"><value>Der Manager prüft auf einen neueren Build.</value></data>
   <data name="setup.updatesHttpPort" xml:space="preserve"><value>HTTP</value></data>
   <data name="setup.updatesHttpsPort" xml:space="preserve"><value>HTTPS</value></data>
+  <data name="setup.updatesStateIdle" xml:space="preserve"><value>bereit</value></data>
+  <data name="setup.updatesStateDownloading" xml:space="preserve"><value>wird heruntergeladen</value></data>
+  <data name="setup.updatesStateStaged" xml:space="preserve"><value>bereitgestellt</value></data>
+  <data name="setup.updatesStateScheduled" xml:space="preserve"><value>geplant</value></data>
+  <data name="setup.updatesStateSwitching" xml:space="preserve"><value>wird umgeschaltet</value></data>
+  <data name="setup.updatesStateRolledBack" xml:space="preserve"><value>zurückgesetzt</value></data>
+  <data name="setup.updatesStateNeedsAttention" xml:space="preserve"><value>braucht Aufmerksamkeit</value></data>
 </root>

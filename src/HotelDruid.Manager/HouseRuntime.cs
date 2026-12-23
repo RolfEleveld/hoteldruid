@@ -52,7 +52,7 @@ public sealed class HouseRuntime
         }
     }
 
-    public Process StartHouse(ManagerDocument document, ManagerHouse house, string label, int port, bool standby, bool https)
+    public Process StartHouse(ManagerDocument document, ManagerHouse house, string label, int port, bool standby, bool https, bool forceSmokeFailure = false)
     {
         var dir = VersionDir(label);
         var exe = FindExecutable(dir);
@@ -76,7 +76,7 @@ public sealed class HouseRuntime
         start.Environment["HOTELDRUID_MANAGER_ROOT"] = _store.Root;
         if (standby)
             start.Environment["HOTELDRUID_STANDBY"] = "true";
-        if (house.ForceSmokeFailure && !standby)
+        if (forceSmokeFailure && !standby)
             start.Environment["HOTELDRUID_SMOKE_FAIL"] = "true";
         if (!string.IsNullOrWhiteSpace(document.CertificateThumbprint))
             start.Environment["ASPNETCORE_Kestrel__Certificates__Default__Thumbprint"] = document.CertificateThumbprint;
@@ -111,7 +111,7 @@ public sealed class HouseRuntime
         try
         {
             var process = Process.GetProcessById(pid.Value);
-            process.Kill(entireProcessTree: true);
+            process.Kill(entireProcessTree: false);
             process.WaitForExit(15000);
         }
         catch (ArgumentException)
@@ -120,6 +120,93 @@ public sealed class HouseRuntime
         catch (InvalidOperationException)
         {
         }
+    }
+
+    private static void StopListeners(int port)
+    {
+        if (port <= 0)
+            return;
+        foreach (var pid in ListenerPids(port))
+        {
+            if (pid == Environment.ProcessId)
+                continue;
+            try
+            {
+                var process = Process.GetProcessById(pid);
+                process.Kill(entireProcessTree: false);
+                process.WaitForExit(15000);
+            }
+            catch (ArgumentException)
+            {
+            }
+            catch (InvalidOperationException)
+            {
+            }
+        }
+    }
+
+    private static List<int> ListenerPids(int port)
+    {
+        var pids = new List<int>();
+        try
+        {
+            if (OperatingSystem.IsLinux())
+            {
+                foreach (var line in File.ReadAllLines("/proc/net/tcp").Concat(File.Exists("/proc/net/tcp6") ? File.ReadAllLines("/proc/net/tcp6") : []))
+                {
+                    var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                    if (parts.Length < 10 || parts[3] != "0A")
+                        continue;
+                    var local = parts[1];
+                    var colon = local.LastIndexOf(':');
+                    if (colon < 0)
+                        continue;
+                    var foundPort = Convert.ToInt32(local[(colon + 1)..], 16);
+                    if (foundPort != port)
+                        continue;
+                    var inode = parts[9];
+                    foreach (var dir in Directory.GetDirectories("/proc"))
+                    {
+                        var name = Path.GetFileName(dir);
+                        if (!int.TryParse(name, out var pid))
+                            continue;
+                        var fdDir = Path.Combine(dir, "fd");
+                        if (!Directory.Exists(fdDir))
+                            continue;
+                        try
+                        {
+                            foreach (var fd in Directory.GetFiles(fdDir))
+                            {
+                                var target = File.ResolveLinkTarget(fd, returnFinalTarget: false)?.Name ?? "";
+                                if (target.Contains("socket:[" + inode + "]", StringComparison.Ordinal))
+                                    pids.Add(pid);
+                            }
+                        }
+                        catch (IOException)
+                        {
+                        }
+                        catch (UnauthorizedAccessException)
+                        {
+                        }
+                    }
+                }
+            }
+        }
+        catch (IOException)
+        {
+        }
+
+        return pids.Distinct().ToList();
+    }
+
+    public void StopHouse(ManagerHouse house)
+    {
+        StopPid(house.PublicPid);
+        StopPid(house.SidePid);
+        StopListeners(house.HttpPort);
+        StopListeners(house.HttpsPort);
+        house.PublicPid = null;
+        house.SidePid = null;
     }
 
     public async Task<ManagerSmoke> SmokeAsync(ManagerHouse house, int port, string expectedLabel, bool https, CancellationToken cancellationToken)

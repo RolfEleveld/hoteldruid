@@ -2,7 +2,17 @@
 # Start the build manager.json records as installed. Used at boot.
 set -eu
 
-ROOT="${HOTELDRUID_MANAGER_ROOT:-/var/lib/hoteldruid}"
+if [ -n "${HOTELDRUID_MANAGER_ROOT:-}" ]; then
+  ROOT="$HOTELDRUID_MANAGER_ROOT"
+elif [ -f /var/lib/hoteldruid/manager/manager.json ]; then
+  ROOT=/var/lib/hoteldruid
+elif [ -f "$HOME/.hoteldruid/var/manager/manager.json" ]; then
+  ROOT="$HOME/.hoteldruid/var"
+elif [ -f "$HOME/.hoteldruid/manager/manager.json" ]; then
+  ROOT="$HOME/.hoteldruid"
+else
+  ROOT=/var/lib/hoteldruid
+fi
 MANAGER_JSON="$ROOT/manager/manager.json"
 HOUSE="${1:-desk}"
 

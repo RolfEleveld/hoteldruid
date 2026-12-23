@@ -141,10 +141,17 @@ public sealed class Engine
     public async Task RetestAsync(string? houseName, CancellationToken cancellationToken)
     {
         var document = _store.Load();
-        foreach (var house in document.Houses.Where(h => string.IsNullOrWhiteSpace(houseName) || h.Name == houseName))
+        foreach (var house in document.Houses.Where(h => string.IsNullOrWhiteSpace(houseName) || string.Equals(h.Name, houseName, StringComparison.OrdinalIgnoreCase)))
         {
             house.SwitchSmoke = await _runtime.SmokeAsync(house, PublicPort(house), house.InstalledLabel ?? "", UseHttps(document, house), cancellationToken);
-            if (house.SwitchSmoke.Passed && house.State == "needs attention")
+            if (!house.SwitchSmoke.Passed && !string.IsNullOrWhiteSpace(house.InstalledLabel))
+            {
+                _runtime.StopHouse(house);
+                var process = _runtime.StartHouse(document, house, house.InstalledLabel, PublicPort(house), standby: false, UseHttps(document, house));
+                house.PublicPid = process.Id;
+                house.SwitchSmoke = await _runtime.SmokeAsync(house, PublicPort(house), house.InstalledLabel, UseHttps(document, house), cancellationToken);
+            }
+            if (house.SwitchSmoke.Passed && house.State is "needs attention" or "rolled back")
                 house.State = "idle";
         }
         RefreshMixed(document);
@@ -159,12 +166,46 @@ public sealed class Engine
             if (string.IsNullOrWhiteSpace(house.StagedLabel) && string.IsNullOrWhiteSpace(document.LatestLabel))
                 continue;
             var label = house.StagedLabel ?? document.LatestLabel!;
-            _runtime.StopPid(house.PublicPid);
-            var process = _runtime.StartHouse(document, house, label, PublicPort(house), standby: false, UseHttps(document, house));
-            house.PublicPid = process.Id;
-            house.InstalledLabel = label;
+            var previousLabel = house.InstalledLabel;
+            var previousBuild = house.InstalledBuild;
+            _runtime.StopHouse(house);
+            Process? process = null;
+            try
+            {
+                process = _runtime.StartHouse(document, house, label, PublicPort(house), standby: false, UseHttps(document, house), house.ForceSmokeFailure);
+                house.PublicPid = process.Id;
+            }
+            catch (Exception ex)
+            {
+                house.PublicPid = null;
+                house.LastError = ex.Message;
+                house.State = "needs attention";
+                continue;
+            }
+
             house.SwitchSmoke = await _runtime.SmokeAsync(house, PublicPort(house), label, UseHttps(document, house), cancellationToken);
-            house.State = house.SwitchSmoke.Passed ? "idle" : "needs attention";
+            if (house.SwitchSmoke.Passed)
+            {
+                house.PreviousLabel = previousLabel;
+                house.PreviousBuild = previousBuild;
+                house.InstalledLabel = label;
+                house.InstalledBuild = house.StagedBuild > 0 ? house.StagedBuild : ParseBuild(label);
+                house.State = "idle";
+                house.LastError = null;
+            }
+            else
+            {
+                _runtime.StopHouse(house);
+                if (!string.IsNullOrWhiteSpace(previousLabel))
+                {
+                    var restored = _runtime.StartHouse(document, house, previousLabel, PublicPort(house), standby: false, UseHttps(document, house));
+                    house.PublicPid = restored.Id;
+                }
+                house.InstalledLabel = previousLabel;
+                house.InstalledBuild = previousBuild;
+                house.State = "needs attention";
+                house.LastError = house.SwitchSmoke.Detail;
+            }
         }
         RefreshMixed(document);
         _store.Save(document);
@@ -314,15 +355,24 @@ public sealed class Engine
         var label = house.StagedLabel;
         house.PreviousLabel = previousLabel;
         house.PreviousBuild = previousBuild;
-        house.InstalledLabel = label;
-        house.InstalledBuild = house.StagedBuild;
         _store.Save(document);
         _runtime.CopyData(house, previousLabel);
-        _runtime.StopPid(house.SidePid);
-        _runtime.StopPid(house.PublicPid);
-        house.SidePid = null;
+        _runtime.StopHouse(house);
 
-        var process = _runtime.StartHouse(document, house, label, PublicPort(house), standby: false, UseHttps(document, house));
+        Process process;
+        try
+        {
+            process = _runtime.StartHouse(document, house, label, PublicPort(house), standby: false, UseHttps(document, house), house.ForceSmokeFailure);
+        }
+        catch (Exception ex)
+        {
+            house.PublicPid = null;
+            house.SwitchSmoke = new ManagerSmoke { Passed = false, Detail = ex.Message, AtUtc = DateTime.UtcNow.ToString("o") };
+            await RollbackHouseAsync(document, house, cancellationToken);
+            house.State = string.Equals(document.HouseMode, "resort", StringComparison.OrdinalIgnoreCase) ? "needs attention" : "rolled back";
+            house.LastError = ex.Message;
+            return;
+        }
         house.PublicPid = process.Id;
         house.SwitchSmoke = await _runtime.SmokeAsync(house, PublicPort(house), label, UseHttps(document, house), cancellationToken);
         if (house.SwitchSmoke.Passed)
@@ -377,8 +427,7 @@ public sealed class Engine
 
     private async Task RollbackHouseAsync(ManagerDocument document, ManagerHouse house, CancellationToken cancellationToken)
     {
-        _runtime.StopPid(house.PublicPid);
-        _runtime.StopPid(house.SidePid);
+        _runtime.StopHouse(house);
         var previous = house.PreviousLabel ?? house.InstalledLabel;
         if (string.IsNullOrWhiteSpace(previous))
             return;

@@ -219,6 +219,11 @@ public static class UpdateEndpoints
             UseShellExecute = false,
             CreateNoWindow = true
         };
+        if (!OperatingSystem.IsWindows() && File.Exists("/usr/bin/setsid"))
+        {
+            start.FileName = "/usr/bin/setsid";
+            start.Arguments = "\"" + exe + "\" --root \"" + root + "\" " + arguments;
+        }
         start.Environment["HOTELDRUID_MANAGER_ROOT"] = root;
         Process.Start(start);
     }

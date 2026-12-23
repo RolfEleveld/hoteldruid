@@ -44,14 +44,12 @@ mkdir -p "$DATA_ROOT/versions/$LABEL" "$DATA_ROOT/manager" "$DATA_ROOT/houses/$H
 unzip -q "$WORKDIR/$FILE" -d "$DATA_ROOT/versions/$LABEL"
 chmod +x "$DATA_ROOT/versions/$LABEL/HotelDruid.Api" || true
 
-if [ -f "$DATA_ROOT/versions/$LABEL/manager/HotelDruid.Manager" ]; then
-  cp "$DATA_ROOT/versions/$LABEL/manager/HotelDruid.Manager" "$DATA_ROOT/manager/HotelDruid.Manager"
-  chmod +x "$DATA_ROOT/manager/HotelDruid.Manager"
+if [ -d "$DATA_ROOT/versions/$LABEL/manager" ]; then
+  cp -R "$DATA_ROOT/versions/$LABEL/manager/." "$DATA_ROOT/manager/"
+  chmod +x "$DATA_ROOT/manager/HotelDruid.Manager" || true
 elif [ -f "$DATA_ROOT/versions/$LABEL/HotelDruid.Manager" ]; then
   cp "$DATA_ROOT/versions/$LABEL/HotelDruid.Manager" "$DATA_ROOT/manager/HotelDruid.Manager"
   chmod +x "$DATA_ROOT/manager/HotelDruid.Manager"
-elif [ -f "$DATA_ROOT/versions/$LABEL/manager/HotelDruid.Manager.dll" ]; then
-  cp -R "$DATA_ROOT/versions/$LABEL/manager/." "$DATA_ROOT/manager/"
 elif [ -f "$DATA_ROOT/versions/$LABEL/HotelDruid.Manager.dll" ]; then
   cp "$DATA_ROOT/versions/$LABEL/HotelDruid.Manager.dll" "$DATA_ROOT/manager/"
 fi

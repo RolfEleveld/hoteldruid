@@ -29,4 +29,13 @@ public class LoopbackTests
         context.Connection.RemoteIpAddress = IPAddress.Parse("203.0.113.10");
         Assert.False(CertificateBinding.IsLoopback(context));
     }
+
+    [Fact]
+    public void Forwarded_loopback_does_not_override_the_real_connection()
+    {
+        var context = new DefaultHttpContext();
+        context.Items[CertificateBinding.OriginalRemoteIpItem] = IPAddress.Parse("203.0.113.10");
+        context.Connection.RemoteIpAddress = IPAddress.Loopback;
+        Assert.False(CertificateBinding.IsLoopback(context));
+    }
 }

@@ -27,7 +27,11 @@ public sealed class ManagerDocument
     public string? CertificatePassword { get; set; }
     public string? CertificateThumbprint { get; set; }
     public string? VersionUrl { get; set; }
+    public string? PackageBaseUrl { get; set; }
     public List<ManagerHouse> Houses { get; set; } = [];
+
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? Extra { get; set; }
 }
 
 public sealed class ManagerHouse
@@ -52,6 +56,9 @@ public sealed class ManagerHouse
     public int? PublicPid { get; set; }
     public int? SidePid { get; set; }
     public bool ForceSmokeFailure { get; set; }
+
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? Extra { get; set; }
 }
 
 public sealed class ManagerSmoke
