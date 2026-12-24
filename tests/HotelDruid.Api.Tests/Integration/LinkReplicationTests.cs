@@ -69,7 +69,6 @@ public class LinkReplicationTests : IAsyncLifetime
 
         var eastRoom = await CreateRoom(_north, "East-1", "East");
         var guest = await CreateClient(_north, "Rossi");
-        var stay = await CreateStay(_north, eastRoom, guest);
         await Sync(_north);
         await Sync(_east);
 
@@ -78,8 +77,14 @@ public class LinkReplicationTests : IAsyncLifetime
         Assert.DoesNotContain(eastRooms, room => room.Name == "West-1");
         Assert.Contains(await Clients(_east), client => client.Id == guest);
 
+        var stay = await CreateStay(_north, eastRoom, guest);
+        await Sync(_north);
+
         var publisherBookings = await Bookings(_publisher);
         Assert.Contains(publisherBookings, booking => booking.Id == stay);
+
+        var loser = await CreateStay(_east, eastRoom, guest);
+        var refused = await Sync(_east);
         var eastBookings = await Bookings(_east);
         Assert.Contains(eastBookings, booking => booking.Id == stay);
 
@@ -100,10 +105,6 @@ public class LinkReplicationTests : IAsyncLifetime
         });
         Assert.Equal(HttpStatusCode.Conflict, deskOverlap.StatusCode);
 
-        await Save(_east, Settings("subscriber", "east", "http://127.0.0.1:9", "East"));
-        var loser = await CreateStay(_east, eastRoom, guest);
-        await Save(_east, Settings("subscriber", "east", _publisher.Url, "East"));
-        var refused = await Sync(_east);
         Assert.Contains(refused.Conflicts, conflict => conflict.Reason == "booking-overlap" && conflict.WinnerId == stay);
         Assert.Contains(refused.Conflicts, conflict => conflict.Reason == "booking-rejected");
         Assert.DoesNotContain(await Bookings(_publisher), booking => booking.Id == loser);

@@ -3467,9 +3467,6 @@ static async Task CopyStayGuestsAsync(IKeyValueStore store, string fromId, strin
     }
 }
 
-static bool SameGroup(string? stored, string code) =>
-    !string.IsNullOrWhiteSpace(stored) && stored.Equals(code, StringComparison.OrdinalIgnoreCase);
-
 static bool ClosedBooking(string? status) =>
     status is not null && (
         status.Equals("Cancelled", StringComparison.OrdinalIgnoreCase)

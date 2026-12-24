@@ -387,7 +387,8 @@ public sealed class ClientIndexKeyValueStoreDecorator : IKeyValueStore, IIndexed
             IssuedInvoiceNumber = source.IssuedInvoiceNumber,
             IssuedReceiptNumber = source.IssuedReceiptNumber,
             GuestFileStatus = source.GuestFileStatus,
-            GuestFileReceipt = source.GuestFileReceipt
+            GuestFileReceipt = source.GuestFileReceipt,
+            ConfirmationNumber = source.ConfirmationNumber
         };
     }
 
