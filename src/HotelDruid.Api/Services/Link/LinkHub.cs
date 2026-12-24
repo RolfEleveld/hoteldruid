@@ -492,6 +492,9 @@ public sealed partial class LinkHub
                 break;
             case "bookings":
                 await store.PutAsync(collection, id, JsonSerializer.Deserialize<BookingStorageModel>(body, BodyJson) ?? new BookingStorageModel(), entry.IndexKey);
+                var bookings = _services.GetService<BookingService>();
+                if (bookings is not null)
+                    await bookings.RememberReplicatedAsync(id);
                 break;
             case "clients":
                 await store.PutAsync(collection, id, JsonSerializer.Deserialize<ClientStorageModel>(body, BodyJson) ?? new ClientStorageModel(), entry.IndexKey);

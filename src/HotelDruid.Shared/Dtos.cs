@@ -77,7 +77,8 @@ public record BookingDto(
     string? GuestFileStatus = null,
     string? GuestFileReceipt = null,
     decimal? OpenDue = null,
-    string? BookerId = null
+    string? BookerId = null,
+    long? ConfirmationNumber = null
 );
 
 public record BookingMoveRequest(DateOnly FromDate, string RoomId, string? Reason, string? Note);

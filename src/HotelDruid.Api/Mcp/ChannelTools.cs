@@ -9,7 +9,7 @@ namespace HotelDruid.Mcp;
 public sealed class ChannelTools(HotelClient hotel)
 {
     [McpServerTool(Name = "submit_channel_request", Title = "Submit an outside booking request", ReadOnly = false, Idempotent = false, Destructive = false, OpenWorld = false, UseStructuredContent = true)]
-    [Description("Place an OTA or partner-hotel request on the inbox. This does not create the stay. The body stored for the clerk is the name, dates, room, and guest count. Confirm it with confirm_channel_request. The hotel stores no channel password.")]
+    [Description("Place an OTA or partner-hotel request on the inbox. The hotel stores it as an Incoming booking on Received. Confirm it with confirm_channel_request. The hotel stores no channel password.")]
     public Task<HotelReply> Submit(
         [Description("Surname on the outside booking.")] string lastName,
         [Description("Arrival yyyy-MM-dd.")] string arrival,
@@ -34,7 +34,7 @@ public sealed class ChannelTools(HotelClient hotel)
         => HotelCall.Run(() => ListCore(direction, status, limit, cancellationToken));
 
     [McpServerTool(Name = "confirm_channel_request", Title = "Confirm an outside booking", ReadOnly = false, Idempotent = true, Destructive = false, OpenWorld = false, UseStructuredContent = true)]
-    [Description("Accept one inbox request into an ordinary booking. The request must already carry a surname, dates, and a room. Source becomes dispatch. External reference becomes this message id. A confirmation is queued on the outbox. The hotel still does not send it.")]
+    [Description("Confirm the Incoming booking linked to one inbox request. The request must already carry a surname, dates, and a room. A confirmation is queued on the outbox. The hotel still does not send it.")]
     public Task<HotelReply> Confirm(
         [Description("Inbox message id from submit_channel_request or list_messages.")] string messageId,
         CancellationToken cancellationToken = default)
@@ -48,7 +48,7 @@ public sealed class ChannelTools(HotelClient hotel)
         });
 
     [McpServerTool(Name = "process_channel_inbox", Title = "Process structured inbox messages", ReadOnly = false, Idempotent = true, Destructive = false, OpenWorld = false, UseStructuredContent = true)]
-    [Description("Run the hotel's structured-inbox pass. Messages become bookings only when an administrator has turned automation on. Otherwise they stay for confirm_channel_request. This tool does not turn automation on.")]
+    [Description("Run the unified inbox pass on Received. Complete Incoming bookings from outside requests are confirmed only when automation is on. Incomplete or overlapping stays stay on Received. This tool does not turn automation on.")]
     public Task<HotelReply> Process(CancellationToken cancellationToken = default)
         => HotelCall.Run(async () =>
         {
@@ -107,7 +107,8 @@ public sealed class ChannelTools(HotelClient hotel)
             ["arrival"] = arrival,
             ["departure"] = departure,
             ["roomId"] = resolved.Value.Id,
-            ["guests"] = guests < 1 ? 1 : guests
+            ["guests"] = guests < 1 ? 1 : guests,
+            ["externalReference"] = string.IsNullOrWhiteSpace(externalReference) ? null : externalReference.Trim()
         };
         var name = string.IsNullOrWhiteSpace(channel) ? "email" : channel.Trim();
         var created = await hotel.PostAsync("api/dispatch", new
@@ -123,7 +124,7 @@ public sealed class ChannelTools(HotelClient hotel)
         }, cancellationToken);
         if (created is null)
             return new HotelReply(false, "The request was not stored.", null, "list_messages direction in.");
-        return new HotelReply(true, $"Request stored for {lastName.Trim()}, room {resolved.Value.Name}. It is not a booking until it is confirmed.", new JsonObject
+        return new HotelReply(true, $"Request stored for {lastName.Trim()}, room {resolved.Value.Name}. It is waiting on Received until it is confirmed.", new JsonObject
         {
             ["message"] = Project(created.Value),
             ["room"] = resolved.Value.Name,

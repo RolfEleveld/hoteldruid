@@ -34,6 +34,8 @@ namespace HotelDruid.Client.Services
         Task<BookingDto?> CheckOutAsync(int year, string id, BookingCheckOutRequest request);
         Task<BookingDto?> MarkNoShowAsync(int year, string id, BookingNoShowRequest request);
         Task ConfirmGroupAsync(string code);
+        Task<BookingDto?> ConfirmAsync(int year, string id);
+        Task DeclineAsync(int year, string id);
         Task<BookingDto?> MoveAsync(int year, string id, BookingMoveRequest request);
         Task<List<StayGroupDto>> ListStayGroupsAsync();
         Task<StayGroupDto?> CreateStayGroupAsync(string name);
@@ -219,6 +221,19 @@ namespace HotelDruid.Client.Services
         public async Task ConfirmGroupAsync(string code)
         {
             var response = await _httpClient.PostAsync($"/api/bookings/groups/{Uri.EscapeDataString(code)}/confirm", null);
+            await EnsureSuccessOrThrowAsync(response);
+        }
+
+        public async Task<BookingDto?> ConfirmAsync(int year, string id)
+        {
+            var response = await _httpClient.PostAsync($"/api/bookings/{year}/{Uri.EscapeDataString(id)}/confirm", null);
+            await EnsureSuccessOrThrowAsync(response);
+            return JsonSerializer.Deserialize<BookingDto>(await response.Content.ReadAsStringAsync(), _json);
+        }
+
+        public async Task DeclineAsync(int year, string id)
+        {
+            var response = await _httpClient.PostAsync($"/api/bookings/{year}/{Uri.EscapeDataString(id)}/decline", null);
             await EnsureSuccessOrThrowAsync(response);
         }
 

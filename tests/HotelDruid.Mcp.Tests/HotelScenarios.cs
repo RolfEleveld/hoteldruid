@@ -115,14 +115,13 @@ public sealed class HotelScenarios(HotelFixture hotel)
         Assert.True(confirmed.Ok, confirmed.Summary);
         var channelBooking = confirmed.Data!["message"]!["bookingId"]!.GetValue<string>();
         var channelStay = await reservations.Read(channelBooking);
-        Assert.Equal("dispatch", channelStay.Data!["booking"]!["source"]!.GetValue<string>());
-        Assert.Equal(messageId, channelStay.Data["booking"]!["externalReference"]!.GetValue<string>());
+        Assert.Equal("booking.com", channelStay.Data!["booking"]!["source"]!.GetValue<string>());
+        Assert.Equal("BDC-900", channelStay.Data["booking"]!["externalReference"]!.GetValue<string>());
 
-        var numbered = await reservations.Change(channelBooking, externalReference: "BDC-900", source: "booking.com");
-        Assert.True(numbered.Ok, numbered.Summary);
         var numberedStay = await reservations.Read(channelBooking);
         Assert.Equal("BDC-900", numberedStay.Data!["booking"]!["externalReference"]!.GetValue<string>());
         Assert.Equal("booking.com", numberedStay.Data["booking"]!["source"]!.GetValue<string>());
+        Assert.Equal("Confirmed", numberedStay.Data["booking"]!["status"]!.GetValue<string>());
 
         var waiting = await channel.List("out", "ready");
         Assert.True(waiting.Ok, waiting.Summary);

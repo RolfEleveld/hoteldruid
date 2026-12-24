@@ -148,7 +148,7 @@ A guest already in house changes room with the move, not with a change of the re
 
 | Question | Tool |
 | --- | --- |
-| Shall I put this request on the inbox? It does not create the stay. | `submit_channel_request` |
+| Shall I put this request on the inbox? It waits on Received until it is confirmed. | `submit_channel_request` |
 | What is waiting on the inbox and the outbox? | `list_messages` |
 | Shall I confirm this request into a stay? | `confirm_channel_request` |
 | Shall I run the unattended inbox? Only after automation is on. | `process_channel_inbox` |

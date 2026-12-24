@@ -11,7 +11,7 @@ Do this once, before the first real guest. Open **Setup**.
 | Timezone | Setup | The business day and the times on screen follow another clock. Blank uses the computer that runs the hotel. |
 | Chart of accounts | Setup | Ledger numbers will not match the accountant. Do not change the chart after money has been posted. |
 | Guest registration | Setup | [Night audit](10-night.md) checks the fields that standard requires. The printed card is the letter in [Letters](15-letters.md). The card shows gender, date of birth, nationality, and the identity-document number, and leaves a line for the clerk to sign that those were compared with the document. Germany keeps that card for one year after departure. Austria keeps it for seven years. The date is printed at the bottom. Spain marks the Spanish registration letter for check-in. The wording stays editable. Any letter can be marked the same way. |
-| Inbox automation | Setup | On: a structured message can become a booking. Off: it waits on [Received](06-reservations.md). |
+| Inbox automation | Setup | On: a complete Incoming booking from an outside request can be confirmed when the inbox is processed. Off: it waits on [Received](06-reservations.md). |
 | Tariffs and assignment rules | [Rates](12-rates.md) | A room with no rule has no price. An arrival then has no tariff. |
 | Tax rates | [Accounts](13-accounts.md) | Inclusive prices already contain the tax. The bill shows the recap and does not add the tax again. |
 | Letters | [Letters](15-letters.md) | The desk language does not change the letter. The wording in the file is what prints. |

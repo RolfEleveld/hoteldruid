@@ -30,7 +30,7 @@ The right-hand panel is the stay. Payments under the guest are a list: what was 
 
 ## Received
 
-**Received** holds bookings that arrived from a channel or a message and are not accepted yet. Accept the ones the house will honour. With inbox automation off, this is where those messages wait. See [House settings](03-house.md).
+**Received** is the waiting list. An outside request becomes an Incoming booking here, with or without a room. Confirm the stays the house will honour, or decline them. A group is confirmed together. With inbox automation off, this is where those requests wait. See [House settings](03-house.md).
 
 ![Received](../images/received.png)
 

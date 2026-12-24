@@ -15,15 +15,17 @@ public sealed class PhpHotelImporter
     private readonly IFinancialPostingService? _ledger;
     private readonly ILogger _logger;
     private readonly AccountChart _chart;
+    private readonly BookingService _bookings;
     private readonly Maps _maps = new();
     private readonly List<RoleConfirmation> _roles = new();
 
-    public PhpHotelImporter(IKeyValueStore store, IFinancialPostingService? ledger, ILogger logger, AccountChart? chart = null)
+    public PhpHotelImporter(IKeyValueStore store, IFinancialPostingService? ledger, ILogger logger, AccountChart? chart = null, BookingService? bookings = null)
     {
         _store = store;
         _ledger = ledger;
         _logger = logger;
         _chart = chart ?? AccountChart.Usali;
+        _bookings = bookings ?? new BookingService(store);
     }
 
     public static bool Handles(string normalized, int? year, CanonicalData data)
@@ -80,6 +82,11 @@ public sealed class PhpHotelImporter
                 results[table.SourceName] = new TableImportResult(table.SourceName, 0, false, ex.Message);
             }
         }
+
+        await _bookings.AssignMissingNumbersAsync();
+        var overlaps = await _bookings.FindOverlapsAsync();
+        if (overlaps.Count > 0)
+            _logger.LogWarning("PHP import kept {Count} overlapping stay pair(s).", overlaps.Count);
 
         return new DistributionResult(total, results, errors, _roles.Count == 0 ? null : _roles);
     }
@@ -271,7 +278,7 @@ public sealed class PhpHotelImporter
                 DeletedAt = cancelled ? DateTime.UtcNow : null,
                 PrintedInvoiceNumber = PhpExportJson.Text(row, "invoice_number", "numero_fattura", "num_fattura", "fattura", "invoice_no")
             };
-            var id = await SaveAsync("bookings", $"{year}_{phpId}", storage);
+            var (id, _) = await _bookings.ImportAsync($"{year}_{phpId}", storage);
             if (!string.IsNullOrWhiteSpace(storage.PrintedInvoiceNumber))
                 _maps.Invoices[id] = storage.PrintedInvoiceNumber;
             _maps.Bookings[$"{year}:{phpId}"] = id;
@@ -359,7 +366,7 @@ public sealed class PhpHotelImporter
                 continue;
             booking.BookerId = string.IsNullOrWhiteSpace(booking.BookerId) ? booking.ClientId : booking.BookerId;
             booking.ClientId = lead.ClientId;
-            await _store.UpdateAsync("bookings", bookingId, booking);
+            await _bookings.SaveAsync(bookingId, booking, refuseOverlap: false);
         }
         return count;
     }

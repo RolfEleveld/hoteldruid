@@ -45,7 +45,7 @@ These were the cuts.
 | Call the hotel's own HTTP API | The posting rules, the invoice series, and the night-audit checks stay in one place. The tools are a desk vocabulary over that API, not a second store | A tool call on `/mcp` calls back into the same process on its public URL. `HotelDruid:Api` or `HOTELDRUID_API` can point that callback elsewhere. The default is `https://127.0.0.1:5001` |
 | 34 task tools | A model can scan the list. A REST mirror cannot | A new API field is invisible until a tool is taught to send it |
 | Room name in, store id inside | Clerks and models say "101". The store key is a 26-character id | "101" and the store id both work. A name that is not a room is rejected |
-| Source and external reference | An OTA or a partner hotel is a stay with a who and a their-number. There is no connector catalog | Confirming an inbox request sets source `dispatch` and the external reference to the message id. Their own number is then written with `change_reservation` |
+| Source and external reference | An OTA or a partner hotel is a stay with a who and a their-number. There is no connector catalog | An inbox request becomes an Incoming booking. Source is the channel. The external reference is their number, or the message id when they sent none. |
 | The hotel queues, it does not send | No mailbox password and no channel token live in the hotel | `issue_document` and `queue_message` leave a row. `mark_message_relayed` is only for after a real send |
 | Ambiguous guests stop the call | Two people can share a surname | `create_reservation` lists the matches and does not pick one |
 | `sign_night` needs `confirm`, a desk name, and a date that is not in the future | Signing means the day was seen, not that it was paid | A model cannot close today by accident. The hotel still refuses a future date |
@@ -114,16 +114,16 @@ sequenceDiagram
   Hotel-->>MCP: message id, status review
   Model->>MCP: confirm_channel_request
   MCP->>Hotel: POST /api/dispatch/id/accept
-  Hotel-->>MCP: booking, source dispatch, external reference = message id
+  Hotel-->>MCP: Incoming booking on Received, then Confirmed on accept
   Hotel-->>MCP: confirmation queued, not sent
   Model->>MCP: change_reservation external reference
   MCP->>Hotel: PUT booking
 ```
 
-- `submit_channel_request` stores the surname, dates, room, and guest count. The room name is turned into the store id before it is saved. This does not create the stay.
-- `confirm_channel_request` creates the guest and the confirmed stay, sets source `dispatch`, and queues a confirmation.
+- `submit_channel_request` stores the surname, dates, room, and guest count. The room name is turned into the store id before it is saved. The hotel also writes an Incoming booking on Received.
+- `confirm_channel_request` confirms that Incoming booking and queues a confirmation.
 - `list_messages` reads the inbox and the outbox.
-- `process_channel_inbox` runs the unattended pass. It creates stays only when automation is on.
+- `process_channel_inbox` runs the unattended pass on Received. It confirms complete outside Incoming bookings only when automation is on.
 - `queue_message` puts an inline email, WhatsApp, SMS, or post row on the outbox. Email does not carry an attachment.
 - `mark_message_relayed` writes the time a tool actually handed the message to a channel.
 
@@ -183,13 +183,13 @@ sequenceDiagram
   participant Desk as MCP
   participant Stay as Booking
   OTA->>Desk: surname, dates, room, their number
-  Desk->>Stay: confirm creates the stay
-  Note over Stay: source dispatch, reference = message id
-  Desk->>Stay: change reference to their number, source booking.com
+  Desk->>Stay: submit writes an Incoming booking
+  Note over Stay: source booking.com, Incoming on Received
+  Desk->>Stay: confirm sets Confirmed
   Desk->>OTA: confirmation sits on the outbox
 ```
 
-Isolated hotel: Ida Berg, room 902, 1–3 June 2027, channel `booking.com`, their number `BDC-900`. Confirm created the stay. The external reference was then set to `BDC-900` and the source to `booking.com`. The confirmation was on the outbox, unsent.
+Isolated hotel: Ida Berg, room 902, 1–3 June 2027, channel `booking.com`, their number `BDC-900`. Submit wrote an Incoming booking. Confirm set it Confirmed, with source `booking.com` and external reference `BDC-900`. The confirmation was on the outbox, unsent.
 
 Live hotel: the same shape on room 102, 8–10 September 2027. Booking `njz4slhjp5fezmirvxedhxjgmu`. Subject carried `BDC-LIVE-1`, then `change_reservation` stored that number and source `booking.com`.
 

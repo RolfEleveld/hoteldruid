@@ -88,7 +88,21 @@ public class LinkReplicationTests : IAsyncLifetime
         var eastLines = await Ledger(_east, stay);
         Assert.Equal(winnerLines.Select(line => line.Id).OrderBy(id => id), eastLines.Select(line => line.Id).OrderBy(id => id));
 
+        var deskOverlap = await _east.Http.PostAsJsonAsync("/api/bookings", new
+        {
+            Year = 2026,
+            ClientId = guest,
+            RoomId = eastRoom,
+            Status = "Confirmed",
+            ArrivalDate = "2026-12-12",
+            DepartureDate = "2026-12-15",
+            PrepaidAmount = 100
+        });
+        Assert.Equal(HttpStatusCode.Conflict, deskOverlap.StatusCode);
+
+        await Save(_east, Settings("subscriber", "east", "http://127.0.0.1:9", "East"));
         var loser = await CreateStay(_east, eastRoom, guest);
+        await Save(_east, Settings("subscriber", "east", _publisher.Url, "East"));
         var refused = await Sync(_east);
         Assert.Contains(refused.Conflicts, conflict => conflict.Reason == "booking-overlap" && conflict.WinnerId == stay);
         Assert.Contains(refused.Conflicts, conflict => conflict.Reason == "booking-rejected");
