@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Text.Encodings.Web;
 using HotelDruid.Api.Models;
+using HotelDruid.Pat;
 using HotelDruid.Shared;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -192,6 +193,12 @@ public sealed class DeskAccessMiddleware
             return;
         }
 
+        if (context.Items[PatLimits.UsedItem] is true)
+        {
+            await ContinuePatAsync(context);
+            return;
+        }
+
         if (!DeskAccessGate.Enforced(configuration))
         {
             await _next(context);
@@ -226,6 +233,49 @@ public sealed class DeskAccessMiddleware
         }
 
         await directory.ObserveAsync(identity, path ?? "/", method, denied: true);
+        context.Response.StatusCode = StatusCodes.Status403Forbidden;
+        context.Response.ContentType = "application/json";
+        await context.Response.WriteAsJsonAsync(new
+        {
+            error = "access-denied",
+            required = DeskAccess.RequiredLabel(path, method)
+        });
+    }
+
+    private async Task ContinuePatAsync(HttpContext context)
+    {
+        if (context.Items[PatAccessMiddleware.ResolvedItem] is not PatResolvedAccess pat)
+        {
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            return;
+        }
+
+        var resolved = PatHost.ToResolved(pat);
+        context.Items[ResolvedItem] = resolved;
+        context.Items[ClaimsItem] = resolved.Claims;
+        context.Items[RolesItem] = resolved.Roles;
+
+        var path = context.Request.Path.Value;
+        var method = context.Request.Method;
+        if (!PatScopes.AllowsRequest(pat.Scopes, path, method))
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            context.Response.ContentType = "application/json";
+            await context.Response.WriteAsJsonAsync(new
+            {
+                error = "pat-scope",
+                required = PatScopes.AreaOf(path)
+            });
+            return;
+        }
+
+        var required = RequiredMask(context, path, method);
+        if (resolved.Mask.Allows(required))
+        {
+            await _next(context);
+            return;
+        }
+
         context.Response.StatusCode = StatusCodes.Status403Forbidden;
         context.Response.ContentType = "application/json";
         await context.Response.WriteAsJsonAsync(new

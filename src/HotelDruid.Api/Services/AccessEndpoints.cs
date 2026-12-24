@@ -9,6 +9,12 @@ public static class AccessEndpoints
     {
         app.MapGet("/api/me", (HttpContext context, IConfiguration configuration) =>
         {
+            if (context.Items[DeskAccessMiddleware.ResolvedItem] is ResolvedAccess fromPat
+                && context.Items[HotelDruid.Pat.PatLimits.UsedItem] is true)
+            {
+                return Results.Ok(ToProfile(fromPat, DeskAccessGate.Enforced(configuration)));
+            }
+
             if (!DeskAccessGate.Enforced(configuration))
             {
                 return Results.Ok(OpenProfile());
@@ -38,6 +44,7 @@ public static class AccessEndpoints
             string id,
             RoleWriteRequest request,
             AccessDirectory directory,
+            HotelDruid.Pat.PatService pats,
             HttpContext context) =>
         {
             var changedBy = RequestActor.KnownName(context);
@@ -48,16 +55,19 @@ public static class AccessEndpoints
                 return Results.Conflict(new { error = "last-admin", message = "The last administrator cannot be removed." });
             if (error == "environment-admin")
                 return Results.Conflict(new { error = "environment-admin", message = "The environment grants administrator on every request." });
-            return Results.Ok(ToListItem(principal!));
+            await pats.ExpireExceedingAsync(principal!.Id, principal.Roles);
+            return Results.Ok(ToListItem(principal));
         }).WithName("ReplaceAccessRoles");
 
-        access.MapDelete("/principals/{id}", async (string id, AccessDirectory directory) =>
+        access.MapDelete("/principals/{id}", async (string id, AccessDirectory directory, HotelDruid.Pat.PatService pats) =>
         {
             var (deleted, error) = await directory.ForgetAsync(id);
             if (error == "not-found")
                 return Results.NotFound();
             if (error == "has-roles")
                 return Results.Conflict(new { error = "has-roles", message = "Only a caller with no roles can be forgotten." });
+            if (deleted)
+                await pats.ExpireAllAsync(id, "user-removed");
             return deleted ? Results.NoContent() : Results.NotFound();
         }).WithName("ForgetAccessPrincipal");
 

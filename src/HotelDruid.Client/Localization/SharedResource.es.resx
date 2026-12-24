@@ -1497,4 +1497,23 @@
   <data name="setup.updatesSmokeHealthStatus" xml:space="preserve"><value>/health devolvió {0}</value></data>
   <data name="setup.updatesSmokeNoAnswer" xml:space="preserve"><value>La casa no respondió.</value></data>
   <data name="setup.updatesNoPreviousBuild" xml:space="preserve"><value>Esta casa no tiene una versión anterior a la que revertir.</value></data>
+  <data name="setup.patAllowed" xml:space="preserve"><value>Permitir tokens de acceso personal</value></data>
+  <data name="setup.patAllowedHelp" xml:space="preserve"><value>Apagado, el hotel rechaza todo token de acceso personal. Encendido, una persona identificada puede crear tokens en Perfil. Un token nunca da más acceso del que tiene esa persona.</value></data>
+  <data name="profile.patTitle" xml:space="preserve"><value>Tokens de acceso personal</value></data>
+  <data name="profile.patLead" xml:space="preserve"><value>Un token permite que una herramienta o un agente llame a la API del hotel como usted, limitado por los ámbitos que elija. El token se muestra una sola vez.</value></data>
+  <data name="profile.patShownOnce" xml:space="preserve"><value>Copie este token ahora. No se volverá a mostrar.</value></data>
+  <data name="profile.patName" xml:space="preserve"><value>Nombre</value></data>
+  <data name="profile.patExpiry" xml:space="preserve"><value>Caducidad</value></data>
+  <data name="profile.patScopes" xml:space="preserve"><value>Acceso permitido</value></data>
+  <data name="profile.patCreate" xml:space="preserve"><value>Crear token</value></data>
+  <data name="profile.patRevokeAll" xml:space="preserve"><value>Revocar todos los tokens</value></data>
+  <data name="profile.patCreated" xml:space="preserve"><value>Creado</value></data>
+  <data name="profile.patLastUse" xml:space="preserve"><value>Último uso</value></data>
+  <data name="profile.patRevoked" xml:space="preserve"><value>Revocado</value></data>
+  <data name="profile.patExpired" xml:space="preserve"><value>Caducado</value></data>
+  <data name="profile.patRevoke" xml:space="preserve"><value>Revocar</value></data>
+  <data name="profile.patChange" xml:space="preserve"><value>Cambiar token</value></data>
+  <data name="access.tokens" xml:space="preserve"><value>Tokens</value></data>
+  <data name="access.revokeTokens" xml:space="preserve"><value>Revocar todos los tokens</value></data>
+  <data name="access.removeUser" xml:space="preserve"><value>Quitar usuario</value></data>
 </root>

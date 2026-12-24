@@ -4,11 +4,14 @@
     <Project Path="src/HotelDruid.Client/HotelDruid.Client.csproj" />
     <Project Path="src/HotelDruid.Shared/HotelDruid.Shared.csproj" />
     <Project Path="src/HotelDruid.Manager/HotelDruid.Manager.csproj" />
+    <Project Path="src/HotelDruid.Pat/HotelDruid.Pat.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/HotelDruid.Api.Tests/HotelDruid.Api.Tests.csproj" />
     <Project Path="tests/HotelDruid.Client.Tests/HotelDruid.Client.Tests.csproj" />
     <Project Path="tests/HotelDruid.Manager.Tests/HotelDruid.Manager.Tests.csproj" />
+    <Project Path="tests/HotelDruid.Pat.Tests/HotelDruid.Pat.Tests.csproj" />
+    <Project Path="tests/HotelDruid.Mcp.Tests/HotelDruid.Mcp.Tests.csproj" />
   </Folder>
   <Folder Name="/tools/" />
 </Solution>

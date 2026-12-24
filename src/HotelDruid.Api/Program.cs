@@ -16,6 +16,7 @@ using HotelDruid.Api.Models;
 using HotelDruid.Shared;
 using HotelDruid.Shared.Configuration;
 using HotelDruid.Mcp;
+using HotelDruid.Pat;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Http.Json;
@@ -181,6 +182,7 @@ builder.Services.AddHttpClient<IIdentityFrontProbe, IdentityFrontProbe>((sp, cli
 builder.Services.AddSingleton(new HotelDataRoot(resolvedDataRoot));
 builder.Services.AddSingleton(sp => AccessAdmins.From(sp.GetRequiredService<IConfiguration>()));
 builder.Services.AddSingleton<AccessDirectory>();
+PatHost.Add(builder.Services, resolvedDataRoot);
 DeskAccessGate.AddDeskAuthentication(builder);
 
 var trustProxy = string.Equals(Environment.GetEnvironmentVariable("HOTELDRUID_TRUST_PROXY"), "true", StringComparison.OrdinalIgnoreCase);
@@ -236,6 +238,7 @@ if (trustProxy)
 
 if (DeskAccessGate.Enforced(app.Configuration))
     app.UseAuthentication();
+app.UseMiddleware<PatAccessMiddleware>();
 app.UseMiddleware<DeskAccessMiddleware>();
 app.UseMiddleware<StandbyWriteMiddleware>();
 
@@ -5001,6 +5004,10 @@ app.MapMcp("/mcp").HasRole(DeskRole.Administrator, DeskRole.Clerk, DeskRole.Room
 
 LinkEndpoints.Map(app);
 AccessEndpoints.Map(app);
+PatEndpoints.Map(
+    app,
+    context => PatHost.CurrentOwner(context, app.Configuration),
+    context => PatHost.IsAdministrator(context, app.Configuration));
 UpdateEndpoints.Map(app);
 
 app.Run();

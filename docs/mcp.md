@@ -12,6 +12,8 @@ The desk tools are part of the hotel API, at `https://localhost:5001/mcp`.
 
 The hotel must be running. The endpoint is the same port as the desk.
 
+When personal access tokens are allowed, an MCP client sends `Authorization: Bearer <PAT>`. MCP passes that same PAT on to the hotel API as `Authorization: Basic` with an empty username. The token is checked on every request. See [Personal access tokens](pat.md).
+
 ## How a call moves
 
 ```mermaid

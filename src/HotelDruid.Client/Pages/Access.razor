@@ -42,6 +42,7 @@
                                 <th>@L["access.lastSeen", "Last seen"]</th>
                                 <th>@L["access.lastDenied", "Last refused"]</th>
                                 <th>@L["access.roles", "Roles"]</th>
+                                <th>@L["access.tokens", "Tokens"]</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -67,6 +68,13 @@
                                                 </label>
                                             }
                                         </div>
+                                    </td>
+                                    <td>
+                                        <button class="btn btn-sm btn-outline-danger" @onclick="() => RevokeTokensAsync(row)">@L["access.revokeTokens", "Revoke all tokens"]</button>
+                                        @if (row.Roles.Count == 0)
+                                        {
+                                            <button class="btn btn-sm btn-outline-secondary ms-1" @onclick="() => RemoveUserAsync(row)">@L["access.removeUser", "Remove user"]</button>
+                                        }
                                     </td>
                                 </tr>
                             }
@@ -137,6 +145,24 @@
             return;
         }
 
+        await LoadAsync();
+    }
+
+    private async Task RevokeTokensAsync(AccessRow row)
+    {
+        error = null;
+        var response = await Http.PostAsync($"/api/access/principals/{row.Id}/tokens/revoke-all", null);
+        if (!response.IsSuccessStatusCode)
+            error = await response.Content.ReadAsStringAsync();
+        await LoadAsync();
+    }
+
+    private async Task RemoveUserAsync(AccessRow row)
+    {
+        error = null;
+        var response = await Http.DeleteAsync($"/api/access/principals/{row.Id}");
+        if (!response.IsSuccessStatusCode)
+            error = await response.Content.ReadAsStringAsync();
         await LoadAsync();
     }
 

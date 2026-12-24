@@ -2,7 +2,9 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using HotelDruid.Pat;
 using HotelDruid.Shared;
+using Microsoft.AspNetCore.Http;
 
 namespace HotelDruid.Mcp;
 
@@ -17,7 +19,7 @@ public sealed class HotelCallException(int status, string body) : Exception(Trim
     }
 }
 
-public sealed class HotelClient(HttpClient http)
+public sealed class HotelClient(HttpClient http, IHttpContextAccessor? httpContextAccessor = null)
 {
     public static readonly JsonSerializerOptions Write = new()
     {
@@ -32,6 +34,12 @@ public sealed class HotelClient(HttpClient http)
         {
             foreach (var header in headers)
                 request.Headers.TryAddWithoutValidation(header.Key, header.Value);
+        }
+        if (httpContextAccessor?.HttpContext?.Items[PatLimits.SecretItem] is string pat
+            && !string.IsNullOrWhiteSpace(pat)
+            && !request.Headers.Contains("Authorization"))
+        {
+            request.Headers.TryAddWithoutValidation("Authorization", PatCredential.BasicHeader(pat));
         }
         if (body is JsonNode node)
             request.Content = new StringContent(node.ToJsonString(), Encoding.UTF8, "application/json");
