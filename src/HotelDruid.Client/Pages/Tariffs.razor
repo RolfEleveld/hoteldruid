@@ -52,7 +52,7 @@
                                             <small class="text-muted">@L["tariffs.inactive", "Inactive"]</small>
                                         }
                                     </div>
-                                    <small class="text-muted">@GetApplicabilitySummary(tariff)</small>
+                                    <small class="text-muted">@FormatRuleSentence(tariff)</small>
                                 </button>
                             }
                         </div>
@@ -102,59 +102,64 @@
                             </div>
 
                             <div class="mb-3">
-                                <label class="form-label">@L["tariffs.applicabilityLabel", "Applies to"]</label>
-                                <select class="form-select" @bind="editModel.ApplicabilityMode">
-                                    <option value="AnyDay">@L["tariffs.applicability.anyDay", "Any day (rack rate)"]</option>
-                                    <option value="Weekdays">@L["tariffs.applicability.weekdays", "Specific days of the week"]</option>
-                                    <option value="MinStay">@L["tariffs.applicability.minStay", "Minimum length of stay"]</option>
-                                    <option value="MinGuests">@L["tariffs.applicability.minGuests", "Minimum number of guests"]</option>
+                                <label class="form-label">@L["tariffs.rateUnitLabel", "Rate unit"]</label>
+                                <select class="form-select" @bind="editModel.RateUnit">
+                                    <option value="Daily">@L["tariffs.rateUnit.daily", "Daily"]</option>
+                                    <option value="Weekly">@L["tariffs.rateUnit.weekly", "Weekly"]</option>
+                                    <option value="Monthly">@L["tariffs.rateUnit.monthly", "Monthly"]</option>
                                 </select>
+                                <div class="d-flex gap-2 mt-2">
+                                    <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="ApplyWeekPreset">@L["tariffs.presetWeek", "Week"]</button>
+                                    <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="ApplyMonthPreset">@L["tariffs.presetMonth", "Month"]</button>
+                                </div>
                             </div>
 
-                            @if (editModel.ApplicabilityMode == "Weekdays")
-                            {
-                                <div class="mb-3">
-                                    <label class="form-label">@L["tariffs.weekdaysLabel", "Days of the week"]</label>
-                                    <div class="d-flex flex-wrap gap-2">
-                                        @foreach (var day in WeekdayOptions)
-                                        {
-                                            <div class="form-check form-check-inline">
-                                                <input class="form-check-input" type="checkbox" id="@("wd_" + day.Bit)"
-                                                       checked="@((editModel.WeekdaysMask & day.Bit) != 0)"
-                                                       @onchange="e => ToggleWeekday(day.Bit, (bool)(e.Value ?? false))" />
-                                                <label class="form-check-label" for="@("wd_" + day.Bit)">@day.Label</label>
-                                            </div>
-                                        }
-                                    </div>
+                            <div class="mb-3">
+                                <label class="form-label">@L["tariffs.arrivalDaysLabel", "Arrival days"]</label>
+                                <div class="d-flex flex-wrap gap-2">
+                                    @foreach (var day in WeekdayOptions)
+                                    {
+                                        <div class="form-check form-check-inline">
+                                            <input class="form-check-input" type="checkbox" id="@("wd_" + day.Bit)"
+                                                   checked="@((editModel.ArrivalDaysMask & day.Bit) != 0)"
+                                                   @onchange="e => ToggleArrivalDay(day.Bit, (bool)(e.Value ?? false))" />
+                                            <label class="form-check-label" for="@("wd_" + day.Bit)">@L[day.Key, day.Fallback]</label>
+                                        </div>
+                                    }
                                 </div>
-                            }
-
-                            @if (editModel.ApplicabilityMode == "MinStay")
-                            {
-                                <div class="mb-3">
-                                    <label class="form-label">@L["tariffs.minNightsLabel", "Minimum nights"]</label>
-                                    <input type="number" class="form-control" min="1" @bind="editModel.MinNights" />
-                                    <small class="form-text text-muted">@L["tariffs.minNightsHelp", "e.g. 7 for a week rate, 30 for a month rate"]</small>
-                                </div>
-                            }
-
-                            @if (editModel.ApplicabilityMode == "MinGuests")
-                            {
-                                <div class="mb-3">
-                                    <label class="form-label">@L["tariffs.minGuestCountLabel", "Minimum guests"]</label>
-                                    <input type="number" class="form-control" min="1" @bind="editModel.MinGuestCount" />
-                                    <small class="form-text text-muted">@L["tariffs.minGuestCountHelp", "Applies once the guest count reaches this number, e.g. an extra-guest surcharge rate"]</small>
-                                </div>
-                            }
+                                <small class="form-text text-muted">@L["tariffs.arrivalDaysHelp", "Leave every day empty to allow arrival on any day."]</small>
+                            </div>
 
                             <div class="row">
                                 <div class="col-md-6 mb-3">
-                                    <label class="form-label">@L["tariffs.pricePerNightLabel", "Price per night"] <span class="text-danger">*</span></label>
+                                    <label class="form-label">@L["tariffs.minNightsLabel", "Minimum nights"]</label>
+                                    <input type="number" class="form-control" min="1" @bind="editModel.MinNights" />
+                                    <small class="form-text text-muted">@L["tariffs.minNightsHelp", "Shortest stay. Empty means no minimum."]</small>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">@L["tariffs.maxNightsLabel", "Maximum nights"]</label>
+                                    <input type="number" class="form-control" min="1" @bind="editModel.MaxNights" />
+                                    <small class="form-text text-muted">@L["tariffs.maxNightsHelp", "Longest stay. Empty means no maximum."]</small>
+                                </div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label">@L["tariffs.minGuestCountLabel", "Minimum guests"]</label>
+                                <input type="number" class="form-control" min="1" @bind="editModel.MinGuestCount" />
+                                <small class="form-text text-muted">@L["tariffs.minGuestCountHelp", "Applies once the guest count reaches this number, e.g. an extra-guest surcharge rate"]</small>
+                            </div>
+
+                            <div class="alert alert-light border small">@FormatRuleSentence(editModel)</div>
+
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">@PriceFieldLabel(editModel.RateUnit) <span class="text-danger">*</span></label>
                                     <input type="number" class="form-control" step="0.01" min="0" @bind="editModel.PricePerNight" />
                                 </div>
                                 <div class="col-md-6 mb-3">
                                     <label class="form-label">@L["tariffs.pricePerPersonLabel", "Price per extra person"]</label>
                                     <input type="number" class="form-control" step="0.01" min="0" @bind="editModel.PricePerPerson" />
+                                    <small class="form-text text-muted">@L["tariffs.pricePerPersonHelp", "Charged per night for every rate unit."]</small>
                                 </div>
                             </div>
 
@@ -351,9 +356,15 @@
     private string listFilter = string.Empty;
     private string roomToAssign = string.Empty;
 
-    private static readonly (int Bit, string Label)[] WeekdayOptions =
+    private static readonly (int Bit, string Key, string Fallback)[] WeekdayOptions =
     {
-        (1, "Mon"), (2, "Tue"), (4, "Wed"), (8, "Thu"), (16, "Fri"), (32, "Sat"), (64, "Sun")
+        (1, "tariffs.weekday.mon", "Mon"),
+        (2, "tariffs.weekday.tue", "Tue"),
+        (4, "tariffs.weekday.wed", "Wed"),
+        (8, "tariffs.weekday.thu", "Thu"),
+        (16, "tariffs.weekday.fri", "Fri"),
+        (32, "tariffs.weekday.sat", "Sat"),
+        (64, "tariffs.weekday.sun", "Sun")
     };
 
     private class TariffEditModel
@@ -362,20 +373,25 @@
         public string Name { get; set; } = "";
         public string? Description { get; set; }
         public string ApplicabilityMode { get; set; } = "AnyDay";
-        public int WeekdaysMask { get; set; }
+        public int ArrivalDaysMask { get; set; }
         public int? MinNights { get; set; }
+        public int? MaxNights { get; set; }
         public int? MinGuestCount { get; set; }
+        public string RateUnit { get; set; } = "Daily";
         public double PricePerNight { get; set; }
         public double? PricePerPerson { get; set; }
         public int Priority { get; set; }
         public bool IsActive { get; set; } = true;
 
         public TariffDto ToDto() => new(
-            Id, Name, Description, ApplicabilityMode,
-            ApplicabilityMode == "Weekdays" ? WeekdaysMask : null,
-            ApplicabilityMode == "MinStay" ? MinNights : null,
+            Id, Name, Description, DeriveApplicabilityMode(),
+            ArrivalDaysMask == 0 ? null : ArrivalDaysMask,
+            MinNights,
             PricePerNight, PricePerPerson, Priority, IsActive, "Room", null,
-            ApplicabilityMode == "MinGuests" ? MinGuestCount : null);
+            MinGuestCount,
+            ArrivalDaysMask,
+            MaxNights,
+            string.IsNullOrWhiteSpace(RateUnit) ? "Daily" : RateUnit);
 
         public static TariffEditModel FromDto(TariffDto dto) => new()
         {
@@ -383,14 +399,24 @@
             Name = dto.Name,
             Description = dto.Description,
             ApplicabilityMode = dto.ApplicabilityMode,
-            WeekdaysMask = dto.WeekdaysMask ?? 0,
+            ArrivalDaysMask = dto.ArrivalDaysMask ?? dto.WeekdaysMask ?? 0,
             MinNights = dto.MinNights,
+            MaxNights = dto.MaxNights,
             MinGuestCount = dto.MinGuestCount,
+            RateUnit = string.IsNullOrWhiteSpace(dto.RateUnit) ? "Daily" : dto.RateUnit,
             PricePerNight = dto.PricePerNight,
             PricePerPerson = dto.PricePerPerson,
             Priority = dto.Priority,
             IsActive = dto.IsActive
         };
+
+        private string DeriveApplicabilityMode()
+        {
+            if (ArrivalDaysMask != 0) return "Weekdays";
+            if (MinNights is > 0 || MaxNights is > 0) return "MinStay";
+            if (MinGuestCount is > 0) return "MinGuests";
+            return "AnyDay";
+        }
     }
 
     private class TariffSeasonEditModel
@@ -573,10 +599,72 @@
         return HotelClock.BusinessToday;
     }
 
-    private void ToggleWeekday(int bit, bool isChecked)
+    private void ToggleArrivalDay(int bit, bool isChecked)
     {
         if (editModel is null) return;
-        editModel.WeekdaysMask = isChecked ? (editModel.WeekdaysMask | bit) : (editModel.WeekdaysMask & ~bit);
+        editModel.ArrivalDaysMask = isChecked ? (editModel.ArrivalDaysMask | bit) : (editModel.ArrivalDaysMask & ~bit);
+    }
+
+    private void ApplyWeekPreset()
+    {
+        if (editModel is null) return;
+        editModel.RateUnit = "Weekly";
+        editModel.MinNights = 7;
+        editModel.MaxNights = 7;
+    }
+
+    private void ApplyMonthPreset()
+    {
+        if (editModel is null) return;
+        editModel.RateUnit = "Monthly";
+    }
+
+    private string PriceFieldLabel(string? rateUnit) => rateUnit switch
+    {
+        "Weekly" => L["tariffs.pricePerWeekLabel", "Price per week"],
+        "Monthly" => L["tariffs.pricePerMonthLabel", "Price per month"],
+        _ => L["tariffs.pricePerNightLabel", "Price per night"]
+    };
+
+    private string FormatRuleSentence(TariffEditModel model)
+        => FormatRuleSentence(model.ArrivalDaysMask, model.MinNights, model.MaxNights, model.MinGuestCount, model.RateUnit);
+
+    private string FormatRuleSentence(TariffDto tariff)
+        => FormatRuleSentence(tariff.ArrivalDaysMask ?? tariff.WeekdaysMask ?? 0, tariff.MinNights, tariff.MaxNights, tariff.MinGuestCount, tariff.RateUnit);
+
+    private string FormatRuleSentence(int arrivalDaysMask, int? minNights, int? maxNights, int? minGuestCount, string? rateUnit)
+    {
+        var parts = new List<string>();
+        if (minNights is > 0 && maxNights is > 0 && minNights == maxNights)
+            parts.Add(string.Format(L["tariffs.rule.exactNights", "{0} nights"], minNights));
+        else if (minNights is > 0 && maxNights is > 0)
+            parts.Add(string.Format(L["tariffs.rule.rangeNights", "{0} to {1} nights"], minNights, maxNights));
+        else if (minNights is > 0)
+            parts.Add(string.Format(L["tariffs.rule.minNights", "from {0} nights"], minNights));
+        else if (maxNights is > 0)
+            parts.Add(string.Format(L["tariffs.rule.maxNights", "up to {0} nights"], maxNights));
+
+        if (arrivalDaysMask != 0)
+        {
+            var days = string.Join(", ", WeekdayOptions.Where(w => (arrivalDaysMask & w.Bit) != 0).Select(w => L[w.Key, w.Fallback].Value));
+            parts.Add(string.Format(L["tariffs.rule.arrivalOn", "arrival on {0}"], days));
+        }
+        else
+        {
+            parts.Add(L["tariffs.rule.anyDay", "arrival on any day"]);
+        }
+
+        if (minGuestCount is > 0)
+            parts.Add(string.Format(L["tariffs.rule.minGuests", "from {0} guests"], minGuestCount));
+
+        parts.Add(rateUnit switch
+        {
+            "Weekly" => L["tariffs.rule.weekly", "weekly price"],
+            "Monthly" => L["tariffs.rule.monthly", "monthly price"],
+            _ => L["tariffs.rule.daily", "daily price"]
+        });
+
+        return string.Join(", ", parts);
     }
 
     private async Task SaveTariff()
@@ -629,36 +717,22 @@
         }
     }
 
-    private string GetApplicabilitySummary(TariffDto tariff)
-    {
-        return tariff.ApplicabilityMode switch
-        {
-            "Weekdays" => string.Join(", ", WeekdayOptions.Where(w => ((tariff.WeekdaysMask ?? 0) & w.Bit) != 0).Select(w => w.Label)),
-            "MinStay" => string.Format(L["tariffs.minStaySummary", "Min. {0} nights"], tariff.MinNights ?? 0),
-            "MinGuests" => string.Format(L["tariffs.minGuestsSummary", "Min. {0} guests"], tariff.MinGuestCount ?? 0),
-            _ => L["tariffs.applicability.anyDay", "Any day (rack rate)"]
-        };
-    }
-
     private bool IsTariffApplicableOn(DateOnly day)
     {
         if (selectedTariff is null) return false;
-        if (selectedTariff.ApplicabilityMode == "Weekdays")
+        var mask = selectedTariff.ArrivalDaysMask ?? selectedTariff.WeekdaysMask ?? 0;
+        if (mask == 0) return true;
+        var bit = day.DayOfWeek switch
         {
-            var bit = day.DayOfWeek switch
-            {
-                DayOfWeek.Monday => 1,
-                DayOfWeek.Tuesday => 2,
-                DayOfWeek.Wednesday => 4,
-                DayOfWeek.Thursday => 8,
-                DayOfWeek.Friday => 16,
-                DayOfWeek.Saturday => 32,
-                DayOfWeek.Sunday => 64,
-                _ => 0
-            };
-            return ((selectedTariff.WeekdaysMask ?? 0) & bit) != 0;
-        }
-        // AnyDay (rack rate) and MinStay-based tariffs are not tied to a specific calendar day.
-        return selectedTariff.ApplicabilityMode == "AnyDay";
+            DayOfWeek.Monday => 1,
+            DayOfWeek.Tuesday => 2,
+            DayOfWeek.Wednesday => 4,
+            DayOfWeek.Thursday => 8,
+            DayOfWeek.Friday => 16,
+            DayOfWeek.Saturday => 32,
+            DayOfWeek.Sunday => 64,
+            _ => 0
+        };
+        return (mask & bit) != 0;
     }
 }

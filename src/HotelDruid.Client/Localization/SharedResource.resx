@@ -527,7 +527,7 @@
   <data name="tariffs.applicability.minStay" xml:space="preserve"><value>Minimum length of stay</value></data>
   <data name="tariffs.weekdaysLabel" xml:space="preserve"><value>Days of the week</value></data>
   <data name="tariffs.minNightsLabel" xml:space="preserve"><value>Minimum nights</value></data>
-  <data name="tariffs.minNightsHelp" xml:space="preserve"><value>e.g. 7 for a week rate, 30 for a month rate</value></data>
+  <data name="tariffs.minNightsHelp" xml:space="preserve"><value>Shortest stay. Empty means no minimum.</value></data>
   <data name="tariffs.pricePerNightLabel" xml:space="preserve"><value>Price per night</value></data>
   <data name="tariffs.pricePerPersonLabel" xml:space="preserve"><value>Price per extra person</value></data>
   <data name="tariffs.priorityLabel" xml:space="preserve"><value>Priority</value></data>
@@ -1526,4 +1526,34 @@
   <data name="access.tokens" xml:space="preserve"><value>Tokens</value></data>
   <data name="access.revokeTokens" xml:space="preserve"><value>Revoke all tokens</value></data>
   <data name="access.removeUser" xml:space="preserve"><value>Remove user</value></data>
+  <data name="tariffs.rateUnitLabel" xml:space="preserve"><value>Rate unit</value></data>
+  <data name="tariffs.rateUnit.daily" xml:space="preserve"><value>Daily</value></data>
+  <data name="tariffs.rateUnit.weekly" xml:space="preserve"><value>Weekly</value></data>
+  <data name="tariffs.rateUnit.monthly" xml:space="preserve"><value>Monthly</value></data>
+  <data name="tariffs.presetWeek" xml:space="preserve"><value>Week</value></data>
+  <data name="tariffs.presetMonth" xml:space="preserve"><value>Month</value></data>
+  <data name="tariffs.arrivalDaysLabel" xml:space="preserve"><value>Arrival days</value></data>
+  <data name="tariffs.arrivalDaysHelp" xml:space="preserve"><value>Leave every day empty to allow arrival on any day.</value></data>
+  <data name="tariffs.maxNightsLabel" xml:space="preserve"><value>Maximum nights</value></data>
+  <data name="tariffs.maxNightsHelp" xml:space="preserve"><value>Longest stay. Empty means no maximum.</value></data>
+  <data name="tariffs.pricePerWeekLabel" xml:space="preserve"><value>Price per week</value></data>
+  <data name="tariffs.pricePerMonthLabel" xml:space="preserve"><value>Price per month</value></data>
+  <data name="tariffs.pricePerPersonHelp" xml:space="preserve"><value>Charged per night for every rate unit.</value></data>
+  <data name="tariffs.weekday.mon" xml:space="preserve"><value>Mon</value></data>
+  <data name="tariffs.weekday.tue" xml:space="preserve"><value>Tue</value></data>
+  <data name="tariffs.weekday.wed" xml:space="preserve"><value>Wed</value></data>
+  <data name="tariffs.weekday.thu" xml:space="preserve"><value>Thu</value></data>
+  <data name="tariffs.weekday.fri" xml:space="preserve"><value>Fri</value></data>
+  <data name="tariffs.weekday.sat" xml:space="preserve"><value>Sat</value></data>
+  <data name="tariffs.weekday.sun" xml:space="preserve"><value>Sun</value></data>
+  <data name="tariffs.rule.exactNights" xml:space="preserve"><value>{0} nights</value></data>
+  <data name="tariffs.rule.rangeNights" xml:space="preserve"><value>{0} to {1} nights</value></data>
+  <data name="tariffs.rule.minNights" xml:space="preserve"><value>from {0} nights</value></data>
+  <data name="tariffs.rule.maxNights" xml:space="preserve"><value>up to {0} nights</value></data>
+  <data name="tariffs.rule.arrivalOn" xml:space="preserve"><value>arrival on {0}</value></data>
+  <data name="tariffs.rule.anyDay" xml:space="preserve"><value>arrival on any day</value></data>
+  <data name="tariffs.rule.minGuests" xml:space="preserve"><value>from {0} guests</value></data>
+  <data name="tariffs.rule.daily" xml:space="preserve"><value>daily price</value></data>
+  <data name="tariffs.rule.weekly" xml:space="preserve"><value>weekly price</value></data>
+  <data name="tariffs.rule.monthly" xml:space="preserve"><value>monthly price</value></data>
 </root>

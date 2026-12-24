@@ -12,7 +12,8 @@ public record TariffResolutionResult(
     double TotalPrice,
     string? AppliedSeasonName,
     string ApplicabilityMode,
-    IReadOnlyList<TariffDailySegment>? DailySegments = null
+    IReadOnlyList<TariffDailySegment>? DailySegments = null,
+    string RateUnit = TariffRules.Daily
 );
 
 /// <summary>One night in a multi-tariff stay.</summary>
@@ -34,17 +35,12 @@ public interface ITariffResolutionService
 }
 
 /// <summary>
-/// Resolves the applicable room-rate tariff the same way the tariff management UI reasons about
-/// applicability: rack rate (AnyDay) is the fallback, weekday-specific and minimum-stay tariffs take
-/// precedence over it, and higher Priority wins among equally-specific candidates.
+/// Resolves the applicable room-rate tariff. Highest Priority wins among matching tariffs
+/// assigned to the room. Equal priority uses specificity, then tariff id order.
+/// Daily, Weekly, and Monthly units share this path.
 /// </summary>
 public class TariffResolutionService : ITariffResolutionService
 {
-    private const string AnyDay = "AnyDay";
-    private const string Weekdays = "Weekdays";
-    private const string MinStay = "MinStay";
-    private const string MinGuests = "MinGuests";
-
     private readonly IKeyValueStore _store;
 
     public TariffResolutionService(IKeyValueStore store)
@@ -59,7 +55,6 @@ public class TariffResolutionService : ITariffResolutionService
             return null;
         }
 
-        var nights = departureDate.DayNumber - arrivalDate.DayNumber;
         var effectiveGuestCount = Math.Max(1, guestCount);
 
         var assignmentIdx = await _store.GetIndexAsync("tariff_assignments");
@@ -81,21 +76,10 @@ public class TariffResolutionService : ITariffResolutionService
             return null;
         }
 
-        var weekdayBit = arrivalDate.DayOfWeek switch
-        {
-            DayOfWeek.Monday => 1,
-            DayOfWeek.Tuesday => 2,
-            DayOfWeek.Wednesday => 4,
-            DayOfWeek.Thursday => 8,
-            DayOfWeek.Friday => 16,
-            DayOfWeek.Saturday => 32,
-            DayOfWeek.Sunday => 64,
-            _ => 0
-        };
-
         TariffStorageModel? bestTariff = null;
         string? bestTariffId = null;
-        var bestSpecificity = -1; // AnyDay=0, Weekdays=1, MinGuests=2, MinStay=3 (higher wins ties on Priority)
+        var bestNights = 0;
+        var bestUnits = 0;
 
         foreach (var tariffId in assignedTariffIds)
         {
@@ -105,27 +89,20 @@ public class TariffResolutionService : ITariffResolutionService
                 continue;
             }
 
-            var specificity = tariff.ApplicabilityMode switch
-            {
-                MinStay when nights >= (tariff.MinNights ?? int.MaxValue) => 3,
-                MinGuests when effectiveGuestCount >= (tariff.MinGuestCount ?? int.MaxValue) => 2,
-                Weekdays when ((tariff.WeekdaysMask ?? 0) & weekdayBit) != 0 => 1,
-                AnyDay => 0,
-                _ => -1 // Doesn't apply to this stay.
-            };
-
-            if (specificity < 0)
+            if (!TariffRules.TryMatchStay(tariff, arrivalDate, departureDate, effectiveGuestCount, out var nights, out var units))
             {
                 continue;
             }
 
-            if (specificity > bestSpecificity
-                || (specificity == bestSpecificity && (bestTariff is null || tariff.Priority > bestTariff.Priority)))
+            if (!TariffRules.IsBetterCandidate(tariff, tariffId, bestTariff, bestTariffId))
             {
-                bestSpecificity = specificity;
-                bestTariff = tariff;
-                bestTariffId = tariffId;
+                continue;
             }
+
+            bestTariff = tariff;
+            bestTariffId = tariffId;
+            bestNights = nights;
+            bestUnits = units;
         }
 
         if (bestTariff is null || bestTariffId is null)
@@ -133,7 +110,7 @@ public class TariffResolutionService : ITariffResolutionService
             return null;
         }
 
-        var pricePerNight = bestTariff.PricePerNight;
+        var unitPrice = bestTariff.PricePerNight;
         string? appliedSeasonName = null;
 
         var seasonIdx = await _store.GetIndexAsync("tariff_seasons");
@@ -150,47 +127,43 @@ public class TariffResolutionService : ITariffResolutionService
                 continue;
             }
 
-            pricePerNight = season.AdjustmentType switch
-            {
-                "FixedOverride" => season.Value,
-                "AmountAdjustment" => pricePerNight + season.Value,
-                _ => pricePerNight * (1 + season.Value / 100.0) // PercentageAdjustment
-            };
+            unitPrice = TariffRules.ApplySeason(unitPrice, season);
             appliedSeasonName = season.Name;
             break;
         }
 
         var extraGuests = Math.Max(0, effectiveGuestCount - 1);
         var perPersonPerNight = bestTariff.PricePerPerson ?? 0;
-        var totalPrice = (nights * pricePerNight) + (nights * extraGuests * perPersonPerNight);
+        var totalPrice = TariffRules.ComputeTotal(unitPrice, bestUnits, bestNights, effectiveGuestCount, bestTariff.PricePerPerson);
+        var rateUnit = TariffRules.NormalizeRateUnit(bestTariff.RateUnit);
+        var stayCharge = bestUnits * unitPrice;
+        var nightlyStayShare = bestNights > 0 ? stayCharge / bestNights : 0;
 
-        // Build daily segments only if the stay is long enough or we want to show breakdown
         List<TariffDailySegment>? daily = null;
-        if (nights > 1)
+        if (bestNights > 1)
         {
             daily = new List<TariffDailySegment>();
-            for (int i = 0; i < nights; i++)
+            for (int i = 0; i < bestNights; i++)
             {
                 var nightDate = arrivalDate.AddDays(i);
-                // For simplicity we reuse the same best tariff for all nights in this basic version.
-                // A full implementation would re-evaluate per night.
                 daily.Add(new TariffDailySegment(
                     nightDate,
                     bestTariffId,
                     bestTariff.Name ?? string.Empty,
-                    pricePerNight + (extraGuests * perPersonPerNight)));
+                    nightlyStayShare + (extraGuests * perPersonPerNight)));
             }
         }
 
         return new TariffResolutionResult(
             bestTariffId,
             bestTariff.Name ?? string.Empty,
-            nights,
+            bestNights,
             bestTariff.PricePerNight,
-            pricePerNight,
+            unitPrice,
             totalPrice,
             appliedSeasonName,
-            bestTariff.ApplicabilityMode ?? AnyDay,
-            daily);
+            bestTariff.ApplicabilityMode ?? "AnyDay",
+            daily,
+            rateUnit);
     }
 }
