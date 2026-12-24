@@ -17,6 +17,7 @@ public class ApiDistributor : IApiDistributor
     private readonly IFinancialPostingService? _ledger;
     private readonly ILedgerRepository? _ledgerRepository;
     private readonly IBookingLedgerIndexRepository? _bookingLedgerIndex;
+    private readonly BookingService _bookings;
     private readonly ILogger<ApiDistributor> _logger;
     private readonly Dictionary<string, string> _ids = new(StringComparer.OrdinalIgnoreCase);
 
@@ -27,7 +28,8 @@ public class ApiDistributor : IApiDistributor
         ILogger<ApiDistributor> logger,
         IFinancialPostingService? ledger = null,
         ILedgerRepository? ledgerRepository = null,
-        IBookingLedgerIndexRepository? bookingLedgerIndex = null)
+        IBookingLedgerIndexRepository? bookingLedgerIndex = null,
+        BookingService? bookings = null)
     {
         _store = store;
         _systemConfigurationStore = systemConfigurationStore;
@@ -35,6 +37,7 @@ public class ApiDistributor : IApiDistributor
         _ledger = ledger;
         _ledgerRepository = ledgerRepository;
         _bookingLedgerIndex = bookingLedgerIndex;
+        _bookings = bookings ?? new BookingService(store);
         _logger = logger;
     }
 
@@ -172,7 +175,7 @@ public class ApiDistributor : IApiDistributor
         {
             var chartConfig = await _systemConfigurationStore.GetAsync();
             var chart = AccountChart.ResolveOrUsali(chartConfig?.AccountingStandard, chartConfig?.AccountCodes);
-            var phpResult = await new PhpHotelImporter(_store, _ledger, _logger, chart).ImportAsync(phpTables);
+            var phpResult = await new PhpHotelImporter(_store, _ledger, _logger, chart, _bookings).ImportAsync(phpTables);
             totalImported += phpResult.TotalImported;
             foreach (var (name, result) in phpResult.ByTable)
                 results[name] = result;
@@ -407,28 +410,20 @@ public class ApiDistributor : IApiDistributor
                     PrepaidMethod = booking.PrepaidMethod,
                     ExpectedGuestCount = booking.ExpectedGuestCount,
                     TariffId = Remap(booking.TariffId),
-                    TariffTotalPrice = booking.TariffTotalPrice
+                    TariffTotalPrice = booking.TariffTotalPrice,
+                    ConfirmationNumber = booking.ConfirmationNumber,
+                    EntryTime = booking.EntryTime
                 };
 
-                try
-                {
-                    var newId = logicalKey is null
-                        ? await _store.CreateAsync<BookingStorageModel>("bookings", Guid.NewGuid().ToString("N"), storage, indexByDocumentId: true)
-                        : await _store.CreateAsync<BookingStorageModel>("bookings", logicalKey, storage);
-                    Remember(fileKey, newId);
-                    imported++;
-                }
-                catch (InvalidOperationException) when (logicalKey is not null)
-                {
-                    var index = await _store.GetIndexAsync("bookings");
-                    if (index.TryGetValue(logicalKey, out var existingId))
-                    {
-                        await _store.UpdateAsync("bookings", existingId, storage);
-                        Remember(fileKey, existingId);
-                        imported++;
-                    }
-                }
+                var (newId, _) = await _bookings.ImportAsync(logicalKey, storage, indexByDocumentId: logicalKey is null);
+                Remember(fileKey, newId);
+                imported++;
             }
+
+            await _bookings.AssignMissingNumbersAsync();
+            var overlaps = await _bookings.FindOverlapsAsync();
+            if (overlaps.Count > 0)
+                _logger.LogWarning("Imported bookings include {Count} overlapping stay pair(s). History was kept.", overlaps.Count);
 
             return new TableImportResult(TableName: "bookings", ImportedCount: imported, Success: true);
         }

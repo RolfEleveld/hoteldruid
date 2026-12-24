@@ -492,6 +492,9 @@ public sealed partial class LinkHub
                 break;
             case "bookings":
                 await store.PutAsync(collection, id, JsonSerializer.Deserialize<BookingStorageModel>(body, BodyJson) ?? new BookingStorageModel(), entry.IndexKey);
+                var bookings = _services.GetService<BookingService>();
+                if (bookings is not null)
+                    await bookings.RememberReplicatedAsync(id);
                 break;
             case "clients":
                 await store.PutAsync(collection, id, JsonSerializer.Deserialize<ClientStorageModel>(body, BodyJson) ?? new ClientStorageModel(), entry.IndexKey);
@@ -508,14 +511,68 @@ public sealed partial class LinkHub
         var line = JsonSerializer.Deserialize<LedgerEntry>(entry.Body!, BodyJson);
         if (line?.Id is null)
             return;
-        var existing = await ledger.GetEntriesByIdsAsync(new[] { line.Id });
-        if (existing.Count > 0)
+        var existing = (await ledger.GetEntriesByIdsAsync(new[] { line.Id }))
+            .FirstOrDefault(item => string.Equals(item.Id, line.Id, StringComparison.Ordinal));
+        if (existing is not null && SameLedgerPosting(existing, line))
             return;
+        if (existing is not null)
+            await FreeLedgerIdAsync(ledger, existing, line);
+
         var date = DateTime.TryParse(entry.LedgerDate, out var parsed)
             ? DateTime.SpecifyKind(parsed.Date, DateTimeKind.Utc)
             : DateTime.SpecifyKind(line.Timestamp.Date, DateTimeKind.Utc);
         await ledger.AppendEntryAsync(date, line);
     }
+
+    private async Task FreeLedgerIdAsync(ILedgerRepository ledger, LedgerEntry stored, LedgerEntry incoming)
+    {
+        var settings = await _settings.ReadAsync();
+        var date = stored.Timestamp == default ? DateTime.UtcNow : stored.Timestamp;
+        var replacement = LedgerRepository.NewEntryId(date, Math.Max(stored.Sequence, 1));
+        if (settings.Role == "publisher")
+        {
+            incoming.Id = replacement;
+            _logger.LogWarning(
+                "Link stored ledger {IncomingBooking} under {NewId} because {StoredId} already belongs to another line.",
+                incoming.BookingId, replacement, stored.Id);
+            return;
+        }
+
+        await ledger.RelabelEntryAsync(stored.Id!, replacement);
+        await RememberLedgerRelabelAsync(stored.BookingId, stored.Id!, replacement);
+        _logger.LogInformation(
+            "Link moved local ledger {OldId} to {NewId} so replicated line {IncomingId} can keep the publisher id.",
+            stored.Id, replacement, incoming.Id);
+    }
+
+    private async Task RememberLedgerRelabelAsync(string? bookingId, string oldId, string newId)
+    {
+        if (string.IsNullOrWhiteSpace(bookingId))
+            return;
+        var index = _services.GetService<IBookingLedgerIndexRepository>();
+        if (index is null)
+            return;
+        var ids = await index.ReadIfPresentAsync(bookingId);
+        if (ids is null)
+            return;
+        var changed = false;
+        for (var i = 0; i < ids.Count; i++)
+        {
+            if (!string.Equals(ids[i], oldId, StringComparison.Ordinal))
+                continue;
+            ids[i] = newId;
+            changed = true;
+        }
+
+        if (changed)
+            await index.ReplaceAsync(bookingId, ids);
+    }
+
+    private static bool SameLedgerPosting(LedgerEntry stored, LedgerEntry incoming)
+        => string.Equals(stored.BookingId, incoming.BookingId, StringComparison.Ordinal)
+            && stored.Debit == incoming.Debit
+            && stored.Credit == incoming.Credit
+            && string.Equals(stored.AccountCode, incoming.AccountCode, StringComparison.Ordinal);
 
     private async Task<(string? Reason, string? WinnerId)?> RefuseAsync(LinkEnvelope incoming)
     {
@@ -553,8 +610,9 @@ public sealed partial class LinkHub
             if (line?.Id is not null)
             {
                 var ledger = _services.GetRequiredService<ILedgerRepository>();
-                var existing = await ledger.GetEntriesByIdsAsync(new[] { line.Id });
-                if (existing.Count > 0)
+                var existing = (await ledger.GetEntriesByIdsAsync(new[] { line.Id }))
+                    .FirstOrDefault(item => string.Equals(item.Id, line.Id, StringComparison.Ordinal));
+                if (existing is not null && SameLedgerPosting(existing, line))
                     return null;
             }
 

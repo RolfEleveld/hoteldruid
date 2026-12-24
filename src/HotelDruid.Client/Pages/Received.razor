@@ -56,6 +56,8 @@
                             <td>@(string.IsNullOrWhiteSpace(booking.RoomId) ? L["received.noRoom"] : L["received.roomAssigned"])</td>
                             <td class="text-end">
                                 <a class="btn btn-outline-secondary btn-sm" href="@OpenUrl(booking)">@L["received.open"]</a>
+                                <button type="button" class="btn btn-dark btn-sm" disabled="@busy" @onclick="() => ConfirmOne(booking)">@L["received.confirm"]</button>
+                                <button type="button" class="btn btn-outline-danger btn-sm" disabled="@busy" @onclick="() => DeclineOne(booking)">@L["received.decline"]</button>
                                 @if (!string.IsNullOrWhiteSpace(booking.GroupCode))
                                 {
                                     <button type="button" class="btn btn-dark btn-sm" disabled="@busy" @onclick="() => ConfirmGroup(booking.GroupCode!)">@L["received.confirmGroup"]</button>
@@ -101,6 +103,50 @@
         {
             await BookingApi.ConfirmGroupAsync(code);
             message = L["received.confirmed", code];
+            await Load();
+        }
+        catch (InvalidOperationException ex)
+        {
+            failed = true;
+            message = ex.Message;
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task ConfirmOne(BookingDto booking)
+    {
+        busy = true;
+        failed = false;
+        message = null;
+        try
+        {
+            await BookingApi.ConfirmAsync(booking.Year, booking.Id ?? "");
+            message = L["received.confirmedOne"];
+            await Load();
+        }
+        catch (InvalidOperationException ex)
+        {
+            failed = true;
+            message = ex.Message;
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task DeclineOne(BookingDto booking)
+    {
+        busy = true;
+        failed = false;
+        message = null;
+        try
+        {
+            await BookingApi.DeclineAsync(booking.Year, booking.Id ?? "");
+            message = L["received.declined"];
             await Load();
         }
         catch (InvalidOperationException ex)

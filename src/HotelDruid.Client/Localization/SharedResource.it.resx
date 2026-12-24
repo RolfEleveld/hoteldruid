@@ -1287,13 +1287,17 @@
   <data name="Dashboard.Incoming.UnknownSource" xml:space="preserve"><value>Senza origine</value></data>
   <data name="Dashboard.Widget.VisibleCount.Incoming" xml:space="preserve"><value>Ricevute da mostrare</value></data>
   <data name="received.title" xml:space="preserve"><value>Prenotazioni ricevute</value></data>
-  <data name="received.subtitle" xml:space="preserve"><value>Assegni una camera e confermi l'intero gruppo. Il gruppo è accettato solo quando ogni camera ne ha una.</value></data>
+  <data name="received.subtitle" xml:space="preserve"><value>Questa è la lista d'attesa. Confermi un soggiorno, lo rifiuti o confermi l'intero gruppo. Il gruppo è accettato solo quando ogni camera ne ha una.</value></data>
   <data name="received.empty" xml:space="preserve"><value>Nessuna prenotazione in attesa.</value></data>
   <data name="received.noRoom" xml:space="preserve"><value>Senza camera</value></data>
   <data name="received.roomAssigned" xml:space="preserve"><value>Assegnata</value></data>
   <data name="received.open" xml:space="preserve"><value>Apri</value></data>
   <data name="received.confirmGroup" xml:space="preserve"><value>Conferma gruppo</value></data>
   <data name="received.confirmed" xml:space="preserve"><value>Il gruppo {0} è confermato.</value></data>
+  <data name="received.confirm" xml:space="preserve"><value>Conferma</value></data>
+  <data name="received.decline" xml:space="preserve"><value>Rifiuta</value></data>
+  <data name="received.confirmedOne" xml:space="preserve"><value>La prenotazione è confermata.</value></data>
+  <data name="received.declined" xml:space="preserve"><value>La prenotazione è rifiutata.</value></data>
   <data name="bookings.groupRoomsTitle" xml:space="preserve"><value>Altre camere del gruppo</value></data>
   <data name="bookings.noGroupRooms" xml:space="preserve"><value>Nessun'altra camera condivide questo gruppo.</value></data>
   <data name="reports.total.added" xml:space="preserve"><value>Imposta aggiunta</value></data>
@@ -1354,8 +1358,8 @@
   <data name="setup.registration" xml:space="preserve"><value>Registrazione degli ospiti</value></data>
   <data name="setup.registrationHelp" xml:space="preserve"><value>Sceglie quanti ospiti con nome deve avere una camera e quali dati controlla l'audit notturno.</value></data>
   <data name="setup.messageAutomation" xml:space="preserve"><value>Elabora automaticamente i messaggi strutturati in arrivo</value></data>
-  <data name="setup.messageAutomationHelp" xml:space="preserve"><value>Attivo: una richiesta che ha già cognome, arrivo, partenza e camera può diventare una prenotazione al passaggio successivo della posta in arrivo. Spento: ogni richiesta aspetta che qualcuno la accetti.</value></data>
-  <data name="setup.messageAutomationLink" xml:space="preserve"><value>Apri l'elenco dei messaggi</value></data>
+  <data name="setup.messageAutomationHelp" xml:space="preserve"><value>Attivo: una prenotazione Incoming completa da una richiesta esterna può essere confermata al passaggio successivo. I soggiorni incompleti e le sovrapposizioni restano in Ricevute. Spento: ogni richiesta aspetta in Ricevute finché qualcuno la accetta.</value></data>
+  <data name="setup.messageAutomationLink" xml:space="preserve"><value>Apri Ricevute</value></data>
   <data name="ask.placeholder" xml:space="preserve"><value>Di cosa devo occuparmi?</value></data>
   <data name="bookings.booker" xml:space="preserve"><value>Chi prenota</value></data>
   <data name="bookings.bookerSearch" xml:space="preserve"><value>Chi riceve la fattura. Lasciare vuoto se l'ospite è chi prenota.</value></data>

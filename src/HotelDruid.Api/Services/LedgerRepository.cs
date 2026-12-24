@@ -91,7 +91,7 @@ public class LedgerRepository : ILedgerRepository, IDisposable
             entry.Sequence = nextSeq;
 
             if (string.IsNullOrEmpty(entry.Id))
-                entry.Id = $"ledger_{date:yyyyMMdd}_{nextSeq:D6}";
+                entry.Id = NewEntryId(date, nextSeq);
 
             if (entry.Timestamp == default)
                 entry.Timestamp = DateTime.UtcNow;
@@ -209,9 +209,11 @@ public class LedgerRepository : ILedgerRepository, IDisposable
             if (File.Exists(path))
             {
                 var entry = await ReadEntryAsync(path);
-                if (entry is not null)
+                if (entry is not null && string.Equals(entry.Id, id, StringComparison.Ordinal))
+                {
                     result.Add(entry);
-                continue;
+                    continue;
+                }
             }
 
             if (!dayCache.TryGetValue(date.Date, out var day))
@@ -223,6 +225,8 @@ public class LedgerRepository : ILedgerRepository, IDisposable
             var stored = day.FirstOrDefault(line => string.Equals(line.Id, id, StringComparison.Ordinal));
             if (stored is not null)
                 result.Add(stored);
+            else
+                unresolved.Add(id);
         }
 
         if (unresolved.Count > 0)
@@ -230,6 +234,54 @@ public class LedgerRepository : ILedgerRepository, IDisposable
 
         return result;
     }
+
+    /// <inheritdoc />
+    public async Task<LedgerEntry?> RelabelEntryAsync(string currentId, string newId)
+    {
+        if (string.IsNullOrWhiteSpace(currentId) || string.IsNullOrWhiteSpace(newId))
+            return null;
+        if (string.Equals(currentId, newId, StringComparison.Ordinal))
+        {
+            var same = await GetEntriesByIdsAsync(new[] { currentId });
+            return same.FirstOrDefault();
+        }
+
+        var taken = await GetEntriesByIdsAsync(new[] { newId });
+        if (taken.Count > 0)
+            throw new InvalidOperationException($"Ledger id {newId} is already stored.");
+
+        var found = await FindStoredAsync(currentId);
+        if (found is null)
+            return null;
+
+        var (date, path, entry, snapshot) = found.Value;
+        var sem = GetLock(date);
+        await sem.WaitAsync();
+        try
+        {
+            if (snapshot is not null)
+            {
+                var line = snapshot.Entries.FirstOrDefault(item =>
+                    string.Equals(item.Id, currentId, StringComparison.Ordinal)
+                    || string.Equals(item.Id, newId, StringComparison.Ordinal));
+                if (line is not null)
+                    line.Id = newId;
+                await AtomicWriteAsync(GetSnapshotPath(date), snapshot);
+            }
+            entry.Id = newId;
+            if (snapshot is null && path is not null)
+                await AtomicWriteAsync(path, entry);
+
+            return entry;
+        }
+        finally
+        {
+            sem.Release();
+        }
+    }
+
+    internal static string NewEntryId(DateTime date, int sequence)
+        => $"ledger_{date:yyyyMMdd}_{sequence:D6}_{Guid.NewGuid():N}";
 
     private async Task<List<LedgerEntry>> ScanEntriesByIdsAsync(IReadOnlyCollection<string> entryIds)
     {
@@ -256,6 +308,33 @@ public class LedgerRepository : ILedgerRepository, IDisposable
         }
 
         return result;
+    }
+
+    private async Task<(DateTime Date, string? Path, LedgerEntry Entry, LedgerSnapshot? Snapshot)?> FindStoredAsync(string id)
+    {
+        var root = Path.Combine(_dataRoot, "ledger");
+        if (!Directory.Exists(root))
+            return null;
+
+        foreach (var date in EnumerateExistingPartitionDates(DateTime.MinValue, DateTime.MaxValue))
+        {
+            var snapshot = await GetSnapshotAsync(date);
+            var snapLine = snapshot?.Entries.FirstOrDefault(line => string.Equals(line.Id, id, StringComparison.Ordinal));
+            if (snapLine is not null)
+                return (date, null, snapLine, snapshot);
+
+            var partitionDir = GetPartitionDir(date);
+            if (!Directory.Exists(partitionDir))
+                continue;
+            foreach (var file in GetSortedSeqFiles(partitionDir))
+            {
+                var entry = await ReadEntryAsync(file);
+                if (entry is not null && string.Equals(entry.Id, id, StringComparison.Ordinal))
+                    return (date, file, entry, null);
+            }
+        }
+
+        return null;
     }
 
     private static bool TryParseEntryLocation(string id, out DateTime date, out int sequence)

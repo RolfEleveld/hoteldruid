@@ -437,6 +437,8 @@ public class BookingStorageModel
     public string? IssuedReceiptNumber { get; set; }
     public string? GuestFileStatus { get; set; }
     public string? GuestFileReceipt { get; set; }
+    /// <summary>Running confirmation number, unique in this hotel and never reused. Slice 3 encodes it as the Base58 code.</summary>
+    public long? ConfirmationNumber { get; set; }
 }
 
 public class StayGroupStorageModel

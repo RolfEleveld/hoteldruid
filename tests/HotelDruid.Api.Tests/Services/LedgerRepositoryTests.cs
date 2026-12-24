@@ -256,6 +256,24 @@ public class LedgerRepositoryTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task GetEntriesByIdsAsync_FindsAReplicatedIdStoredUnderALaterSequence()
+    {
+        var local = await _repo.AppendEntryAsync(TestDate, new LedgerEntry { EntryType = "pay", BookingId = "loser" });
+        var localId = local.Id!;
+        await _repo.RelabelEntryAsync(localId, "ledger_local_loser");
+        await _repo.AppendEntryAsync(TestDate, new LedgerEntry { Id = localId, EntryType = "pay", BookingId = "winner" });
+
+        var found = await _repo.GetEntriesByIdsAsync(new[] { localId });
+
+        Assert.Single(found);
+        Assert.Equal(localId, found[0].Id);
+        Assert.Equal("winner", found[0].BookingId);
+        var moved = await _repo.GetEntriesByIdsAsync(new[] { "ledger_local_loser" });
+        Assert.Single(moved);
+        Assert.Equal("loser", moved[0].BookingId);
+    }
+
+    [Fact]
     public async Task PostBalancedAsync_BookingPayment_FiltersByBookingAndBalances()
     {
         var posting = new FinancialPostingService(_repo);

@@ -128,6 +128,7 @@ builder.Services.AddSingleton<AskDesk>();
 builder.Services.AddSingleton<IAccountChart, AccountChartService>();
 builder.Services.AddSingleton<IAssumptionRuleEngine, AssumptionRuleEngine>();
 builder.Services.AddSingleton<ITariffResolutionService, TariffResolutionService>();
+builder.Services.AddSingleton<BookingService>();
 builder.Services.AddSingleton<ILedgerRepository>(sp =>
 {
     var logger = sp.GetRequiredService<ILogger<LedgerRepository>>();
@@ -2630,7 +2631,8 @@ BookingDto ToBookingDto(string id, BookingStorageModel s) => new(
     s.IssuedInvoiceNumber,
     s.GuestFileStatus,
     s.GuestFileReceipt,
-    BookerId: s.BookerId);
+    BookerId: s.BookerId,
+    ConfirmationNumber: s.ConfirmationNumber);
 
 async Task ResolveAndApplyTariffAsync(BookingStorageModel storage, ITariffResolutionService resolver)
 {
@@ -2749,8 +2751,11 @@ bool IsPendingDeparture(BookingStorageModel booking, DateOnly today)
     return booking.DepartureDate.Value == today;
 }
 
-app.MapGet("/api/bookings", async (IKeyValueStore store, IListPayloadCache payloads, IOptions<JsonOptions> json, int? year, bool? includeDeleted, DateOnly? from, DateOnly? to, string? clientId, string? groupCode, LinkHub link) =>
+app.MapGet("/api/bookings", async (IKeyValueStore store, IListPayloadCache payloads, IOptions<JsonOptions> json, int? year, bool? includeDeleted, DateOnly? from, DateOnly? to, string? clientId, string? groupCode, LinkHub link, DispatchService dispatch, BookingService bookings) =>
 {
+    await bookings.AssignMissingNumbersAsync();
+    if (await dispatch.EnsureWaitingRequestsAsync() > 0)
+        payloads.InvalidateTag("bookings");
     if (year.HasValue || from.HasValue || to.HasValue || !string.IsNullOrWhiteSpace(clientId) || !string.IsNullOrWhiteSpace(groupCode))
     {
         var query = new List<string>();
@@ -2987,7 +2992,7 @@ static bool StayOverlapsRange(BookingStorageModel booking, DateOnly from, DateOn
     return arrival.Value <= to && departure >= from;
 }
 
-app.MapPost("/api/bookings", async (BookingDto request, IKeyValueStore store, IEndpointQueryCache queryCache, ITariffResolutionService resolver, IFinancialPostingService ledger, IAccountChart accountChart, ISystemConfigurationStore configurationStore) =>
+app.MapPost("/api/bookings", async (BookingDto request, IKeyValueStore store, IEndpointQueryCache queryCache, ITariffResolutionService resolver, IFinancialPostingService ledger, IAccountChart accountChart, ISystemConfigurationStore configurationStore, BookingService bookings) =>
 {
     var validationError = ValidateBookingRequest(request, request.Year);
     if (validationError is not null)
@@ -3021,10 +3026,19 @@ app.MapPost("/api/bookings", async (BookingDto request, IKeyValueStore store, IE
         RoomFixed = request.RoomFixed,
         ContinuedFromId = BlankToNull(request.ContinuedFromId),
         ContinuedToId = BlankToNull(request.ContinuedToId),
-        EntryTime = request.EntryTime ?? DateTime.UtcNow
+        EntryTime = request.EntryTime ?? DateTime.UtcNow,
+        ConfirmationNumber = request.ConfirmationNumber
     };
     await ResolveAndApplyTariffAsync(storage, resolver);
-    var id = await store.CreateAsync("bookings", key, storage);
+    string id;
+    try
+    {
+        (id, storage) = await bookings.CreateAsync(key, storage, refuseOverlap: true);
+    }
+    catch (BookingOverlapException ex)
+    {
+        return Results.Conflict(new { error = ex.Message });
+    }
 
     decimal stayTotal = Convert.ToDecimal(storage.TariffTotalPrice ?? 0);
     decimal extraTotal = 0m;
@@ -3058,7 +3072,7 @@ app.MapPost("/api/bookings", async (BookingDto request, IKeyValueStore store, IE
     return Results.Created($"/api/bookings/{request.Year}/{id}", ToBookingDto(id, storage));
 }).WithName("CreateBooking");
 
-app.MapPut("/api/bookings/{year:int}/{id}", async (int year, string id, BookingDto request, IKeyValueStore store, IEndpointQueryCache queryCache, ITariffResolutionService resolver, IFinancialPostingService ledger, ILedgerRepository ledgerReader, IAccountChart accountChart) =>
+app.MapPut("/api/bookings/{year:int}/{id}", async (int year, string id, BookingDto request, IKeyValueStore store, IEndpointQueryCache queryCache, ITariffResolutionService resolver, IFinancialPostingService ledger, ILedgerRepository ledgerReader, IAccountChart accountChart, BookingService bookings) =>
 {
     var b = await store.GetAsync<BookingStorageModel>("bookings", id);
     if (b is null || b.Year != year) return Results.NotFound();
@@ -3099,10 +3113,18 @@ app.MapPut("/api/bookings/{year:int}/{id}", async (int year, string id, BookingD
         IssuedInvoiceNumber = b.IssuedInvoiceNumber,
         IssuedReceiptNumber = b.IssuedReceiptNumber,
         GuestFileStatus = request.GuestFileStatus ?? b.GuestFileStatus,
-        GuestFileReceipt = request.GuestFileReceipt ?? b.GuestFileReceipt
+        GuestFileReceipt = request.GuestFileReceipt ?? b.GuestFileReceipt,
+        ConfirmationNumber = b.ConfirmationNumber
     };
     await ResolveAndApplyTariffAsync(storage, resolver);
-    await store.UpdateAsync("bookings", id, storage);
+    try
+    {
+        await bookings.SaveAsync(id, storage, refuseOverlap: true);
+    }
+    catch (BookingOverlapException ex)
+    {
+        return Results.Conflict(new { error = ex.Message });
+    }
 
     var chart = await accountChart.CurrentAsync();
     var oldPrepaid = Convert.ToDecimal(b.PrepaidAmount ?? 0);
@@ -3202,39 +3224,61 @@ app.MapPost("/api/stay-groups", async (StayGroupRequest request, IKeyValueStore 
     return Results.Created($"/api/stay-groups/{id}", new StayGroupDto(id, name, null, null, 0));
 }).WithName("CreateStayGroup");
 
-app.MapPost("/api/bookings/groups/{code}/confirm", async (string code, IKeyValueStore store, IEndpointQueryCache queryCache) =>
+app.MapPost("/api/bookings/groups/{code}/confirm", async (string code, BookingService bookings, IEndpointQueryCache queryCache) =>
 {
     if (string.IsNullOrWhiteSpace(code))
         return Results.BadRequest(new { error = "Group code is required" });
 
-    var index = await store.GetIndexAsync("bookings");
-    var members = new List<(string Id, BookingStorageModel Booking)>();
-    foreach (var (_, id) in index)
+    var (confirmed, error, status) = await bookings.ConfirmGroupAsync(code);
+    if (status == 404)
+        return Results.NotFound(new { error });
+    if (status == 409)
+        return Results.Conflict(new { error });
+
+    queryCache.InvalidateTag("bookings");
+    return Results.Ok(new { confirmed });
+});
+
+app.MapPost("/api/bookings/{year:int}/{id}/confirm", async (int year, string id, BookingService bookings, IKeyValueStore store, IEndpointQueryCache queryCache) =>
+{
+    var existing = await store.GetAsync<BookingStorageModel>("bookings", id);
+    if (existing is null || existing.Year != year)
+        return Results.NotFound();
+    var (booking, error, status) = await bookings.ConfirmAsync(id);
+    if (status == 404)
+        return Results.NotFound();
+    if (status == 409)
+        return Results.Conflict(new { error });
+    queryCache.InvalidateTag("bookings");
+    return Results.Ok(ToBookingDto(id, booking!));
+}).WithName("ConfirmBooking");
+
+app.MapPost("/api/bookings/{year:int}/{id}/decline", async (int year, string id, IKeyValueStore store, IEndpointQueryCache queryCache, ILedgerRepository ledger, BookingService bookings) =>
+{
+    var b = await store.GetAsync<BookingStorageModel>("bookings", id);
+    if (b is null || b.Year != year) return Results.NotFound();
+    if (!BookingService.IsIncoming(b.Status))
+        return Results.BadRequest(new { error = "Only an Incoming booking can be declined." });
+
+    var cancelGuid = Guid.NewGuid().ToString("N");
+    var cancelled = new CancelledBookingStorageModel { Year = year, ClientId = b.ClientId, RoomId = b.RoomId, ArrivalDate = b.ArrivalDate, DepartureDate = b.DepartureDate, Status = b.Status, CancelledAt = DateTime.UtcNow, Notes = b.Notes, BookingId = id };
+    await store.CreateAsync("cancelled_bookings", $"{year}_{cancelGuid}", cancelled);
+    var cited = await ledger.AnyMatchingAsync(line => string.Equals(line.BookingId, id, StringComparison.OrdinalIgnoreCase));
+    if (cited)
     {
-        var booking = await store.GetAsync<BookingStorageModel>("bookings", id);
-        if (booking is null || booking.DeletedAt.HasValue || !SameGroup(booking.GroupCode, code) || ClosedBooking(booking.Status))
-            continue;
-        members.Add((id, booking));
+        b.Status = "Cancelled";
+        b.DeletedAt = DateTime.UtcNow;
+        await bookings.SaveAsync(id, b, refuseOverlap: false);
     }
-
-    if (members.Count == 0)
-        return Results.NotFound(new { error = "No bookings in this group" });
-
-    if (members.Any(member => string.IsNullOrWhiteSpace(member.Booking.RoomId)))
-        return Results.Conflict(new { error = "Every room in the group must be assigned before the group is confirmed." });
-
-    foreach (var (id, booking) in members)
+    else
     {
-        if (string.IsNullOrWhiteSpace(booking.Status) || booking.Status.Equals("Incoming", StringComparison.OrdinalIgnoreCase))
-        {
-            booking.Status = "Confirmed";
-            await store.UpdateAsync("bookings", id, booking);
-        }
+        await bookings.DeleteAsync(id);
     }
 
     queryCache.InvalidateTag("bookings");
-    return Results.Ok(new { confirmed = members.Count });
-});
+    queryCache.InvalidateTag("cancelled_bookings");
+    return Results.NoContent();
+}).WithName("DeclineBooking");
 
 app.MapPost("/api/bookings/{year:int}/{id}/move", async (
     int year,
@@ -3245,7 +3289,8 @@ app.MapPost("/api/bookings/{year:int}/{id}/move", async (
     IFinancialPostingService ledger,
     ILedgerRepository ledgerReader,
     IAccountChart accountChart,
-    ISystemConfigurationStore configurationStore) =>
+    ISystemConfigurationStore configurationStore,
+    BookingService bookings) =>
 {
     var origin = await store.GetAsync<BookingStorageModel>("bookings", id);
     if (origin is null || origin.Year != year)
@@ -3268,7 +3313,7 @@ app.MapPost("/api/bookings/{year:int}/{id}/move", async (
     var destination = await store.GetAsync<RoomStorageModel>("rooms", request.RoomId);
     if (destination is null)
         return Results.BadRequest(new { error = "The room was not found." });
-    if (await RoomTakenAsync(store, request.RoomId, from, origin.DepartureDate.Value, id))
+    if (await bookings.RoomTakenAsync(request.RoomId, from, origin.DepartureDate.Value, id))
         return Results.Conflict(new { error = "That room is not free for the nights after the move." });
 
     var allNights = origin.DepartureDate.Value.DayNumber - origin.ArrivalDate.Value.DayNumber;
@@ -3309,9 +3354,18 @@ app.MapPost("/api/bookings/{year:int}/{id}/move", async (
         RoomFixed = origin.RoomFixed,
         ContinuedFromId = id,
         PrepaidAmount = (double)carryPrepaid,
-        Notes = $"Continued from {oldRoomName} on {from:yyyy-MM-dd}. {reason}.{extraNote}".Trim()
+        Notes = $"Continued from {oldRoomName} on {from:yyyy-MM-dd}. {reason}.{extraNote}".Trim(),
+        EntryTime = DateTime.UtcNow
     };
-    var newId = await store.CreateAsync("bookings", $"{from.Year}_{Guid.NewGuid():N}", continued);
+    string newId;
+    try
+    {
+        (newId, continued) = await bookings.CreateAsync($"{from.Year}_{Guid.NewGuid():N}", continued, refuseOverlap: true);
+    }
+    catch (BookingOverlapException ex)
+    {
+        return Results.Conflict(new { error = ex.Message });
+    }
 
     var oldNote = string.IsNullOrWhiteSpace(origin.Notes) ? string.Empty : origin.Notes.Trim() + " ";
     origin.Notes = $"{oldNote}Moved to {newRoomName} on {from:yyyy-MM-dd}. The stay continues. {reason}.{extraNote}".Trim();
@@ -3324,7 +3378,7 @@ app.MapPost("/api/bookings/{year:int}/{id}/move", async (
         origin.Status = "CheckedOut";
         origin.ActualDepartureDate = from;
     }
-    await store.UpdateAsync("bookings", id, origin);
+    await bookings.SaveAsync(id, origin, refuseOverlap: false);
     await CopyStayGuestsAsync(store, id, newId, from.Year);
 
     var chart = await accountChart.CurrentAsync();
@@ -3395,29 +3449,6 @@ app.MapPost("/api/bookings/{year:int}/{id}/move", async (
     return Results.Ok(ToBookingDto(newId, continued));
 }).WithName("MoveBooking");
 
-static async Task<bool> RoomTakenAsync(IKeyValueStore store, string roomId, DateOnly from, DateOnly to, string exceptId)
-{
-    var index = await store.GetIndexAsync("bookings");
-    foreach (var (_, bookingId) in index)
-    {
-        if (string.Equals(bookingId, exceptId, StringComparison.OrdinalIgnoreCase))
-            continue;
-        var booking = await store.GetAsync<BookingStorageModel>("bookings", bookingId);
-        if (booking is null || booking.DeletedAt.HasValue || !string.Equals(booking.RoomId, roomId, StringComparison.OrdinalIgnoreCase))
-            continue;
-        if (ClosedBooking(booking.Status) || string.Equals(booking.Status, "NoShow", StringComparison.OrdinalIgnoreCase))
-            continue;
-        var arrival = booking.ArrivalDate ?? booking.ActualArrivalDate;
-        var departure = booking.DepartureDate ?? booking.ActualDepartureDate;
-        if (arrival is null || departure is null)
-            continue;
-        if (arrival.Value < to && departure.Value > from)
-            return true;
-    }
-
-    return false;
-}
-
 static async Task CopyStayGuestsAsync(IKeyValueStore store, string fromId, string toId, int year)
 {
     var index = await store.GetIndexAsync("booking_guests");
@@ -3436,16 +3467,13 @@ static async Task CopyStayGuestsAsync(IKeyValueStore store, string fromId, strin
     }
 }
 
-static bool SameGroup(string? stored, string code) =>
-    !string.IsNullOrWhiteSpace(stored) && stored.Equals(code, StringComparison.OrdinalIgnoreCase);
-
 static bool ClosedBooking(string? status) =>
     status is not null && (
         status.Equals("Cancelled", StringComparison.OrdinalIgnoreCase)
         || status.Equals("Void", StringComparison.OrdinalIgnoreCase)
         || status.Equals("Deleted", StringComparison.OrdinalIgnoreCase));
 
-app.MapDelete("/api/bookings/{year:int}/{id}", async (int year, string id, IKeyValueStore store, IEndpointQueryCache queryCache, ILedgerRepository ledger) =>
+app.MapDelete("/api/bookings/{year:int}/{id}", async (int year, string id, IKeyValueStore store, IEndpointQueryCache queryCache, ILedgerRepository ledger, BookingService bookings) =>
 {
     var b = await store.GetAsync<BookingStorageModel>("bookings", id);
     if (b is null || b.Year != year) return Results.NotFound();
@@ -3456,18 +3484,18 @@ app.MapDelete("/api/bookings/{year:int}/{id}", async (int year, string id, IKeyV
     if (cited)
     {
         b.DeletedAt = DateTime.UtcNow;
-        await store.UpdateAsync("bookings", id, b);
+        await bookings.SaveAsync(id, b, refuseOverlap: false);
     }
     else
     {
-        await store.DeleteAsync("bookings", id);
+        await bookings.DeleteAsync(id);
     }
 
     queryCache.InvalidateTag("bookings");
     return Results.NoContent();
 }).WithName("DeleteBooking");
 
-app.MapPost("/api/bookings/{year:int}/{id}/cancel", async (int year, string id, IKeyValueStore store, IEndpointQueryCache queryCache, ILedgerRepository ledger) =>
+app.MapPost("/api/bookings/{year:int}/{id}/cancel", async (int year, string id, IKeyValueStore store, IEndpointQueryCache queryCache, ILedgerRepository ledger, BookingService bookings) =>
 {
     var b = await store.GetAsync<BookingStorageModel>("bookings", id);
     if (b is null || b.Year != year) return Results.NotFound();
@@ -3480,11 +3508,11 @@ app.MapPost("/api/bookings/{year:int}/{id}/cancel", async (int year, string id, 
     {
         b.Status = "Cancelled";
         b.DeletedAt = DateTime.UtcNow;
-        await store.UpdateAsync("bookings", id, b);
+        await bookings.SaveAsync(id, b, refuseOverlap: false);
     }
     else
     {
-        await store.DeleteAsync("bookings", id);
+        await bookings.DeleteAsync(id);
     }
 
     queryCache.InvalidateTag("bookings");
@@ -3492,7 +3520,7 @@ app.MapPost("/api/bookings/{year:int}/{id}/cancel", async (int year, string id, 
     return Results.NoContent();
 }).WithName("CancelBooking");
 
-app.MapPost("/api/bookings/{year:int}/{id}/check-in", async (int year, string id, BookingCheckInRequest request, IKeyValueStore store, IEndpointQueryCache queryCache, ITariffResolutionService resolver, ISystemConfigurationStore configurationStore, IDocumentRenderService renderer, DispatchService dispatch) =>
+app.MapPost("/api/bookings/{year:int}/{id}/check-in", async (int year, string id, BookingCheckInRequest request, IKeyValueStore store, IEndpointQueryCache queryCache, ITariffResolutionService resolver, ISystemConfigurationStore configurationStore, IDocumentRenderService renderer, DispatchService dispatch, BookingService bookings) =>
 {
     var booking = await store.GetAsync<BookingStorageModel>("bookings", id);
     if (booking is null || booking.Year != year)
@@ -3528,14 +3556,14 @@ app.MapPost("/api/bookings/{year:int}/{id}/check-in", async (int year, string id
         }
     }
 
-    await store.UpdateAsync("bookings", id, booking);
+    await bookings.SaveAsync(id, booking, refuseOverlap: false);
     queryCache.InvalidateTag("bookings");
     await CheckInDocuments.EnsureSpainTemplateAsync(store, configurationStore);
     await CheckInDocuments.QueueAsync(store, renderer, dispatch, id, year);
     return Results.Ok(ToBookingDto(id, booking));
 }).WithName("CheckInBooking");
 
-app.MapPost("/api/bookings/{year:int}/{id}/check-out", async (int year, string id, BookingCheckOutRequest request, IKeyValueStore store, IEndpointQueryCache queryCache) =>
+app.MapPost("/api/bookings/{year:int}/{id}/check-out", async (int year, string id, BookingCheckOutRequest request, IKeyValueStore store, IEndpointQueryCache queryCache, BookingService bookings) =>
 {
     var booking = await store.GetAsync<BookingStorageModel>("bookings", id);
     if (booking is null || booking.Year != year)
@@ -3553,12 +3581,12 @@ app.MapPost("/api/bookings/{year:int}/{id}/check-out", async (int year, string i
     booking.ActualDepartureDate = request.ActualDepartureDate.Value;
     booking.Status = string.IsNullOrWhiteSpace(request.Status) ? "CheckedOut" : request.Status;
 
-    await store.UpdateAsync("bookings", id, booking);
+    await bookings.SaveAsync(id, booking, refuseOverlap: false);
     queryCache.InvalidateTag("bookings");
     return Results.Ok(ToBookingDto(id, booking));
 }).WithName("CheckOutBooking");
 
-app.MapPost("/api/bookings/{year:int}/{id}/no-show", async (int year, string id, BookingNoShowRequest request, IKeyValueStore store, IEndpointQueryCache queryCache) =>
+app.MapPost("/api/bookings/{year:int}/{id}/no-show", async (int year, string id, BookingNoShowRequest request, IKeyValueStore store, IEndpointQueryCache queryCache, BookingService bookings) =>
 {
     var booking = await store.GetAsync<BookingStorageModel>("bookings", id);
     if (booking is null || booking.Year != year)
@@ -3572,7 +3600,7 @@ app.MapPost("/api/bookings/{year:int}/{id}/no-show", async (int year, string id,
     booking.Status = string.IsNullOrWhiteSpace(request.Status) ? "NoShow" : request.Status;
     booking.Notes = request.Notes;
 
-    await store.UpdateAsync("bookings", id, booking);
+    await bookings.SaveAsync(id, booking, refuseOverlap: false);
     queryCache.InvalidateTag("bookings");
     return Results.Ok(ToBookingDto(id, booking));
 }).WithName("MarkBookingNoShow");
@@ -4783,7 +4811,10 @@ app.MapGet("/api/guest-files", async (DateOnly date, IKeyValueStore store, ISyst
     Results.Ok(await GuestFileAudit.CollectAsync(date, store, config))).WithName("GuestFileReport");
 
 app.MapGet("/api/dispatch", async (string? status, string? channel, string? direction, DispatchService dispatch) =>
-    Results.Ok(await dispatch.ListAsync(status, channel, direction))).WithName("ListDispatch");
+{
+    await dispatch.EnsureWaitingRequestsAsync();
+    return Results.Ok(await dispatch.ListAsync(status, channel, direction));
+}).WithName("ListDispatch");
 
 app.MapGet("/api/dispatch/{id}/eml", async (string id, DispatchService dispatch) =>
 {
@@ -4843,16 +4874,22 @@ app.MapPost("/api/dispatch/{id}/relayed", async (string id, DispatchRelayRequest
     return updated is null ? Results.NotFound() : Results.Ok(updated);
 }).WithName("RelayDispatch");
 
-app.MapPost("/api/dispatch/{id}/accept", async (string id, DispatchService dispatch) =>
+app.MapPost("/api/dispatch/{id}/accept", async (string id, DispatchService dispatch, IEndpointQueryCache queryCache) =>
 {
     var (message, error) = await dispatch.AcceptAsync(id);
     if (message is null) return Results.NotFound();
     if (error == "waiting") return Results.BadRequest(new { error = "The message needs a name, dates, and a room before it can become a booking." });
+    if (error == "overlap") return Results.Conflict(new { error = BookingService.OverlapError });
+    queryCache.InvalidateTag("bookings");
     return Results.Ok(message);
 }).WithName("AcceptDispatch");
 
-app.MapPost("/api/dispatch/process", async (DispatchService dispatch) =>
-    Results.Ok(new { processed = await dispatch.ProcessReadyAsync() })).WithName("ProcessDispatch");
+app.MapPost("/api/dispatch/process", async (DispatchService dispatch, IEndpointQueryCache queryCache) =>
+{
+    var processed = await dispatch.ProcessReadyAsync();
+    queryCache.InvalidateTag("bookings");
+    return Results.Ok(new { processed });
+}).WithName("ProcessDispatch");
 
 app.MapGet("/api/dispatch/events", async (long? after, DispatchService dispatch) =>
     Results.Ok(await dispatch.EventsAsync(after ?? 0))).WithName("DispatchEvents");

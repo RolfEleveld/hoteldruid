@@ -1295,13 +1295,17 @@
   <data name="Dashboard.Incoming.UnknownSource" xml:space="preserve"><value>Keine Quelle</value></data>
   <data name="Dashboard.Widget.VisibleCount.Incoming" xml:space="preserve"><value>Anzuzeigende Eingänge</value></data>
   <data name="received.title" xml:space="preserve"><value>Eingegangene Reservierungen</value></data>
-  <data name="received.subtitle" xml:space="preserve"><value>Ein Zimmer zuweisen und dann die ganze Gruppe bestätigen. Eine Gruppe gilt erst, wenn jedes Zimmer eines hat.</value></data>
+  <data name="received.subtitle" xml:space="preserve"><value>Das ist die Warteliste. Einen Aufenthalt bestätigen, ablehnen oder die ganze Gruppe bestätigen. Eine Gruppe gilt erst, wenn jedes Zimmer eines hat.</value></data>
   <data name="received.empty" xml:space="preserve"><value>Keine Reservierungen warten.</value></data>
   <data name="received.noRoom" xml:space="preserve"><value>Kein Zimmer</value></data>
   <data name="received.roomAssigned" xml:space="preserve"><value>Zugewiesen</value></data>
   <data name="received.open" xml:space="preserve"><value>Offen</value></data>
   <data name="received.confirmGroup" xml:space="preserve"><value>Gruppe bestätigen</value></data>
   <data name="received.confirmed" xml:space="preserve"><value>Gruppe {0} ist bestätigt.</value></data>
+  <data name="received.confirm" xml:space="preserve"><value>Bestätigen</value></data>
+  <data name="received.decline" xml:space="preserve"><value>Ablehnen</value></data>
+  <data name="received.confirmedOne" xml:space="preserve"><value>Die Reservierung ist bestätigt.</value></data>
+  <data name="received.declined" xml:space="preserve"><value>Die Reservierung ist abgelehnt.</value></data>
   <data name="bookings.groupRoomsTitle" xml:space="preserve"><value>Weitere Zimmer in dieser Gruppe</value></data>
   <data name="bookings.noGroupRooms" xml:space="preserve"><value>Keine weiteren Zimmer teilen diese Gruppe.</value></data>
   <data name="reports.total.added" xml:space="preserve"><value>Steuer obenauf</value></data>
@@ -1362,8 +1366,8 @@
   <data name="setup.registration" xml:space="preserve"><value>Gästeanmeldung</value></data>
   <data name="setup.registrationHelp" xml:space="preserve"><value>Legt fest, wie viele benannte Gäste ein Zimmer haben muss und welche Felder der Nachtabschluss prüft.</value></data>
   <data name="setup.messageAutomation" xml:space="preserve"><value>Strukturierte Eingangsnachrichten automatisch verarbeiten</value></data>
-  <data name="setup.messageAutomationHelp" xml:space="preserve"><value>Ein: eine Anfrage mit Nachname, Anreise, Abreise und Zimmer kann beim nächsten Durchlauf der Eingänge eine Buchung werden. Aus: jede Anfrage wartet, bis jemand sie annimmt.</value></data>
-  <data name="setup.messageAutomationLink" xml:space="preserve"><value>Nachrichtenliste öffnen</value></data>
+  <data name="setup.messageAutomationHelp" xml:space="preserve"><value>Ein: eine vollständige Incoming-Buchung aus einer äußeren Anfrage kann beim nächsten Durchlauf bestätigt werden. Unvollständige Aufenthalte und Überschneidungen bleiben unter Eingegangen. Aus: jede Anfrage wartet unter Eingegangen, bis jemand sie annimmt.</value></data>
+  <data name="setup.messageAutomationLink" xml:space="preserve"><value>Eingegangen öffnen</value></data>
   <data name="setup.askWhere" xml:space="preserve"><value>Sprachmodell</value></data>
   <data name="setup.askOff" xml:space="preserve"><value>Nicht verwendet</value></data>
   <data name="setup.askLocal" xml:space="preserve"><value>Auf diesem Computer</value></data>

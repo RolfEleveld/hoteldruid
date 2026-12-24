@@ -51,6 +51,7 @@ public sealed class DispatchService
     private readonly IFinancialPostingService _ledger;
     private readonly IAccountChart _chart;
     private readonly ITariffResolutionService _tariffs;
+    private readonly BookingService _bookings;
     private readonly SemaphoreSlim _cursor = new(1, 1);
 
     public DispatchService(
@@ -58,13 +59,15 @@ public sealed class DispatchService
         ISystemConfigurationStore config,
         IFinancialPostingService ledger,
         IAccountChart chart,
-        ITariffResolutionService tariffs)
+        ITariffResolutionService tariffs,
+        BookingService bookings)
     {
         _store = store;
         _config = config;
         _ledger = ledger;
         _chart = chart;
         _tariffs = tariffs;
+        _bookings = bookings;
     }
 
     public async Task<DispatchMessageDto> EnqueueAsync(DispatchMessageStorage message, string topic)
@@ -75,7 +78,35 @@ public sealed class DispatchService
         await PublishAsync(topic, id);
         if (string.Equals(message.Kind, "booking-request", StringComparison.OrdinalIgnoreCase))
             await PublishAsync(DispatchTopics.BookingRequest, id);
+        if (string.Equals(message.Direction, "in", StringComparison.OrdinalIgnoreCase))
+            await EnsureIncomingBookingAsync(id, message);
         return ToDto(id, message);
+    }
+
+    /// <summary>
+    /// Turns waiting outside booking requests into Incoming bookings once.
+    /// Existing review rows from before this change are included.
+    /// </summary>
+    public async Task<int> EnsureWaitingRequestsAsync()
+    {
+        var created = 0;
+        var index = await _store.GetIndexAsync("dispatch_messages");
+        foreach (var entry in index)
+        {
+            var message = await _store.GetAsync<DispatchMessageStorage>("dispatch_messages", entry.Value);
+            if (message is null)
+                continue;
+            if (!string.Equals(message.Direction, "in", StringComparison.OrdinalIgnoreCase))
+                continue;
+            if (!string.Equals(message.Status, "review", StringComparison.OrdinalIgnoreCase))
+                continue;
+            if (!string.IsNullOrWhiteSpace(message.BookingId))
+                continue;
+            if (await EnsureIncomingBookingAsync(entry.Value, message))
+                created++;
+        }
+
+        return created;
     }
 
     public async Task<List<DispatchMessageDto>> ListAsync(string? status, string? channel, string? direction)
@@ -188,51 +219,33 @@ public sealed class DispatchService
             return (null, "missing");
         if (!string.Equals(message.Direction, "in", StringComparison.OrdinalIgnoreCase))
             return (ToDto(id, message), "not-incoming");
+        if (string.Equals(message.Status, "confirmed", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(message.BookingId))
+            return (ToDto(id, message), null);
 
-        BookingRequest? request;
-        try
-        {
-            request = JsonSerializer.Deserialize<BookingRequest>(message.Body ?? "", new JsonSerializerOptions(JsonSerializerDefaults.Web));
-        }
-        catch (JsonException)
-        {
-            request = null;
-        }
-
-        if (request is null || string.IsNullOrWhiteSpace(request.LastName) || request.Arrival is null || request.Departure is null || string.IsNullOrWhiteSpace(request.RoomId))
+        await EnsureIncomingBookingAsync(id, message);
+        message = await _store.GetAsync<DispatchMessageStorage>("dispatch_messages", id) ?? message;
+        if (string.IsNullOrWhiteSpace(message.BookingId))
             return (ToDto(id, message), "waiting");
 
-        var arrival = request.Arrival.Value;
-        var year = arrival.Year;
-        var client = new ClientStorageModel
-        {
-            LastName = request.LastName.Trim(),
-            FirstName = request.FirstName?.Trim(),
-            Email = request.Email ?? message.From,
-            CreatedAt = DateTime.UtcNow
-        };
-        var clientId = await _store.CreateAsync("clients", $"{client.LastName}_{Guid.NewGuid():N}", client);
-        var booking = new BookingStorageModel
-        {
-            Year = year,
-            ClientId = clientId,
-            RoomId = request.RoomId,
-            ArrivalDate = arrival,
-            DepartureDate = request.Departure,
-            Status = "Confirmed",
-            ExpectedGuestCount = request.Guests ?? 1,
-            ActualGuestCount = request.Guests,
-            Source = "dispatch",
-            ExternalReference = id,
-            Notes = "Accepted from the inbox."
-        };
-        await ResolveTariffAsync(booking);
-        var bookingId = await _store.CreateAsync("bookings", $"{year}_{Guid.NewGuid():N}", booking);
-        await PostStayAsync(bookingId, booking);
+        var booking = await _store.GetAsync<BookingStorageModel>("bookings", message.BookingId);
+        if (booking is null)
+            return (ToDto(id, message), "waiting");
+        if (string.IsNullOrWhiteSpace(booking.RoomId) || booking.ArrivalDate is null || booking.DepartureDate is null)
+            return (ToDto(id, message), "waiting");
+
+        var request = ReadRequest(message);
+        var (confirmed, error, status) = await _bookings.ConfirmAsync(message.BookingId);
+        if (status == 409 && error == BookingService.OverlapError)
+            return (ToDto(id, message), "overlap");
+        if (confirmed is null || error is not null)
+            return (ToDto(id, message), error ?? "waiting");
+
+        await ResolveTariffAsync(confirmed);
+        await _bookings.SaveAsync(message.BookingId, confirmed, refuseOverlap: false);
+        await PostStayAsync(message.BookingId, confirmed);
 
         message.Status = "confirmed";
-        message.BookingId = bookingId;
-        message.Year = year;
+        message.Year = confirmed.Year;
         await _store.UpdateAsync("dispatch_messages", id, message);
         await PublishAsync(DispatchTopics.BookingConfirmed, id);
 
@@ -240,12 +253,12 @@ public sealed class DispatchService
         {
             Direction = "out",
             Channel = string.IsNullOrWhiteSpace(message.Channel) ? "email" : message.Channel,
-            To = client.Email ?? message.From,
+            To = request?.Email ?? message.From,
             From = message.To,
-            Subject = $"Booking {bookingId}",
-            Body = $"Your stay from {arrival:yyyy-MM-dd} is confirmed. Booking {bookingId}.",
-            BookingId = bookingId,
-            Year = year,
+            Subject = $"Booking {message.BookingId}",
+            Body = $"Your stay from {confirmed.ArrivalDate:yyyy-MM-dd} is confirmed. Booking {message.BookingId}.",
+            BookingId = message.BookingId,
+            Year = confirmed.Year,
             Kind = "confirmation",
             Status = "ready"
         };
@@ -255,20 +268,138 @@ public sealed class DispatchService
 
     public async Task<int> ProcessReadyAsync()
     {
+        await EnsureWaitingRequestsAsync();
         var config = await _config.GetAsync();
         if (config is null || !config.MessageAutomation)
             return 0;
-        var waiting = await ListAsync("review", null, "in");
+
         var done = 0;
-        foreach (var message in waiting)
+        foreach (var (bookingId, booking) in await IncomingOutsideBookingsAsync())
         {
-            if (message.Id is null)
+            if (string.IsNullOrWhiteSpace(booking.ClientId) || booking.ArrivalDate is null || booking.DepartureDate is null || string.IsNullOrWhiteSpace(booking.RoomId))
                 continue;
-            var (_, error) = await AcceptAsync(message.Id);
-            if (error is null)
-                done++;
+            var messageId = await FindMessageIdForBookingAsync(bookingId);
+            if (messageId is not null)
+            {
+                var (_, error) = await AcceptAsync(messageId);
+                if (error is null)
+                    done++;
+                continue;
+            }
+
+            var (confirmed, errorConfirm, _) = await _bookings.ConfirmAsync(bookingId);
+            if (confirmed is null || errorConfirm is not null)
+                continue;
+            await ResolveTariffAsync(confirmed);
+            await _bookings.SaveAsync(bookingId, confirmed, refuseOverlap: false);
+            await PostStayAsync(bookingId, confirmed);
+            done++;
         }
+
         return done;
+    }
+
+    private async Task<bool> EnsureIncomingBookingAsync(string messageId, DispatchMessageStorage message)
+    {
+        if (!string.IsNullOrWhiteSpace(message.BookingId))
+            return false;
+        if (!IsBookingRequest(message))
+            return false;
+
+        var request = ReadRequest(message);
+        if (request?.Arrival is null || request.Departure is null || request.Departure <= request.Arrival)
+            return false;
+
+        var lastName = string.IsNullOrWhiteSpace(request.LastName) ? "Guest" : request.LastName.Trim();
+        var client = new ClientStorageModel
+        {
+            LastName = lastName,
+            FirstName = request.FirstName?.Trim(),
+            Email = request.Email ?? message.From,
+            CreatedAt = DateTime.UtcNow
+        };
+        var clientId = await _store.CreateAsync("clients", $"{client.LastName}_{Guid.NewGuid():N}", client);
+        var year = request.Arrival.Value.Year;
+        var source = string.IsNullOrWhiteSpace(message.Channel) ? "dispatch" : message.Channel.Trim();
+        var booking = new BookingStorageModel
+        {
+            Year = year,
+            ClientId = clientId,
+            RoomId = string.IsNullOrWhiteSpace(request.RoomId) ? null : request.RoomId,
+            ArrivalDate = request.Arrival,
+            DepartureDate = request.Departure,
+            Status = "Incoming",
+            ExpectedGuestCount = request.Guests ?? 1,
+            ActualGuestCount = request.Guests,
+            Source = source,
+            ExternalReference = string.IsNullOrWhiteSpace(request.ExternalReference) ? messageId : request.ExternalReference.Trim(),
+            Notes = "Outside request waiting on Received.",
+            EntryTime = DateTime.UtcNow
+        };
+        await ResolveTariffAsync(booking);
+        if (!string.IsNullOrWhiteSpace(booking.RoomId)
+            && booking.ArrivalDate is not null
+            && booking.DepartureDate is not null
+            && await _bookings.RoomTakenAsync(booking.RoomId, booking.ArrivalDate.Value, booking.DepartureDate.Value, exceptId: null))
+        {
+            booking.Notes = (booking.Notes + " Conflict: the room is not free for those nights.").Trim();
+        }
+
+        var (bookingId, _) = await _bookings.CreateAsync($"{year}_{Guid.NewGuid():N}", booking, refuseOverlap: false);
+        message.BookingId = bookingId;
+        message.Year = year;
+        await _store.UpdateAsync("dispatch_messages", messageId, message);
+        return true;
+    }
+
+    private async Task<List<(string Id, BookingStorageModel Booking)>> IncomingOutsideBookingsAsync()
+    {
+        var rows = new List<(string, BookingStorageModel)>();
+        foreach (var id in (await _store.GetIndexAsync("bookings")).Values.Distinct(StringComparer.Ordinal))
+        {
+            var booking = await _store.GetAsync<BookingStorageModel>("bookings", id);
+            if (booking is null || booking.DeletedAt.HasValue)
+                continue;
+            if (!BookingService.IsIncoming(booking.Status))
+                continue;
+            if (!BookingService.IsOutsideSource(booking.Source) && !string.Equals(booking.Source, "dispatch", StringComparison.OrdinalIgnoreCase))
+                continue;
+            rows.Add((id, booking));
+        }
+
+        return rows;
+    }
+
+    private async Task<string?> FindMessageIdForBookingAsync(string bookingId)
+    {
+        foreach (var entry in await _store.GetIndexAsync("dispatch_messages"))
+        {
+            var message = await _store.GetAsync<DispatchMessageStorage>("dispatch_messages", entry.Value);
+            if (message is not null && string.Equals(message.BookingId, bookingId, StringComparison.OrdinalIgnoreCase))
+                return entry.Value;
+        }
+
+        return null;
+    }
+
+    private static bool IsBookingRequest(DispatchMessageStorage message)
+    {
+        if (string.Equals(message.Kind, "booking-request", StringComparison.OrdinalIgnoreCase))
+            return true;
+        var request = ReadRequest(message);
+        return request is not null && request.Arrival is not null && request.Departure is not null;
+    }
+
+    private static BookingRequest? ReadRequest(DispatchMessageStorage message)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<BookingRequest>(message.Body ?? "", new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     private async Task ResolveTariffAsync(BookingStorageModel booking)
@@ -371,5 +502,6 @@ public sealed class DispatchService
         public DateOnly? Departure { get; set; }
         public string? RoomId { get; set; }
         public int? Guests { get; set; }
+        public string? ExternalReference { get; set; }
     }
 }
