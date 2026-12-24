@@ -27,6 +27,7 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0 AS api-build
 WORKDIR /src
 COPY Directory.Build.props ./
 COPY src/HotelDruid.Shared/ src/HotelDruid.Shared/
+COPY src/HotelDruid.Pat/ src/HotelDruid.Pat/
 COPY src/HotelDruid.Api/ src/HotelDruid.Api/
 ARG HOTELDRUID_BUILD_NUMBER=
 RUN set -eu; \

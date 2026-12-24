@@ -38,7 +38,7 @@ public static class HotelMcpHost
         {
             var slot = sp.GetRequiredService<HotelHttpSlot>();
             var http = slot.Override ?? CreateLoopback(configuration);
-            return new HotelClient(http);
+            return new HotelClient(http, sp.GetService<Microsoft.AspNetCore.Http.IHttpContextAccessor>());
         });
 
         var assembly = typeof(HotelMcpHost).Assembly;

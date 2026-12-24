@@ -74,6 +74,105 @@
                 }
                 <button class="btn btn-primary mt-2 profile-save-building" @onclick="SaveBuildingAsync">@L["profile.saveBuilding", "Save default building"]</button>
             </div>
+
+            @if (patAllowed)
+            {
+                <div class="mt-4">
+                    <h6 class="mb-1">@L["profile.patTitle", "Personal access tokens"]</h6>
+                    <p class="text-muted small">@L["profile.patLead", "A token lets a tool or an agent call the hotel API as you, limited by the scopes you choose. The token is shown once."]</p>
+
+                    @if (!string.IsNullOrWhiteSpace(createdToken))
+                    {
+                        <div class="alert alert-warning">
+                            <div>@L["profile.patShownOnce", "Copy this token now. It will not be shown again."]</div>
+                            <code class="user-select-all">@createdToken</code>
+                        </div>
+                    }
+
+                    @if (!string.IsNullOrWhiteSpace(patError))
+                    {
+                        <div class="alert alert-warning py-2">@patError</div>
+                    }
+
+                    <div class="mb-2">
+                        <label class="form-label" for="pat-name">@L["profile.patName", "Name"]</label>
+                        <input id="pat-name" class="form-control" style="max-width: 24rem" @bind="patName" />
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label" for="pat-expiry">@L["profile.patExpiry", "Expiry"]</label>
+                        <input id="pat-expiry" type="date" class="form-control" style="max-width: 24rem" @bind="patExpiry" />
+                    </div>
+                    <div class="mb-2">
+                        <div class="form-label">@L["profile.patScopes", "Allowed access"]</div>
+                        @foreach (var scope in allowedScopes)
+                        {
+                            <label class="form-check">
+                                <input class="form-check-input" type="checkbox" checked="@patScopes.Contains(scope)"
+                                       @onchange="e => ToggleScope(scope, (bool)(e.Value ?? false))" />
+                                <span class="form-check-label">@scope</span>
+                            </label>
+                        }
+                    </div>
+                    <button class="btn btn-primary" @onclick="CreatePatAsync">@L["profile.patCreate", "Create token"]</button>
+                    <button class="btn btn-outline-danger ms-2" @onclick="RevokeAllPatsAsync">@L["profile.patRevokeAll", "Revoke all tokens"]</button>
+
+                    @if (tokens.Count > 0)
+                    {
+                        <div class="table-responsive mt-3">
+                            <table class="table table-sm align-middle">
+                                <thead>
+                                    <tr>
+                                        <th>@L["profile.patName", "Name"]</th>
+                                        <th>@L["profile.patScopes", "Allowed access"]</th>
+                                        <th>@L["profile.patCreated", "Created"]</th>
+                                        <th>@L["profile.patLastUse", "Last use"]</th>
+                                        <th>@L["profile.patExpiry", "Expiry"]</th>
+                                        <th></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var token in tokens)
+                                    {
+                                        <tr>
+                                            <td>@token.Name</td>
+                                            <td>@string.Join(", ", token.Scopes)</td>
+                                            <td>@token.CreatedAt.ToLocalTime().ToString("g")</td>
+                                            <td>@(token.LastUsedAt is null ? "" : token.LastUsedAt.Value.ToLocalTime().ToString("g"))</td>
+                                            <td>
+                                                @token.ExpiresAt.ToLocalTime().ToString("g")
+                                                @if (token.Revoked)
+                                                {
+                                                    <span class="badge text-bg-secondary">@L["profile.patRevoked", "Revoked"]</span>
+                                                }
+                                                else if (token.Expired)
+                                                {
+                                                    <span class="badge text-bg-warning">@L["profile.patExpired", "Expired"]</span>
+                                                }
+                                            </td>
+                                            <td>
+                                                @if (!token.Revoked)
+                                                {
+                                                    <button class="btn btn-sm btn-outline-secondary" @onclick="() => EditPat(token)">@L["common.edit", "Edit"]</button>
+                                                    <button class="btn btn-sm btn-outline-danger" @onclick="() => RevokePatAsync(token.Id)">@L["profile.patRevoke", "Revoke"]</button>
+                                                }
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+
+                    @if (!string.IsNullOrWhiteSpace(editingId))
+                    {
+                        <div class="mt-3">
+                            <h6>@L["profile.patChange", "Change token"]</h6>
+                            <button class="btn btn-primary" @onclick="SavePatAsync">@L["common.save"]</button>
+                            <button class="btn btn-outline-secondary ms-2" @onclick="CancelEdit">@L["common.cancel", "Cancel"]</button>
+                        </div>
+                    }
+                </div>
+            }
         </div>
     </div>
 </div>
@@ -86,6 +185,15 @@
     private string defaultBuilding = string.Empty;
     private List<string> buildings = new();
     private MeProfile? me;
+    private bool patAllowed;
+    private string patName = "";
+    private DateTime patExpiry = DateTime.UtcNow.Date.AddDays(90);
+    private HashSet<string> patScopes = new(StringComparer.OrdinalIgnoreCase);
+    private List<string> allowedScopes = new();
+    private List<PatRow> tokens = new();
+    private string? createdToken;
+    private string? patError;
+    private string? editingId;
 
     protected override async Task OnInitializedAsync()
     {
@@ -98,6 +206,7 @@
         {
             me = null;
         }
+        await LoadPatsAsync();
         try
         {
             var rooms = await RoomApi.GetRoomsAsync();
@@ -141,4 +250,127 @@
         => string.IsNullOrWhiteSpace(building)
             ? L["calendar.defaultBuilding", "Default building"]
             : building;
+
+    private async Task LoadPatsAsync()
+    {
+        patError = null;
+        try
+        {
+            var status = await Http.GetFromJsonAsync<PatStatus>("/api/pat/status");
+            patAllowed = status?.Allowed == true;
+            if (!patAllowed)
+                return;
+            allowedScopes = await Http.GetFromJsonAsync<List<string>>("/api/pat/scopes") ?? [];
+            tokens = await Http.GetFromJsonAsync<List<PatRow>>("/api/pat/tokens") ?? [];
+        }
+        catch
+        {
+            patAllowed = false;
+        }
+    }
+
+    private void ToggleScope(string scope, bool on)
+    {
+        if (on)
+            patScopes.Add(scope);
+        else
+            patScopes.Remove(scope);
+    }
+
+    private async Task CreatePatAsync()
+    {
+        patError = null;
+        createdToken = null;
+        var response = await Http.PostAsJsonAsync("/api/pat/tokens", new
+        {
+            name = patName,
+            scopes = patScopes.ToList(),
+            expiresAt = new DateTimeOffset(DateTime.SpecifyKind(patExpiry.Date.AddDays(1).AddTicks(-1), DateTimeKind.Utc))
+        });
+        if (!response.IsSuccessStatusCode)
+        {
+            patError = await response.Content.ReadAsStringAsync();
+            return;
+        }
+        var created = await response.Content.ReadFromJsonAsync<PatCreatedRow>();
+        createdToken = created?.Token;
+        patName = "";
+        patScopes.Clear();
+        await LoadPatsAsync();
+    }
+
+    private void EditPat(PatRow token)
+    {
+        editingId = token.Id;
+        patName = token.Name;
+        patExpiry = token.ExpiresAt.UtcDateTime.Date;
+        patScopes = token.Scopes.ToHashSet(StringComparer.OrdinalIgnoreCase);
+    }
+
+    private void CancelEdit()
+    {
+        editingId = null;
+        patName = "";
+        patScopes.Clear();
+    }
+
+    private async Task SavePatAsync()
+    {
+        if (string.IsNullOrWhiteSpace(editingId))
+            return;
+        patError = null;
+        var response = await Http.PutAsJsonAsync($"/api/pat/tokens/{editingId}", new
+        {
+            name = patName,
+            scopes = patScopes.ToList(),
+            expiresAt = new DateTimeOffset(DateTime.SpecifyKind(patExpiry.Date.AddDays(1).AddTicks(-1), DateTimeKind.Utc))
+        });
+        if (!response.IsSuccessStatusCode)
+        {
+            patError = await response.Content.ReadAsStringAsync();
+            return;
+        }
+        CancelEdit();
+        await LoadPatsAsync();
+    }
+
+    private async Task RevokePatAsync(string id)
+    {
+        patError = null;
+        var response = await Http.DeleteAsync($"/api/pat/tokens/{id}");
+        if (!response.IsSuccessStatusCode)
+            patError = await response.Content.ReadAsStringAsync();
+        await LoadPatsAsync();
+    }
+
+    private async Task RevokeAllPatsAsync()
+    {
+        patError = null;
+        var response = await Http.PostAsync("/api/pat/tokens/revoke-all", null);
+        if (!response.IsSuccessStatusCode)
+            patError = await response.Content.ReadAsStringAsync();
+        await LoadPatsAsync();
+    }
+
+    private sealed class PatStatus
+    {
+        public bool Allowed { get; set; }
+    }
+
+    private sealed class PatRow
+    {
+        public string Id { get; set; } = "";
+        public string Name { get; set; } = "";
+        public List<string> Scopes { get; set; } = [];
+        public DateTimeOffset CreatedAt { get; set; }
+        public DateTimeOffset? LastUsedAt { get; set; }
+        public DateTimeOffset ExpiresAt { get; set; }
+        public bool Revoked { get; set; }
+        public bool Expired { get; set; }
+    }
+
+    private sealed class PatCreatedRow
+    {
+        public string Token { get; set; } = "";
+    }
 }

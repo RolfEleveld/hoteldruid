@@ -14,6 +14,7 @@ The model of the hotel is [ARCHITECTURE.md](../ARCHITECTURE.md). These notes are
 - [Deployment and updates](deployment-updates.md)
 - [Enterprise deployment](enterprise-deployment.md)
 - [MCP](mcp.md)
+- [Personal access tokens](pat.md)
 - [Tests](TESTING_QUICK_START.md)
 - [Desk bar scenarios](desk-bar-scenarios.md)
 - [Test infrastructure](TEST_INFRASTRUCTURE.md)

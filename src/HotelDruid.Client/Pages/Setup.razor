@@ -113,6 +113,12 @@
                     </div>
 
                     <div class="mb-3 form-check">
+                        <input class="form-check-input" type="checkbox" id="personalAccessTokens" @bind="model.PersonalAccessTokensAllowed" />
+                        <label class="form-check-label" for="personalAccessTokens">@L["setup.patAllowed", "Allow personal access tokens"]</label>
+                        <div class="form-text">@L["setup.patAllowedHelp", "Off, the hotel refuses every personal access token. On, a signed-in person can create tokens on Profile. A token never grants more than that person has."]</div>
+                    </div>
+
+                    <div class="mb-3 form-check">
                         <input class="form-check-input" type="checkbox" id="messageAutomation" @bind="model.MessageAutomation" />
                         <label class="form-check-label" for="messageAutomation">@L["setup.messageAutomation"]</label>
                         <div class="form-text">@L["setup.messageAutomationHelp", "On, a request that already has a surname, an arrival, a departure, and a room can become a booking the next time the inbox is processed. Off, each request waits until someone accepts it."]</div>

@@ -1503,4 +1503,23 @@
   <data name="setup.updatesSmokeHealthStatus" xml:space="preserve"><value>/health lieferte {0}</value></data>
   <data name="setup.updatesSmokeNoAnswer" xml:space="preserve"><value>Das Haus hat nicht geantwortet.</value></data>
   <data name="setup.updatesNoPreviousBuild" xml:space="preserve"><value>Dieses Haus hat keinen vorherigen Build, auf den zurückgesetzt werden kann.</value></data>
+  <data name="setup.patAllowed" xml:space="preserve"><value>Persönliche Zugriffstoken erlauben</value></data>
+  <data name="setup.patAllowedHelp" xml:space="preserve"><value>Aus: Das Hotel weist jedes persönliche Zugriffstoken zurück. Ein: Eine angemeldete Person kann Token unter Profil anlegen. Ein Token gibt nie mehr Rechte als diese Person hat.</value></data>
+  <data name="profile.patTitle" xml:space="preserve"><value>Persönliche Zugriffstoken</value></data>
+  <data name="profile.patLead" xml:space="preserve"><value>Ein Token lässt ein Werkzeug oder einen Agenten die Hotel-API als Sie aufrufen, begrenzt durch die gewählten Bereiche. Das Token wird einmal angezeigt.</value></data>
+  <data name="profile.patShownOnce" xml:space="preserve"><value>Kopieren Sie dieses Token jetzt. Es wird nicht erneut angezeigt.</value></data>
+  <data name="profile.patName" xml:space="preserve"><value>Name</value></data>
+  <data name="profile.patExpiry" xml:space="preserve"><value>Ablauf</value></data>
+  <data name="profile.patScopes" xml:space="preserve"><value>Erlaubter Zugriff</value></data>
+  <data name="profile.patCreate" xml:space="preserve"><value>Token anlegen</value></data>
+  <data name="profile.patRevokeAll" xml:space="preserve"><value>Alle Token widerrufen</value></data>
+  <data name="profile.patCreated" xml:space="preserve"><value>Angelegt</value></data>
+  <data name="profile.patLastUse" xml:space="preserve"><value>Letzte Nutzung</value></data>
+  <data name="profile.patRevoked" xml:space="preserve"><value>Widerrufen</value></data>
+  <data name="profile.patExpired" xml:space="preserve"><value>Abgelaufen</value></data>
+  <data name="profile.patRevoke" xml:space="preserve"><value>Widerrufen</value></data>
+  <data name="profile.patChange" xml:space="preserve"><value>Token ändern</value></data>
+  <data name="access.tokens" xml:space="preserve"><value>Token</value></data>
+  <data name="access.revokeTokens" xml:space="preserve"><value>Alle Token widerrufen</value></data>
+  <data name="access.removeUser" xml:space="preserve"><value>Benutzer entfernen</value></data>
 </root>

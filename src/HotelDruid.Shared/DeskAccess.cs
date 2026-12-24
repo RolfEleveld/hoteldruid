@@ -56,7 +56,7 @@ public static class DeskAccess
         var value = Normalize(path);
         var read = IsRead(method);
 
-        if (IsSelf(value))
+        if (IsSelf(value) || value.StartsWith("/api/pat", StringComparison.OrdinalIgnoreCase))
             return DeskRoleMask.AnySignedIn;
 
         if (value == "/mcp" || value.StartsWith("/mcp/", StringComparison.Ordinal))

@@ -163,6 +163,7 @@ try {
     # HotelDruid.slnx currently only contains folders, so restore concrete projects.
     $restoreProjects = @(
         'src/HotelDruid.Client/HotelDruid.Client.csproj',
+        'src/HotelDruid.Pat/HotelDruid.Pat.csproj',
         'src/HotelDruid.Api/HotelDruid.Api.csproj'
     )
 
@@ -282,7 +283,10 @@ $managerOut = Join-Path $apiOut 'manager'
 Ensure-Dir $managerOut
 & dotnet publish (Join-Path $root 'src/HotelDruid.Manager/HotelDruid.Manager.csproj') -c $Configuration -o $managerOut @versionArguments --nologo
 if ($LASTEXITCODE -ne 0) { throw "Manager publish failed (exit $LASTEXITCODE)." }
-Write-Host "  Copied the desktop launcher and the Manager into the package." -ForegroundColor DarkGray
+$patOut = Join-Path $apiOut 'pat'
+Ensure-Dir $patOut
+Copy-Item -Path (Join-Path $apiOut 'HotelDruid.Pat.dll') -Destination $patOut -Force
+Write-Host "  Copied the desktop launcher, the Manager, and the PAT add-on into the package." -ForegroundColor DarkGray
 $packagePath = Join-Path $root 'artifacts\HotelDruid-package.zip'
 if (Test-Path $packagePath) { Remove-Item $packagePath -Force }
 Add-Type -AssemblyName System.IO.Compression.FileSystem
