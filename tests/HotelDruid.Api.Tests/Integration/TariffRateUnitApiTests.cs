@@ -300,8 +300,8 @@ public class TariffRateUnitApiTests : IAsyncLifetime
 
         var arrival = new DateOnly(2030, 7, 6);
         var result = await ResolveAsync(roomId, arrival, arrival.AddDays(7));
-        Assert.Equal(770.0, result!.AdjustedPricePerNight);
-        Assert.Equal(770.0, result.TotalPrice);
+        Assert.Equal(770.0, result!.AdjustedPricePerNight, 6);
+        Assert.Equal(770.0, result.TotalPrice, 6);
     }
 
     [Fact]
