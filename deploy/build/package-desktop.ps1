@@ -83,6 +83,9 @@ $managerOut = Join-Path $apiOut 'manager'
 Ensure-Dir $managerOut
 & dotnet publish (Join-Path $root 'src\HotelDruid.Manager\HotelDruid.Manager.csproj') -c $Configuration -o $managerOut @props --nologo
 if ($LASTEXITCODE -ne 0) { throw "Manager publish failed (exit $LASTEXITCODE)." }
+$patOut = Join-Path $apiOut 'pat'
+New-Item -ItemType Directory -Path $patOut -Force | Out-Null
+Copy-Item -Path (Join-Path $apiOut 'HotelDruid.Pat.dll') -Destination $patOut -Force
 @'
 HotelDruid desk package.
 

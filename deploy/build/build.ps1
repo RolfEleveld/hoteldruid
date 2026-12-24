@@ -163,6 +163,7 @@ try {
     # HotelDruid.slnx currently only contains folders, so restore concrete projects.
     $restoreProjects = @(
         'src/HotelDruid.Client/HotelDruid.Client.csproj',
+        'src/HotelDruid.Pat/HotelDruid.Pat.csproj',
         'src/HotelDruid.Api/HotelDruid.Api.csproj'
     )
 

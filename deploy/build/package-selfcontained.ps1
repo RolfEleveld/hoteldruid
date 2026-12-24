@@ -193,6 +193,9 @@ try {
     & dotnet publish src/HotelDruid.Manager -c $Configuration -r $rid --self-contained true -o $managerOut @apiProps --nologo
     if ($LASTEXITCODE -ne 0) { throw "Manager publish failed for $rid (exit $LASTEXITCODE)." }
 } finally { Pop-Location }
+$patOut = Join-Path $apiOut 'pat'
+Ensure-Dir $patOut
+Copy-Item -Path (Join-Path $apiOut 'HotelDruid.Pat.dll') -Destination $patOut -Force
 Copy-Item -Path (Join-Path $PSScriptRoot 'desk-certificate.sh') -Destination (Join-Path $apiOut 'desk-certificate.sh') -Force
 Copy-Item -Path (Join-Path $PSScriptRoot 'linux\start-installed.sh') -Destination (Join-Path $apiOut 'start-installed.sh') -Force
 
