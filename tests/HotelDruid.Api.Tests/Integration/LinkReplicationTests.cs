@@ -119,6 +119,8 @@ public class LinkReplicationTests : IAsyncLifetime
             Notes = "Queued after the link came back."
         });
         Assert.True(queued.IsSuccessStatusCode, await queued.Content.ReadAsStringAsync());
+        var loserPay = await _east.Http.PostAsJsonAsync($"/api/bookings/2026/{loser}/transactions", new { Type = "payment", Amount = 10.0 });
+        Assert.Equal(HttpStatusCode.Created, loserPay.StatusCode);
         var refused = await Sync(_east);
         Assert.Contains(refused.Conflicts, conflict => conflict.Reason == "booking-overlap" && conflict.WinnerId == stay);
         Assert.Contains(refused.Conflicts, conflict => conflict.Reason == "booking-rejected");
