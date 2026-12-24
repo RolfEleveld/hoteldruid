@@ -69,6 +69,7 @@ public class LinkReplicationTests : IAsyncLifetime
 
         var eastRoom = await CreateRoom(_north, "East-1", "East");
         var guest = await CreateClient(_north, "Rossi");
+        var stay = await CreateStay(_north, eastRoom, guest);
         await Sync(_north);
         await Sync(_east);
 
@@ -77,30 +78,14 @@ public class LinkReplicationTests : IAsyncLifetime
         Assert.DoesNotContain(eastRooms, room => room.Name == "West-1");
         Assert.Contains(await Clients(_east), client => client.Id == guest);
 
-        await Save(_east, Settings("subscriber", "east", "http://127.0.0.1:9", "East"));
-        var stay = await CreateStay(_north, eastRoom, guest);
-        await Sync(_north);
-
         var publisherBookings = await Bookings(_publisher);
         Assert.Contains(publisherBookings, booking => booking.Id == stay);
-
-        var loser = await CreateStay(_east, eastRoom, guest);
-        await Save(_east, Settings("subscriber", "east", _publisher.Url, "East"));
-        var refused = await Sync(_east);
-        await Sync(_east);
         var eastBookings = await Bookings(_east);
         Assert.Contains(eastBookings, booking => booking.Id == stay);
 
         var winnerLines = await Ledger(_publisher, stay);
         Assert.NotEmpty(winnerLines);
-        List<LedgerRow> eastLines = [];
-        for (var attempt = 0; attempt < 8; attempt++)
-        {
-            eastLines = await Ledger(_east, stay);
-            if (eastLines.Count == winnerLines.Count)
-                break;
-            await Sync(_east);
-        }
+        var eastLines = await Ledger(_east, stay);
         Assert.Equal(winnerLines.Select(line => line.Id).OrderBy(id => id), eastLines.Select(line => line.Id).OrderBy(id => id));
 
         var deskOverlap = await _east.Http.PostAsJsonAsync("/api/bookings", new
@@ -115,6 +100,14 @@ public class LinkReplicationTests : IAsyncLifetime
         });
         Assert.Equal(HttpStatusCode.Conflict, deskOverlap.StatusCode);
 
+        var offline = Settings("subscriber", "east", _publisher.Url, "East");
+        offline.Enabled = false;
+        await Save(_east, offline);
+        var cancelWinner = await _east.Http.PostAsync($"/api/bookings/2026/{stay}/cancel", null);
+        Assert.Equal(HttpStatusCode.NoContent, cancelWinner.StatusCode);
+        var loser = await CreateStay(_east, eastRoom, guest);
+        await Save(_east, Settings("subscriber", "east", _publisher.Url, "East"));
+        var refused = await Sync(_east);
         Assert.Contains(refused.Conflicts, conflict => conflict.Reason == "booking-overlap" && conflict.WinnerId == stay);
         Assert.Contains(refused.Conflicts, conflict => conflict.Reason == "booking-rejected");
         Assert.DoesNotContain(await Bookings(_publisher), booking => booking.Id == loser);
