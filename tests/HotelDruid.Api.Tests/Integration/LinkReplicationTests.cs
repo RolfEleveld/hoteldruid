@@ -77,6 +77,7 @@ public class LinkReplicationTests : IAsyncLifetime
         Assert.DoesNotContain(eastRooms, room => room.Name == "West-1");
         Assert.Contains(await Clients(_east), client => client.Id == guest);
 
+        await Save(_east, Settings("subscriber", "east", "http://127.0.0.1:9", "East"));
         var stay = await CreateStay(_north, eastRoom, guest);
         await Sync(_north);
 
@@ -84,6 +85,7 @@ public class LinkReplicationTests : IAsyncLifetime
         Assert.Contains(publisherBookings, booking => booking.Id == stay);
 
         var loser = await CreateStay(_east, eastRoom, guest);
+        await Save(_east, Settings("subscriber", "east", _publisher.Url, "East"));
         var refused = await Sync(_east);
         await Sync(_east);
         var eastBookings = await Bookings(_east);
