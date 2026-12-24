@@ -93,7 +93,14 @@ public class LinkReplicationTests : IAsyncLifetime
 
         var winnerLines = await Ledger(_publisher, stay);
         Assert.NotEmpty(winnerLines);
-        var eastLines = await Ledger(_east, stay);
+        List<LedgerRow> eastLines = [];
+        for (var attempt = 0; attempt < 8; attempt++)
+        {
+            eastLines = await Ledger(_east, stay);
+            if (eastLines.Count == winnerLines.Count)
+                break;
+            await Sync(_east);
+        }
         Assert.Equal(winnerLines.Select(line => line.Id).OrderBy(id => id), eastLines.Select(line => line.Id).OrderBy(id => id));
 
         var deskOverlap = await _east.Http.PostAsJsonAsync("/api/bookings", new
