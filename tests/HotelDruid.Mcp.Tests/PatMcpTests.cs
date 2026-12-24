@@ -104,8 +104,17 @@ public sealed class PatMcpTests
             ["departure"] = "2027-03-18",
             ["guests"] = 2
         });
-        var text = rooms.ToString() ?? "";
-        Assert.True((rooms.IsError ?? false) || text.Contains("403") || text.Contains("pat-scope") || text.Contains("access", StringComparison.OrdinalIgnoreCase), text);
+        var text = rooms.StructuredContent is { ValueKind: not JsonValueKind.Undefined and not JsonValueKind.Null } structured
+            ? structured.GetRawText()
+            : string.Join('\n', rooms.Content.Select(block => block.ToString()));
+        Assert.True(
+            rooms.IsError == true
+            || text.Contains("\"Ok\":false", StringComparison.OrdinalIgnoreCase)
+            || text.Contains("\"ok\":false", StringComparison.OrdinalIgnoreCase)
+            || text.Contains("403")
+            || text.Contains("pat-scope", StringComparison.OrdinalIgnoreCase),
+            text);
+        Assert.DoesNotContain("912", text);
     }
 
     private static async Task<IsolatedHotel> StartAsync()
