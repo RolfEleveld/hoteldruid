@@ -107,6 +107,18 @@ public class LinkReplicationTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.NoContent, cancelWinner.StatusCode);
         var loser = await CreateStay(_east, eastRoom, guest);
         await Save(_east, Settings("subscriber", "east", _publisher.Url, "East"));
+        var queued = await _east.Http.PutAsJsonAsync($"/api/bookings/2026/{loser}", new
+        {
+            Year = 2026,
+            ClientId = guest,
+            RoomId = eastRoom,
+            Status = "Confirmed",
+            ArrivalDate = "2026-12-12",
+            DepartureDate = "2026-12-15",
+            PrepaidAmount = 100,
+            Notes = "Queued after the link came back."
+        });
+        Assert.True(queued.IsSuccessStatusCode, await queued.Content.ReadAsStringAsync());
         var refused = await Sync(_east);
         Assert.Contains(refused.Conflicts, conflict => conflict.Reason == "booking-overlap" && conflict.WinnerId == stay);
         Assert.Contains(refused.Conflicts, conflict => conflict.Reason == "booking-rejected");
