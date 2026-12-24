@@ -173,11 +173,25 @@ public class PatApiTests
 
         var revokeAll = await host.AdminClient().PostAsync($"/api/access/principals/{id}/tokens/revoke-all", null);
         Assert.True(revokeAll.IsSuccessStatusCode, await revokeAll.Content.ReadAsStringAsync());
-        Assert.Equal(HttpStatusCode.Unauthorized, (await reportCall.GetAsync("/api/reports")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await reportCall.GetAsync("/api/reports/desk/arrivals")).StatusCode);
 
+        var leftover = await CreateAsync(clerk, "reports:read", "after-revoke");
         await host.AssignAsync("desk-clerk", []);
         var removed = await host.AdminClient().DeleteAsync($"/api/access/principals/{id}");
         Assert.Equal(HttpStatusCode.NoContent, removed.StatusCode);
+
+        var leftoverCall = host.Anonymous();
+        leftoverCall.DefaultRequestHeaders.Authorization = Basic(leftover);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await leftoverCall.GetAsync("/api/reports/desk/arrivals")).StatusCode);
+
+        var stored = Directory.GetFiles(Path.Combine(host.Root, "collections", "personal_access_tokens"), "*.json")
+            .Where(path => !Path.GetFileName(path).StartsWith('_'))
+            .Select(path => JsonSerializer.Deserialize<PatRecord>(File.ReadAllText(path), new JsonSerializerOptions { PropertyNameCaseInsensitive = true }))
+            .Where(row => row is not null && row.Name == "after-revoke")
+            .ToList();
+        Assert.Single(stored);
+        Assert.True(stored[0]!.ExpiresAt <= DateTimeOffset.UtcNow);
+        Assert.Equal("user-removed", stored[0]!.ExpiredReason);
     }
 
     [Fact]
@@ -211,7 +225,14 @@ public class PatApiTests
         var body = await response.Content.ReadAsStringAsync();
         Assert.True(response.IsSuccessStatusCode, body);
         using var doc = JsonDocument.Parse(body);
-        return doc.RootElement.GetProperty("token").GetString()!;
+        return ReadToken(doc.RootElement);
+    }
+
+    private static string ReadToken(JsonElement root)
+    {
+        if (root.TryGetProperty("Token", out var pascal) || root.TryGetProperty("token", out pascal))
+            return pascal.GetString()!;
+        throw new InvalidOperationException("The create response did not include the token: " + root);
     }
 
     private static AuthenticationHeaderValue Basic(string pat)
@@ -288,6 +309,7 @@ public class PatApiTests
     private sealed class EnforcedPatHost(WebApplicationFactory<Program> factory, string root) : IAsyncDisposable
     {
         public WebApplicationFactory<Program> Factory { get; } = factory;
+        public string Root { get; } = root;
         public HttpClient Client { get; } = factory.CreateClient();
         public HttpClient Anonymous() => Factory.CreateClient();
         public HttpClient AdminClient() => ClientFor("hotel-admin");

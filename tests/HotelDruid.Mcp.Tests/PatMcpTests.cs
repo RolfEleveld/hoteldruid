@@ -12,15 +12,14 @@ using ModelContextProtocol.Client;
 
 namespace HotelDruid.Mcp.Tests;
 
+[Collection("mcp")]
 public sealed class PatMcpTests
 {
     [Fact]
     public async Task Mcp_accepts_bearer_pat_and_passes_it_on_as_basic()
     {
-        var root = Path.Combine(Path.GetTempPath(), "hoteldruid-mcp-pat-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(root);
-        await using var hotel = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder.UseSetting("DataRoot", root));
-        var desk = hotel.CreateClient();
+        await using var hotel = await StartAsync();
+        var desk = hotel.Factory.CreateClient();
         await SaveConfigAsync(desk, allowed: true);
         (await desk.PostAsJsonAsync("/api/rooms", new { Name = "911", Capacity = 2, HasBeds = "S" })).EnsureSuccessStatusCode();
 
@@ -33,12 +32,12 @@ public sealed class PatMcpTests
         var body = await created.Content.ReadAsStringAsync();
         Assert.True(created.IsSuccessStatusCode, body);
         using var doc = JsonDocument.Parse(body);
-        var pat = doc.RootElement.GetProperty("token").GetString()!;
+        var pat = ReadToken(doc.RootElement);
 
-        var toolHttp = hotel.CreateClient();
-        var mcpHttp = hotel.CreateClient();
+        var toolHttp = hotel.Factory.CreateClient();
+        var mcpHttp = hotel.Factory.CreateClient();
         mcpHttp.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", pat);
-        hotel.Services.GetRequiredService<HotelHttpSlot>().Override = toolHttp;
+        hotel.Factory.Services.GetRequiredService<HotelHttpSlot>().Override = toolHttp;
 
         var transport = new HttpClientTransport(
             new HttpClientTransportOptions
@@ -58,22 +57,18 @@ public sealed class PatMcpTests
         });
         Assert.False(rooms.IsError ?? false, rooms.ToString());
 
-        var basicOnly = hotel.CreateClient();
+        var basicOnly = hotel.Factory.CreateClient();
         basicOnly.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
             "Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes(":" + pat)));
         var refused = await basicOnly.PostAsync("/mcp", new StringContent("{}", Encoding.UTF8, "application/json"));
         Assert.Equal(HttpStatusCode.Unauthorized, refused.StatusCode);
-
-        try { Directory.Delete(root, recursive: true); } catch { }
     }
 
     [Fact]
     public async Task Mcp_pat_without_rooms_scope_cannot_read_rooms_on_the_callback()
     {
-        var root = Path.Combine(Path.GetTempPath(), "hoteldruid-mcp-pat-scope-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(root);
-        await using var hotel = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder.UseSetting("DataRoot", root));
-        var desk = hotel.CreateClient();
+        await using var hotel = await StartAsync();
+        var desk = hotel.Factory.CreateClient();
         await SaveConfigAsync(desk, allowed: true);
         (await desk.PostAsJsonAsync("/api/rooms", new { Name = "912", Capacity = 2, HasBeds = "S" })).EnsureSuccessStatusCode();
 
@@ -83,14 +78,15 @@ public sealed class PatMcpTests
             scopes = new[] { "mcp:read" },
             expiresAt = DateTimeOffset.UtcNow.AddDays(7)
         });
-        created.EnsureSuccessStatusCode();
-        using var doc = JsonDocument.Parse(await created.Content.ReadAsStringAsync());
-        var pat = doc.RootElement.GetProperty("token").GetString()!;
+        var body = await created.Content.ReadAsStringAsync();
+        Assert.True(created.IsSuccessStatusCode, body);
+        using var doc = JsonDocument.Parse(body);
+        var pat = ReadToken(doc.RootElement);
 
-        var toolHttp = hotel.CreateClient();
-        var mcpHttp = hotel.CreateClient();
+        var toolHttp = hotel.Factory.CreateClient();
+        var mcpHttp = hotel.Factory.CreateClient();
         mcpHttp.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", pat);
-        hotel.Services.GetRequiredService<HotelHttpSlot>().Override = toolHttp;
+        hotel.Factory.Services.GetRequiredService<HotelHttpSlot>().Override = toolHttp;
 
         var transport = new HttpClientTransport(
             new HttpClientTransportOptions
@@ -110,8 +106,24 @@ public sealed class PatMcpTests
         });
         var text = rooms.ToString() ?? "";
         Assert.True((rooms.IsError ?? false) || text.Contains("403") || text.Contains("pat-scope") || text.Contains("access", StringComparison.OrdinalIgnoreCase), text);
+    }
 
-        try { Directory.Delete(root, recursive: true); } catch { }
+    private static async Task<IsolatedHotel> StartAsync()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "hoteldruid-mcp-pat-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        var previous = Environment.GetEnvironmentVariable("HOTELDRUID_DATAROOT");
+        Environment.SetEnvironmentVariable("HOTELDRUID_DATAROOT", root);
+        var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder.UseSetting("DataRoot", root));
+        _ = factory.CreateClient();
+        return new IsolatedHotel(factory, root, previous);
+    }
+
+    private static string ReadToken(JsonElement root)
+    {
+        if (root.TryGetProperty("Token", out var value) || root.TryGetProperty("token", out value))
+            return value.GetString()!;
+        throw new InvalidOperationException("The create response did not include the token: " + root);
     }
 
     private static async Task SaveConfigAsync(HttpClient client, bool allowed)
@@ -119,5 +131,18 @@ public sealed class PatMcpTests
         var existing = new SystemConfiguration { DefaultCurrency = "EUR", DefaultYear = 2027, PersonalAccessTokensAllowed = allowed };
         var saved = await client.PutAsJsonAsync("/api/system/configuration", existing);
         saved.EnsureSuccessStatusCode();
+    }
+
+    private sealed class IsolatedHotel(WebApplicationFactory<Program> factory, string root, string? previousRoot) : IAsyncDisposable
+    {
+        public WebApplicationFactory<Program> Factory { get; } = factory;
+
+        public ValueTask DisposeAsync()
+        {
+            Factory.Dispose();
+            Environment.SetEnvironmentVariable("HOTELDRUID_DATAROOT", previousRoot);
+            try { Directory.Delete(root, recursive: true); } catch { }
+            return ValueTask.CompletedTask;
+        }
     }
 }

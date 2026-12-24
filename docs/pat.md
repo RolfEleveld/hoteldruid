@@ -30,7 +30,7 @@ MCP then passes the same PAT to the hotel API as Basic on its callbacks. An agen
 
 ## Scopes
 
-Each API area has `read` and `write` (read-write). A read scope allows GET and HEAD on that area. A write scope also allows changes. The caller gets the user's current roles, limited by the token's scopes. A token never grants more than its user has.
+Each API area has `read` and `write` (read-write). A read scope allows GET and HEAD on that area. A write scope also allows changes. `/mcp` uses POST for every call, including reads, so `mcp:read` is enough to open MCP. The hotel API callbacks still enforce read and write on each hotel area. The caller gets the user's current roles, limited by the token's scopes. A token never grants more than its user has.
 
 When a token is saved, only API access the user currently has may be stored.
 

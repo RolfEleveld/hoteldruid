@@ -135,6 +135,11 @@ public static class PatScopes
         if (area == "self")
             return true;
         var held = NormalizeAll(scopes);
+        // Streamable HTTP posts every MCP call, including reads. The hotel API
+        // callbacks still enforce read and write on each hotel area.
+        if (area == "mcp")
+            return held.Contains(Read(area), StringComparer.Ordinal)
+                || held.Contains(Write(area), StringComparer.Ordinal);
         var read = IsRead(method);
         if (held.Contains(Write(area), StringComparer.Ordinal))
             return true;
