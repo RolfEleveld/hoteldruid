@@ -124,6 +124,18 @@ public sealed class CachingLedgerRepository : ILedgerRepository, ILedgerSnapshot
     public Task<List<LedgerEntry>> GetEntriesByIdsAsync(IEnumerable<string> entryIds)
         => _inner.GetEntriesByIdsAsync(entryIds);
 
+    public async Task<LedgerEntry?> RelabelEntryAsync(string currentId, string newId)
+    {
+        var saved = await _inner.RelabelEntryAsync(currentId, newId);
+        if (saved is not null)
+        {
+            await RefreshDayIfWarmAsync(saved.Timestamp == default ? DateTime.UtcNow : saved.Timestamp);
+            InvalidatePayloads();
+        }
+
+        return saved;
+    }
+
     public async Task<List<LedgerEntry>> GetEntriesWithoutBookingAsync(DateTime from, DateTime to)
     {
         await EnsureWarmAsync();

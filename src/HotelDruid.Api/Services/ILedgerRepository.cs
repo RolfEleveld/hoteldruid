@@ -50,6 +50,12 @@ public interface ILedgerRepository
     Task<List<LedgerEntry>> GetEntriesByIdsAsync(IEnumerable<string> entryIds);
 
     /// <summary>
+    /// Gives a stored line a new id. The sequence file stays where it is.
+    /// Used when a replicated line needs an id that a local line already holds.
+    /// </summary>
+    Task<LedgerEntry?> RelabelEntryAsync(string currentId, string newId);
+
+    /// <summary>
     /// Get hotel-level entries with no booking reference across a date range.
     /// These are petty cash, purchases, payroll, and other non-stay postings.
     /// </summary>

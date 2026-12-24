@@ -232,6 +232,7 @@ public class CachingLedgerRepositoryTests : IAsyncLifetime
         public Task<List<LedgerEntry>> GetEntriesForBookingAsync(string bookingId, DateTime from, DateTime to) => _inner.GetEntriesForBookingAsync(bookingId, from, to);
         public Task<bool> AnyMatchingAsync(Func<LedgerEntry, bool> predicate) => _inner.AnyMatchingAsync(predicate);
         public Task<List<LedgerEntry>> GetEntriesByIdsAsync(IEnumerable<string> entryIds) => _inner.GetEntriesByIdsAsync(entryIds);
+        public Task<LedgerEntry?> RelabelEntryAsync(string currentId, string newId) => _inner.RelabelEntryAsync(currentId, newId);
         public Task<List<LedgerEntry>> GetEntriesWithoutBookingAsync(DateTime from, DateTime to) => _inner.GetEntriesWithoutBookingAsync(from, to);
 
         public async Task<List<LedgerEntry>> GetConsolidatedAsync(DateTime date)

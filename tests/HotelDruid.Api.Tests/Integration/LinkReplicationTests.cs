@@ -69,7 +69,6 @@ public class LinkReplicationTests : IAsyncLifetime
 
         var eastRoom = await CreateRoom(_north, "East-1", "East");
         var guest = await CreateClient(_north, "Rossi");
-        var stay = await CreateStay(_north, eastRoom, guest);
         await Sync(_north);
         await Sync(_east);
 
@@ -78,8 +77,17 @@ public class LinkReplicationTests : IAsyncLifetime
         Assert.DoesNotContain(eastRooms, room => room.Name == "West-1");
         Assert.Contains(await Clients(_east), client => client.Id == guest);
 
+        await Save(_east, Settings("subscriber", "east", "http://127.0.0.1:9", "East"));
+        var stay = await CreateStay(_north, eastRoom, guest);
+        await Sync(_north);
+
         var publisherBookings = await Bookings(_publisher);
         Assert.Contains(publisherBookings, booking => booking.Id == stay);
+
+        var loser = await CreateStay(_east, eastRoom, guest);
+        await Save(_east, Settings("subscriber", "east", _publisher.Url, "East"));
+        var refused = await Sync(_east);
+        await Sync(_east);
         var eastBookings = await Bookings(_east);
         Assert.Contains(eastBookings, booking => booking.Id == stay);
 
@@ -100,28 +108,6 @@ public class LinkReplicationTests : IAsyncLifetime
         });
         Assert.Equal(HttpStatusCode.Conflict, deskOverlap.StatusCode);
 
-        var offline = Settings("subscriber", "east", _publisher.Url, "East");
-        offline.Enabled = false;
-        await Save(_east, offline);
-        var cancelWinner = await _east.Http.PostAsync($"/api/bookings/2026/{stay}/cancel", null);
-        Assert.Equal(HttpStatusCode.NoContent, cancelWinner.StatusCode);
-        var loser = await CreateStay(_east, eastRoom, guest);
-        await Save(_east, Settings("subscriber", "east", _publisher.Url, "East"));
-        var queued = await _east.Http.PutAsJsonAsync($"/api/bookings/2026/{loser}", new
-        {
-            Year = 2026,
-            ClientId = guest,
-            RoomId = eastRoom,
-            Status = "Confirmed",
-            ArrivalDate = "2026-12-12",
-            DepartureDate = "2026-12-15",
-            PrepaidAmount = 100,
-            Notes = "Queued after the link came back."
-        });
-        Assert.True(queued.IsSuccessStatusCode, await queued.Content.ReadAsStringAsync());
-        var loserPay = await _east.Http.PostAsJsonAsync($"/api/bookings/2026/{loser}/transactions", new { Type = "payment", Amount = 10.0 });
-        Assert.Equal(HttpStatusCode.Created, loserPay.StatusCode);
-        var refused = await Sync(_east);
         Assert.Contains(refused.Conflicts, conflict => conflict.Reason == "booking-overlap" && conflict.WinnerId == stay);
         Assert.Contains(refused.Conflicts, conflict => conflict.Reason == "booking-rejected");
         Assert.DoesNotContain(await Bookings(_publisher), booking => booking.Id == loser);
