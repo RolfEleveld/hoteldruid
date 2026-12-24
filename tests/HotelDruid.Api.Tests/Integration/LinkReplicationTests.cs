@@ -85,6 +85,7 @@ public class LinkReplicationTests : IAsyncLifetime
 
         var loser = await CreateStay(_east, eastRoom, guest);
         var refused = await Sync(_east);
+        await Sync(_east);
         var eastBookings = await Bookings(_east);
         Assert.Contains(eastBookings, booking => booking.Id == stay);
 
