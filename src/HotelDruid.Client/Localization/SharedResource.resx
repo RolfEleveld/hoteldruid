@@ -1565,7 +1565,7 @@
   <data name="bookings.lookupNeedDates" xml:space="preserve"><value>Enter the confirmation code, the arrival, and the departure.</value></data>
   <data name="bookings.lookupMiss" xml:space="preserve"><value>No booking matches that confirmation code and those dates.</value></data>
   <data name="setup.channelsAllowed" xml:space="preserve"><value>Allow channel management</value></data>
-  <data name="setup.channelsAllowedHelp" xml:space="preserve"><value>Off, the hotel refuses channel work. On, the local agent can run, and the hotel creates its channel key. Room types, availability, and real OTA connectors come later.</value></data>
+  <data name="setup.channelsAllowedHelp" xml:space="preserve"><value>Off, the hotel refuses channel work. On, the local agent can run, and the hotel creates its channel key. Room types and offers are set on Channels. Availability and real OTA connectors come later.</value></data>
   <data name="setup.channelsLink" xml:space="preserve"><value>Open Channels</value></data>
   <data name="Nav.Channels" xml:space="preserve"><value>Channels</value></data>
   <data name="channels.pageTitle" xml:space="preserve"><value>Channels</value></data>
@@ -1598,4 +1598,34 @@
   <data name="channels.tickOk" xml:space="preserve"><value>The agent tick finished.</value></data>
   <data name="channels.tickFailed" xml:space="preserve"><value>The agent tick did not finish.</value></data>
   <data name="channels.queued" xml:space="preserve"><value>The stand-in request is queued.</value></data>
+  <data name="channels.roomTypes" xml:space="preserve"><value>Room types</value></data>
+  <data name="channels.roomTypesHelp" xml:space="preserve"><value>A room type groups rooms that a channel can sell as one product. A room belongs to one type.</value></data>
+  <data name="channels.noRoomTypes" xml:space="preserve"><value>No room type is stored yet.</value></data>
+  <data name="channels.edit" xml:space="preserve"><value>Edit</value></data>
+  <data name="channels.delete" xml:space="preserve"><value>Delete</value></data>
+  <data name="channels.roomTypeName" xml:space="preserve"><value>Room type name</value></data>
+  <data name="channels.roomTypeDescription" xml:space="preserve"><value>Description</value></data>
+  <data name="channels.maxGuests" xml:space="preserve"><value>Maximum guests</value></data>
+  <data name="channels.roomTypeEnabled" xml:space="preserve"><value>This room type is on</value></data>
+  <data name="channels.roomsInType" xml:space="preserve"><value>Rooms in this type</value></data>
+  <data name="channels.noRooms" xml:space="preserve"><value>No room is stored yet.</value></data>
+  <data name="channels.saveRoomType" xml:space="preserve"><value>Save room type</value></data>
+  <data name="channels.ratePlans" xml:space="preserve"><value>Rate plans per room</value></data>
+  <data name="channels.ratePlansHelp" xml:space="preserve"><value>Each room keeps the tariffs assigned to it. An offer uses a Daily tariff that is assigned to every room of the type.</value></data>
+  <data name="channels.noRatePlans" xml:space="preserve"><value>No room has a tariff assigned yet.</value></data>
+  <data name="channels.offers" xml:space="preserve"><value>Offers</value></data>
+  <data name="channels.offersHelp" xml:space="preserve"><value>An offer is a room type sold with one Daily tariff. Weekly and Monthly tariffs stay on the desk.</value></data>
+  <data name="channels.noOffers" xml:space="preserve"><value>No offer is stored yet.</value></data>
+  <data name="channels.offerName" xml:space="preserve"><value>Offer name</value></data>
+  <data name="channels.offerRoomType" xml:space="preserve"><value>Room type</value></data>
+  <data name="channels.offerTariff" xml:space="preserve"><value>Daily tariff</value></data>
+  <data name="channels.chooseRoomType" xml:space="preserve"><value>Choose a room type</value></data>
+  <data name="channels.chooseTariff" xml:space="preserve"><value>Choose a Daily tariff</value></data>
+  <data name="channels.offerEnabled" xml:space="preserve"><value>This offer is on</value></data>
+  <data name="channels.saveOffer" xml:space="preserve"><value>Save offer</value></data>
+  <data name="channels.roomTypeSaved" xml:space="preserve"><value>The room type is saved.</value></data>
+  <data name="channels.roomTypeDeleted" xml:space="preserve"><value>The room type is deleted.</value></data>
+  <data name="channels.offerSaved" xml:space="preserve"><value>The offer is saved.</value></data>
+  <data name="channels.offerDeleted" xml:space="preserve"><value>The offer is deleted.</value></data>
+  <data name="channels.noTariffOnRoom" xml:space="preserve"><value>no tariff</value></data>
 </root>

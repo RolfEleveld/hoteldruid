@@ -217,7 +217,7 @@ public class ChannelModuleTests
     private static ChannelService Service(string root, bool allowed, bool patAllowed)
     {
         var store = new ChannelFileStore(root);
-        return new ChannelService(store, new FixedSwitch(allowed), new FixedPatSwitch(patAllowed), new StandInConnector(store));
+        return new ChannelService(store, new FixedSwitch(allowed), new FixedPatSwitch(patAllowed), new StandInConnector(store), new EmptyChannelHotelCatalog());
     }
 
     private static string NewRoot()

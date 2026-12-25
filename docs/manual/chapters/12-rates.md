@@ -27,6 +27,8 @@ This version does not migrate older tariffs. An existing tariff becomes Daily. O
 
 **Assignment Rules** binds a tariff to rooms. A room with no rule cannot be quoted. [Reservations](06-reservations.md) and [Arrivals](07-arrivals.md) then have no price for that room.
 
+When channel management is on, **Channels** groups rooms into room types and stores offers. An offer uses a Daily tariff that is assigned to every room of the type. Weekly and Monthly tariffs stay on the desk.
+
 ![Assignment rules](../images/assignment-rules.png)
 
 ## Extras

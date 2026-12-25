@@ -1559,7 +1559,7 @@
   <data name="bookings.lookupNeedDates" xml:space="preserve"><value>Escriba el codigo de confirmacion, la llegada y la salida.</value></data>
   <data name="bookings.lookupMiss" xml:space="preserve"><value>Ninguna reserva coincide con ese codigo y esas fechas.</value></data>
   <data name="setup.channelsAllowed" xml:space="preserve"><value>Permitir la gestion de canales</value></data>
-  <data name="setup.channelsAllowedHelp" xml:space="preserve"><value>Apagado, el hotel rechaza el trabajo de canales. Encendido, el agente local puede ejecutarse y el hotel crea su clave de canal. Los tipos de habitacion, la disponibilidad y los conectores OTA reales llegan despues.</value></data>
+  <data name="setup.channelsAllowedHelp" xml:space="preserve"><value>Apagado: el hotel rechaza el trabajo de canales. Encendido: el agente local puede ejecutarse y el hotel crea su clave de canal. Los tipos de habitacion y las ofertas se definen en Canales. La disponibilidad y los conectores OTA reales llegan despues.</value></data>
   <data name="setup.channelsLink" xml:space="preserve"><value>Abrir Canales</value></data>
   <data name="Nav.Channels" xml:space="preserve"><value>Canales</value></data>
   <data name="channels.pageTitle" xml:space="preserve"><value>Canales</value></data>
@@ -1592,4 +1592,34 @@
   <data name="channels.tickOk" xml:space="preserve"><value>La pasada del agente termino.</value></data>
   <data name="channels.tickFailed" xml:space="preserve"><value>La pasada del agente no termino.</value></data>
   <data name="channels.queued" xml:space="preserve"><value>La solicitud de prueba esta en cola.</value></data>
+  <data name="channels.roomTypes" xml:space="preserve"><value>Tipos de habitacion</value></data>
+  <data name="channels.roomTypesHelp" xml:space="preserve"><value>Un tipo de habitacion agrupa habitaciones que un canal puede vender como un solo producto. Una habitacion pertenece a un tipo.</value></data>
+  <data name="channels.noRoomTypes" xml:space="preserve"><value>Todavia no hay un tipo de habitacion guardado.</value></data>
+  <data name="channels.edit" xml:space="preserve"><value>Editar</value></data>
+  <data name="channels.delete" xml:space="preserve"><value>Eliminar</value></data>
+  <data name="channels.roomTypeName" xml:space="preserve"><value>Nombre del tipo de habitacion</value></data>
+  <data name="channels.roomTypeDescription" xml:space="preserve"><value>Descripcion</value></data>
+  <data name="channels.maxGuests" xml:space="preserve"><value>Maximo de huespedes</value></data>
+  <data name="channels.roomTypeEnabled" xml:space="preserve"><value>Este tipo de habitacion esta encendido</value></data>
+  <data name="channels.roomsInType" xml:space="preserve"><value>Habitaciones de este tipo</value></data>
+  <data name="channels.noRooms" xml:space="preserve"><value>Todavia no hay una habitacion guardada.</value></data>
+  <data name="channels.saveRoomType" xml:space="preserve"><value>Guardar tipo de habitacion</value></data>
+  <data name="channels.ratePlans" xml:space="preserve"><value>Planes de tarifa por habitacion</value></data>
+  <data name="channels.ratePlansHelp" xml:space="preserve"><value>Cada habitacion conserva las tarifas asignadas. Una oferta usa una tarifa diaria asignada a cada habitacion del tipo.</value></data>
+  <data name="channels.noRatePlans" xml:space="preserve"><value>Todavia no hay una tarifa asignada a una habitacion.</value></data>
+  <data name="channels.offers" xml:space="preserve"><value>Ofertas</value></data>
+  <data name="channels.offersHelp" xml:space="preserve"><value>Una oferta es un tipo de habitacion vendido con una tarifa diaria. Las tarifas semanales y mensuales se quedan en el mostrador.</value></data>
+  <data name="channels.noOffers" xml:space="preserve"><value>Todavia no hay una oferta guardada.</value></data>
+  <data name="channels.offerName" xml:space="preserve"><value>Nombre de la oferta</value></data>
+  <data name="channels.offerRoomType" xml:space="preserve"><value>Tipo de habitacion</value></data>
+  <data name="channels.offerTariff" xml:space="preserve"><value>Tarifa diaria</value></data>
+  <data name="channels.chooseRoomType" xml:space="preserve"><value>Elegir un tipo de habitacion</value></data>
+  <data name="channels.chooseTariff" xml:space="preserve"><value>Elegir una tarifa diaria</value></data>
+  <data name="channels.offerEnabled" xml:space="preserve"><value>Esta oferta esta encendida</value></data>
+  <data name="channels.saveOffer" xml:space="preserve"><value>Guardar oferta</value></data>
+  <data name="channels.roomTypeSaved" xml:space="preserve"><value>El tipo de habitacion esta guardado.</value></data>
+  <data name="channels.roomTypeDeleted" xml:space="preserve"><value>El tipo de habitacion esta eliminado.</value></data>
+  <data name="channels.offerSaved" xml:space="preserve"><value>La oferta esta guardada.</value></data>
+  <data name="channels.offerDeleted" xml:space="preserve"><value>La oferta esta eliminada.</value></data>
+  <data name="channels.noTariffOnRoom" xml:space="preserve"><value>sin tarifa</value></data>
 </root>

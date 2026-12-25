@@ -1567,11 +1567,13 @@ Slice 4 is the add-on itself. The library is `src/HotelDruid.Channels`. The loca
 
 The local agent runs every five minutes: a Windows scheduled task as Local Service, or a Linux systemd timer or cron job. It calls the hotel on loopback. Service-account mode sends `X-HotelDruid-Channel-Agent: local` and no PAT. PAT mode reads a token file readable only by that account and sends `Authorization: Basic` with Base64 of `:{PAT}`. Agent routes accept only loopback. The stand-in connector queues reservation-style requests; a tick stores them as deliveries. Room assignment is a later slice.
 
+Slice 5 stores room types and offers in the same file collections. A room type groups hotel rooms; a room belongs to one type. Rate plans stay the tariffs assigned to each room. An offer is a room type sold with one Daily tariff assigned to every room of that type. Weekly and Monthly tariffs stay on the desk. Availability per channel is a later slice.
+
 The operator notes are [docs/channels.md](docs/channels.md).
 
 Still planned:
 
-- Later slices: room types and offers, availability per channel, incoming OTA reservations, MCP extensions for channels, the landing widget, then the hosted agent and real connectors.
+- Later slices: availability per channel, incoming OTA reservations, MCP extensions for channels, the landing widget, then the hosted agent and real connectors.
 
 ## 27. Tariffs
 
