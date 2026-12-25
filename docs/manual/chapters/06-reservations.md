@@ -34,7 +34,7 @@ The printed confirmation and the confirmation email carry the same code and QR.
 
 ## Received
 
-**Received** is the waiting list. An outside request becomes an Incoming booking here, with or without a room. Confirm the stays the house will honour, or decline them. A group is confirmed together. With inbox automation off, this is where those requests wait. See [House settings](03-house.md).
+**Received** is the waiting list. An outside request becomes an Incoming booking here, with or without a room. A channel reservation that needs approval, or that found no free room, waits here too. Confirm the stays the house will honour, or decline them. A group is confirmed together. With inbox automation off, this is where those requests wait. See [House settings](03-house.md).
 
 ![Received](../images/received.png)
 

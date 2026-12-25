@@ -1565,17 +1565,19 @@ The current MCP tools `submit_channel_request` and `confirm_channel_request` pla
 
 Slice 4 is the add-on itself. The library is `src/HotelDruid.Channels`. The local agent is `src/HotelDruid.Channels.Agent`. Desktop, self-contained, and build packages copy the agent into the `channels` folder beside the API. The feature stays off until an administrator turns on **Allow channel management** on Setup (`ChannelManagementAllowed`). Turning it on creates the hotel channel key pair and a stand-in channel.
 
-The local agent runs every five minutes: a Windows scheduled task as Local Service, or a Linux systemd timer or cron job. It calls the hotel on loopback. Service-account mode sends `X-HotelDruid-Channel-Agent: local` and no PAT. PAT mode reads a token file readable only by that account and sends `Authorization: Basic` with Base64 of `:{PAT}`. Agent routes accept only loopback. The stand-in connector queues reservation-style requests; a tick stores them as deliveries. Room assignment is a later slice.
+The local agent runs every five minutes: a Windows scheduled task as Local Service, or a Linux systemd timer or cron job. It calls the hotel on loopback. Service-account mode sends `X-HotelDruid-Channel-Agent: local` and no PAT. PAT mode reads a token file readable only by that account and sends `Authorization: Basic` with Base64 of `:{PAT}`. Agent routes accept only loopback. The stand-in connector queues reservation-style requests; a tick stores them as deliveries.
 
 Slice 5 stores room types and offers in the same file collections. A room type groups hotel rooms; a room belongs to one type. Rate plans stay the tariffs assigned to each room. An offer is a room type sold with one Daily tariff assigned to every room of that type. Weekly and Monthly tariffs stay on the desk.
 
-Slice 6 stores channel sets and derives availability per channel. A set names the Daily offers one channel sells, with an optional allotment and a closed stop-sell. Free rooms come from occupying stays. Departure morning is free. Blocked and maintenance rooms are not sold. An agent tick writes a snapshot under `collections/channel_availability`. Incoming OTA reservations are a later slice.
+Slice 6 stores channel sets and derives availability per channel. A set names the Daily offers one channel sells, with an optional allotment and a closed stop-sell. Free rooms come from occupying stays. Departure morning is free. Blocked and maintenance rooms are not sold. An agent tick writes a snapshot under `collections/channel_availability`.
+
+Slice 7 saves incoming OTA reservations through `BookingService`. A tick assigns a free room of the offer. A reservation that needs approval stays Incoming on Received. An instant booking is confirmed when the channel does not need approval. A conflict waits on Received without a room. The same channel and booking reference is stored once. Availability is written again after the stay is saved.
 
 The operator notes are [docs/channels.md](docs/channels.md).
 
 Still planned:
 
-- Later slices: incoming OTA reservations, MCP extensions for channels, the landing widget, then the hosted agent and real connectors.
+- Later slices: MCP extensions for channels, the landing widget, then the hosted agent and real connectors.
 
 ## 27. Tariffs
 

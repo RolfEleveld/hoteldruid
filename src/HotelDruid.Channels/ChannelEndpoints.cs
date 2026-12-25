@@ -52,6 +52,21 @@ public static class ChannelEndpoints
             return Results.Ok(await channels.ListDeliveriesAsync());
         });
 
+        app.MapGet("/api/channels/reservations", async (ChannelService channels) =>
+        {
+            if (!await channels.FeatureAllowedAsync())
+                return Results.Conflict(new { error = "feature-off" });
+            return Results.Ok(await channels.ListReservationsAsync());
+        });
+
+        app.MapPost("/api/channels/reservations", async (HttpContext context, ChannelIncomingReservation reservation, ChannelService channels) =>
+        {
+            if (!isAdministrator(context))
+                return Results.Forbid();
+            var (saved, error) = await channels.AcceptReservationAsync(reservation);
+            return error is null ? Results.Ok(saved) : Error(error);
+        });
+
         app.MapGet("/api/channels/public-key", async (ChannelService channels) =>
         {
             var key = await channels.PublicKeyAsync();

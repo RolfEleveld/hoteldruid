@@ -1582,7 +1582,7 @@
   <data name="channels.enabled" xml:space="preserve"><value>acceso</value></data>
   <data name="channels.disabled" xml:space="preserve"><value>spento</value></data>
   <data name="channels.standIn" xml:space="preserve"><value>Richiesta di prova</value></data>
-  <data name="channels.standInHelp" xml:space="preserve"><value>Metti in coda una richiesta di tipo prenotazione sul connettore di prova. Il passaggio successivo dell'agente la salva come consegna. L'assegnazione della camera arriva dopo.</value></data>
+  <data name="channels.standInHelp" xml:space="preserve"><value>Metti in coda una richiesta sul connettore di prova. Il passaggio successivo dell'agente la salva sul percorso comune di prenotazione, assegna una camera libera dell'offerta e mette un conflitto in Ricevute.</value></data>
   <data name="channels.lastName" xml:space="preserve"><value>Cognome</value></data>
   <data name="channels.datePlaceholder" xml:space="preserve"><value>yyyy-MM-dd</value></data>
   <data name="channels.queue" xml:space="preserve"><value>Metti in coda la richiesta di prova</value></data>
@@ -1648,4 +1648,21 @@
   <data name="channels.setSaved" xml:space="preserve"><value>L'insieme di canale e salvato.</value></data>
   <data name="channels.setDeleted" xml:space="preserve"><value>L'insieme di canale e eliminato.</value></data>
   <data name="channels.datesRequired" xml:space="preserve"><value>Indica una data da e una data a.</value></data>
+  <data name="channels.bookingReference" xml:space="preserve"><value>Riferimento prenotazione</value></data>
+  <data name="channels.guests" xml:space="preserve"><value>Ospiti</value></data>
+  <data name="channels.chooseOffer" xml:space="preserve"><value>Scegli un'offerta</value></data>
+  <data name="channels.kindReservation" xml:space="preserve"><value>Prenotazione, conferma dopo</value></data>
+  <data name="channels.kindBooking" xml:space="preserve"><value>Prenotazione immediata</value></data>
+  <data name="channels.reservations" xml:space="preserve"><value>Prenotazioni in arrivo</value></data>
+  <data name="channels.reservationsHelp" xml:space="preserve"><value>Ogni prenotazione in arrivo e salvata come soggiorno. Si assegna una camera libera dell'offerta. Un conflitto attende in Ricevute senza occupare una camera. Lo stesso canale e lo stesso riferimento si salvano una sola volta.</value></data>
+  <data name="channels.openReceived" xml:space="preserve"><value>Apri Ricevute</value></data>
+  <data name="channels.noReservations" xml:space="preserve"><value>Nessuna prenotazione in arrivo ancora.</value></data>
+  <data name="channels.confirmationCode" xml:space="preserve"><value>Codice di conferma</value></data>
+  <data name="channels.assignedRoom" xml:space="preserve"><value>Camera</value></data>
+  <data name="channels.noRoom" xml:space="preserve"><value>Nessuna camera assegnata</value></data>
+  <data name="channels.statusWaiting" xml:space="preserve"><value>in attesa in Ricevute</value></data>
+  <data name="channels.statusConfirmed" xml:space="preserve"><value>confermata</value></data>
+  <data name="channels.statusConflict" xml:space="preserve"><value>conflitto, in attesa in Ricevute</value></data>
+  <data name="channels.statusDuplicate" xml:space="preserve"><value>gia salvata</value></data>
+  <data name="channels.statusReceived" xml:space="preserve"><value>ricevuta</value></data>
 </root>

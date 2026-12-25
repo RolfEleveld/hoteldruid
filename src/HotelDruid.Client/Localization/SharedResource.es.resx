@@ -1582,7 +1582,7 @@
   <data name="channels.enabled" xml:space="preserve"><value>encendido</value></data>
   <data name="channels.disabled" xml:space="preserve"><value>apagado</value></data>
   <data name="channels.standIn" xml:space="preserve"><value>Solicitud de prueba</value></data>
-  <data name="channels.standInHelp" xml:space="preserve"><value>Ponga en cola una solicitud de tipo reserva en el conector de prueba. La siguiente pasada del agente la guarda como entrega. La asignacion de habitacion llega despues.</value></data>
+  <data name="channels.standInHelp" xml:space="preserve"><value>Ponga en cola una solicitud en el conector de prueba. La siguiente pasada del agente la guarda por el camino comun de reservas, asigna una habitacion libre de la oferta y deja un conflicto en Recibido.</value></data>
   <data name="channels.lastName" xml:space="preserve"><value>Apellido</value></data>
   <data name="channels.datePlaceholder" xml:space="preserve"><value>yyyy-MM-dd</value></data>
   <data name="channels.queue" xml:space="preserve"><value>Poner en cola la solicitud de prueba</value></data>
@@ -1648,4 +1648,21 @@
   <data name="channels.setSaved" xml:space="preserve"><value>El conjunto de canal esta guardado.</value></data>
   <data name="channels.setDeleted" xml:space="preserve"><value>El conjunto de canal esta eliminado.</value></data>
   <data name="channels.datesRequired" xml:space="preserve"><value>Indique una fecha desde y una fecha hasta.</value></data>
+  <data name="channels.bookingReference" xml:space="preserve"><value>Referencia de reserva</value></data>
+  <data name="channels.guests" xml:space="preserve"><value>Huespedes</value></data>
+  <data name="channels.chooseOffer" xml:space="preserve"><value>Elija una oferta</value></data>
+  <data name="channels.kindReservation" xml:space="preserve"><value>Reserva, confirmar despues</value></data>
+  <data name="channels.kindBooking" xml:space="preserve"><value>Reserva inmediata</value></data>
+  <data name="channels.reservations" xml:space="preserve"><value>Reservas entrantes</value></data>
+  <data name="channels.reservationsHelp" xml:space="preserve"><value>Cada reserva entrante se guarda como estancia. Se asigna una habitacion libre de la oferta. Un conflicto espera en Recibido sin ocupar habitacion. El mismo canal y la misma referencia se guardan una sola vez.</value></data>
+  <data name="channels.openReceived" xml:space="preserve"><value>Abrir Recibido</value></data>
+  <data name="channels.noReservations" xml:space="preserve"><value>Todavia no hay reservas entrantes.</value></data>
+  <data name="channels.confirmationCode" xml:space="preserve"><value>Codigo de confirmacion</value></data>
+  <data name="channels.assignedRoom" xml:space="preserve"><value>Habitacion</value></data>
+  <data name="channels.noRoom" xml:space="preserve"><value>Ninguna habitacion asignada</value></data>
+  <data name="channels.statusWaiting" xml:space="preserve"><value>espera en Recibido</value></data>
+  <data name="channels.statusConfirmed" xml:space="preserve"><value>confirmada</value></data>
+  <data name="channels.statusConflict" xml:space="preserve"><value>conflicto, espera en Recibido</value></data>
+  <data name="channels.statusDuplicate" xml:space="preserve"><value>ya guardada</value></data>
+  <data name="channels.statusReceived" xml:space="preserve"><value>recibida</value></data>
 </root>

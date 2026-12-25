@@ -1588,7 +1588,7 @@
   <data name="channels.enabled" xml:space="preserve"><value>ein</value></data>
   <data name="channels.disabled" xml:space="preserve"><value>aus</value></data>
   <data name="channels.standIn" xml:space="preserve"><value>Platzhalter-Anfrage</value></data>
-  <data name="channels.standInHelp" xml:space="preserve"><value>Eine Anfrage im Reservierungsstil auf dem Platzhalter-Anschluss vormerken. Der nächste Agentenlauf speichert sie als Zustellung. Die Zimmerzuweisung folgt später.</value></data>
+  <data name="channels.standInHelp" xml:space="preserve"><value>Eine Anfrage auf dem Platzhalter-Anschluss vormerken. Der nächste Agentenlauf speichert sie über den gemeinsamen Buchungsweg, weist ein freies Zimmer des Angebots zu und legt einen Konflikt auf Empfangen.</value></data>
   <data name="channels.lastName" xml:space="preserve"><value>Nachname</value></data>
   <data name="channels.datePlaceholder" xml:space="preserve"><value>yyyy-MM-dd</value></data>
   <data name="channels.queue" xml:space="preserve"><value>Platzhalter-Anfrage vormerken</value></data>
@@ -1654,4 +1654,21 @@
   <data name="channels.setSaved" xml:space="preserve"><value>Der Kanalsatz ist gespeichert.</value></data>
   <data name="channels.setDeleted" xml:space="preserve"><value>Der Kanalsatz ist gelöscht.</value></data>
   <data name="channels.datesRequired" xml:space="preserve"><value>Geben Sie ein Von-Datum und ein Bis-Datum an.</value></data>
+  <data name="channels.bookingReference" xml:space="preserve"><value>Buchungsnummer</value></data>
+  <data name="channels.guests" xml:space="preserve"><value>Gäste</value></data>
+  <data name="channels.chooseOffer" xml:space="preserve"><value>Angebot wählen</value></data>
+  <data name="channels.kindReservation" xml:space="preserve"><value>Reservierung, später bestätigen</value></data>
+  <data name="channels.kindBooking" xml:space="preserve"><value>Sofortbuchung</value></data>
+  <data name="channels.reservations" xml:space="preserve"><value>Eingehende Reservierungen</value></data>
+  <data name="channels.reservationsHelp" xml:space="preserve"><value>Jede eingehende Reservierung wird als Buchung gespeichert. Ein freies Zimmer des Angebots wird zugewiesen. Ein Konflikt wartet auf Empfangen, ohne ein Zimmer zu halten. Dieselbe Kanal- und Buchungsnummer wird nur einmal gespeichert.</value></data>
+  <data name="channels.openReceived" xml:space="preserve"><value>Empfangen öffnen</value></data>
+  <data name="channels.noReservations" xml:space="preserve"><value>Noch keine eingehende Reservierung.</value></data>
+  <data name="channels.confirmationCode" xml:space="preserve"><value>Bestätigungscode</value></data>
+  <data name="channels.assignedRoom" xml:space="preserve"><value>Zimmer</value></data>
+  <data name="channels.noRoom" xml:space="preserve"><value>Kein Zimmer zugewiesen</value></data>
+  <data name="channels.statusWaiting" xml:space="preserve"><value>wartet auf Empfangen</value></data>
+  <data name="channels.statusConfirmed" xml:space="preserve"><value>bestätigt</value></data>
+  <data name="channels.statusConflict" xml:space="preserve"><value>Konflikt, wartet auf Empfangen</value></data>
+  <data name="channels.statusDuplicate" xml:space="preserve"><value>bereits gespeichert</value></data>
+  <data name="channels.statusReceived" xml:space="preserve"><value>empfangen</value></data>
 </root>

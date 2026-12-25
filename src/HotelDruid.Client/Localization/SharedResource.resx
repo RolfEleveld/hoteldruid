@@ -1588,7 +1588,7 @@
   <data name="channels.enabled" xml:space="preserve"><value>on</value></data>
   <data name="channels.disabled" xml:space="preserve"><value>off</value></data>
   <data name="channels.standIn" xml:space="preserve"><value>Stand-in request</value></data>
-  <data name="channels.standInHelp" xml:space="preserve"><value>Queue a reservation-style request on the stand-in connector. The next agent tick stores it as a delivery. Room assignment comes later.</value></data>
+  <data name="channels.standInHelp" xml:space="preserve"><value>Queue a request on the stand-in connector. The next agent tick saves it through the shared booking path, assigns a free room of the offer, and places a conflict on Received.</value></data>
   <data name="channels.lastName" xml:space="preserve"><value>Surname</value></data>
   <data name="channels.datePlaceholder" xml:space="preserve"><value>yyyy-MM-dd</value></data>
   <data name="channels.queue" xml:space="preserve"><value>Queue stand-in request</value></data>
@@ -1654,4 +1654,21 @@
   <data name="channels.setSaved" xml:space="preserve"><value>The channel set is saved.</value></data>
   <data name="channels.setDeleted" xml:space="preserve"><value>The channel set is deleted.</value></data>
   <data name="channels.datesRequired" xml:space="preserve"><value>Give a from date and a to date.</value></data>
+  <data name="channels.bookingReference" xml:space="preserve"><value>Booking reference</value></data>
+  <data name="channels.guests" xml:space="preserve"><value>Guests</value></data>
+  <data name="channels.chooseOffer" xml:space="preserve"><value>Choose an offer</value></data>
+  <data name="channels.kindReservation" xml:space="preserve"><value>Reservation, confirm later</value></data>
+  <data name="channels.kindBooking" xml:space="preserve"><value>Instant booking</value></data>
+  <data name="channels.reservations" xml:space="preserve"><value>Incoming reservations</value></data>
+  <data name="channels.reservationsHelp" xml:space="preserve"><value>Each incoming reservation is stored as a booking. A free room of the offer is assigned. A conflict waits on Received without holding a room. The same channel and booking reference is stored once.</value></data>
+  <data name="channels.openReceived" xml:space="preserve"><value>Open Received</value></data>
+  <data name="channels.noReservations" xml:space="preserve"><value>No incoming reservation yet.</value></data>
+  <data name="channels.confirmationCode" xml:space="preserve"><value>Confirmation code</value></data>
+  <data name="channels.assignedRoom" xml:space="preserve"><value>Room</value></data>
+  <data name="channels.noRoom" xml:space="preserve"><value>No room assigned</value></data>
+  <data name="channels.statusWaiting" xml:space="preserve"><value>waiting on Received</value></data>
+  <data name="channels.statusConfirmed" xml:space="preserve"><value>confirmed</value></data>
+  <data name="channels.statusConflict" xml:space="preserve"><value>conflict, waiting on Received</value></data>
+  <data name="channels.statusDuplicate" xml:space="preserve"><value>already stored</value></data>
+  <data name="channels.statusReceived" xml:space="preserve"><value>received</value></data>
 </root>

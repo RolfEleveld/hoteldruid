@@ -22,8 +22,9 @@ public sealed class StandInConnector
             request.ChannelId = ChannelLimits.StandInChannelId;
         if (string.IsNullOrWhiteSpace(request.BookingReference))
             request.BookingReference = "stand-in-" + request.Id[..8];
-        request.Kind = string.IsNullOrWhiteSpace(request.Kind) ? "reservation" : request.Kind.Trim();
-        request.Status = "queued";
+        request.Kind = ChannelReservationRules.NormalizeKind(request.Kind);
+        request.Guests = request.Guests < 1 ? 1 : request.Guests;
+        request.Status = ChannelLimits.StatusQueued;
         request.CreatedAt = DateTimeOffset.UtcNow;
         await _store.SaveAsync(ChannelLimits.StandInCollection, request.Id, request);
         return request;
@@ -34,14 +35,14 @@ public sealed class StandInConnector
         var rows = await _store.ListAsync<StandInRequest>(ChannelLimits.StandInCollection);
         return rows
             .Where(row => string.Equals(row.ChannelId, channelId, StringComparison.OrdinalIgnoreCase)
-                && string.Equals(row.Status, "queued", StringComparison.OrdinalIgnoreCase))
+                && string.Equals(row.Status, ChannelLimits.StatusQueued, StringComparison.OrdinalIgnoreCase))
             .OrderBy(row => row.CreatedAt)
             .ToList();
     }
 
     public async Task MarkDeliveredAsync(StandInRequest request)
     {
-        request.Status = "delivered";
+        request.Status = ChannelLimits.StatusDelivered;
         await _store.SaveAsync(ChannelLimits.StandInCollection, request.Id, request);
     }
 }

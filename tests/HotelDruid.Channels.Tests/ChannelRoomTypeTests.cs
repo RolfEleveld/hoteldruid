@@ -250,7 +250,7 @@ public class ChannelRoomTypeTests
     private static ChannelService Service(string root, MemoryCatalog catalog, bool allowed = true)
     {
         var store = new ChannelFileStore(root);
-        return new ChannelService(store, new FixedSwitch(allowed), new FixedPatSwitch(false), new StandInConnector(store), catalog);
+        return new ChannelService(store, new FixedSwitch(allowed), new FixedPatSwitch(false), new StandInConnector(store), catalog, NullChannelBookingSink.Instance);
     }
 
     private static MemoryCatalog Catalog()
