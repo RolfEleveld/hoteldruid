@@ -92,7 +92,7 @@ public static string GenerateId()
 
 **Collections** (directories under `data/collections/`):
 - `rooms/` — current room definitions
-- `rateplans/` — current pricing plans
+- `tariffs/` — current room-rate tariffs
 - `guests/` — current guest records
 - `templates/` — contract and email templates
 - `settings/` — application configuration
@@ -476,7 +476,7 @@ When the index file exists, the list reads those entry ids. Otherwise it scans t
 
 ### IAssetRepository<T> (Static Assets)
 
-Used for: Rooms, RatePlans, Guests, Templates, Settings
+Used for: Rooms, Tariffs, Guests, Templates, Settings
 
 ```csharp
 public interface IAssetRepository<T> where T : class
@@ -1416,7 +1416,7 @@ Keycloak is a deployment choice, not a compile-time dependency. `IdentityFrontPr
 
 The result is a front when an identity provider is configured. For OpenID Connect that means `Identity:Provider` is `keycloak`, `entra`, `azuread`, `oidc`, or `ldap` and the API receives a discovery document from `Identity:Issuer`. For localhost Windows accounts, `Identity:Provider` is `windows`. The browser address of the admin console is `Identity:AdminConsoleUrl` and is not used for the probe. Compose maps these from `IDENTITY_PROVIDER`, `IDENTITY_ISSUER`, `IDENTITY_ADMIN_CONSOLE_URL`, and `IDENTITY_ADMINS`.
 
-The identity provider proves who a caller is. It issues `sub`, `iss`, `preferred_username`, `email`, `email_verified`, and `azp`. It does not decide what the caller may do. HotelDruid owns every role.
+The identity provider proves who a caller is. It issues `sub`, `iss`, `preferred_username`, `email`, `email_verified`, and `azp`. It does not decide what the caller may do. HotelDruid owns every role. A personal access token is a second credential for the same caller, after Setup allows it. Section 26.
 
 The realm to import is [deploy/container/keycloak/hoteldruid-realm.json](deploy/container/keycloak/hoteldruid-realm.json). It creates the realm `HotelDruid`, the clients `HotelDruid-api` and `HotelDruid-desk`, and the service client `HotelDruid-messages`. The clients need no role mapper. The messages client is a service account with no browser sign-in. Keycloak generates that client's secret at import. The hotel does not store it.
 
@@ -1533,8 +1533,80 @@ The replacement continues the same sequence. Desks keep the publisher name. The 
 
 **Hot standby.** A subscriber in another building ticks Hot standby. It keeps every building and stores the feed under the publisher’s sequence numbers. A booking is one feed record, pulled once. Heartbeats are not written into the feed. `GET /api/link/status` shows whether the publisher is answering, the sequence applied here, and `upstreamHead`, the publisher sequence from the last feed answer that arrived. Those match when the copy is caught up. `POST /api/link/promote` makes this desk the publisher and leaves the sequence where it is. The call is refused while the copy is behind. Promote reads the stored sequence and does not call the publisher, so the check still works after the publisher is down. A record accepted after that last answer, and never sent, is not on the standby. The SIEM calls promote. After it succeeds, the name moves to this building and the other desks follow it without a new address.
 
+## 26. Add-ons
+
+An add-on is a separate project beside the hotel API. The API loads it. A published desk copies it into its own folder. Personal access tokens are already on `blazor`. Channel management is planned.
+
+### Personal access tokens
+
+The PAT add-on is `src/HotelDruid.Pat`. The API references that project. Desktop, self-contained, and build packages copy `HotelDruid.Pat.dll` into the `pat` folder beside the API.
+
+The feature stays off until an administrator turns on **Allow personal access tokens** on Setup (`PersonalAccessTokensAllowed`). While it is off, every PAT is refused.
+
+A token is a random secret. The hotel stores only a SHA-256 hash under `collections/personal_access_tokens`, with the owner, name, scopes, creation date, last use, expiry, and revoked state. The owner comes from the stored record that matches the hash. A new token is shown once, on `/profile`.
+
+The hotel API accepts `Authorization: Basic` with Base64 of `:{PAT}` and an empty username. `/mcp` accepts `Authorization: Bearer <PAT>`. MCP then passes the same PAT to the hotel API as Basic. On every request the API hashes the PAT and checks expiry, revocation, scopes, and the owner's current roles. The caller gets those roles, limited by the token's scopes. A token never grants more than its user has.
+
+Each API area has `read` and `write`. When a token is saved, only access the user currently has may be stored. The signed-in user creates, lists, changes, and revokes their own tokens on `/profile`, and can revoke all of their own tokens. The PAT section on that page appears only when the allowed feature is on. An administrator on Access can revoke all tokens of a user, or remove the user. Removing a user expires all of that user's tokens. When a user's roles are reduced, every token with more access than the remaining roles expires. A token that still fits stays valid. After roles are added again, the user can change an expired token's expiration or allowed access on Profile.
+
+The operator notes are [docs/pat.md](docs/pat.md). MCP use is [docs/mcp.md](docs/mcp.md).
+
+### Channel management
+
+OTA and channel management is the planned add-on `HotelDruid.Channels`. PAT is a requirement for it, and PAT is already in place.
+
+Already on `blazor`, in the hotel itself, through slice 2:
+
+- Slice 1: one booking path, `BookingService`, for desk saves, imports, the hotel link, and outside requests. An outside request waits as an Incoming booking on Received. Each booking gets a running `ConfirmationNumber`.
+- Slice 2: tariff arrival days, minimum and maximum nights, a guest minimum, priority before specificity, and Daily, Weekly, and Monthly rate units. Version 4.10.10. Section 27.
+
+The current MCP tools `submit_channel_request` and `confirm_channel_request` place an outside request on the inbox and confirm it. They use the shared booking path. They are the desk tools already in the API.
+
+Still planned:
+
+- Slice 3: a Base58 confirmation code `XXX-XXX` from the running number, accepted with the booking dates, and a QR on confirmations.
+- Slice 4: the `HotelDruid.Channels` project, its switch, and a local agent under a service account or a PAT.
+- Later slices: room types and offers, availability per channel, incoming OTA reservations, MCP extensions for channels, the landing widget, then the hosted agent and real connectors.
+
+## 27. Tariffs
+
+A room price is a tariff assigned to that room, for a stay and a guest count. Version 4.10.10 stores the rules on the tariff. Matching and pricing live in `TariffRules` and `TariffResolutionService`. The desk edits them on Tariffs. `GET /api/tariffs/resolve` and booking create, update, and check-in use the same resolution.
+
+Collections: `tariffs`, `tariff_assignments`, `tariff_seasons`. An assignment binds a tariff to a room (`TargetType` `Room`). A quote needs an assigned active tariff on the room. Inactive tariffs are skipped. `GET /api/tariffs` lists by priority, highest first, then name.
+
+### Matching
+
+A stay matches when departure is after arrival, and all of these hold:
+
+- **Arrival days.** `ArrivalDaysMask` when stored, otherwise the older `WeekdaysMask`. Bits are Monday 1, Tuesday 2, Wednesday 4, Thursday 8, Friday 16, Saturday 32, Sunday 64. Empty or 0 means any day. The mask applies to the arrival weekday.
+- **Nights.** `MinNights` and `MaxNights` when greater than zero. Empty or zero means no bound.
+- **Guests.** `MinGuestCount` when greater than zero. Guest count is at least 1.
+- **Rate unit.** Daily matches any length. Weekly matches only when the nights are a multiple of 7. Monthly matches only when departure is arrival plus a whole number of calendar months. If the arrival day does not exist in a later month, for example 31 January, the month ends on the last day of that month.
+
+`ApplicabilityMode` is stored and returned. The Tariffs page derives it from the arrival days, nights, and guest minimum. Matching uses the fields above.
+
+When a Weekly or Monthly tariff does not match the stay length, that tariff is skipped. The next matching tariff by the order below applies, usually a Daily tariff.
+
+### Order
+
+Among matching tariffs assigned to the room, the highest `Priority` wins. Equal priority uses specificity: an exact night length (`MinNights` equal to `MaxNights`) first, then any length rule or a Weekly or Monthly unit, then a set arrival-day list, then a guest minimum. If those are still equal, tariff id order decides.
+
+### Price
+
+`RateUnit` is `Daily` (default), `Weekly`, or `Monthly`. An existing tariff without a rate unit is Daily. Existing tariffs keep their stored fields.
+
+`PricePerNight` holds the unit price: per night when Daily, per week when Weekly, per month when Monthly. A Daily stay costs nights times that price. A Weekly stay of whole weeks costs weeks times the weekly price. A Monthly stay of whole calendar months costs months times the monthly price.
+
+`PricePerPerson` stays per night for all three units. Extra guests are the guest count minus one. The extra-person charge is nights times extra guests times `PricePerPerson`.
+
+A season on that tariff applies when the arrival date is inside `StartDate` through `EndDate`. The first such season in the store adjusts the unit price: `FixedOverride` replaces it, `AmountAdjustment` adds a flat amount, otherwise the value is a percentage. The extra-person price is unchanged. The stay charge posted on the booking is the computed total.
+
+The desk chapters for these rules are [Rates](docs/manual/chapters/12-rates.md). `TariffRulesTests`, `TariffRateUnitApiTests`, and `TariffResolutionApiTests` cover matching, order, units, fall-through, extra-person pricing, and seasons.
+
 ## References
 
 - [Architecture Decision Log](ARCHITECTURE.md) (this file)
 - Implementation code in `src/HotelDruid.Api/`
+- Personal access tokens in `src/HotelDruid.Pat/` and [docs/pat.md](docs/pat.md)
+- Tariff rules in `src/HotelDruid.Api/Services/TariffRules.cs` and `TariffResolutionService.cs`
 
