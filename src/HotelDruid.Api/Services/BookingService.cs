@@ -5,7 +5,7 @@ namespace HotelDruid.Api.Services;
 /// <summary>
 /// One path for every booking write. Desk saves refuse a room that is already taken.
 /// Imports and replication keep history, assign confirmation numbers, and report overlaps.
-/// Slice 3 will encode <see cref="BookingStorageModel.ConfirmationNumber"/> as the Base58 code.
+/// The running <see cref="BookingStorageModel.ConfirmationNumber"/> is shown as the Base58 XXX-XXX code.
 /// </summary>
 public sealed class BookingService
 {
@@ -196,6 +196,33 @@ public sealed class BookingService
         {
             _gate.Release();
         }
+    }
+
+    /// <summary>
+    /// A confirmation code is accepted only together with the booking's arrival and departure dates.
+    /// Both dates must match. A wrong date, a missing date, or an unknown code finds nothing.
+    /// </summary>
+    public async Task<(string Id, BookingStorageModel Booking)?> FindByCodeAndDatesAsync(
+        string? code,
+        DateOnly arrival,
+        DateOnly departure)
+    {
+        if (!HotelDruid.Shared.ConfirmationCode.TryDecode(code, out var number))
+            return null;
+
+        await AssignMissingNumbersAsync();
+        foreach (var (id, booking) in await ListBookingsAsync())
+        {
+            if (booking.DeletedAt.HasValue)
+                continue;
+            if (booking.ConfirmationNumber != number)
+                continue;
+            if (booking.ArrivalDate != arrival || booking.DepartureDate != departure)
+                return null;
+            return (id, booking);
+        }
+
+        return null;
     }
 
     public async Task<IReadOnlyList<string>> FindOverlapsAsync()

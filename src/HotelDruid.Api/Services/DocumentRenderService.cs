@@ -5,7 +5,6 @@ using System.Text.RegularExpressions;
 using HotelDruid.Api.Models;
 using HotelDruid.Shared;
 using HotelDruid.Shared.Configuration;
-using QRCoder;
 
 namespace HotelDruid.Api.Services;
 
@@ -29,6 +28,7 @@ public sealed class DocumentRenderService : IDocumentRenderService
     private readonly ILedgerRepository _ledger;
     private readonly IBookingLedgerIndexRepository _ledgerIndex;
     private readonly IHttpContextAccessor? _http;
+    private readonly BookingService? _bookings;
 
     public DocumentRenderService(
         IKeyValueStore store,
@@ -36,7 +36,8 @@ public sealed class DocumentRenderService : IDocumentRenderService
         ITariffResolutionService tariffs,
         ILedgerRepository ledger,
         IBookingLedgerIndexRepository ledgerIndex,
-        IHttpContextAccessor? httpContextAccessor = null)
+        IHttpContextAccessor? httpContextAccessor = null,
+        BookingService? bookings = null)
     {
         _store = store;
         _configStore = configStore;
@@ -44,6 +45,7 @@ public sealed class DocumentRenderService : IDocumentRenderService
         _ledger = ledger;
         _ledgerIndex = ledgerIndex;
         _http = httpContextAccessor;
+        _bookings = bookings;
     }
 
     // -----------------------------------------------------------------------
@@ -53,6 +55,8 @@ public sealed class DocumentRenderService : IDocumentRenderService
     public async Task<DocumentContext?> BuildContextAsync(string bookingId, int year, string templateType)
     {
         // 1. Load booking
+        if (_bookings is not null)
+            await _bookings.AssignMissingNumbersAsync();
         var booking = await _store.GetAsync<BookingStorageModel>("bookings", bookingId);
         if (booking is null)
             return null;
@@ -128,6 +132,8 @@ public sealed class DocumentRenderService : IDocumentRenderService
         // The bill states what is still to take for the whole stay. A deposit larger than that balance is not a negative bill.
         var due = Math.Max(0, totals.TotalDue - totals.DepositsHeld).ToString("F2", CultureInfo.InvariantCulture);
         var stayLink = StayLink(bookingId);
+        var confirmationCode = ConfirmationCode.Format(booking.ConfirmationNumber) ?? string.Empty;
+        var confirmationQr = string.IsNullOrWhiteSpace(confirmationCode) ? string.Empty : QrPng.DataUrl(confirmationCode);
 
         return new DocumentContext
         {
@@ -150,6 +156,8 @@ public sealed class DocumentRenderService : IDocumentRenderService
             BookingNotes = booking.Notes ?? string.Empty,
             BookingReference = BuildBookingReference(booking.ArrivalDate, room?.Name),
             BookingQrCode = BuildQr(stayLink),
+            BookingConfirmationCode = confirmationCode,
+            BookingConfirmationQrCode = confirmationQr,
             InvoiceNumber = invoiceNumber,
             ReceiptNumber = string.IsNullOrWhiteSpace(receiptNumber) ? "" : " | " + receiptNumber,
             InvoiceQrCode = BuildQr(stayLink),
@@ -465,6 +473,8 @@ public sealed class DocumentRenderService : IDocumentRenderService
             // Booking
             .Replace("{{Booking.Reference}}", Encode(ctx.BookingReference))
             .Replace("{{Booking.QrCode}}", ctx.BookingQrCode)
+            .Replace("{{Booking.ConfirmationCode}}", Encode(ctx.BookingConfirmationCode))
+            .Replace("{{Booking.ConfirmationQrCode}}", ctx.BookingConfirmationQrCode)
             .Replace("{{Invoice.Number}}", Encode(ctx.InvoiceNumber))
             .Replace("{{Receipt.Number}}", Encode(ctx.ReceiptNumber))
             .Replace("{{Invoice.QrCode}}", ctx.InvoiceQrCode)
@@ -581,10 +591,7 @@ public sealed class DocumentRenderService : IDocumentRenderService
 
     private static string BuildQr(string payload)
     {
-        using var generator = new QRCodeGenerator();
-        using var data = generator.CreateQrCode(payload, QRCodeGenerator.ECCLevel.M);
-        var png = new PngByteQRCode(data).GetGraphic(4);
-        return "data:image/png;base64," + Convert.ToBase64String(png);
+        return QrPng.DataUrl(payload);
     }
 
     // -----------------------------------------------------------------------

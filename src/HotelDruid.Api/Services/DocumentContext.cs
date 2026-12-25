@@ -27,6 +27,10 @@ public sealed class DocumentContext
     public string BookingReference { get; init; } = string.Empty;
     /// <summary>Data URL of a QR code that opens this stay in the installed desk or at the hotel's address.</summary>
     public string BookingQrCode { get; init; } = string.Empty;
+    /// <summary>Base58 confirmation code printed as XXX-XXX.</summary>
+    public string BookingConfirmationCode { get; init; } = string.Empty;
+    /// <summary>Data URL of a QR code that holds the confirmation code for the guest.</summary>
+    public string BookingConfirmationQrCode { get; init; } = string.Empty;
     public string InvoiceNumber { get; init; } = string.Empty;
     public string ReceiptNumber { get; init; } = string.Empty;
     public string InvoiceQrCode { get; init; } = string.Empty;

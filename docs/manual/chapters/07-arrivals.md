@@ -4,7 +4,7 @@
 
 ![Arrival](../images/arrival.png)
 
-Left: this stay only. **Back** returns to the previous page. Middle: the work. Right: the same stay detail as the booking.
+Left: this stay only, including the confirmation code. **Back** returns to the previous page. Middle: the work. Right: the same stay detail as the booking.
 
 ## Registration card
 

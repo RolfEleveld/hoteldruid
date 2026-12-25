@@ -2622,7 +2622,8 @@ BookingDto ToBookingDto(string id, BookingStorageModel s) => new(
     s.GuestFileStatus,
     s.GuestFileReceipt,
     BookerId: s.BookerId,
-    ConfirmationNumber: s.ConfirmationNumber);
+    ConfirmationNumber: s.ConfirmationNumber,
+    ConfirmationCode: HotelDruid.Shared.ConfirmationCode.Format(s.ConfirmationNumber));
 
 async Task ResolveAndApplyTariffAsync(BookingStorageModel storage, ITariffResolutionService resolver)
 {
@@ -2931,6 +2932,39 @@ app.MapGet("/api/bookings/departures", async (IKeyValueStore store, IEndpointQue
 
     return Results.Ok(await openDue.StampAsync(result));
 }).WithName("ListBookingDepartures");
+
+app.MapGet("/api/bookings/lookup", async (string? code, DateOnly? arrival, DateOnly? departure, BookingService bookings) =>
+{
+    if (string.IsNullOrWhiteSpace(code))
+        return Results.BadRequest(new { error = "The confirmation code is required." });
+    if (!arrival.HasValue || !departure.HasValue)
+        return Results.BadRequest(new { error = "Arrival and departure dates are required." });
+    if (!HotelDruid.Shared.ConfirmationCode.TryDecode(code, out _))
+        return Results.BadRequest(new { error = "The confirmation code is not valid." });
+
+    var found = await bookings.FindByCodeAndDatesAsync(code, arrival.Value, departure.Value);
+    if (found is null)
+        return Results.NotFound(new { error = "No booking matches that confirmation code and those dates." });
+
+    var dto = ToBookingDto(found.Value.Id, found.Value.Booking);
+    var printed = dto.ConfirmationCode ?? HotelDruid.Shared.ConfirmationCode.Format(found.Value.Booking.ConfirmationNumber);
+    if (string.IsNullOrWhiteSpace(printed))
+        return Results.NotFound(new { error = "No booking matches that confirmation code and those dates." });
+
+    return Results.Ok(new BookingConfirmationDto(printed, QrPng.DataUrl(printed), dto));
+}).WithName("LookupBookingByConfirmation");
+
+app.MapGet("/api/bookings/{year:int}/{id}/confirmation", async (int year, string id, IKeyValueStore store, BookingService bookings) =>
+{
+    await bookings.AssignMissingNumbersAsync();
+    var booking = await store.GetAsync<BookingStorageModel>("bookings", id);
+    if (booking is null || booking.Year != year)
+        return Results.NotFound();
+    var printed = HotelDruid.Shared.ConfirmationCode.Format(booking.ConfirmationNumber);
+    if (string.IsNullOrWhiteSpace(printed))
+        return Results.NotFound();
+    return Results.Ok(new BookingConfirmationDto(printed, QrPng.DataUrl(printed), ToBookingDto(id, booking)));
+}).WithName("GetBookingConfirmation");
 
 app.MapGet("/api/bookings/by-id/{id}", async (string id, IKeyValueStore store, LinkHub link) =>
 {

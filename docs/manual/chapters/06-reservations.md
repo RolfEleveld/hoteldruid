@@ -14,7 +14,11 @@ The price comes from the tariff for that room, those dates, and that number of p
 
 **Mark No-Show** is for a guest who did not come. A note is required. It cannot be used after the guest has been marked arrived.
 
-The right-hand panel is the stay. Payments under the guest are a list: what was paid, and the date. The heading opens the money page.
+The right-hand panel is the stay. It shows the confirmation code as `XXX-XXX` and the QR that holds that code. Payments under the guest are a list: what was paid, and the date. The heading opens the money page.
+
+A confirmation code is accepted only together with the arrival and the departure. Both dates must match. Typed spaces and the dash are ignored. The letters are compared exactly as printed.
+
+The printed confirmation and the confirmation email carry the same code and QR.
 
 ## Calendar
 

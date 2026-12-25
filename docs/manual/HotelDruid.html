@@ -87,7 +87,9 @@ pre{background:#f6f6f6;padding:8px;overflow:auto}
 <ol><li><strong>Bookings</strong> → <strong>New</strong>.</li><li>Fill the room, the arrival, the departure, the number of persons, and the guest surname.</li><li>Save.</li></ol>
 <p><img src="images/bookings.png" alt="Bookings"/></p>
 <p>The price comes from the tariff for that room, those dates, and that number of people. Daily, Weekly, and Monthly tariffs use the same resolution. See <a href="#rates">Rates</a>. If no tariff applies, do not leave the stay without a price. An arrival with no tariff is a failed reservation.</p>
-<p>The right-hand panel is the stay. Payments under the guest are a list: what was paid, and the date. The heading opens the money page.</p>
+<p>The right-hand panel is the stay. It shows the confirmation code as <code>XXX-XXX</code> and the QR that holds that code. Payments under the guest are a list: what was paid, and the date. The heading opens the money page.</p>
+<p>A confirmation code is accepted only together with the arrival and the departure. Both dates must match. Typed spaces and the dash are ignored. The letters are compared exactly as printed.</p>
+<p>The printed confirmation and the confirmation email carry the same code and QR.</p>
 <h2 id="reservations-calendar">Calendar</h2>
 <p><strong>Calendar</strong> shows who is in which room. Use it to pick a free room before you save.</p>
 <p><img src="images/calendar.png" alt="Calendar"/></p>
@@ -106,7 +108,7 @@ pre{background:#f6f6f6;padding:8px;overflow:auto}
 <h1 id="arrivals">Arrivals</h1>
 <p><strong>Arrived</strong> on the desk, or on the booking, opens this page. The guest is not in house until <strong>Mark arrived</strong>.</p>
 <p><img src="images/arrival.png" alt="Arrival"/></p>
-<p>Left: this stay only. <strong>Back</strong> returns to the previous page. Middle: the work. Right: the same stay detail as the booking.</p>
+<p>Left: this stay only, including the confirmation code. <strong>Back</strong> returns to the previous page. Middle: the work. Right: the same stay detail as the booking.</p>
 <h2 id="arrivals-registration-card">Registration card</h2>
 <ol><li>Open the letter for the language the house uses. The buttons are the copies under <a href="#letters">Letters</a>.</li><li>The card is already filled with the guest and the stay.</li><li>Print it. The guest signs it. File the paper.</li><li>Do not scan the identity document into the hotel. Check the card against the document, then type any missing field on the <a href="#guests">guest</a>.</li></ol>
 <p>Which fields are required is the registration standard in <a href="#house">House settings</a>. <a href="#night">Night audit</a> lists the gaps.</p>
@@ -203,7 +205,7 @@ pre{background:#f6f6f6;padding:8px;overflow:auto}
 <h1 id="letters">Letters</h1>
 <p><strong>Contract Templates</strong> holds the invoice, the receipt, the confirmation email, and the registration card. There is one copy for each language the house prints.</p>
 <p><img src="images/templates.png" alt="Contract templates"/></p>
-<ol><li>Open the letter.</li><li>Leave the sentences as the house wants them. The program does not translate the headings.</li><li>Place a value field where a figure or a name should appear: the guest, the dates, the room, the amount due.</li><li>Save.</li></ol>
+<ol><li>Open the letter.</li><li>Leave the sentences as the house wants them. The program does not translate the headings.</li><li>Place a value field where a figure or a name should appear: the guest, the dates, the room, the amount due, the confirmation code.</li><li>Save.</li></ol>
 <p>The desk language in <a href="#house">House settings</a> does not choose which letter prints. The button the clerk presses does. Print the copy written in the hotel's language.</p>
 <p>A registration card is filled the same way and opened from <a href="#arrivals">Arrivals</a>. An invoice number is given to the invoice copies. A receipt does not take that number.</p>
 <p><strong>Messages</strong> is the inbox for those confirmations and for channel mail. Send from the stay when the guest should receive the letter. Do not use a live guest address while training on the <a href="#demo">demo</a>.</p>

@@ -298,6 +298,8 @@ public class DocumentRenderApiTests : IAsyncLifetime
         var body = await r.Content.ReadAsStringAsync();
         Assert.DoesNotContain("{{Client.FullName}}", body);
         Assert.DoesNotContain("{{Booking.Id}}", body);
+        Assert.DoesNotContain("{{Booking.ConfirmationCode}}", body);
+        Assert.Contains("data:image/png;base64,", body);
     }
 
     [Fact]

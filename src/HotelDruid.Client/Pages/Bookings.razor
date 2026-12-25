@@ -40,7 +40,21 @@
                     </div>
                     <div class="mb-3">
                         <input type="text" class="form-control form-control-sm" @bind="listFilter" @bind:event="oninput"
-                               placeholder="@L["bookings.searchPlaceholder", "Search by client, room, status, or year"]" />
+                               placeholder="@L["bookings.searchPlaceholder", "Search by client, room, status, year, or confirmation code"]" />
+                    </div>
+                    <div class="border rounded p-2 mb-3">
+                        <div class="small fw-semibold mb-1">@L["bookings.lookupTitle", "Find by confirmation"]</div>
+                        <input class="form-control form-control-sm mb-1 confirmation-code" @bind="lookupCode" placeholder="@L["bookings.lookupCodePlaceholder", "XXX-XXX"]" />
+                        <div class="d-flex gap-1 mb-1">
+                            <input class="form-control form-control-sm" type="date" @bind="lookupArrival" aria-label="@L["bookings.arrivalDate", "Arrival Date"]" />
+                            <input class="form-control form-control-sm" type="date" @bind="lookupDeparture" aria-label="@L["bookings.departureDate", "Departure Date"]" />
+                        </div>
+                        <button type="button" class="btn btn-sm btn-outline-secondary w-100" disabled="@lookupBusy" @onclick="LookupConfirmationAsync">@L["bookings.lookupFind", "Find"]</button>
+                        <div class="form-text">@L["bookings.lookupHint", "The code is accepted only with the arrival and departure dates. Both must match."]</div>
+                        @if (!string.IsNullOrWhiteSpace(lookupError))
+                        {
+                            <div class="small text-danger mt-1">@lookupError</div>
+                        }
                     </div>
                     @if (records is null)
                     {
@@ -465,10 +479,20 @@
                         <div class="booking-summary-card">
                             <div class="booking-summary-name"><a class="booking-summary-link" href="@GetBookingUrl(selected)">@DescribeBooking(selected)</a></div>
                             <div class="booking-summary-meta">@GetBookingSummaryMeta(selected)</div>
+                            @if (!string.IsNullOrWhiteSpace(PrintedCode(selected)))
+                            {
+                                <div class="confirmation-code mt-1">@PrintedCode(selected)</div>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(confirmationQr))
+                            {
+                                <img class="confirmation-qr mt-2" src="@confirmationQr" alt="@L["bookings.confirmationQr", "Confirmation QR code"]" />
+                            }
                             <BookingMarks OpenDue="MarksDue()" ExpectedGuests="selected.ExpectedGuestCount" ActualGuests="selected.ActualGuestCount" />
                         </div>
 
                         <dl class="booking-detail-grid mt-3">
+                            <dt>@L["bookings.confirmationCode", "Confirmation code"]</dt>
+                            <dd class="confirmation-code">@(string.IsNullOrWhiteSpace(PrintedCode(selected)) ? "-" : PrintedCode(selected))</dd>
                             <dt>@L["bookings.year", "Year"]</dt><dd>@selected.Year</dd>
                             <dt>@L["bookings.booker", "Booker"]</dt>
                             <dd>
@@ -762,6 +786,12 @@
     private bool dateFilterActive;
     private string? alignedSelectionId;
     private string listFilter = string.Empty;
+    private string lookupCode = string.Empty;
+    private DateOnly? lookupArrival;
+    private DateOnly? lookupDeparture;
+    private string? lookupError;
+    private bool lookupBusy;
+    private string? confirmationQr;
     private FormModel form = new();
     private ClientFormModel clientForm = new();
 
@@ -787,7 +817,8 @@
                 || GetRoomDisplayName(r.RoomId).Contains(term, StringComparison.OrdinalIgnoreCase)
                 || DescribeBooking(r).Contains(term, StringComparison.OrdinalIgnoreCase)
                 || (r.Status?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false)
-                || r.Year.ToString().Contains(term))
+                || r.Year.ToString().Contains(term)
+                || ConfirmationMatches(r, term))
                 .ToList();
         }
     }
@@ -1088,6 +1119,7 @@
     private async Task SelectRecordAndEdit(BookingDto r)
     {
         selected = r;
+        await LoadConfirmationQrAsync();
         await EditSelected();
     }
 
@@ -1098,6 +1130,65 @@
         moveOpen = false;
         _ = LoadSelectedGuestHistoryAsync();
         _ = LoadSelectedGroupAsync();
+        _ = LoadConfirmationQrAsync();
+    }
+
+    private async Task LookupConfirmationAsync()
+    {
+        lookupError = null;
+        if (string.IsNullOrWhiteSpace(lookupCode) || lookupArrival is null || lookupDeparture is null)
+        {
+            lookupError = L["bookings.lookupNeedDates", "Enter the confirmation code, the arrival, and the departure."];
+            return;
+        }
+
+        lookupBusy = true;
+        try
+        {
+            var found = await BookingApi.LookupConfirmationAsync(lookupCode, lookupArrival.Value, lookupDeparture.Value);
+            if (found?.Booking is null)
+            {
+                lookupError = L["bookings.lookupMiss", "No booking matches that confirmation code and those dates."];
+                return;
+            }
+
+            if (records is not null && records.All(row => !string.Equals(row.Id, found.Booking.Id, StringComparison.OrdinalIgnoreCase)))
+                records.Insert(0, found.Booking);
+            SelectRecord(found.Booking);
+            confirmationQr = found.QrCode;
+        }
+        catch (InvalidOperationException ex)
+        {
+            lookupError = ex.Message;
+        }
+        finally
+        {
+            lookupBusy = false;
+        }
+    }
+
+    private async Task LoadConfirmationQrAsync()
+    {
+        confirmationQr = null;
+        if (selected?.Id is null)
+            return;
+        var confirmation = await BookingApi.GetConfirmationAsync(selected.Year, selected.Id);
+        confirmationQr = confirmation?.QrCode;
+        if (confirmation?.Booking is not null)
+            selected = confirmation.Booking;
+        StateHasChanged();
+    }
+
+    private static string PrintedCode(BookingDto booking)
+        => booking.ConfirmationCode ?? ConfirmationCode.Format(booking.ConfirmationNumber) ?? string.Empty;
+
+    private static bool ConfirmationMatches(BookingDto booking, string term)
+    {
+        var typed = ConfirmationCode.Normalize(term);
+        if (typed.Length == 0)
+            return false;
+        var printed = ConfirmationCode.Normalize(PrintedCode(booking));
+        return printed.Contains(typed, StringComparison.Ordinal);
     }
 
     private async Task EditSelected()
