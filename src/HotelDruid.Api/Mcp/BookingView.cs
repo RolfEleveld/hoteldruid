@@ -27,7 +27,8 @@ internal static class BookingView
             ["expectedGuests"] = HotelClient.JsonInt(booking, "ExpectedGuestCount"),
             ["actualGuests"] = HotelClient.JsonInt(booking, "ActualGuestCount"),
             ["price"] = HotelClient.JsonRaw(booking, "TariffTotalPrice"),
-            ["issuedInvoiceNumber"] = HotelClient.JsonText(booking, "IssuedInvoiceNumber")
+            ["issuedInvoiceNumber"] = HotelClient.JsonText(booking, "IssuedInvoiceNumber"),
+            ["confirmationCode"] = HotelClient.JsonText(booking, "ConfirmationCode")
         };
     }
 

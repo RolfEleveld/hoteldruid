@@ -120,7 +120,7 @@ public class BookingsPageIntegrationTests : BunitContext
 
         component.WaitForAssertion(() =>
         {
-            component.FindAll("input[type='date']").Should().HaveCount(6);
+            component.FindAll("input[type='date']").Should().HaveCount(8);
         });
 
         component.Markup.Should().Contain("Actual Checkout Date");

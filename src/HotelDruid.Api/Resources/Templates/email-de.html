@@ -31,7 +31,7 @@
 
   <div class="header-bar">
     <h1>Buchung bestätigt</h1>
-    <p>{{Hotel.Name}} &bull; Buchung: {{Booking.Reference}}</p>
+    <p>{{Hotel.Name}} &bull; Bestätigung: <span style="font-family:Consolas,'Courier New',monospace;">{{Booking.ConfirmationCode}}</span></p>
   </div>
 
   <div class="body">
@@ -46,7 +46,9 @@
       <tr><td>Abreise</td><td>{{Booking.DepartureDate}}</td></tr>
       <tr><td>Nächte</td><td>{{Booking.Nights}}</td></tr>
       <tr><td>Status</td><td>{{Booking.Status}}</td></tr>
+      <tr><td>Bestätigungscode</td><td style="font-family:Consolas,'Courier New',monospace;">{{Booking.ConfirmationCode}}</td></tr>
     </table>
+    <p><img src="{{Booking.ConfirmationQrCode}}" alt="Bestätigungs-QR-Code" width="120" height="120"></p>
 
     <div class="section-title">Leistungen</div>
     <table class="costs">

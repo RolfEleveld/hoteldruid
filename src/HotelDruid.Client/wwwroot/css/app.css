@@ -220,3 +220,13 @@ code {
     line-height: 1.35;
     white-space: normal;
 }
+
+.confirmation-code {
+    font-family: Consolas, "Courier New", ui-monospace, monospace;
+    letter-spacing: 0.08em;
+}
+
+.confirmation-qr {
+    width: 120px;
+    height: 120px;
+}

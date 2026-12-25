@@ -50,6 +50,7 @@ public class SharedBookingPathApiTests : IAsyncLifetime
         var guest = await CreateGuestAsync("Adler");
         var first = await CreateStayAsync(guest, room, "Confirmed", new DateOnly(2027, 3, 1), new DateOnly(2027, 3, 4));
         Assert.True(first.ConfirmationNumber is > 0);
+        Assert.Equal(HotelDruid.Shared.ConfirmationCode.Format(first.ConfirmationNumber!.Value), first.ConfirmationCode);
 
         var overlap = await PostStayAsync(guest, room, "Confirmed", new DateOnly(2027, 3, 3), new DateOnly(2027, 3, 6));
         Assert.Equal(HttpStatusCode.Conflict, overlap.StatusCode);

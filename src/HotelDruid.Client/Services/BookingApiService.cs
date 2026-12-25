@@ -39,6 +39,8 @@ namespace HotelDruid.Client.Services
         Task<BookingDto?> MoveAsync(int year, string id, BookingMoveRequest request);
         Task<List<StayGroupDto>> ListStayGroupsAsync();
         Task<StayGroupDto?> CreateStayGroupAsync(string name);
+        Task<BookingConfirmationDto?> LookupConfirmationAsync(string code, DateOnly arrival, DateOnly departure);
+        Task<BookingConfirmationDto?> GetConfirmationAsync(int year, string id);
     }
 
     public class BookingApiService : IBookingApiService
@@ -263,6 +265,31 @@ namespace HotelDruid.Client.Services
             var response = await _httpClient.PostAsJsonAsync("/api/stay-groups", new StayGroupRequest(name), _json);
             await EnsureSuccessOrThrowAsync(response);
             return JsonSerializer.Deserialize<StayGroupDto>(await response.Content.ReadAsStringAsync(), _json);
+        }
+
+        public async Task<BookingConfirmationDto?> LookupConfirmationAsync(string code, DateOnly arrival, DateOnly departure)
+        {
+            var url = $"/api/bookings/lookup?code={Uri.EscapeDataString(code)}&arrival={arrival:yyyy-MM-dd}&departure={departure:yyyy-MM-dd}";
+            var response = await _httpClient.GetAsync(url);
+            if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+                return null;
+            await EnsureSuccessOrThrowAsync(response);
+            return JsonSerializer.Deserialize<BookingConfirmationDto>(await response.Content.ReadAsStringAsync(), _json);
+        }
+
+        public async Task<BookingConfirmationDto?> GetConfirmationAsync(int year, string id)
+        {
+            try
+            {
+                var response = await _httpClient.GetAsync($"/api/bookings/{year}/{Uri.EscapeDataString(id)}/confirmation");
+                if (!response.IsSuccessStatusCode)
+                    return null;
+                return JsonSerializer.Deserialize<BookingConfirmationDto>(await response.Content.ReadAsStringAsync(), _json);
+            }
+            catch
+            {
+                return null;
+            }
         }
 
         private static async Task EnsureSuccessOrThrowAsync(HttpResponseMessage response)

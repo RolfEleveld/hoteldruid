@@ -35,6 +35,7 @@
             <table class="table table-sm align-middle">
                 <thead>
                     <tr>
+                        <th>@L["bookings.confirmationCode"]</th>
                         <th>@L["bookings.arrivalDate"]</th>
                         <th>@L["bookings.departureDate"]</th>
                         <th>@L["bookings.source"]</th>
@@ -48,6 +49,7 @@
                     @foreach (var booking in incoming)
                     {
                         <tr>
+                            <td class="confirmation-code">@(booking.ConfirmationCode ?? ConfirmationCode.Format(booking.ConfirmationNumber))</td>
                             <td>@booking.ArrivalDate?.ToString("yyyy-MM-dd")</td>
                             <td>@booking.DepartureDate?.ToString("yyyy-MM-dd")</td>
                             <td>@booking.Source</td>

@@ -190,8 +190,11 @@ public sealed class DispatchService
     {
         var channel = "email";
         var footer = QrFooter(context);
-        var alreadyShown = !string.IsNullOrWhiteSpace(context.BookingQrCode)
-            && html.Contains(context.BookingQrCode, StringComparison.Ordinal);
+        var confirmationShown = !string.IsNullOrWhiteSpace(context.BookingConfirmationQrCode)
+            && html.Contains(context.BookingConfirmationQrCode, StringComparison.Ordinal);
+        var alreadyShown = confirmationShown
+            || (!string.IsNullOrWhiteSpace(context.BookingQrCode)
+                && html.Contains(context.BookingQrCode, StringComparison.Ordinal));
         var body = alreadyShown || footer.Length == 0 ? html : html + footer;
         var message = new DispatchMessageStorage
         {
@@ -469,7 +472,11 @@ public sealed class DispatchService
     private static string QrFooter(DocumentContext context)
     {
         var parts = new List<string>();
-        if (!string.IsNullOrWhiteSpace(context.BookingQrCode))
+        if (!string.IsNullOrWhiteSpace(context.BookingConfirmationCode))
+            parts.Add($"<p style=\"font-family:Consolas,'Courier New',monospace\">{System.Net.WebUtility.HtmlEncode(context.BookingConfirmationCode)}</p>");
+        if (!string.IsNullOrWhiteSpace(context.BookingConfirmationQrCode))
+            parts.Add($"<p>Confirmation</p><img alt=\"confirmation\" src=\"{context.BookingConfirmationQrCode}\" />");
+        else if (!string.IsNullOrWhiteSpace(context.BookingQrCode))
             parts.Add($"<p>Booking</p><img alt=\"booking\" src=\"{context.BookingQrCode}\" />");
         return parts.Count == 0 ? "" : "<div>" + string.Join("", parts) + "</div>";
     }

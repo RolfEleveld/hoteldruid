@@ -742,7 +742,7 @@
   <data name="bookings.title" xml:space="preserve"><value>Prenotazioni</value></data>
   <data name="bookings.header" xml:space="preserve"><value>Prenotazioni</value></data>
   <data name="bookings.searchLabel" xml:space="preserve"><value>Filtra prenotazioni</value></data>
-  <data name="bookings.searchPlaceholder" xml:space="preserve"><value>Cerca per cliente, camera, stato o anno</value></data>
+  <data name="bookings.searchPlaceholder" xml:space="preserve"><value>Cerca per cliente, camera, stato, anno o codice di conferma</value></data>
   <data name="bookings.filterYear" xml:space="preserve"><value>Anno</value></data>
   <data name="bookings.load" xml:space="preserve"><value>Carica</value></data>
   <data name="bookings.new" xml:space="preserve"><value>Nuovo</value></data>
@@ -1550,4 +1550,12 @@
   <data name="tariffs.rule.daily" xml:space="preserve"><value>prezzo giornaliero</value></data>
   <data name="tariffs.rule.weekly" xml:space="preserve"><value>prezzo settimanale</value></data>
   <data name="tariffs.rule.monthly" xml:space="preserve"><value>prezzo mensile</value></data>
+  <data name="bookings.confirmationCode" xml:space="preserve"><value>Codice di conferma</value></data>
+  <data name="bookings.confirmationQr" xml:space="preserve"><value>QR di conferma</value></data>
+  <data name="bookings.lookupTitle" xml:space="preserve"><value>Trova con la conferma</value></data>
+  <data name="bookings.lookupCodePlaceholder" xml:space="preserve"><value>XXX-XXX</value></data>
+  <data name="bookings.lookupFind" xml:space="preserve"><value>Trova</value></data>
+  <data name="bookings.lookupHint" xml:space="preserve"><value>Il codice vale solo insieme ad arrivo e partenza. Entrambe le date devono coincidere.</value></data>
+  <data name="bookings.lookupNeedDates" xml:space="preserve"><value>Inserire il codice di conferma, l'arrivo e la partenza.</value></data>
+  <data name="bookings.lookupMiss" xml:space="preserve"><value>Nessuna prenotazione corrisponde a quel codice e a quelle date.</value></data>
 </root>

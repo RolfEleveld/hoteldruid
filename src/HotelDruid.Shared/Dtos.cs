@@ -78,7 +78,15 @@ public record BookingDto(
     string? GuestFileReceipt = null,
     decimal? OpenDue = null,
     string? BookerId = null,
-    long? ConfirmationNumber = null
+    long? ConfirmationNumber = null,
+    string? ConfirmationCode = null
+);
+
+/// <summary>A stay found by confirmation code. The QR holds the printed code for the guest.</summary>
+public record BookingConfirmationDto(
+    string Code,
+    string QrCode,
+    BookingDto Booking
 );
 
 public record BookingMoveRequest(DateOnly FromDate, string RoomId, string? Reason, string? Note);

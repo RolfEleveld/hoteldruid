@@ -742,7 +742,7 @@
   <data name="bookings.title" xml:space="preserve"><value>Reservas</value></data>
   <data name="bookings.header" xml:space="preserve"><value>Reservas</value></data>
   <data name="bookings.searchLabel" xml:space="preserve"><value>Filtrar reservas</value></data>
-  <data name="bookings.searchPlaceholder" xml:space="preserve"><value>Buscar por cliente, habitacion, estado o ano</value></data>
+  <data name="bookings.searchPlaceholder" xml:space="preserve"><value>Buscar por cliente, habitacion, estado, ano o codigo de confirmacion</value></data>
   <data name="bookings.filterYear" xml:space="preserve"><value>Ano</value></data>
   <data name="bookings.load" xml:space="preserve"><value>Cargar</value></data>
   <data name="bookings.new" xml:space="preserve"><value>Nuevo</value></data>
@@ -1550,4 +1550,12 @@
   <data name="tariffs.rule.daily" xml:space="preserve"><value>precio diario</value></data>
   <data name="tariffs.rule.weekly" xml:space="preserve"><value>precio semanal</value></data>
   <data name="tariffs.rule.monthly" xml:space="preserve"><value>precio mensual</value></data>
+  <data name="bookings.confirmationCode" xml:space="preserve"><value>Codigo de confirmacion</value></data>
+  <data name="bookings.confirmationQr" xml:space="preserve"><value>Codigo QR de confirmacion</value></data>
+  <data name="bookings.lookupTitle" xml:space="preserve"><value>Buscar por confirmacion</value></data>
+  <data name="bookings.lookupCodePlaceholder" xml:space="preserve"><value>XXX-XXX</value></data>
+  <data name="bookings.lookupFind" xml:space="preserve"><value>Buscar</value></data>
+  <data name="bookings.lookupHint" xml:space="preserve"><value>El codigo se acepta solo con la llegada y la salida. Las dos fechas deben coincidir.</value></data>
+  <data name="bookings.lookupNeedDates" xml:space="preserve"><value>Escriba el codigo de confirmacion, la llegada y la salida.</value></data>
+  <data name="bookings.lookupMiss" xml:space="preserve"><value>Ninguna reserva coincide con ese codigo y esas fechas.</value></data>
 </root>

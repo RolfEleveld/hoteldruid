@@ -684,7 +684,7 @@
   <data name="bookings.title" xml:space="preserve"><value>Buchungen</value></data>
   <data name="bookings.header" xml:space="preserve"><value>Buchungen</value></data>
   <data name="bookings.searchLabel" xml:space="preserve"><value>Buchungen filtern</value></data>
-  <data name="bookings.searchPlaceholder" xml:space="preserve"><value>Nach Gast, Zimmer, Status oder Jahr suchen</value></data>
+  <data name="bookings.searchPlaceholder" xml:space="preserve"><value>Nach Gast, Zimmer, Status, Jahr oder Bestätigungscode suchen</value></data>
   <data name="bookings.filterYear" xml:space="preserve"><value>Jahr</value></data>
   <data name="bookings.load" xml:space="preserve"><value>Laden</value></data>
   <data name="bookings.new" xml:space="preserve"><value>Neu</value></data>
@@ -1556,4 +1556,12 @@
   <data name="tariffs.rule.daily" xml:space="preserve"><value>Tagespreis</value></data>
   <data name="tariffs.rule.weekly" xml:space="preserve"><value>Wochenpreis</value></data>
   <data name="tariffs.rule.monthly" xml:space="preserve"><value>Monatspreis</value></data>
+  <data name="bookings.confirmationCode" xml:space="preserve"><value>Bestätigungscode</value></data>
+  <data name="bookings.confirmationQr" xml:space="preserve"><value>Bestätigungs-QR-Code</value></data>
+  <data name="bookings.lookupTitle" xml:space="preserve"><value>Mit Bestätigung finden</value></data>
+  <data name="bookings.lookupCodePlaceholder" xml:space="preserve"><value>XXX-XXX</value></data>
+  <data name="bookings.lookupFind" xml:space="preserve"><value>Finden</value></data>
+  <data name="bookings.lookupHint" xml:space="preserve"><value>Der Code gilt nur zusammen mit Anreise und Abreise. Beide Daten müssen stimmen.</value></data>
+  <data name="bookings.lookupNeedDates" xml:space="preserve"><value>Bestätigungscode, Anreise und Abreise eingeben.</value></data>
+  <data name="bookings.lookupMiss" xml:space="preserve"><value>Keine Buchung passt zu diesem Bestätigungscode und diesen Daten.</value></data>
 </root>

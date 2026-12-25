@@ -32,6 +32,10 @@
                         <BookingMarks OpenDue="finance is null ? null : StillDue" ExpectedGuests="booking.ExpectedGuestCount" ActualGuests="booking.ActualGuestCount" />
                         <div>@RoomName(booking.RoomId)</div>
                         <div class="text-muted">@booking.ArrivalDate?.ToString("yyyy-MM-dd") – @booking.DepartureDate?.ToString("yyyy-MM-dd")</div>
+                        @if (!string.IsNullOrWhiteSpace(booking.ConfirmationCode ?? ConfirmationCode.Format(booking.ConfirmationNumber)))
+                        {
+                            <div class="confirmation-code mt-1">@(booking.ConfirmationCode ?? ConfirmationCode.Format(booking.ConfirmationNumber))</div>
+                        }
                         <div class="mt-2">@booking.Status</div>
                         <div class="mt-3 fw-semibold">@L["arrival.due", "Amount due"] @Money(StillDue)</div>
                     }
