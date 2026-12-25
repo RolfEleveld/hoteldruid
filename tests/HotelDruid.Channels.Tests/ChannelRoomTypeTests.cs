@@ -315,5 +315,8 @@ public class ChannelRoomTypeTests
 
         public Task<bool> TariffAssignedToRoomAsync(string tariffId, string roomId)
             => Task.FromResult(_assigned.Contains(tariffId + "/" + roomId));
+
+        public Task<IReadOnlyList<ChannelStayInfo>> ListOccupyingStaysAsync()
+            => Task.FromResult<IReadOnlyList<ChannelStayInfo>>([]);
     }
 }

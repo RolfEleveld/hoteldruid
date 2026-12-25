@@ -193,6 +193,125 @@
                         </div>
                         <button class="btn btn-primary" @onclick="SaveOfferAsync">@L["channels.saveOffer", "Save offer"]</button>
 
+                        <h2 class="h5 mt-4">@L["channels.sets", "Channel sets"]</h2>
+                        <p class="text-muted">@L["channels.setsHelp", "A set names the Daily offers one channel sells. An allotment caps how many rooms that set publishes. Closed stops the sale."]</p>
+                        @if (sets.Count == 0)
+                        {
+                            <p class="text-muted">@L["channels.noSets", "No channel set is stored yet."]</p>
+                        }
+                        else
+                        {
+                            <ul>
+                                @foreach (var set in sets)
+                                {
+                                    <li>
+                                        @set.Name — @ChannelName(set.ChannelId) — @OfferNames(set.OfferIds)
+                                        @(set.Enabled ? L["channels.enabled", "on"] : L["channels.disabled", "off"])
+                                        @(set.Closed ? L["channels.setClosed", "closed"] : L["channels.setOpen", "open"])
+                                        @if (set.Allotment is > 0)
+                                        {
+                                            <span> — @L["channels.allotment", "Allotment"] @set.Allotment</span>
+                                        }
+                                        <button class="btn btn-sm btn-outline-dark ms-2" @onclick="() => EditSet(set)">@L["channels.edit", "Edit"]</button>
+                                        <button class="btn btn-sm btn-outline-danger ms-1" @onclick="() => DeleteSetAsync(set.Id)">@L["channels.delete", "Delete"]</button>
+                                    </li>
+                                }
+                            </ul>
+                        }
+                        <div class="mb-2">
+                            <label class="form-label">@L["channels.setName", "Set name"]</label>
+                            <input class="form-control" @bind="setName" />
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label">@L["channels.setChannel", "Channel"]</label>
+                            <select class="form-select" @bind="setChannelId">
+                                <option value="">@L["channels.chooseChannel", "Choose a channel"]</option>
+                                @foreach (var channel in status.Channels)
+                                {
+                                    <option value="@channel.Id">@channel.Name</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="mb-2">
+                            <div class="form-label">@L["channels.setOffers", "Offers in this set"]</div>
+                            @if (offers.Count == 0)
+                            {
+                                <p class="text-muted">@L["channels.noOffers", "No offer is stored yet."]</p>
+                            }
+                            else
+                            {
+                                @foreach (var offer in offers.Where(row => row.Enabled))
+                                {
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="@($"set-offer-{offer.Id}")" checked="@setOfferIds.Contains(offer.Id)" @onchange="args => ToggleSetOffer(offer.Id, args)" />
+                                        <label class="form-check-label" for="@($"set-offer-{offer.Id}")">@offer.Name</label>
+                                    </div>
+                                }
+                            }
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label">@L["channels.allotment", "Allotment"]</label>
+                            <input class="form-control" type="number" min="1" @bind="setAllotment" />
+                            <div class="form-text">@L["channels.allotmentHelp", "Leave empty to publish every free room of the type."]</div>
+                        </div>
+                        <div class="mb-2 form-check">
+                            <input class="form-check-input" type="checkbox" id="setEnabled" @bind="setEnabled" />
+                            <label class="form-check-label" for="setEnabled">@L["channels.setEnabled", "This set is on"]</label>
+                        </div>
+                        <div class="mb-2 form-check">
+                            <input class="form-check-input" type="checkbox" id="setClosed" @bind="setClosed" />
+                            <label class="form-check-label" for="setClosed">@L["channels.setClosedLabel", "This set is closed"]</label>
+                        </div>
+                        <button class="btn btn-primary" @onclick="SaveSetAsync">@L["channels.saveSet", "Save channel set"]</button>
+
+                        <h2 class="h5 mt-4">@L["channels.availability", "Availability"]</h2>
+                        <p class="text-muted">@L["channels.availabilityHelp", "Free rooms are counted from stays. Departure morning is free. A closed set publishes zero. Only Daily offers are counted."]</p>
+                        <div class="row g-2">
+                            <div class="col-md-4">
+                                <label class="form-label">@L["channels.setChannel", "Channel"]</label>
+                                <select class="form-select" @bind="availabilityChannelId">
+                                    <option value="">@L["channels.allChannels", "Every channel"]</option>
+                                    @foreach (var channel in status.Channels)
+                                    {
+                                        <option value="@channel.Id">@channel.Name</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">@L["channels.availabilityFrom", "From"]</label>
+                                <input class="form-control" type="date" @bind="availabilityFrom" />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">@L["channels.availabilityTo", "To"]</label>
+                                <input class="form-control" type="date" @bind="availabilityTo" />
+                            </div>
+                        </div>
+                        <button class="btn btn-outline-dark mt-2" @onclick="LoadAvailabilityAsync">@L["channels.showAvailability", "Show availability"]</button>
+                        @if (availability is not null)
+                        {
+                            @if (availability.Sets.Count == 0)
+                            {
+                                <p class="text-muted mt-2">@L["channels.noAvailability", "No open set matches those dates."]</p>
+                            }
+                            else
+                            {
+                                @foreach (var set in availability.Sets)
+                                {
+                                    <h3 class="h6 mt-3">@set.SetName</h3>
+                                    @foreach (var offer in set.Offers)
+                                    {
+                                        <p class="mb-1">@offer.OfferName</p>
+                                        <ul>
+                                            @foreach (var night in offer.Nights)
+                                            {
+                                                <li>@night.Date — @L["channels.freeRooms", "Free rooms"] @night.FreeRooms — @L["channels.published", "Published"] @night.Published</li>
+                                            }
+                                        </ul>
+                                    }
+                                }
+                            }
+                        }
+
                         <h2 class="h5 mt-4">@L["channels.standIn", "Stand-in request"]</h2>
                         <p class="text-muted">@L["channels.standInHelp", "Queue a reservation-style request on the stand-in connector. The next agent tick stores it as a delivery. Room assignment comes later."]</p>
                         <div class="row g-2">
@@ -234,6 +353,8 @@
     private List<ChannelDeliveryModel> deliveries = [];
     private List<ChannelRoomTypeModel> roomTypes = [];
     private List<ChannelOfferModel> offers = [];
+    private List<ChannelSetModel> sets = [];
+    private ChannelAvailabilityModel? availability;
     private List<ChannelRoomRatePlansModel> ratePlans = [];
     private List<RoomOptionModel> rooms = [];
     private List<TariffOptionModel> tariffs = [];
@@ -252,6 +373,16 @@
     private string offerRoomTypeId = "";
     private string offerTariffId = "";
     private bool offerEnabled = true;
+    private string? setId;
+    private string? setName;
+    private string setChannelId = "";
+    private HashSet<string> setOfferIds = new(StringComparer.OrdinalIgnoreCase);
+    private int? setAllotment;
+    private bool setEnabled = true;
+    private bool setClosed;
+    private string availabilityChannelId = "";
+    private DateOnly? availabilityFrom;
+    private DateOnly? availabilityTo;
     private string? message;
     private string? error;
 
@@ -268,6 +399,7 @@
             deliveries = await Http.GetFromJsonAsync<List<ChannelDeliveryModel>>("/api/channels/deliveries") ?? [];
             roomTypes = await Http.GetFromJsonAsync<List<ChannelRoomTypeModel>>("/api/channels/room-types") ?? [];
             offers = await Http.GetFromJsonAsync<List<ChannelOfferModel>>("/api/channels/offers") ?? [];
+            sets = await Http.GetFromJsonAsync<List<ChannelSetModel>>("/api/channels/sets") ?? [];
             ratePlans = await Http.GetFromJsonAsync<List<ChannelRoomRatePlansModel>>("/api/channels/rate-plans") ?? [];
             rooms = await Http.GetFromJsonAsync<List<RoomOptionModel>>("/api/rooms") ?? [];
             tariffs = await Http.GetFromJsonAsync<List<TariffOptionModel>>("/api/tariffs") ?? [];
@@ -428,6 +560,99 @@
         await LoadAsync();
     }
 
+    private async Task SaveSetAsync()
+    {
+        message = null;
+        error = null;
+        var response = await Http.PostAsJsonAsync("/api/channels/sets", new
+        {
+            Id = setId,
+            Name = setName,
+            ChannelId = setChannelId,
+            OfferIds = setOfferIds.ToList(),
+            Enabled = setEnabled,
+            Closed = setClosed,
+            Allotment = setAllotment is > 0 ? setAllotment : null
+        });
+        if (!response.IsSuccessStatusCode)
+        {
+            error = await response.Content.ReadAsStringAsync();
+            return;
+        }
+        message = L["channels.setSaved", "The channel set is saved."];
+        ClearSetForm();
+        await LoadAsync();
+    }
+
+    private void EditSet(ChannelSetModel set)
+    {
+        setId = set.Id;
+        setName = set.Name;
+        setChannelId = set.ChannelId;
+        setOfferIds = new HashSet<string>(set.OfferIds, StringComparer.OrdinalIgnoreCase);
+        setAllotment = set.Allotment;
+        setEnabled = set.Enabled;
+        setClosed = set.Closed;
+    }
+
+    private async Task DeleteSetAsync(string id)
+    {
+        message = null;
+        error = null;
+        var response = await Http.DeleteAsync($"/api/channels/sets/{id}");
+        if (!response.IsSuccessStatusCode)
+        {
+            error = await response.Content.ReadAsStringAsync();
+            return;
+        }
+        message = L["channels.setDeleted", "The channel set is deleted."];
+        if (string.Equals(setId, id, StringComparison.OrdinalIgnoreCase))
+            ClearSetForm();
+        await LoadAsync();
+    }
+
+    private async Task LoadAvailabilityAsync()
+    {
+        message = null;
+        error = null;
+        availability = null;
+        if (availabilityFrom is null || availabilityTo is null)
+        {
+            error = L["channels.datesRequired", "Give a from date and a to date."];
+            return;
+        }
+        var query = $"/api/channels/availability?from={availabilityFrom:yyyy-MM-dd}&to={availabilityTo:yyyy-MM-dd}";
+        if (!string.IsNullOrWhiteSpace(availabilityChannelId))
+            query += $"&channelId={Uri.EscapeDataString(availabilityChannelId)}";
+        var response = await Http.GetAsync(query);
+        if (!response.IsSuccessStatusCode)
+        {
+            error = await response.Content.ReadAsStringAsync();
+            return;
+        }
+        availability = await response.Content.ReadFromJsonAsync<ChannelAvailabilityModel>();
+    }
+
+    private void ToggleSetOffer(string offerId, ChangeEventArgs args)
+    {
+        var on = args.Value is bool flag && flag || string.Equals(args.Value?.ToString(), "true", StringComparison.OrdinalIgnoreCase);
+        if (on)
+            setOfferIds.Add(offerId);
+        else
+            setOfferIds.Remove(offerId);
+    }
+
+    private void ClearSetForm()
+    {
+        setId = null;
+        setName = null;
+        setChannelId = "";
+        setOfferIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        setAllotment = null;
+        setEnabled = true;
+        setClosed = false;
+    }
+
     private void ToggleRoom(string roomId, ChangeEventArgs args)
     {
         var on = args.Value is bool flag && flag || string.Equals(args.Value?.ToString(), "true", StringComparison.OrdinalIgnoreCase);
@@ -468,6 +693,15 @@
     private string RoomTypeName(string id)
         => roomTypes.FirstOrDefault(row => string.Equals(row.Id, id, StringComparison.OrdinalIgnoreCase))?.Name ?? id;
 
+    private string ChannelName(string id)
+        => status?.Channels.FirstOrDefault(row => string.Equals(row.Id, id, StringComparison.OrdinalIgnoreCase))?.Name ?? id;
+
+    private string OfferNames(IEnumerable<string> ids)
+    {
+        var names = ids.Select(id => offers.FirstOrDefault(offer => string.Equals(offer.Id, id, StringComparison.OrdinalIgnoreCase))?.Name ?? id);
+        return string.Join(", ", names);
+    }
+
     private string TariffName(string id)
         => tariffs.FirstOrDefault(row => string.Equals(row.Id, id, StringComparison.OrdinalIgnoreCase))?.Name ?? id;
 
@@ -502,6 +736,7 @@
 
     private sealed class ChannelRowModel
     {
+        public string Id { get; set; } = "";
         public string Name { get; set; } = "";
         public string Connector { get; set; } = "";
         public bool Enabled { get; set; }
@@ -538,6 +773,41 @@
         public string RoomTypeId { get; set; } = "";
         public string TariffId { get; set; } = "";
         public bool Enabled { get; set; } = true;
+    }
+
+    private sealed class ChannelSetModel
+    {
+        public string Id { get; set; } = "";
+        public string Name { get; set; } = "";
+        public string ChannelId { get; set; } = "";
+        public List<string> OfferIds { get; set; } = [];
+        public bool Enabled { get; set; } = true;
+        public bool Closed { get; set; }
+        public int? Allotment { get; set; }
+    }
+
+    private sealed class ChannelAvailabilityModel
+    {
+        public List<ChannelSetAvailabilityModel> Sets { get; set; } = [];
+    }
+
+    private sealed class ChannelSetAvailabilityModel
+    {
+        public string SetName { get; set; } = "";
+        public List<ChannelOfferAvailabilityModel> Offers { get; set; } = [];
+    }
+
+    private sealed class ChannelOfferAvailabilityModel
+    {
+        public string OfferName { get; set; } = "";
+        public List<ChannelNightAvailabilityModel> Nights { get; set; } = [];
+    }
+
+    private sealed class ChannelNightAvailabilityModel
+    {
+        public string Date { get; set; } = "";
+        public int FreeRooms { get; set; }
+        public int Published { get; set; }
     }
 
     private sealed class ChannelRoomRatePlansModel

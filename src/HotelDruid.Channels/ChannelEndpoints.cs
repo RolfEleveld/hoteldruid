@@ -111,6 +111,42 @@ public static class ChannelEndpoints
             return Results.Ok(await channels.ListRatePlansPerRoomAsync());
         });
 
+        app.MapGet("/api/channels/sets", async (ChannelService channels) =>
+        {
+            if (!await channels.FeatureAllowedAsync())
+                return Results.Conflict(new { error = "feature-off" });
+            return Results.Ok(await channels.ListSetsAsync());
+        });
+
+        app.MapPost("/api/channels/sets", async (HttpContext context, ChannelSet set, ChannelService channels) =>
+        {
+            if (!isAdministrator(context))
+                return Results.Forbid();
+            var (saved, error) = await channels.SaveSetAsync(set);
+            return error is null ? Results.Ok(saved) : Error(error);
+        });
+
+        app.MapDelete("/api/channels/sets/{id}", async (HttpContext context, string id, ChannelService channels) =>
+        {
+            if (!isAdministrator(context))
+                return Results.Forbid();
+            var (ok, error) = await channels.DeleteSetAsync(id);
+            return ok ? Results.NoContent() : Error(error ?? "set-missing");
+        });
+
+        app.MapGet("/api/channels/availability", async (string? channelId, string? from, string? to, ChannelService channels) =>
+        {
+            var (result, error) = await channels.AvailabilityAsync(channelId, from, to);
+            return error is null ? Results.Ok(result) : Error(error);
+        });
+
+        app.MapGet("/api/channels/availability/snapshots", async (ChannelService channels) =>
+        {
+            if (!await channels.FeatureAllowedAsync())
+                return Results.Conflict(new { error = "feature-off" });
+            return Results.Ok(await channels.ListAvailabilitySnapshotsAsync());
+        });
+
         app.MapGet("/api/channels/agent/work", async (HttpContext context, ChannelService channels) =>
         {
             var gate = AgentGate(context, channels, isLoopback, usedPat);
@@ -153,9 +189,9 @@ public static class ChannelEndpoints
     private static IResult Error(string error) => error switch
     {
         "feature-off" or "pat-off" or "auth-mismatch" => Results.Conflict(new { error }),
-        "channel-missing" or "room-type-missing" or "offer-missing" or "room-missing" or "tariff-missing"
+        "channel-missing" or "room-type-missing" or "offer-missing" or "room-missing" or "tariff-missing" or "set-missing"
             => Results.NotFound(new { error }),
-        "room-type-in-use" => Results.Conflict(new { error }),
+        "room-type-in-use" or "offer-in-use" => Results.Conflict(new { error }),
         _ => Results.BadRequest(new { error })
     };
 }

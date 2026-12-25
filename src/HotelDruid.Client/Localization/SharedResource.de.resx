@@ -1565,7 +1565,7 @@
   <data name="bookings.lookupNeedDates" xml:space="preserve"><value>Bestätigungscode, Anreise und Abreise eingeben.</value></data>
   <data name="bookings.lookupMiss" xml:space="preserve"><value>Keine Buchung passt zu diesem Bestätigungscode und diesen Daten.</value></data>
   <data name="setup.channelsAllowed" xml:space="preserve"><value>Kanalverwaltung erlauben</value></data>
-  <data name="setup.channelsAllowedHelp" xml:space="preserve"><value>Aus: Das Hotel weist Kanalarbeit zurück. Ein: Der lokale Agent kann laufen, und das Hotel legt seinen Kanalschlüssel an. Zimmertypen und Angebote werden unter Kanäle gesetzt. Verfügbarkeit und echte OTA-Anbindungen folgen später.</value></data>
+  <data name="setup.channelsAllowedHelp" xml:space="preserve"><value>Aus: Das Hotel weist Kanalarbeit zurück. Ein: Der lokale Agent kann laufen, und das Hotel legt seinen Kanalschlüssel an. Zimmertypen, Angebote, Kanalsätze und Verfügbarkeit werden unter Kanäle gesetzt. Echte OTA-Anbindungen folgen später.</value></data>
   <data name="setup.channelsLink" xml:space="preserve"><value>Kanäle öffnen</value></data>
   <data name="Nav.Channels" xml:space="preserve"><value>Kanäle</value></data>
   <data name="channels.pageTitle" xml:space="preserve"><value>Kanäle</value></data>
@@ -1628,4 +1628,30 @@
   <data name="channels.offerSaved" xml:space="preserve"><value>Das Angebot ist gespeichert.</value></data>
   <data name="channels.offerDeleted" xml:space="preserve"><value>Das Angebot ist gelöscht.</value></data>
   <data name="channels.noTariffOnRoom" xml:space="preserve"><value>kein Tarif</value></data>
+  <data name="channels.sets" xml:space="preserve"><value>Kanalsätze</value></data>
+  <data name="channels.setsHelp" xml:space="preserve"><value>Ein Satz nennt die Tagesangebote, die ein Kanal verkauft. Ein Kontingent begrenzt, wie viele Zimmer der Satz veröffentlicht. Geschlossen stoppt den Verkauf.</value></data>
+  <data name="channels.noSets" xml:space="preserve"><value>Noch kein Kanalsatz gespeichert.</value></data>
+  <data name="channels.setClosed" xml:space="preserve"><value>geschlossen</value></data>
+  <data name="channels.setOpen" xml:space="preserve"><value>offen</value></data>
+  <data name="channels.allotment" xml:space="preserve"><value>Kontingent</value></data>
+  <data name="channels.setName" xml:space="preserve"><value>Name des Satzes</value></data>
+  <data name="channels.setChannel" xml:space="preserve"><value>Kanal</value></data>
+  <data name="channels.chooseChannel" xml:space="preserve"><value>Kanal wählen</value></data>
+  <data name="channels.setOffers" xml:space="preserve"><value>Angebote in diesem Satz</value></data>
+  <data name="channels.allotmentHelp" xml:space="preserve"><value>Leer lassen, um jedes freie Zimmer des Typs zu veröffentlichen.</value></data>
+  <data name="channels.setEnabled" xml:space="preserve"><value>Dieser Satz ist ein</value></data>
+  <data name="channels.setClosedLabel" xml:space="preserve"><value>Dieser Satz ist geschlossen</value></data>
+  <data name="channels.saveSet" xml:space="preserve"><value>Kanalsatz speichern</value></data>
+  <data name="channels.availability" xml:space="preserve"><value>Verfügbarkeit</value></data>
+  <data name="channels.availabilityHelp" xml:space="preserve"><value>Freie Zimmer werden aus den Aufenthalten gezählt. Der Abreisetag ist frei. Ein geschlossener Satz veröffentlicht null. Nur Tagesangebote zählen.</value></data>
+  <data name="channels.allChannels" xml:space="preserve"><value>Jeder Kanal</value></data>
+  <data name="channels.availabilityFrom" xml:space="preserve"><value>Von</value></data>
+  <data name="channels.availabilityTo" xml:space="preserve"><value>Bis</value></data>
+  <data name="channels.showAvailability" xml:space="preserve"><value>Verfügbarkeit zeigen</value></data>
+  <data name="channels.noAvailability" xml:space="preserve"><value>Kein offener Satz passt zu diesen Daten.</value></data>
+  <data name="channels.freeRooms" xml:space="preserve"><value>Freie Zimmer</value></data>
+  <data name="channels.published" xml:space="preserve"><value>Veröffentlicht</value></data>
+  <data name="channels.setSaved" xml:space="preserve"><value>Der Kanalsatz ist gespeichert.</value></data>
+  <data name="channels.setDeleted" xml:space="preserve"><value>Der Kanalsatz ist gelöscht.</value></data>
+  <data name="channels.datesRequired" xml:space="preserve"><value>Geben Sie ein Von-Datum und ein Bis-Datum an.</value></data>
 </root>

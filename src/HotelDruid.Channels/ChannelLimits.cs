@@ -9,6 +9,10 @@ public static class ChannelLimits
     public const string StandInCollection = "channel_standin";
     public const string RoomTypesCollection = "channel_room_types";
     public const string OffersCollection = "channel_offers";
+    public const string SetsCollection = "channel_sets";
+    public const string AvailabilityCollection = "channel_availability";
+    public const int AvailabilityHorizonDays = 90;
+    public const int MaxAvailabilityNights = 366;
     public const string AgentSettingsKey = "settings";
     public const string AgentStateKey = "state";
     public const string HotelKeyId = "hotel";
