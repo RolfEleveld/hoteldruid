@@ -55,10 +55,13 @@ public class ChannelAvailabilityApiTests
         var body = await availability.Content.ReadAsStringAsync();
         Assert.True(availability.IsSuccessStatusCode, body);
         using var doc = JsonDocument.Parse(body);
-        var nights = doc.RootElement
-            .GetProperty(Name(doc.RootElement, "Sets"))[0]
-            .GetProperty(Name(doc.RootElement, "Offers"))[0]
-            .GetProperty(Name(doc.RootElement, "Nights"));
+        var sets = doc.RootElement.GetProperty(Name(doc.RootElement, "Sets"));
+        Assert.Equal(1, sets.GetArrayLength());
+        var set = sets[0];
+        var offers = set.GetProperty(Name(set, "Offers"));
+        Assert.Equal(1, offers.GetArrayLength());
+        var offer = offers[0];
+        var nights = offer.GetProperty(Name(offer, "Nights"));
         Assert.Equal(3, nights.GetArrayLength());
         Assert.Equal(1, Number(nights[0], "FreeRooms"));
         Assert.Equal(1, Number(nights[0], "Published"));
@@ -139,10 +142,15 @@ public class ChannelAvailabilityApiTests
 
         var availability = await host.Client.GetFromJsonAsync<JsonElement>(
             "/api/channels/availability?channelId=stand-in&from=2027-07-01&to=2027-07-02");
-        var night = availability
-            .GetProperty(Name(availability, "Sets"))[0]
-            .GetProperty(Name(availability, "Offers"))[0]
-            .GetProperty(Name(availability, "Nights"))[0];
+        var sets = availability.GetProperty(Name(availability, "Sets"));
+        Assert.Equal(1, sets.GetArrayLength());
+        var set = sets[0];
+        var offers = set.GetProperty(Name(set, "Offers"));
+        Assert.Equal(1, offers.GetArrayLength());
+        var offer = offers[0];
+        var nights = offer.GetProperty(Name(offer, "Nights"));
+        Assert.Equal(1, nights.GetArrayLength());
+        var night = nights[0];
         Assert.Equal(1, Number(night, "FreeRooms"));
         Assert.Equal(0, Number(night, "Published"));
     }
