@@ -1201,6 +1201,7 @@ function Invoke-Install {
 
     Register-DeskTask -CommandPath $cmdPath
     Install-HotelDruidManager -AppDir $MachineApp -DataDir $installData -HttpPort $installHttp -HttpsPort $installHttps -Thumbprint $cert.Thumbprint -Version $version
+    Install-HotelDruidChannelAgent -AppDir $MachineApp -DataDir $installData -HttpPort $installHttp -HttpsPort $installHttps
     if ($BackupFolder) {
         $backupScript = Join-Path $MachineApp 'Backup-HotelDruid.ps1'
         Register-BackupTask -Folder $BackupFolder -ScriptPath $backupScript
@@ -1356,6 +1357,36 @@ function Install-HotelDruidManager {
     }
 }
 
+function Install-HotelDruidChannelAgent {
+    param(
+        [string]$AppDir,
+        [string]$DataDir,
+        [int]$HttpPort,
+        [int]$HttpsPort
+    )
+
+    $channelsDir = Join-Path $AppDir 'channels'
+    $agentExe = Join-Path $channelsDir 'HotelDruid.Channels.Agent.exe'
+    $agentDll = Join-Path $channelsDir 'HotelDruid.Channels.Agent.dll'
+    $url = if ($HttpsPort -gt 0) { "https://127.0.0.1:$HttpsPort" } else { "http://127.0.0.1:$HttpPort" }
+    $actionExe = $agentExe
+    $actionArg = "tick --data `"$DataDir`" --url `"$url`""
+    if (-not (Test-Path $agentExe) -and (Test-Path $agentDll)) {
+        $dotnet = Get-DotnetExe
+        $actionExe = $dotnet
+        $actionArg = "`"$agentDll`" tick --data `"$DataDir`" --url `"$url`""
+    }
+    if (-not (Test-Path $actionExe)) {
+        return
+    }
+
+    $action = New-ScheduledTaskAction -Execute $actionExe -Argument $actionArg -WorkingDirectory $channelsDir
+    $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 5) -RepetitionDuration ([TimeSpan]::MaxValue)
+    $principal = New-ScheduledTaskPrincipal -UserId 'NT AUTHORITY\LOCAL SERVICE' -LogonType ServiceAccount -RunLevel Limited
+    $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Minutes 10)
+    Register-ScheduledTask -TaskName 'HotelDruid Channels' -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force -Description 'Runs the local channel agent against the hotel on this computer.' | Out-Null
+}
+
 function Invoke-Uninstall {
     if (-not (Test-MachineInstalled) -and (Get-TaskState) -eq 'NotInstalled') {
         Write-Host 'HotelDruid is not installed on this computer.' -ForegroundColor Yellow
@@ -1381,6 +1412,7 @@ function Invoke-Uninstall {
     Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
     Unregister-ScheduledTask -TaskName $BackupTaskName -Confirm:$false -ErrorAction SilentlyContinue
     Unregister-ScheduledTask -TaskName 'HotelDruid Manager' -Confirm:$false -ErrorAction SilentlyContinue
+    Unregister-ScheduledTask -TaskName 'HotelDruid Channels' -Confirm:$false -ErrorAction SilentlyContinue
 
     Remove-MachineCert -Thumbprint $thumb -CreatedByHotelDruid $created
 

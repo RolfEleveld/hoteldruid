@@ -1,0 +1,232 @@
+@page "/channels"
+@using System.Net.Http.Json
+@inject HttpClient Http
+@inject IStringLocalizer<SharedResource> L
+
+<PageTitle>@L["channels.pageTitle", "Channels"]</PageTitle>
+
+<div class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-12 col-lg-8">
+            <div class="card shadow-sm mb-3">
+                <div class="card-body">
+                    <h1 class="h3 mb-2">@L["channels.header", "Channels"]</h1>
+                    <p class="text-muted">@L["channels.lead", "The local agent talks to the hotel on this computer. A stand-in connector is enough until a real OTA connector is added."]</p>
+
+                    @if (!string.IsNullOrWhiteSpace(message))
+                    {
+                        <div class="alert alert-success">@message</div>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(error))
+                    {
+                        <div class="alert alert-danger">@error</div>
+                    }
+
+                    @if (status is null)
+                    {
+                        <p>@L["common.loading", "Loading"]</p>
+                    }
+                    else if (!status.Allowed)
+                    {
+                        <p>@L["channels.featureOff", "Channel management is off. Turn it on in Setup."]</p>
+                        <a href="setup?configure=true">@L["Nav.Setup"]</a>
+                    }
+                    else
+                    {
+                        <p>@L["channels.authMode", "Agent sign-in"]: <strong>@AuthLabel(status.AuthMode)</strong></p>
+                        <p>@L["channels.hotelUrl", "Hotel address"]: @status.HotelUrl</p>
+                        <p>@L["channels.lastTick", "Last agent tick"]: @(status.Agent?.LastTickAt?.ToString("u") ?? L["channels.never", "Never"])</p>
+                        @if (!string.IsNullOrWhiteSpace(status.Agent?.LastResult))
+                        {
+                            <p>@L["channels.lastResult", "Last result"]: @status.Agent.LastResult (@status.Agent.LastDeliveryCount)</p>
+                        }
+                        @if (status.KeyCreatedAt is not null)
+                        {
+                            <p class="text-muted small">@L["channels.keyReady", "The hotel channel key is ready. The public key can be given to a hosted agent later."]</p>
+                        }
+
+                        <div class="mb-3">
+                            <label class="form-label">@L["channels.authMode", "Agent sign-in"]</label>
+                            <select class="form-select" @bind="authMode">
+                                <option value="service-account">@L["channels.authService", "Service account on this computer"]</option>
+                                <option value="pat">@L["channels.authPat", "Personal access token"]</option>
+                            </select>
+                            <div class="form-text">@L["channels.authHelp", "The service account calls the hotel on this computer. A PAT is the other choice, and only when personal access tokens are allowed."]</div>
+                        </div>
+                        <button class="btn btn-primary me-2" @onclick="SaveSettingsAsync">@L["channels.save", "Save agent sign-in"]</button>
+                        <button class="btn btn-outline-dark" @onclick="TickAsync">@L["channels.tick", "Run the agent now"]</button>
+
+                        <h2 class="h5 mt-4">@L["channels.list", "Channels"]</h2>
+                        @if (status.Channels.Count == 0)
+                        {
+                            <p class="text-muted">@L["channels.empty", "No channel is stored yet."]</p>
+                        }
+                        else
+                        {
+                            <ul>
+                                @foreach (var channel in status.Channels)
+                                {
+                                    <li>@channel.Name — @channel.Connector @(channel.Enabled ? L["channels.enabled", "on"] : L["channels.disabled", "off"])</li>
+                                }
+                            </ul>
+                        }
+
+                        <h2 class="h5 mt-4">@L["channels.standIn", "Stand-in request"]</h2>
+                        <p class="text-muted">@L["channels.standInHelp", "Queue a reservation-style request on the stand-in connector. The next agent tick stores it as a delivery. Room assignment comes later."]</p>
+                        <div class="row g-2">
+                            <div class="col-md-4">
+                                <input class="form-control" @bind="standInLastName" placeholder="@L["channels.lastName", "Surname"]" />
+                            </div>
+                            <div class="col-md-4">
+                                <input class="form-control" @bind="standInArrival" placeholder="yyyy-MM-dd" />
+                            </div>
+                            <div class="col-md-4">
+                                <input class="form-control" @bind="standInDeparture" placeholder="yyyy-MM-dd" />
+                            </div>
+                        </div>
+                        <button class="btn btn-outline-dark mt-2" @onclick="QueueStandInAsync">@L["channels.queue", "Queue stand-in request"]</button>
+
+                        <h2 class="h5 mt-4">@L["channels.deliveries", "Deliveries"]</h2>
+                        @if (deliveries.Count == 0)
+                        {
+                            <p class="text-muted">@L["channels.noDeliveries", "No delivery yet."]</p>
+                        }
+                        else
+                        {
+                            <ul>
+                                @foreach (var row in deliveries)
+                                {
+                                    <li>@row.BookingReference @row.Arrival → @row.Departure (@row.Status)</li>
+                                }
+                            </ul>
+                        }
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private ChannelStatusModel? status;
+    private List<ChannelDeliveryModel> deliveries = [];
+    private string authMode = "service-account";
+    private string? standInLastName;
+    private string? standInArrival;
+    private string? standInDeparture;
+    private string? message;
+    private string? error;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        error = null;
+        status = await Http.GetFromJsonAsync<ChannelStatusModel>("/api/channels/status");
+        if (status is not null)
+            authMode = status.AuthMode;
+        if (status?.Allowed == true)
+            deliveries = await Http.GetFromJsonAsync<List<ChannelDeliveryModel>>("/api/channels/deliveries") ?? [];
+    }
+
+    private async Task SaveSettingsAsync()
+    {
+        message = null;
+        error = null;
+        var response = await Http.PutAsJsonAsync("/api/channels/settings", new
+        {
+            AuthMode = authMode,
+            HotelUrl = status?.HotelUrl ?? "http://127.0.0.1:5001"
+        });
+        if (!response.IsSuccessStatusCode)
+        {
+            error = await response.Content.ReadAsStringAsync();
+            return;
+        }
+        message = L["channels.saved", "Agent sign-in saved."];
+        await LoadAsync();
+    }
+
+    private async Task TickAsync()
+    {
+        message = null;
+        error = null;
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/channels/agent/tick");
+        request.Headers.TryAddWithoutValidation("X-HotelDruid-Channel-Agent", "local");
+        var response = await Http.SendAsync(request);
+        if (!response.IsSuccessStatusCode)
+        {
+            error = await response.Content.ReadAsStringAsync();
+            return;
+        }
+        var result = await response.Content.ReadFromJsonAsync<ChannelTickModel>();
+        message = result?.Ok == true
+            ? L["channels.tickOk", "The agent tick finished."]
+            : (result?.Error ?? L["channels.tickFailed", "The agent tick did not finish."]);
+        await LoadAsync();
+    }
+
+    private async Task QueueStandInAsync()
+    {
+        message = null;
+        error = null;
+        var response = await Http.PostAsJsonAsync("/api/channels/stand-in/requests", new
+        {
+            LastName = standInLastName,
+            Arrival = standInArrival,
+            Departure = standInDeparture,
+            Kind = "reservation"
+        });
+        if (!response.IsSuccessStatusCode)
+        {
+            error = await response.Content.ReadAsStringAsync();
+            return;
+        }
+        message = L["channels.queued", "The stand-in request is queued."];
+        standInLastName = standInArrival = standInDeparture = null;
+        await LoadAsync();
+    }
+
+    private string AuthLabel(string mode)
+        => string.Equals(mode, "pat", StringComparison.OrdinalIgnoreCase)
+            ? L["channels.authPat", "Personal access token"]
+            : L["channels.authService", "Service account on this computer"];
+
+    private sealed class ChannelStatusModel
+    {
+        public bool Allowed { get; set; }
+        public string AuthMode { get; set; } = "service-account";
+        public string HotelUrl { get; set; } = "";
+        public DateTimeOffset? KeyCreatedAt { get; set; }
+        public ChannelAgentStateModel? Agent { get; set; }
+        public List<ChannelRowModel> Channels { get; set; } = [];
+    }
+
+    private sealed class ChannelAgentStateModel
+    {
+        public DateTimeOffset? LastTickAt { get; set; }
+        public string? LastResult { get; set; }
+        public int LastDeliveryCount { get; set; }
+    }
+
+    private sealed class ChannelRowModel
+    {
+        public string Name { get; set; } = "";
+        public string Connector { get; set; } = "";
+        public bool Enabled { get; set; }
+    }
+
+    private sealed class ChannelDeliveryModel
+    {
+        public string BookingReference { get; set; } = "";
+        public string Arrival { get; set; } = "";
+        public string Departure { get; set; } = "";
+        public string Status { get; set; } = "";
+    }
+
+    private sealed class ChannelTickModel
+    {
+        public bool Ok { get; set; }
+        public string? Error { get; set; }
+    }
+}

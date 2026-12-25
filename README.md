@@ -187,7 +187,7 @@ The picture guide for the desk is [docs/manual](docs/manual/README.md). Open [Ho
 
 | Path | What it is |
 | --- | --- |
-| [src](src/README.md) | The client, the API, and the shared contracts. |
+| [src](src/README.md) | The client, the API, the shared contracts, and the PAT and channel add-ons. |
 | [deploy](deploy/README.md) | Build scripts, the container, the winget manifest, and the port and data folder for one hotel or several on one machine. |
 | [docs](docs/README.md) | The hotel manual and the notes for people who host the program. |
 | [tests](tests) | API, client, and migration tests. Run them with `./deploy/build/test.ps1`. |

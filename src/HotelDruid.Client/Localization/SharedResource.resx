@@ -1564,4 +1564,37 @@
   <data name="bookings.lookupHint" xml:space="preserve"><value>The code is accepted only with the arrival and departure dates. Both must match.</value></data>
   <data name="bookings.lookupNeedDates" xml:space="preserve"><value>Enter the confirmation code, the arrival, and the departure.</value></data>
   <data name="bookings.lookupMiss" xml:space="preserve"><value>No booking matches that confirmation code and those dates.</value></data>
+  <data name="setup.channelsAllowed" xml:space="preserve"><value>Allow channel management</value></data>
+  <data name="setup.channelsAllowedHelp" xml:space="preserve"><value>Off, the hotel refuses channel work. On, the local agent can run, and the hotel creates its channel key. Room types, availability, and real OTA connectors come later.</value></data>
+  <data name="setup.channelsLink" xml:space="preserve"><value>Open Channels</value></data>
+  <data name="Nav.Channels" xml:space="preserve"><value>Channels</value></data>
+  <data name="channels.pageTitle" xml:space="preserve"><value>Channels</value></data>
+  <data name="channels.header" xml:space="preserve"><value>Channels</value></data>
+  <data name="channels.lead" xml:space="preserve"><value>The local agent talks to the hotel on this computer. A stand-in connector is enough until a real OTA connector is added.</value></data>
+  <data name="channels.featureOff" xml:space="preserve"><value>Channel management is off. Turn it on in Setup.</value></data>
+  <data name="channels.authMode" xml:space="preserve"><value>Agent sign-in</value></data>
+  <data name="channels.hotelUrl" xml:space="preserve"><value>Hotel address</value></data>
+  <data name="channels.lastTick" xml:space="preserve"><value>Last agent tick</value></data>
+  <data name="channels.never" xml:space="preserve"><value>Never</value></data>
+  <data name="channels.lastResult" xml:space="preserve"><value>Last result</value></data>
+  <data name="channels.keyReady" xml:space="preserve"><value>The hotel channel key is ready. The public key can be given to a hosted agent later.</value></data>
+  <data name="channels.authService" xml:space="preserve"><value>Service account on this computer</value></data>
+  <data name="channels.authPat" xml:space="preserve"><value>Personal access token</value></data>
+  <data name="channels.authHelp" xml:space="preserve"><value>The service account calls the hotel on this computer. A PAT is the other choice, and only when personal access tokens are allowed.</value></data>
+  <data name="channels.save" xml:space="preserve"><value>Save agent sign-in</value></data>
+  <data name="channels.tick" xml:space="preserve"><value>Run the agent now</value></data>
+  <data name="channels.list" xml:space="preserve"><value>Channels</value></data>
+  <data name="channels.empty" xml:space="preserve"><value>No channel is stored yet.</value></data>
+  <data name="channels.enabled" xml:space="preserve"><value>on</value></data>
+  <data name="channels.disabled" xml:space="preserve"><value>off</value></data>
+  <data name="channels.standIn" xml:space="preserve"><value>Stand-in request</value></data>
+  <data name="channels.standInHelp" xml:space="preserve"><value>Queue a reservation-style request on the stand-in connector. The next agent tick stores it as a delivery. Room assignment comes later.</value></data>
+  <data name="channels.lastName" xml:space="preserve"><value>Surname</value></data>
+  <data name="channels.queue" xml:space="preserve"><value>Queue stand-in request</value></data>
+  <data name="channels.deliveries" xml:space="preserve"><value>Deliveries</value></data>
+  <data name="channels.noDeliveries" xml:space="preserve"><value>No delivery yet.</value></data>
+  <data name="channels.saved" xml:space="preserve"><value>Agent sign-in saved.</value></data>
+  <data name="channels.tickOk" xml:space="preserve"><value>The agent tick finished.</value></data>
+  <data name="channels.tickFailed" xml:space="preserve"><value>The agent tick did not finish.</value></data>
+  <data name="channels.queued" xml:space="preserve"><value>The stand-in request is queued.</value></data>
 </root>

@@ -116,6 +116,7 @@ jobs:
             tests/HotelDruid.Manager.Tests/HotelDruid.Manager.Tests.csproj \
             tests/HotelDruid.Mcp.Tests/HotelDruid.Mcp.Tests.csproj \
             tests/HotelDruid.Pat.Tests/HotelDruid.Pat.Tests.csproj \
+            tests/HotelDruid.Channels.Tests/HotelDruid.Channels.Tests.csproj \
             tests/HotelDruid.Migration.Tests/HotelDruid.Migration.Tests.csproj
           do
             name=$(basename "$proj" .csproj)
@@ -143,7 +144,7 @@ jobs:
           {
             echo '## HotelDruid tests'
             echo
-            echo 'This job runs the xUnit projects: API, client, manager, MCP, and migration.'
+            echo 'This job runs the xUnit projects: API, client, manager, MCP, PAT, channels, and migration.'
             echo
             echo 'Playwright browser tests in `tests/HotelDruid.Client.Tests/Playwright` are not compiled into the client test project (`Compile Remove` in the csproj). They need a browser, a running desk, and unfinished booking-finance steps, so this runner does not execute them.'
             echo

@@ -1564,4 +1564,37 @@
   <data name="bookings.lookupHint" xml:space="preserve"><value>Der Code gilt nur zusammen mit Anreise und Abreise. Beide Daten müssen stimmen.</value></data>
   <data name="bookings.lookupNeedDates" xml:space="preserve"><value>Bestätigungscode, Anreise und Abreise eingeben.</value></data>
   <data name="bookings.lookupMiss" xml:space="preserve"><value>Keine Buchung passt zu diesem Bestätigungscode und diesen Daten.</value></data>
+  <data name="setup.channelsAllowed" xml:space="preserve"><value>Kanalverwaltung erlauben</value></data>
+  <data name="setup.channelsAllowedHelp" xml:space="preserve"><value>Aus: Das Hotel weist Kanalarbeit zurück. Ein: Der lokale Agent kann laufen, und das Hotel legt seinen Kanalschlüssel an. Zimmertypen, Verfügbarkeit und echte OTA-Anbindungen folgen später.</value></data>
+  <data name="setup.channelsLink" xml:space="preserve"><value>Kanäle öffnen</value></data>
+  <data name="Nav.Channels" xml:space="preserve"><value>Kanäle</value></data>
+  <data name="channels.pageTitle" xml:space="preserve"><value>Kanäle</value></data>
+  <data name="channels.header" xml:space="preserve"><value>Kanäle</value></data>
+  <data name="channels.lead" xml:space="preserve"><value>Der lokale Agent spricht mit dem Hotel auf diesem Computer. Ein Platzhalter-Anschluss reicht, bis ein echter OTA-Anschluss dazukommt.</value></data>
+  <data name="channels.featureOff" xml:space="preserve"><value>Die Kanalverwaltung ist aus. Schalten Sie sie unter Einrichtung ein.</value></data>
+  <data name="channels.authMode" xml:space="preserve"><value>Anmeldung des Agenten</value></data>
+  <data name="channels.hotelUrl" xml:space="preserve"><value>Hoteladresse</value></data>
+  <data name="channels.lastTick" xml:space="preserve"><value>Letzter Agentenlauf</value></data>
+  <data name="channels.never" xml:space="preserve"><value>Nie</value></data>
+  <data name="channels.lastResult" xml:space="preserve"><value>Letztes Ergebnis</value></data>
+  <data name="channels.keyReady" xml:space="preserve"><value>Der Kanalschlüssel des Hotels ist bereit. Der öffentliche Schlüssel kann später einem gehosteten Agenten gegeben werden.</value></data>
+  <data name="channels.authService" xml:space="preserve"><value>Dienstkonto auf diesem Computer</value></data>
+  <data name="channels.authPat" xml:space="preserve"><value>Persönliches Zugriffstoken</value></data>
+  <data name="channels.authHelp" xml:space="preserve"><value>Das Dienstkonto ruft das Hotel auf diesem Computer auf. Ein PAT ist die andere Wahl, und nur wenn persönliche Zugriffstoken erlaubt sind.</value></data>
+  <data name="channels.save" xml:space="preserve"><value>Anmeldung des Agenten speichern</value></data>
+  <data name="channels.tick" xml:space="preserve"><value>Agenten jetzt ausführen</value></data>
+  <data name="channels.list" xml:space="preserve"><value>Kanäle</value></data>
+  <data name="channels.empty" xml:space="preserve"><value>Noch kein Kanal gespeichert.</value></data>
+  <data name="channels.enabled" xml:space="preserve"><value>ein</value></data>
+  <data name="channels.disabled" xml:space="preserve"><value>aus</value></data>
+  <data name="channels.standIn" xml:space="preserve"><value>Platzhalter-Anfrage</value></data>
+  <data name="channels.standInHelp" xml:space="preserve"><value>Eine Anfrage im Reservierungsstil auf dem Platzhalter-Anschluss vormerken. Der nächste Agentenlauf speichert sie als Zustellung. Die Zimmerzuweisung folgt später.</value></data>
+  <data name="channels.lastName" xml:space="preserve"><value>Nachname</value></data>
+  <data name="channels.queue" xml:space="preserve"><value>Platzhalter-Anfrage vormerken</value></data>
+  <data name="channels.deliveries" xml:space="preserve"><value>Zustellungen</value></data>
+  <data name="channels.noDeliveries" xml:space="preserve"><value>Noch keine Zustellung.</value></data>
+  <data name="channels.saved" xml:space="preserve"><value>Anmeldung des Agenten gespeichert.</value></data>
+  <data name="channels.tickOk" xml:space="preserve"><value>Der Agentenlauf ist fertig.</value></data>
+  <data name="channels.tickFailed" xml:space="preserve"><value>Der Agentenlauf ist nicht fertig geworden.</value></data>
+  <data name="channels.queued" xml:space="preserve"><value>Die Platzhalter-Anfrage ist vorgemerkt.</value></data>
 </root>

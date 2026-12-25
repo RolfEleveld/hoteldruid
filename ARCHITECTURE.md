@@ -1535,7 +1535,7 @@ The replacement continues the same sequence. Desks keep the publisher name. The 
 
 ## 26. Add-ons
 
-An add-on is a separate project beside the hotel API. The API loads it. A published desk copies it into its own folder. Personal access tokens are already on `blazor`. Channel management is planned.
+An add-on is a separate project beside the hotel API. The API loads it. A published desk copies it into its own folder. Personal access tokens and channel management are on `blazor`.
 
 ### Personal access tokens
 
@@ -1553,19 +1553,24 @@ The operator notes are [docs/pat.md](docs/pat.md). MCP use is [docs/mcp.md](docs
 
 ### Channel management
 
-OTA and channel management is the planned add-on `HotelDruid.Channels`. PAT is a requirement for it, and PAT is already in place.
+OTA and channel management is the add-on `HotelDruid.Channels`. PAT is a requirement for PAT sign-in of the local agent, and PAT is already in place.
 
-Already on `blazor`, in the hotel itself, through slice 2:
+Already on `blazor`, in the hotel itself:
 
 - Slice 1: one booking path, `BookingService`, for desk saves, imports, the hotel link, and outside requests. An outside request waits as an Incoming booking on Received. Each booking gets a running `ConfirmationNumber`.
 - Slice 2: tariff arrival days, minimum and maximum nights, a guest minimum, priority before specificity, and Daily, Weekly, and Monthly rate units. Version 4.10.10. Section 27.
+- Slice 3: a Base58 confirmation code `XXX-XXX` from the running number, accepted with the booking dates, and a QR on confirmations.
 
 The current MCP tools `submit_channel_request` and `confirm_channel_request` place an outside request on the inbox and confirm it. They use the shared booking path. They are the desk tools already in the API.
 
+Slice 4 is the add-on itself. The library is `src/HotelDruid.Channels`. The local agent is `src/HotelDruid.Channels.Agent`. Desktop, self-contained, and build packages copy the agent into the `channels` folder beside the API. The feature stays off until an administrator turns on **Allow channel management** on Setup (`ChannelManagementAllowed`). Turning it on creates the hotel channel key pair and a stand-in channel.
+
+The local agent runs every five minutes: a Windows scheduled task as Local Service, or a Linux systemd timer or cron job. It calls the hotel on loopback. Service-account mode sends `X-HotelDruid-Channel-Agent: local` and no PAT. PAT mode reads a token file readable only by that account and sends `Authorization: Basic` with Base64 of `:{PAT}`. Agent routes accept only loopback. The stand-in connector queues reservation-style requests; a tick stores them as deliveries. Room assignment is a later slice.
+
+The operator notes are [docs/channels.md](docs/channels.md).
+
 Still planned:
 
-- Slice 3: a Base58 confirmation code `XXX-XXX` from the running number, accepted with the booking dates, and a QR on confirmations.
-- Slice 4: the `HotelDruid.Channels` project, its switch, and a local agent under a service account or a PAT.
 - Later slices: room types and offers, availability per channel, incoming OTA reservations, MCP extensions for channels, the landing widget, then the hosted agent and real connectors.
 
 ## 27. Tariffs
@@ -1608,5 +1613,6 @@ The desk chapters for these rules are [Rates](docs/manual/chapters/12-rates.md).
 - [Architecture Decision Log](ARCHITECTURE.md) (this file)
 - Implementation code in `src/HotelDruid.Api/`
 - Personal access tokens in `src/HotelDruid.Pat/` and [docs/pat.md](docs/pat.md)
+- Channel management in `src/HotelDruid.Channels/` and [docs/channels.md](docs/channels.md)
 - Tariff rules in `src/HotelDruid.Api/Services/TariffRules.cs` and `TariffResolutionService.cs`
 

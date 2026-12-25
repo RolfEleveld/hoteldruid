@@ -10,7 +10,7 @@ On the desk computer, in PowerShell, run the install command from the HotelDruid
 iex (irm https://github.com/RolfEleveld/hoteldruid/releases/download/blazor-latest/install.ps1)
 ```
 
-Approve the administrator prompt. That downloads `HotelDruid-desktop.zip`, installs the ASP.NET Core 10 runtime when it is missing, copies the program to `C:\ProgramData\HotelDruid\app`, keeps the hotel in `data` and the log in `logs`, and starts it at every boot. Open the desktop icon. The first page is [House settings](03-house.md).
+Approve the administrator prompt. That downloads `HotelDruid-desktop.zip`, installs the ASP.NET Core 10 runtime when it is missing, copies the program to `C:\ProgramData\HotelDruid\app`, keeps the hotel in `data` and the log in `logs`, and starts it at every boot. The install also registers the channel agent task, which runs as Local Service. Open the desktop icon. The first page is [House settings](03-house.md).
 
 The same zip can be copied onto a computer that has no internet. Unzip it and run `HotelDruid.cmd`.
 
@@ -78,7 +78,7 @@ After the Manager is installed, `/setup` shows the installed build and the lates
 curl -fsSL https://github.com/RolfEleveld/hoteldruid/releases/download/blazor-latest/install.sh | sh
 ```
 
-That installs the Manager with a systemd timer, or cron, creates a certificate with `desk-certificate.sh` when none exists, and starts the first house.
+That installs the Manager with a systemd timer, or cron, creates a certificate with `desk-certificate.sh` when none exists, and starts the first house. The same install registers the channel agent timer. The agent does nothing until Setup allows channel management.
 
 ## Container
 

@@ -21,6 +21,8 @@ namespace HotelDruid.Shared.Configuration
         public bool MessageAutomation { get; set; }
         /// <summary>Personal access tokens. Off until an administrator turns the feature on.</summary>
         public bool PersonalAccessTokensAllowed { get; set; }
+        /// <summary>Channel management. Off until an administrator turns the feature on.</summary>
+        public bool ChannelManagementAllowed { get; set; }
         public Dictionary<string, int>? InvoiceSequence { get; set; }
         /// <summary>Receipts take a number of their own. Invoices already do. Off leaves a receipt without that number.</summary>
         public bool NumberReceipts { get; set; }

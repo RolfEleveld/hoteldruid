@@ -119,6 +119,13 @@
                     </div>
 
                     <div class="mb-3 form-check">
+                        <input class="form-check-input" type="checkbox" id="channelManagement" @bind="model.ChannelManagementAllowed" />
+                        <label class="form-check-label" for="channelManagement">@L["setup.channelsAllowed", "Allow channel management"]</label>
+                        <div class="form-text">@L["setup.channelsAllowedHelp", "Off, the hotel refuses channel work. On, the local agent can run, and the hotel creates its channel key. Room types, availability, and real OTA connectors come later."]</div>
+                        <div class="form-text"><a href="channels">@L["setup.channelsLink", "Open Channels"]</a></div>
+                    </div>
+
+                    <div class="mb-3 form-check">
                         <input class="form-check-input" type="checkbox" id="messageAutomation" @bind="model.MessageAutomation" />
                         <label class="form-check-label" for="messageAutomation">@L["setup.messageAutomation"]</label>
                         <div class="form-text">@L["setup.messageAutomationHelp", "On, a complete Incoming booking from an outside request can be confirmed the next time the inbox is processed. Off, each request waits on Received until someone accepts it."]</div>

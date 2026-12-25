@@ -184,6 +184,7 @@ builder.Services.AddSingleton(new HotelDataRoot(resolvedDataRoot));
 builder.Services.AddSingleton(sp => AccessAdmins.From(sp.GetRequiredService<IConfiguration>()));
 builder.Services.AddSingleton<AccessDirectory>();
 PatHost.Add(builder.Services, resolvedDataRoot);
+ChannelHost.Add(builder.Services, resolvedDataRoot);
 DeskAccessGate.AddDeskAuthentication(builder);
 
 var trustProxy = string.Equals(Environment.GetEnvironmentVariable("HOTELDRUID_TRUST_PROXY"), "true", StringComparison.OrdinalIgnoreCase);
@@ -506,6 +507,8 @@ app.MapPut("/api/system/configuration", async (HttpContext httpContext, SystemCo
     config.AccountCodes = new Dictionary<string, string>(chart.Codes);
 
     await configurationStore.SaveAsync(config);
+    if (config.ChannelManagementAllowed)
+        await httpContext.RequestServices.GetRequiredService<HotelDruid.Channels.ChannelService>().EnsureReadyAsync();
     await CheckInDocuments.EnsureSpainTemplateAsync(store, configurationStore);
     if (!ChartAdoptionLog.AlreadyRecorded(previous, chart))
         await ChartAdoptionLog.WriteAsync(ledger, previous, chart, RequestActor.KnownName(httpContext));
@@ -5069,6 +5072,11 @@ PatEndpoints.Map(
     app,
     context => PatHost.CurrentOwner(context, app.Configuration),
     context => PatHost.IsAdministrator(context, app.Configuration));
+HotelDruid.Channels.ChannelEndpoints.Map(
+    app,
+    context => PatHost.IsAdministrator(context, app.Configuration),
+    CertificateBinding.IsLoopback,
+    ChannelHost.UsedPat);
 UpdateEndpoints.Map(app);
 
 app.Run();
