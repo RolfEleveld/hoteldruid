@@ -84,9 +84,10 @@ public class ConfirmationCodeTests
     [Fact]
     public void Zero_and_overflow_are_not_formatted()
     {
-        Assert.Null(ConfirmationCode.Format(0));
-        Assert.Null(ConfirmationCode.Format(ConfirmationCode.Capacity));
+        Assert.Null(ConfirmationCode.Format((long?)0));
+        Assert.Null(ConfirmationCode.Format((long?)ConfirmationCode.Capacity));
         Assert.Throws<ArgumentOutOfRangeException>(() => ConfirmationCode.Format(0L));
+        Assert.Throws<ArgumentOutOfRangeException>(() => ConfirmationCode.Format(ConfirmationCode.Capacity));
     }
 
     [Fact]
