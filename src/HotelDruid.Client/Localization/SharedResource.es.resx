@@ -1558,4 +1558,38 @@
   <data name="bookings.lookupHint" xml:space="preserve"><value>El codigo se acepta solo con la llegada y la salida. Las dos fechas deben coincidir.</value></data>
   <data name="bookings.lookupNeedDates" xml:space="preserve"><value>Escriba el codigo de confirmacion, la llegada y la salida.</value></data>
   <data name="bookings.lookupMiss" xml:space="preserve"><value>Ninguna reserva coincide con ese codigo y esas fechas.</value></data>
+  <data name="setup.channelsAllowed" xml:space="preserve"><value>Permitir la gestion de canales</value></data>
+  <data name="setup.channelsAllowedHelp" xml:space="preserve"><value>Apagado, el hotel rechaza el trabajo de canales. Encendido, el agente local puede ejecutarse y el hotel crea su clave de canal. Los tipos de habitacion, la disponibilidad y los conectores OTA reales llegan despues.</value></data>
+  <data name="setup.channelsLink" xml:space="preserve"><value>Abrir Canales</value></data>
+  <data name="Nav.Channels" xml:space="preserve"><value>Canales</value></data>
+  <data name="channels.pageTitle" xml:space="preserve"><value>Canales</value></data>
+  <data name="channels.header" xml:space="preserve"><value>Canales</value></data>
+  <data name="channels.lead" xml:space="preserve"><value>El agente local habla con el hotel en este ordenador. Un conector de prueba basta hasta que se anada un conector OTA real.</value></data>
+  <data name="channels.featureOff" xml:space="preserve"><value>La gestion de canales esta apagada. Enciendala en Instalacion.</value></data>
+  <data name="channels.authMode" xml:space="preserve"><value>Inicio de sesion del agente</value></data>
+  <data name="channels.hotelUrl" xml:space="preserve"><value>Direccion del hotel</value></data>
+  <data name="channels.lastTick" xml:space="preserve"><value>Ultima pasada del agente</value></data>
+  <data name="channels.never" xml:space="preserve"><value>Nunca</value></data>
+  <data name="channels.lastResult" xml:space="preserve"><value>Ultimo resultado</value></data>
+  <data name="channels.keyReady" xml:space="preserve"><value>La clave de canal del hotel esta lista. La clave publica se podra dar mas tarde a un agente alojado.</value></data>
+  <data name="channels.authService" xml:space="preserve"><value>Cuenta de servicio en este ordenador</value></data>
+  <data name="channels.authPat" xml:space="preserve"><value>Token de acceso personal</value></data>
+  <data name="channels.authHelp" xml:space="preserve"><value>La cuenta de servicio llama al hotel en este ordenador. Un PAT es la otra opcion, y solo cuando los tokens de acceso personal estan permitidos.</value></data>
+  <data name="channels.save" xml:space="preserve"><value>Guardar el inicio de sesion del agente</value></data>
+  <data name="channels.tick" xml:space="preserve"><value>Ejecutar el agente ahora</value></data>
+  <data name="channels.list" xml:space="preserve"><value>Canales</value></data>
+  <data name="channels.empty" xml:space="preserve"><value>Todavia no hay ningun canal guardado.</value></data>
+  <data name="channels.enabled" xml:space="preserve"><value>encendido</value></data>
+  <data name="channels.disabled" xml:space="preserve"><value>apagado</value></data>
+  <data name="channels.standIn" xml:space="preserve"><value>Solicitud de prueba</value></data>
+  <data name="channels.standInHelp" xml:space="preserve"><value>Ponga en cola una solicitud de tipo reserva en el conector de prueba. La siguiente pasada del agente la guarda como entrega. La asignacion de habitacion llega despues.</value></data>
+  <data name="channels.lastName" xml:space="preserve"><value>Apellido</value></data>
+  <data name="channels.datePlaceholder" xml:space="preserve"><value>yyyy-MM-dd</value></data>
+  <data name="channels.queue" xml:space="preserve"><value>Poner en cola la solicitud de prueba</value></data>
+  <data name="channels.deliveries" xml:space="preserve"><value>Entregas</value></data>
+  <data name="channels.noDeliveries" xml:space="preserve"><value>Todavia no hay entregas.</value></data>
+  <data name="channels.saved" xml:space="preserve"><value>Inicio de sesion del agente guardado.</value></data>
+  <data name="channels.tickOk" xml:space="preserve"><value>La pasada del agente termino.</value></data>
+  <data name="channels.tickFailed" xml:space="preserve"><value>La pasada del agente no termino.</value></data>
+  <data name="channels.queued" xml:space="preserve"><value>La solicitud de prueba esta en cola.</value></data>
 </root>

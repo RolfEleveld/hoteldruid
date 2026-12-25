@@ -196,6 +196,14 @@ try {
 $patOut = Join-Path $apiOut 'pat'
 Ensure-Dir $patOut
 Copy-Item -Path (Join-Path $apiOut 'HotelDruid.Pat.dll') -Destination $patOut -Force
+$channelsOut = Join-Path $apiOut 'channels'
+Ensure-Dir $channelsOut
+Push-Location $root
+try {
+    & dotnet publish src/HotelDruid.Channels.Agent -c $Configuration -r $rid --self-contained true -o $channelsOut @apiProps --nologo
+    if ($LASTEXITCODE -ne 0) { throw "Channel agent publish failed for $rid (exit $LASTEXITCODE)." }
+} finally { Pop-Location }
+Copy-Item -Path (Join-Path $apiOut 'HotelDruid.Channels.dll') -Destination $channelsOut -Force
 Copy-Item -Path (Join-Path $PSScriptRoot 'desk-certificate.sh') -Destination (Join-Path $apiOut 'desk-certificate.sh') -Force
 Copy-Item -Path (Join-Path $PSScriptRoot 'linux\start-installed.sh') -Destination (Join-Path $apiOut 'start-installed.sh') -Force
 

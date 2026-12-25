@@ -59,6 +59,9 @@ public static class DeskAccess
         if (IsSelf(value) || value.StartsWith("/api/pat", StringComparison.OrdinalIgnoreCase))
             return DeskRoleMask.AnySignedIn;
 
+        if (IsUnder(value, "/api/channels"))
+            return DeskRoleMask.Administrator;
+
         if (value == "/mcp" || value.StartsWith("/mcp/", StringComparison.Ordinal))
             return DeskRoleMask.Clerk | DeskRoleMask.RoomService;
 

@@ -44,6 +44,12 @@ mkdir -p "$DATA_ROOT/versions/$LABEL" "$DATA_ROOT/manager" "$DATA_ROOT/houses/$H
 unzip -q "$WORKDIR/$FILE" -d "$DATA_ROOT/versions/$LABEL"
 chmod +x "$DATA_ROOT/versions/$LABEL/HotelDruid.Api" || true
 
+if [ -d "$DATA_ROOT/versions/$LABEL/channels" ]; then
+  mkdir -p "$DATA_ROOT/channels"
+  cp -R "$DATA_ROOT/versions/$LABEL/channels/." "$DATA_ROOT/channels/"
+  chmod +x "$DATA_ROOT/channels/HotelDruid.Channels.Agent" || true
+fi
+
 if [ -d "$DATA_ROOT/versions/$LABEL/manager" ]; then
   cp -R "$DATA_ROOT/versions/$LABEL/manager/." "$DATA_ROOT/manager/"
   chmod +x "$DATA_ROOT/manager/HotelDruid.Manager" || true
@@ -115,6 +121,13 @@ if [ ! -x "$MANAGER" ] && [ -f "$DATA_ROOT/manager/HotelDruid.Manager.dll" ]; th
   MANAGER="dotnet $DATA_ROOT/manager/HotelDruid.Manager.dll"
 fi
 
+HOUSE_DATA="$DATA_ROOT/houses/$HOUSE_NAME/data"
+AGENT="$DATA_ROOT/channels/HotelDruid.Channels.Agent"
+if [ ! -x "$AGENT" ] && [ -f "$DATA_ROOT/channels/HotelDruid.Channels.Agent.dll" ]; then
+  AGENT="dotnet $DATA_ROOT/channels/HotelDruid.Channels.Agent.dll"
+fi
+AGENT_URL="http://127.0.0.1:$HTTP_PORT"
+
 if [ "$(id -u)" -eq 0 ] && command -v systemctl >/dev/null 2>&1; then
   cat > /etc/systemd/system/hoteldruid-manager.service <<EOF
 [Unit]
@@ -153,11 +166,34 @@ RestartSec=2
 [Install]
 WantedBy=multi-user.target
 EOF
+  cat > /etc/systemd/system/hoteldruid-channels.service <<EOF
+[Unit]
+Description=HotelDruid local channel agent
+After=network-online.target hoteldruid-desk.service
+
+[Service]
+Type=oneshot
+Environment=HOTELDRUID_DATAROOT=$HOUSE_DATA
+ExecStart=$AGENT tick --data $HOUSE_DATA --url $AGENT_URL
+EOF
+  cat > /etc/systemd/system/hoteldruid-channels.timer <<EOF
+[Unit]
+Description=HotelDruid channel agent every five minutes
+
+[Timer]
+OnCalendar=*:0/5
+Persistent=true
+OnBootSec=2min
+
+[Install]
+WantedBy=timers.target
+EOF
   systemctl daemon-reload
   systemctl enable --now hoteldruid-manager.timer
+  systemctl enable --now hoteldruid-channels.timer
   systemctl enable --now hoteldruid-desk.service
 elif command -v crontab >/dev/null 2>&1; then
-  (crontab -l 2>/dev/null | grep -v hoteldruid-manager; echo "0 3 * * * HOTELDRUID_MANAGER_ROOT=$DATA_ROOT $MANAGER --root $DATA_ROOT tick") | crontab -
+  (crontab -l 2>/dev/null | grep -v hoteldruid-manager | grep -v hoteldruid-channels; echo "0 3 * * * HOTELDRUID_MANAGER_ROOT=$DATA_ROOT $MANAGER --root $DATA_ROOT tick"; echo "*/5 * * * * HOTELDRUID_DATAROOT=$HOUSE_DATA $AGENT tick --data $HOUSE_DATA --url $AGENT_URL") | crontab -
 fi
 
 if [ "$(id -u)" -eq 0 ] && command -v systemctl >/dev/null 2>&1 && [ -f /etc/systemd/system/hoteldruid-desk.service ]; then

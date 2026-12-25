@@ -86,6 +86,11 @@ if ($LASTEXITCODE -ne 0) { throw "Manager publish failed (exit $LASTEXITCODE)." 
 $patOut = Join-Path $apiOut 'pat'
 New-Item -ItemType Directory -Path $patOut -Force | Out-Null
 Copy-Item -Path (Join-Path $apiOut 'HotelDruid.Pat.dll') -Destination $patOut -Force
+$channelsOut = Join-Path $apiOut 'channels'
+New-Item -ItemType Directory -Path $channelsOut -Force | Out-Null
+& dotnet publish (Join-Path $root 'src\HotelDruid.Channels.Agent\HotelDruid.Channels.Agent.csproj') -c $Configuration -o $channelsOut @props --nologo
+if ($LASTEXITCODE -ne 0) { throw "Channel agent publish failed (exit $LASTEXITCODE)." }
+Copy-Item -Path (Join-Path $apiOut 'HotelDruid.Channels.dll') -Destination $channelsOut -Force
 @'
 HotelDruid desk package.
 

@@ -164,6 +164,8 @@ try {
     $restoreProjects = @(
         'src/HotelDruid.Client/HotelDruid.Client.csproj',
         'src/HotelDruid.Pat/HotelDruid.Pat.csproj',
+        'src/HotelDruid.Channels/HotelDruid.Channels.csproj',
+        'src/HotelDruid.Channels.Agent/HotelDruid.Channels.Agent.csproj',
         'src/HotelDruid.Api/HotelDruid.Api.csproj'
     )
 
@@ -286,7 +288,12 @@ if ($LASTEXITCODE -ne 0) { throw "Manager publish failed (exit $LASTEXITCODE)." 
 $patOut = Join-Path $apiOut 'pat'
 Ensure-Dir $patOut
 Copy-Item -Path (Join-Path $apiOut 'HotelDruid.Pat.dll') -Destination $patOut -Force
-Write-Host "  Copied the desktop launcher, the Manager, and the PAT add-on into the package." -ForegroundColor DarkGray
+$channelsOut = Join-Path $apiOut 'channels'
+Ensure-Dir $channelsOut
+& dotnet publish (Join-Path $root 'src/HotelDruid.Channels.Agent/HotelDruid.Channels.Agent.csproj') -c $Configuration -o $channelsOut @versionArguments --nologo
+if ($LASTEXITCODE -ne 0) { throw "Channel agent publish failed (exit $LASTEXITCODE)." }
+Copy-Item -Path (Join-Path $apiOut 'HotelDruid.Channels.dll') -Destination $channelsOut -Force
+Write-Host "  Copied the desktop launcher, the Manager, the PAT add-on, and the channel agent into the package." -ForegroundColor DarkGray
 $packagePath = Join-Path $root 'artifacts\HotelDruid-package.zip'
 if (Test-Path $packagePath) { Remove-Item $packagePath -Force }
 Add-Type -AssemblyName System.IO.Compression.FileSystem

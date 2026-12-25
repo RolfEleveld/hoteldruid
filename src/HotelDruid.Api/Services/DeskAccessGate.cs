@@ -199,6 +199,12 @@ public sealed class DeskAccessMiddleware
             return;
         }
 
+        if (IsLocalChannelAgent(context))
+        {
+            await _next(context);
+            return;
+        }
+
         if (!DeskAccessGate.Enforced(configuration))
         {
             await _next(context);
@@ -291,6 +297,21 @@ public sealed class DeskAccessMiddleware
         if (metadata is not null)
             return metadata.Mask;
         return DeskAccess.RequiredMask(path, method);
+    }
+
+    /// <summary>
+    /// The local channel agent calls loopback as the service account. The header
+    /// marks that caller. A PAT, when presented, still goes through the PAT gate.
+    /// </summary>
+    private static bool IsLocalChannelAgent(HttpContext context)
+    {
+        var path = DeskAccess.Normalize(context.Request.Path);
+        if (!path.StartsWith("/api/channels/agent", StringComparison.OrdinalIgnoreCase))
+            return false;
+        if (!CertificateBinding.IsLoopback(context))
+            return false;
+        var header = context.Request.Headers[HotelDruid.Channels.ChannelLimits.AgentHeader].ToString();
+        return string.Equals(header, HotelDruid.Channels.ChannelLimits.AgentHeaderValue, StringComparison.OrdinalIgnoreCase);
     }
 }
 

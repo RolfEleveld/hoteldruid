@@ -1,0 +1,106 @@
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+
+namespace HotelDruid.Channels;
+
+public static class ChannelEndpoints
+{
+    public static void Map(
+        IEndpointRouteBuilder app,
+        Func<HttpContext, bool> isAdministrator,
+        Func<HttpContext, bool> isLoopback,
+        Func<HttpContext, bool> usedPat)
+    {
+        app.MapGet("/api/channels/status", async (ChannelService channels) =>
+            Results.Ok(await channels.StatusAsync()));
+
+        app.MapGet("/api/channels", async (ChannelService channels) =>
+        {
+            var status = await channels.StatusAsync();
+            return status.Allowed ? Results.Ok(status.Channels) : Results.Conflict(new { error = "feature-off" });
+        });
+
+        app.MapPut("/api/channels/settings", async (HttpContext context, ChannelAgentSettings settings, ChannelService channels) =>
+        {
+            if (!isAdministrator(context))
+                return Results.Forbid();
+            var (saved, error) = await channels.SaveSettingsAsync(settings);
+            return error is null ? Results.Ok(saved) : Error(error);
+        });
+
+        app.MapPost("/api/channels", async (HttpContext context, ChannelRecord channel, ChannelService channels) =>
+        {
+            if (!isAdministrator(context))
+                return Results.Forbid();
+            var (saved, error) = await channels.SaveChannelAsync(channel);
+            return error is null ? Results.Ok(saved) : Error(error);
+        });
+
+        app.MapPost("/api/channels/stand-in/requests", async (HttpContext context, StandInRequest request, ChannelService channels) =>
+        {
+            if (!isAdministrator(context))
+                return Results.Forbid();
+            var (saved, error) = await channels.QueueStandInAsync(request);
+            return error is null ? Results.Ok(saved) : Error(error);
+        });
+
+        app.MapGet("/api/channels/deliveries", async (ChannelService channels) =>
+        {
+            if (!await channels.FeatureAllowedAsync())
+                return Results.Conflict(new { error = "feature-off" });
+            return Results.Ok(await channels.ListDeliveriesAsync());
+        });
+
+        app.MapGet("/api/channels/public-key", async (ChannelService channels) =>
+        {
+            var key = await channels.PublicKeyAsync();
+            return key is null ? Results.Conflict(new { error = "feature-off" }) : Results.Ok(key);
+        });
+
+        app.MapGet("/api/channels/agent/work", async (HttpContext context, ChannelService channels) =>
+        {
+            var gate = AgentGate(context, channels, isLoopback, usedPat);
+            if (gate is not null)
+                return gate;
+            return Results.Ok(await channels.WorkAsync());
+        });
+
+        app.MapPost("/api/channels/agent/tick", async (HttpContext context, ChannelService channels) =>
+        {
+            var gate = AgentGate(context, channels, isLoopback, usedPat);
+            if (gate is not null)
+                return gate;
+            var settings = await channels.ReadSettingsAsync();
+            var mode = usedPat(context) ? ChannelLimits.AuthPat : ChannelLimits.AuthServiceAccount;
+            if (!string.Equals(settings.AuthMode, mode, StringComparison.OrdinalIgnoreCase))
+                return Results.Json(new { error = "auth-mismatch", expected = settings.AuthMode }, statusCode: StatusCodes.Status403Forbidden);
+            var result = await channels.TickAsync(mode);
+            return Results.Ok(result);
+        });
+    }
+
+    private static IResult? AgentGate(
+        HttpContext context,
+        ChannelService channels,
+        Func<HttpContext, bool> isLoopback,
+        Func<HttpContext, bool> usedPat)
+    {
+        if (!isLoopback(context))
+            return Results.Json(new { error = "loopback-required" }, statusCode: StatusCodes.Status403Forbidden);
+
+        var header = context.Request.Headers[ChannelLimits.AgentHeader].ToString();
+        if (!string.Equals(header, ChannelLimits.AgentHeaderValue, StringComparison.OrdinalIgnoreCase)
+            && !usedPat(context))
+            return Results.Json(new { error = "agent-required" }, statusCode: StatusCodes.Status403Forbidden);
+
+        return null;
+    }
+
+    private static IResult Error(string error) => error switch
+    {
+        "feature-off" or "pat-off" or "auth-mismatch" => Results.Conflict(new { error }),
+        "channel-missing" => Results.NotFound(new { error }),
+        _ => Results.BadRequest(new { error })
+    };
+}

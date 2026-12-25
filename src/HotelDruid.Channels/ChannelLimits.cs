@@ -1,0 +1,21 @@
+namespace HotelDruid.Channels;
+
+public static class ChannelLimits
+{
+    public const string ChannelsCollection = "channels";
+    public const string AgentCollection = "channel_agent";
+    public const string KeysCollection = "channel_keys";
+    public const string DeliveriesCollection = "channel_deliveries";
+    public const string StandInCollection = "channel_standin";
+    public const string AgentSettingsKey = "settings";
+    public const string AgentStateKey = "state";
+    public const string HotelKeyId = "hotel";
+    public const string StandInChannelId = "stand-in";
+    public const string StandInConnector = "stand-in";
+    public const string AuthServiceAccount = "service-account";
+    public const string AuthPat = "pat";
+    public const string AgentHeader = "X-HotelDruid-Channel-Agent";
+    public const string AgentHeaderValue = "local";
+    public const string DefaultHotelUrl = "http://127.0.0.1:5001";
+    public const string PatFileName = "agent.pat";
+}
