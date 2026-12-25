@@ -1559,7 +1559,7 @@
   <data name="bookings.lookupNeedDates" xml:space="preserve"><value>Inserire il codice di conferma, l'arrivo e la partenza.</value></data>
   <data name="bookings.lookupMiss" xml:space="preserve"><value>Nessuna prenotazione corrisponde a quel codice e a quelle date.</value></data>
   <data name="setup.channelsAllowed" xml:space="preserve"><value>Consenti la gestione dei canali</value></data>
-  <data name="setup.channelsAllowedHelp" xml:space="preserve"><value>Spento: l'hotel rifiuta il lavoro sui canali. Acceso: l'agente locale puo funzionare e l'hotel crea la propria chiave di canale. I tipi di camera e le offerte si impostano in Canali. Disponibilita e connettori OTA veri arrivano dopo.</value></data>
+  <data name="setup.channelsAllowedHelp" xml:space="preserve"><value>Spento: l'hotel rifiuta il lavoro sui canali. Acceso: l'agente locale puo funzionare e l'hotel crea la propria chiave di canale. I tipi di camera, le offerte, gli insiemi di canale e la disponibilita si impostano in Canali. I connettori OTA veri arrivano dopo.</value></data>
   <data name="setup.channelsLink" xml:space="preserve"><value>Apri Canali</value></data>
   <data name="Nav.Channels" xml:space="preserve"><value>Canali</value></data>
   <data name="channels.pageTitle" xml:space="preserve"><value>Canali</value></data>
@@ -1622,4 +1622,30 @@
   <data name="channels.offerSaved" xml:space="preserve"><value>L'offerta e salvata.</value></data>
   <data name="channels.offerDeleted" xml:space="preserve"><value>L'offerta e eliminata.</value></data>
   <data name="channels.noTariffOnRoom" xml:space="preserve"><value>nessuna tariffa</value></data>
+  <data name="channels.sets" xml:space="preserve"><value>Insiemi di canale</value></data>
+  <data name="channels.setsHelp" xml:space="preserve"><value>Un insieme indica le offerte giornaliere che un canale vende. Un contingente limita quante camere pubblica quell'insieme. Chiuso ferma la vendita.</value></data>
+  <data name="channels.noSets" xml:space="preserve"><value>Nessun insieme di canale e ancora salvato.</value></data>
+  <data name="channels.setClosed" xml:space="preserve"><value>chiuso</value></data>
+  <data name="channels.setOpen" xml:space="preserve"><value>aperto</value></data>
+  <data name="channels.allotment" xml:space="preserve"><value>Contingente</value></data>
+  <data name="channels.setName" xml:space="preserve"><value>Nome dell'insieme</value></data>
+  <data name="channels.setChannel" xml:space="preserve"><value>Canale</value></data>
+  <data name="channels.chooseChannel" xml:space="preserve"><value>Scegli un canale</value></data>
+  <data name="channels.setOffers" xml:space="preserve"><value>Offerte in questo insieme</value></data>
+  <data name="channels.allotmentHelp" xml:space="preserve"><value>Lascia vuoto per pubblicare ogni camera libera del tipo.</value></data>
+  <data name="channels.setEnabled" xml:space="preserve"><value>Questo insieme e acceso</value></data>
+  <data name="channels.setClosedLabel" xml:space="preserve"><value>Questo insieme e chiuso</value></data>
+  <data name="channels.saveSet" xml:space="preserve"><value>Salva insieme di canale</value></data>
+  <data name="channels.availability" xml:space="preserve"><value>Disponibilita</value></data>
+  <data name="channels.availabilityHelp" xml:space="preserve"><value>Le camere libere si contano dai soggiorni. La mattina di partenza e libera. Un insieme chiuso pubblica zero. Contano solo le offerte giornaliere.</value></data>
+  <data name="channels.allChannels" xml:space="preserve"><value>Ogni canale</value></data>
+  <data name="channels.availabilityFrom" xml:space="preserve"><value>Da</value></data>
+  <data name="channels.availabilityTo" xml:space="preserve"><value>A</value></data>
+  <data name="channels.showAvailability" xml:space="preserve"><value>Mostra disponibilita</value></data>
+  <data name="channels.noAvailability" xml:space="preserve"><value>Nessun insieme aperto corrisponde a quelle date.</value></data>
+  <data name="channels.freeRooms" xml:space="preserve"><value>Camere libere</value></data>
+  <data name="channels.published" xml:space="preserve"><value>Pubblicato</value></data>
+  <data name="channels.setSaved" xml:space="preserve"><value>L'insieme di canale e salvato.</value></data>
+  <data name="channels.setDeleted" xml:space="preserve"><value>L'insieme di canale e eliminato.</value></data>
+  <data name="channels.datesRequired" xml:space="preserve"><value>Indica una data da e una data a.</value></data>
 </root>

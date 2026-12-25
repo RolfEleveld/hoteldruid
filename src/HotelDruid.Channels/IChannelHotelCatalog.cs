@@ -11,6 +11,7 @@ public interface IChannelHotelCatalog
     Task<ChannelTariffInfo?> GetTariffAsync(string id);
     Task<IReadOnlyList<ChannelTariffInfo>> ListTariffsAsync();
     Task<bool> TariffAssignedToRoomAsync(string tariffId, string roomId);
+    Task<IReadOnlyList<ChannelStayInfo>> ListOccupyingStaysAsync();
 }
 
 public sealed class EmptyChannelHotelCatalog : IChannelHotelCatalog
@@ -29,4 +30,7 @@ public sealed class EmptyChannelHotelCatalog : IChannelHotelCatalog
 
     public Task<bool> TariffAssignedToRoomAsync(string tariffId, string roomId)
         => Task.FromResult(false);
+
+    public Task<IReadOnlyList<ChannelStayInfo>> ListOccupyingStaysAsync()
+        => Task.FromResult<IReadOnlyList<ChannelStayInfo>>([]);
 }

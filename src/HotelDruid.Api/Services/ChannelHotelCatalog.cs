@@ -79,11 +79,60 @@ public sealed class ChannelHotelCatalog(IKeyValueStore store) : IChannelHotelCat
         return false;
     }
 
+    public async Task<IReadOnlyList<ChannelStayInfo>> ListOccupyingStaysAsync()
+    {
+        var stays = new List<ChannelStayInfo>();
+        foreach (var id in (await store.GetIndexAsync("bookings")).Values.Distinct(StringComparer.Ordinal))
+        {
+            var booking = await store.GetAsync<BookingStorageModel>("bookings", id);
+            if (booking is null || !Occupies(booking))
+                continue;
+            var arrival = booking.ArrivalDate ?? booking.ActualArrivalDate;
+            var departure = booking.DepartureDate ?? booking.ActualDepartureDate;
+            if (arrival is null || departure is null || string.IsNullOrWhiteSpace(booking.RoomId))
+                continue;
+            stays.Add(new ChannelStayInfo
+            {
+                RoomId = booking.RoomId,
+                Arrival = arrival.Value,
+                Departure = departure.Value
+            });
+        }
+
+        return stays;
+    }
+
+    private static bool Occupies(BookingStorageModel booking)
+    {
+        if (booking.DeletedAt.HasValue)
+            return false;
+        if (string.IsNullOrWhiteSpace(booking.RoomId))
+            return false;
+        if (Closed(booking.Status) || IsNoShow(booking.Status))
+            return false;
+        var arrival = booking.ArrivalDate ?? booking.ActualArrivalDate;
+        var departure = booking.DepartureDate ?? booking.ActualDepartureDate;
+        return arrival is not null && departure is not null;
+    }
+
+    private static bool Closed(string? status) =>
+        status is not null && (
+            status.Equals("Cancelled", StringComparison.OrdinalIgnoreCase)
+            || status.Equals("Void", StringComparison.OrdinalIgnoreCase)
+            || status.Equals("Deleted", StringComparison.OrdinalIgnoreCase));
+
+    private static bool IsNoShow(string? status)
+        => status is not null && (
+            status.Equals("NoShow", StringComparison.OrdinalIgnoreCase)
+            || status.Equals("no-show", StringComparison.OrdinalIgnoreCase)
+            || status.Equals("noshow", StringComparison.OrdinalIgnoreCase));
+
     private static ChannelRoomInfo ToRoom(string id, RoomStorageModel room) => new()
     {
         Id = id,
         Name = room.Name ?? id,
-        Capacity = room.Capacity ?? 0
+        Capacity = room.Capacity ?? 0,
+        Condition = room.Condition
     };
 
     private static ChannelTariffInfo ToTariff(string id, TariffStorageModel tariff) => new()

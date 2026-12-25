@@ -172,7 +172,9 @@ public sealed class ChannelService
             Channels = channels,
             Queued = queued,
             RoomTypes = (await ListRoomTypesAsync()).ToList(),
-            Offers = (await ListOffersAsync()).ToList()
+            Offers = (await ListOffersAsync()).ToList(),
+            Sets = (await ListSetsAsync()).ToList(),
+            Availability = (await LiveAvailabilityAsync()).ToList()
         };
     }
 
@@ -228,6 +230,8 @@ public sealed class ChannelService
             channel.LastSyncAt = now;
             await _store.SaveAsync(ChannelLimits.ChannelsCollection, channel.Id, channel);
         }
+
+        await WriteAvailabilitySnapshotsAsync();
 
         var state = await WriteStateAsync(authMode, "ok", delivered, null);
         return new ChannelTickResult { Ok = true, Result = "ok", Deliveries = delivered, State = state };
@@ -419,8 +423,111 @@ public sealed class ChannelService
         var existing = await _store.GetAsync<ChannelOffer>(ChannelLimits.OffersCollection, id.Trim());
         if (existing is null)
             return (false, "offer-missing");
+        var sets = await _store.ListAsync<ChannelSet>(ChannelLimits.SetsCollection);
+        if (sets.Any(set => set.OfferIds.Contains(existing.Id, StringComparer.OrdinalIgnoreCase)))
+            return (false, "offer-in-use");
         await _store.DeleteAsync(ChannelLimits.OffersCollection, existing.Id);
         return (true, null);
+    }
+
+    public async Task<IReadOnlyList<ChannelSet>> ListSetsAsync()
+    {
+        if (!await _feature.AllowedAsync())
+            return [];
+        var rows = await _store.ListAsync<ChannelSet>(ChannelLimits.SetsCollection);
+        return rows.OrderBy(row => row.Name, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    public async Task<(ChannelSet? Set, string? Error)> SaveSetAsync(ChannelSet incoming)
+    {
+        if (!await _feature.AllowedAsync())
+            return (null, "feature-off");
+        await EnsureReadyAsync();
+
+        var name = (incoming.Name ?? "").Trim();
+        if (string.IsNullOrWhiteSpace(name))
+            return (null, "name-required");
+
+        var channelId = (incoming.ChannelId ?? "").Trim();
+        var channel = string.IsNullOrWhiteSpace(channelId)
+            ? null
+            : await _store.GetAsync<ChannelRecord>(ChannelLimits.ChannelsCollection, channelId);
+        if (channel is null)
+            return (null, "channel-missing");
+
+        var offerIds = DistinctIds(incoming.OfferIds);
+        if (offerIds.Count == 0)
+            return (null, "offers-required");
+        foreach (var offerId in offerIds)
+        {
+            var offer = await _store.GetAsync<ChannelOffer>(ChannelLimits.OffersCollection, offerId);
+            if (offer is null)
+                return (null, "offer-missing");
+            var tariff = await _catalog.GetTariffAsync(offer.TariffId);
+            if (tariff is null)
+                return (null, "tariff-missing");
+            if (!ChannelOfferRules.IsDaily(tariff.RateUnit))
+                return (null, "tariff-daily-only");
+        }
+
+        int? allotment = incoming.Allotment;
+        if (allotment is <= 0)
+            return (null, "allotment-invalid");
+
+        var id = string.IsNullOrWhiteSpace(incoming.Id) ? Guid.NewGuid().ToString("N") : incoming.Id.Trim();
+        var existing = await _store.GetAsync<ChannelSet>(ChannelLimits.SetsCollection, id);
+        var record = existing ?? new ChannelSet { Id = id, CreatedAt = DateTimeOffset.UtcNow };
+        record.Name = name;
+        record.ChannelId = channel.Id;
+        record.OfferIds = offerIds;
+        record.Enabled = incoming.Enabled;
+        record.Closed = incoming.Closed;
+        record.Allotment = allotment;
+        await _store.SaveAsync(ChannelLimits.SetsCollection, record.Id, record);
+        return (record, null);
+    }
+
+    public async Task<(bool Ok, string? Error)> DeleteSetAsync(string id)
+    {
+        if (!await _feature.AllowedAsync())
+            return (false, "feature-off");
+        if (string.IsNullOrWhiteSpace(id))
+            return (false, "set-missing");
+        var existing = await _store.GetAsync<ChannelSet>(ChannelLimits.SetsCollection, id.Trim());
+        if (existing is null)
+            return (false, "set-missing");
+        await _store.DeleteAsync(ChannelLimits.SetsCollection, existing.Id);
+        return (true, null);
+    }
+
+    public async Task<(ChannelAvailabilityResult? Result, string? Error)> AvailabilityAsync(
+        string? channelId,
+        string? from,
+        string? to)
+    {
+        if (!await _feature.AllowedAsync())
+            return (null, "feature-off");
+        await EnsureReadyAsync();
+        if (!ChannelAvailability.TryRange(from, to, out var start, out var end, out var error))
+            return (null, error);
+
+        string? filter = string.IsNullOrWhiteSpace(channelId) ? null : channelId.Trim();
+        if (filter is not null)
+        {
+            var channel = await _store.GetAsync<ChannelRecord>(ChannelLimits.ChannelsCollection, filter);
+            if (channel is null)
+                return (null, "channel-missing");
+        }
+
+        return (await ComputeAvailabilityAsync(filter, start, end), null);
+    }
+
+    public async Task<IReadOnlyList<ChannelAvailabilitySnapshot>> ListAvailabilitySnapshotsAsync()
+    {
+        if (!await _feature.AllowedAsync())
+            return [];
+        var rows = await _store.ListAsync<ChannelAvailabilitySnapshot>(ChannelLimits.AvailabilityCollection);
+        return rows.OrderBy(row => row.ChannelId, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
     public async Task<ChannelAgentSettings> ReadSettingsAsync()
@@ -467,6 +574,113 @@ public sealed class ChannelService
         }
         return true;
     }
+
+    private async Task WriteAvailabilitySnapshotsAsync()
+    {
+        foreach (var snapshot in await LiveAvailabilityAsync())
+            await _store.SaveAsync(ChannelLimits.AvailabilityCollection, snapshot.ChannelId, snapshot);
+    }
+
+    private async Task<IReadOnlyList<ChannelAvailabilitySnapshot>> LiveAvailabilityAsync()
+    {
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var until = today.AddDays(ChannelLimits.AvailabilityHorizonDays);
+        var channels = await _store.ListAsync<ChannelRecord>(ChannelLimits.ChannelsCollection);
+        var computedAt = DateTimeOffset.UtcNow;
+        var rows = new List<ChannelAvailabilitySnapshot>();
+        foreach (var channel in channels)
+        {
+            var result = await ComputeAvailabilityAsync(channel.Id, today, until);
+            rows.Add(new ChannelAvailabilitySnapshot
+            {
+                ChannelId = channel.Id,
+                From = ChannelDay(today),
+                To = ChannelDay(until),
+                ComputedAt = computedAt,
+                Sets = result.Sets
+            });
+        }
+
+        return rows;
+    }
+
+    private async Task<ChannelAvailabilityResult> ComputeAvailabilityAsync(string? channelId, DateOnly from, DateOnly to)
+    {
+        var rooms = (await _catalog.ListRoomsAsync())
+            .ToDictionary(row => row.Id, StringComparer.OrdinalIgnoreCase);
+        var stays = await _catalog.ListOccupyingStaysAsync();
+        var types = (await _store.ListAsync<ChannelRoomType>(ChannelLimits.RoomTypesCollection))
+            .ToDictionary(row => row.Id, StringComparer.OrdinalIgnoreCase);
+        var offers = (await _store.ListAsync<ChannelOffer>(ChannelLimits.OffersCollection))
+            .ToDictionary(row => row.Id, StringComparer.OrdinalIgnoreCase);
+        var channels = (await _store.ListAsync<ChannelRecord>(ChannelLimits.ChannelsCollection))
+            .ToDictionary(row => row.Id, StringComparer.OrdinalIgnoreCase);
+        var sets = await _store.ListAsync<ChannelSet>(ChannelLimits.SetsCollection);
+
+        var result = new ChannelAvailabilityResult
+        {
+            From = ChannelDay(from),
+            To = ChannelDay(to),
+            ChannelId = channelId
+        };
+
+        foreach (var set in sets.OrderBy(row => row.Name, StringComparer.OrdinalIgnoreCase))
+        {
+            if (!set.Enabled)
+                continue;
+            if (channelId is not null && !string.Equals(set.ChannelId, channelId, StringComparison.OrdinalIgnoreCase))
+                continue;
+            if (!channels.TryGetValue(set.ChannelId, out var channel) || !channel.Enabled)
+                continue;
+
+            var setRow = new ChannelSetAvailability
+            {
+                SetId = set.Id,
+                SetName = set.Name,
+                ChannelId = set.ChannelId,
+                Closed = set.Closed,
+                Allotment = set.Allotment
+            };
+
+            foreach (var offerId in set.OfferIds)
+            {
+                if (!offers.TryGetValue(offerId, out var offer) || !offer.Enabled)
+                    continue;
+                if (!types.TryGetValue(offer.RoomTypeId, out var roomType) || !roomType.Enabled)
+                    continue;
+                var tariff = await _catalog.GetTariffAsync(offer.TariffId);
+                if (tariff is null || !tariff.IsActive || !ChannelOfferRules.IsDaily(tariff.RateUnit))
+                    continue;
+
+                var offerRow = new ChannelOfferAvailability
+                {
+                    OfferId = offer.Id,
+                    OfferName = offer.Name,
+                    RoomTypeId = roomType.Id,
+                    TariffId = tariff.Id,
+                    RateUnit = ChannelOfferRules.Daily
+                };
+                foreach (var night in ChannelAvailability.Nights(from, to))
+                {
+                    var free = ChannelAvailability.FreeRooms(roomType.RoomIds, rooms, stays, night);
+                    offerRow.Nights.Add(new ChannelNightAvailability
+                    {
+                        Date = ChannelDay(night),
+                        FreeRooms = free,
+                        Published = ChannelAvailability.Published(free, set.Closed, set.Allotment)
+                    });
+                }
+
+                setRow.Offers.Add(offerRow);
+            }
+
+            result.Sets.Add(setRow);
+        }
+
+        return result;
+    }
+
+    private static string ChannelDay(DateOnly day) => day.ToString("yyyy-MM-dd");
 
     private static List<string> DistinctIds(IEnumerable<string>? ids)
     {

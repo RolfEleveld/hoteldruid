@@ -92,6 +92,8 @@ public sealed class ChannelAgentWork
     public List<StandInRequest> Queued { get; set; } = [];
     public List<ChannelRoomType> RoomTypes { get; set; } = [];
     public List<ChannelOffer> Offers { get; set; } = [];
+    public List<ChannelSet> Sets { get; set; } = [];
+    public List<ChannelAvailabilitySnapshot> Availability { get; set; } = [];
 }
 
 /// <summary>
@@ -123,11 +125,82 @@ public sealed class ChannelOffer
     public DateTimeOffset CreatedAt { get; set; }
 }
 
+/// <summary>
+/// A channel set: the Daily offers one channel sells, with an optional
+/// allotment and a stop-sell. Weekly and Monthly tariffs stay off the set.
+/// </summary>
+public sealed class ChannelSet
+{
+    public string Id { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string ChannelId { get; set; } = "";
+    public List<string> OfferIds { get; set; } = [];
+    public bool Enabled { get; set; } = true;
+    public bool Closed { get; set; }
+    public int? Allotment { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
 public sealed class ChannelRoomInfo
 {
     public string Id { get; set; } = "";
     public string Name { get; set; } = "";
     public int Capacity { get; set; }
+    public string? Condition { get; set; }
+}
+
+/// <summary>
+/// A stay that holds a room. Departure morning is free for the next arrival.
+/// </summary>
+public sealed class ChannelStayInfo
+{
+    public string RoomId { get; set; } = "";
+    public DateOnly Arrival { get; set; }
+    public DateOnly Departure { get; set; }
+}
+
+public sealed class ChannelNightAvailability
+{
+    public string Date { get; set; } = "";
+    public int FreeRooms { get; set; }
+    public int Published { get; set; }
+}
+
+public sealed class ChannelOfferAvailability
+{
+    public string OfferId { get; set; } = "";
+    public string OfferName { get; set; } = "";
+    public string RoomTypeId { get; set; } = "";
+    public string TariffId { get; set; } = "";
+    public string RateUnit { get; set; } = ChannelOfferRules.Daily;
+    public List<ChannelNightAvailability> Nights { get; set; } = [];
+}
+
+public sealed class ChannelSetAvailability
+{
+    public string SetId { get; set; } = "";
+    public string SetName { get; set; } = "";
+    public string ChannelId { get; set; } = "";
+    public bool Closed { get; set; }
+    public int? Allotment { get; set; }
+    public List<ChannelOfferAvailability> Offers { get; set; } = [];
+}
+
+public sealed class ChannelAvailabilityResult
+{
+    public string From { get; set; } = "";
+    public string To { get; set; } = "";
+    public string? ChannelId { get; set; }
+    public List<ChannelSetAvailability> Sets { get; set; } = [];
+}
+
+public sealed class ChannelAvailabilitySnapshot
+{
+    public string ChannelId { get; set; } = "";
+    public string From { get; set; } = "";
+    public string To { get; set; } = "";
+    public DateTimeOffset ComputedAt { get; set; }
+    public List<ChannelSetAvailability> Sets { get; set; } = [];
 }
 
 public sealed class ChannelTariffInfo
