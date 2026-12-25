@@ -72,7 +72,8 @@ public class ChannelApiTests
         var deliveries = await host.Client.GetFromJsonAsync<JsonElement>("/api/channels/deliveries");
         Assert.Equal(1, deliveries.GetArrayLength());
         Assert.Equal("SI-100", Text(deliveries[0], "BookingReference"));
-        Assert.Equal("received", Text(deliveries[0], "Status"));
+        Assert.Equal("conflict", Text(deliveries[0], "Status"));
+        Assert.False(string.IsNullOrWhiteSpace(Text(deliveries[0], "BookingId")));
     }
 
     [Fact]

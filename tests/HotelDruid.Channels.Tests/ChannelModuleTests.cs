@@ -97,7 +97,7 @@ public class ChannelModuleTests
             var deliveries = await service.ListDeliveriesAsync();
             Assert.Single(deliveries);
             Assert.Equal("Rossi", deliveries[0].LastName);
-            Assert.Equal("received", deliveries[0].Status);
+            Assert.Equal("conflict", deliveries[0].Status);
 
             var second = await service.TickAsync(ChannelLimits.AuthServiceAccount);
             Assert.True(second.Ok);
@@ -217,7 +217,7 @@ public class ChannelModuleTests
     private static ChannelService Service(string root, bool allowed, bool patAllowed)
     {
         var store = new ChannelFileStore(root);
-        return new ChannelService(store, new FixedSwitch(allowed), new FixedPatSwitch(patAllowed), new StandInConnector(store), new EmptyChannelHotelCatalog());
+        return new ChannelService(store, new FixedSwitch(allowed), new FixedPatSwitch(patAllowed), new StandInConnector(store), new EmptyChannelHotelCatalog(), NullChannelBookingSink.Instance);
     }
 
     private static string NewRoot()

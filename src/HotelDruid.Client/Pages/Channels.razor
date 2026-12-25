@@ -312,32 +312,70 @@
                             }
                         }
 
-                        <h2 class="h5 mt-4">@L["channels.standIn", "Stand-in request"]</h2>
-                        <p class="text-muted">@L["channels.standInHelp", "Queue a reservation-style request on the stand-in connector. The next agent tick stores it as a delivery. Room assignment comes later."]</p>
+                        <h2 class="h5 mt-4">@L["channels.standIn"]</h2>
+                        <p class="text-muted">@L["channels.standInHelp"]</p>
                         <div class="row g-2">
                             <div class="col-md-4">
-                                <input class="form-control" @bind="standInLastName" placeholder="@L["channels.lastName", "Surname"]" />
+                                <input class="form-control" @bind="standInLastName" placeholder="@L["channels.lastName"]" />
                             </div>
                             <div class="col-md-4">
-                                <input class="form-control" @bind="standInArrival" placeholder="@L["channels.datePlaceholder", "yyyy-MM-dd"]" />
+                                <input class="form-control" @bind="standInArrival" placeholder="@L["channels.datePlaceholder"]" />
                             </div>
                             <div class="col-md-4">
-                                <input class="form-control" @bind="standInDeparture" placeholder="@L["channels.datePlaceholder", "yyyy-MM-dd"]" />
+                                <input class="form-control" @bind="standInDeparture" placeholder="@L["channels.datePlaceholder"]" />
+                            </div>
+                            <div class="col-md-4">
+                                <input class="form-control" @bind="standInReference" placeholder="@L["channels.bookingReference"]" />
+                            </div>
+                            <div class="col-md-4">
+                                <input class="form-control" type="number" min="1" @bind="standInGuests" placeholder="@L["channels.guests"]" />
+                            </div>
+                            <div class="col-md-4">
+                                <select class="form-select" @bind="standInOfferId">
+                                    <option value="">@L["channels.chooseOffer"]</option>
+                                    @foreach (var offer in offers)
+                                    {
+                                        <option value="@offer.Id">@offer.Name</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <select class="form-select" @bind="standInKind">
+                                    <option value="reservation">@L["channels.kindReservation"]</option>
+                                    <option value="booking">@L["channels.kindBooking"]</option>
+                                </select>
                             </div>
                         </div>
-                        <button class="btn btn-outline-dark mt-2" @onclick="QueueStandInAsync">@L["channels.queue", "Queue stand-in request"]</button>
+                        <button class="btn btn-outline-dark mt-2" @onclick="QueueStandInAsync">@L["channels.queue"]</button>
 
-                        <h2 class="h5 mt-4">@L["channels.deliveries", "Deliveries"]</h2>
+                        <h2 class="h5 mt-4">@L["channels.reservations"]</h2>
+                        <p class="text-muted">@L["channels.reservationsHelp"]</p>
+                        <p><a href="/received">@L["channels.openReceived"]</a></p>
                         @if (deliveries.Count == 0)
                         {
-                            <p class="text-muted">@L["channels.noDeliveries", "No delivery yet."]</p>
+                            <p class="text-muted">@L["channels.noReservations"]</p>
                         }
                         else
                         {
                             <ul>
                                 @foreach (var row in deliveries)
                                 {
-                                    <li>@row.BookingReference @row.Arrival → @row.Departure (@row.Status)</li>
+                                    <li>
+                                        @row.BookingReference @row.Arrival → @row.Departure
+                                        — @StatusLabel(row.Status)
+                                        @if (!string.IsNullOrWhiteSpace(row.ConfirmationCode))
+                                        {
+                                            <span> — @L["channels.confirmationCode"] @row.ConfirmationCode</span>
+                                        }
+                                        @if (!string.IsNullOrWhiteSpace(row.RoomId))
+                                        {
+                                            <span> — @L["channels.assignedRoom"] @RoomName(row.RoomId)</span>
+                                        }
+                                        else
+                                        {
+                                            <span> — @L["channels.noRoom"]</span>
+                                        }
+                                    </li>
                                 }
                             </ul>
                         }
@@ -362,6 +400,10 @@
     private string? standInLastName;
     private string? standInArrival;
     private string? standInDeparture;
+    private string? standInReference;
+    private int standInGuests = 1;
+    private string standInOfferId = "";
+    private string standInKind = "reservation";
     private string? roomTypeId;
     private string? roomTypeName;
     private string? roomTypeDescription;
@@ -452,15 +494,21 @@
             LastName = standInLastName,
             Arrival = standInArrival,
             Departure = standInDeparture,
-            Kind = "reservation"
+            BookingReference = standInReference,
+            Guests = standInGuests < 1 ? 1 : standInGuests,
+            OfferId = string.IsNullOrWhiteSpace(standInOfferId) ? null : standInOfferId,
+            Kind = standInKind
         });
         if (!response.IsSuccessStatusCode)
         {
             error = await response.Content.ReadAsStringAsync();
             return;
         }
-        message = L["channels.queued", "The stand-in request is queued."];
-        standInLastName = standInArrival = standInDeparture = null;
+        message = L["channels.queued"];
+        standInLastName = standInArrival = standInDeparture = standInReference = null;
+        standInGuests = 1;
+        standInOfferId = "";
+        standInKind = "reservation";
         await LoadAsync();
     }
 
@@ -742,12 +790,28 @@
         public bool Enabled { get; set; }
     }
 
+    private string StatusLabel(string? status) => (status ?? "").ToLowerInvariant() switch
+    {
+        "waiting" => L["channels.statusWaiting"],
+        "confirmed" => L["channels.statusConfirmed"],
+        "conflict" => L["channels.statusConflict"],
+        "duplicate" => L["channels.statusDuplicate"],
+        "received" => L["channels.statusReceived"],
+        _ => status ?? ""
+    };
+
+    private string RoomName(string roomId)
+        => rooms.FirstOrDefault(room => string.Equals(room.Id, roomId, StringComparison.OrdinalIgnoreCase))?.Name ?? roomId;
+
     private sealed class ChannelDeliveryModel
     {
         public string BookingReference { get; set; } = "";
         public string Arrival { get; set; } = "";
         public string Departure { get; set; } = "";
         public string Status { get; set; } = "";
+        public string? RoomId { get; set; }
+        public string? ConfirmationCode { get; set; }
+        public string? BookingId { get; set; }
     }
 
     private sealed class ChannelTickModel

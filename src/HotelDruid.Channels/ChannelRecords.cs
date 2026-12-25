@@ -51,8 +51,12 @@ public sealed class StandInRequest
     public string? LastName { get; set; }
     public string? FirstName { get; set; }
     public string? Email { get; set; }
-    public string Kind { get; set; } = "reservation";
-    public string Status { get; set; } = "queued";
+    public int Guests { get; set; } = 1;
+    public string? OfferId { get; set; }
+    public string? RoomTypeId { get; set; }
+    public string? RoomId { get; set; }
+    public string Kind { get; set; } = ChannelLimits.KindReservation;
+    public string Status { get; set; } = ChannelLimits.StatusQueued;
     public DateTimeOffset CreatedAt { get; set; }
 }
 
@@ -63,12 +67,70 @@ public sealed class ChannelDelivery
     public string BookingReference { get; set; } = "";
     public string Arrival { get; set; } = "";
     public string Departure { get; set; } = "";
-    public string Kind { get; set; } = "reservation";
-    public string Status { get; set; } = "received";
+    public string Kind { get; set; } = ChannelLimits.KindReservation;
+    public string Status { get; set; } = ChannelLimits.StatusReceived;
     public string? LastName { get; set; }
     public string? FirstName { get; set; }
     public string? Email { get; set; }
+    public int Guests { get; set; } = 1;
+    public string? OfferId { get; set; }
+    public string? RoomTypeId { get; set; }
+    public string? RoomId { get; set; }
+    public string? BookingId { get; set; }
+    public string? ConfirmationCode { get; set; }
+    public bool Duplicate { get; set; }
+    public string? Note { get; set; }
     public DateTimeOffset ReceivedAt { get; set; }
+}
+
+/// <summary>
+/// An incoming OTA reservation. The hotel saves it through the shared booking path.
+/// </summary>
+public sealed class ChannelIncomingReservation
+{
+    public string? Id { get; set; }
+    public string ChannelId { get; set; } = ChannelLimits.StandInChannelId;
+    public string BookingReference { get; set; } = "";
+    public string Arrival { get; set; } = "";
+    public string Departure { get; set; } = "";
+    public string? LastName { get; set; }
+    public string? FirstName { get; set; }
+    public string? Email { get; set; }
+    public int Guests { get; set; } = 1;
+    public string? OfferId { get; set; }
+    public string? RoomTypeId { get; set; }
+    public string? RoomId { get; set; }
+    public string Kind { get; set; } = ChannelLimits.KindReservation;
+}
+
+/// <summary>
+/// What the shared booking path stored for one incoming reservation.
+/// </summary>
+public sealed class ChannelBookingAcceptRequest
+{
+    public string ChannelId { get; set; } = "";
+    public string ChannelName { get; set; } = "";
+    public string BookingReference { get; set; } = "";
+    public DateOnly Arrival { get; set; }
+    public DateOnly Departure { get; set; }
+    public string LastName { get; set; } = "Guest";
+    public string? FirstName { get; set; }
+    public string? Email { get; set; }
+    public int Guests { get; set; } = 1;
+    public string? RoomId { get; set; }
+    public string? TariffId { get; set; }
+    public bool Confirm { get; set; }
+    public string? Note { get; set; }
+}
+
+public sealed class ChannelBookingAcceptResult
+{
+    public string? BookingId { get; set; }
+    public string? ConfirmationCode { get; set; }
+    public string? RoomId { get; set; }
+    public string Status { get; set; } = ChannelLimits.StatusWaiting;
+    public bool Duplicate { get; set; }
+    public string? Note { get; set; }
 }
 
 public sealed class ChannelStatus

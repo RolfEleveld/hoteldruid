@@ -10,9 +10,10 @@ PAT is a requirement when the agent signs in with a token. The PAT feature stays
 
 - The `HotelDruid.Channels` project and its Setup switch
 - A hotel key pair, created when channel management is turned on. The public key can later be given to a hosted agent. The private key stays in the hotel data folder.
-- A stand-in connector. It queues reservation-style requests in the hotel files. The agent tick stores each one as a delivery. Room assignment and real OTA connectors are later slices.
+- A stand-in connector. It queues reservation-style requests in the hotel files. The agent tick stores each one as a delivery and saves it through the shared booking path.
 - Room types and offers. A room type groups hotel rooms. Rate plans stay assigned per room. An offer is a room type sold with one Daily tariff that is assigned to every room of that type. Weekly and Monthly tariffs stay on the desk.
 - Channel sets and availability. A set names the Daily offers one channel sells. Availability is counted from hotel stays. An agent tick writes a snapshot per channel.
+- Incoming reservations. A tick assigns a free room of the offer, stores the stay as Incoming or confirmed, and puts a conflict on Received. The same channel and booking reference is stored once.
 - A local agent that runs on a schedule and calls the hotel API on the same machine
 
 ## Local agent sign-in
@@ -52,7 +53,7 @@ The hotel key file holds the private key. Export of the public key is `GET /api/
 
 ## Desk
 
-Setup has the allowed-feature switch. **Channels** shows the agent sign-in, the last tick, the stand-in channel, deliveries, room types, rate plans per room, offers, channel sets, and availability. An administrator can queue a stand-in request and run a tick from that page when the browser is on the hotel computer.
+Setup has the allowed-feature switch. **Channels** shows the agent sign-in, the last tick, the stand-in channel, incoming reservations, room types, rate plans per room, offers, channel sets, and availability. An administrator can queue a stand-in request and run a tick from that page when the browser is on the hotel computer.
 
 ## Room types and offers
 
@@ -66,7 +67,26 @@ An offer names a room type and one Daily tariff. The tariff must be active and a
 
 A channel set is one JSON file. It names a channel and the Daily offers that channel sells. An optional allotment caps how many rooms the set publishes on a night. Closed stops the sale: published availability is zero.
 
-Availability is derived. A room is free on a night when no occupying stay holds it and the room is not blocked or in maintenance. Departure morning is free for the next arrival. Incoming reservations that follow are the next slice; a stay that already holds a room already reduces the count.
+Availability is derived. A room is free on a night when no occupying stay holds it and the room is not blocked or in maintenance. Departure morning is free for the next arrival. An incoming reservation that holds a room reduces the count.
+
+## Incoming reservations
+
+An incoming reservation is saved through `BookingService`, the same path as the desk. The hotel creates the guest, assigns a running confirmation number, and shows the Base58 `XXX-XXX` code.
+
+The channel names a Daily offer, or the first offer in an open set for that channel. A free sellable room of that type is assigned. A requested room is kept when it belongs to the type and is free. Departure morning is free.
+
+A reservation-style request, or a channel that needs approval, stays Incoming on Received. An instant booking is confirmed when the channel does not need approval and a room was assigned.
+
+When no room is free, the set is closed, the allotment is already used, or the guest count is above the type, the stay is Incoming without a room. It waits on Received. It does not hold a room.
+
+The pair of channel id and booking reference is stored once. A repeat returns the stay already saved.
+
+After each reservation the availability snapshot is written again.
+
+```
+GET    /api/channels/reservations
+POST   /api/channels/reservations
+```
 
 `GET /api/channels/availability` needs `from` and `to` (`yyyy-MM-dd`, `to` after `from`). `channelId` is optional. An agent tick writes `collections/channel_availability/<channelId>.json` for the next 90 nights.
 
@@ -83,4 +103,6 @@ POST   /api/channels/sets
 DELETE /api/channels/sets/{id}
 GET    /api/channels/availability
 GET    /api/channels/availability/snapshots
+GET    /api/channels/reservations
+POST   /api/channels/reservations
 ```

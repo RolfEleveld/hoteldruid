@@ -11,6 +11,15 @@ public static class ChannelLimits
     public const string OffersCollection = "channel_offers";
     public const string SetsCollection = "channel_sets";
     public const string AvailabilityCollection = "channel_availability";
+    public const string KindReservation = "reservation";
+    public const string KindBooking = "booking";
+    public const string StatusQueued = "queued";
+    public const string StatusDelivered = "delivered";
+    public const string StatusReceived = "received";
+    public const string StatusWaiting = "waiting";
+    public const string StatusConfirmed = "confirmed";
+    public const string StatusConflict = "conflict";
+    public const string StatusDuplicate = "duplicate";
     public const int AvailabilityHorizonDays = 90;
     public const int MaxAvailabilityNights = 366;
     public const string AgentSettingsKey = "settings";
