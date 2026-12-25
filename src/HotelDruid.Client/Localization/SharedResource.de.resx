@@ -1365,8 +1365,8 @@
   <data name="bookings.continuedTo" xml:space="preserve"><value>Geht im nächsten Zimmer weiter</value></data>
   <data name="setup.registration" xml:space="preserve"><value>Gästeanmeldung</value></data>
   <data name="setup.registrationHelp" xml:space="preserve"><value>Legt fest, wie viele benannte Gäste ein Zimmer haben muss und welche Felder der Nachtabschluss prüft.</value></data>
-  <data name="setup.messageAutomation" xml:space="preserve"><value>Strukturierte Eingangsnachrichten automatisch verarbeiten</value></data>
-  <data name="setup.messageAutomationHelp" xml:space="preserve"><value>Ein: eine vollständige Incoming-Buchung aus einer äußeren Anfrage kann beim nächsten Durchlauf bestätigt werden. Unvollständige Aufenthalte und Überschneidungen bleiben unter Eingegangen. Aus: jede Anfrage wartet unter Eingegangen, bis jemand sie annimmt.</value></data>
+  <data name="setup.messageAutomation" xml:space="preserve"><value>Vollständige Incoming-Buchungen automatisch bestätigen</value></data>
+  <data name="setup.messageAutomationHelp" xml:space="preserve"><value>Ein: eine vollständige Incoming-Buchung aus einer äußeren Anfrage kann bestätigt werden, wenn Eingegangen das nächste Mal verarbeitet wird. Unvollständige Aufenthalte und Überschneidungen bleiben unter Eingegangen. Aus: jede Anfrage wartet unter Eingegangen, bis jemand sie annimmt.</value></data>
   <data name="setup.messageAutomationLink" xml:space="preserve"><value>Eingegangen öffnen</value></data>
   <data name="setup.askWhere" xml:space="preserve"><value>Sprachmodell</value></data>
   <data name="setup.askOff" xml:space="preserve"><value>Nicht verwendet</value></data>

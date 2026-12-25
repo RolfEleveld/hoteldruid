@@ -1357,8 +1357,8 @@
   <data name="bookings.continuedTo" xml:space="preserve"><value>Continua nella camera successiva</value></data>
   <data name="setup.registration" xml:space="preserve"><value>Registrazione degli ospiti</value></data>
   <data name="setup.registrationHelp" xml:space="preserve"><value>Sceglie quanti ospiti con nome deve avere una camera e quali dati controlla l'audit notturno.</value></data>
-  <data name="setup.messageAutomation" xml:space="preserve"><value>Elabora automaticamente i messaggi strutturati in arrivo</value></data>
-  <data name="setup.messageAutomationHelp" xml:space="preserve"><value>Attivo: una prenotazione Incoming completa da una richiesta esterna può essere confermata al passaggio successivo. I soggiorni incompleti e le sovrapposizioni restano in Ricevute. Spento: ogni richiesta aspetta in Ricevute finché qualcuno la accetta.</value></data>
+  <data name="setup.messageAutomation" xml:space="preserve"><value>Conferma automaticamente le prenotazioni Incoming complete</value></data>
+  <data name="setup.messageAutomationHelp" xml:space="preserve"><value>Attivo: una prenotazione Incoming completa da una richiesta esterna può essere confermata la prossima volta che Ricevute viene elaborato. I soggiorni incompleti e le sovrapposizioni restano in Ricevute. Spento: ogni richiesta aspetta in Ricevute finché qualcuno la accetta.</value></data>
   <data name="setup.messageAutomationLink" xml:space="preserve"><value>Apri Ricevute</value></data>
   <data name="ask.placeholder" xml:space="preserve"><value>Di cosa devo occuparmi?</value></data>
   <data name="bookings.booker" xml:space="preserve"><value>Chi prenota</value></data>

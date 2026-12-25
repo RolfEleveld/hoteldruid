@@ -221,9 +221,11 @@ public sealed class HotelScenarios(HotelFixture hotel)
         var expected = new[]
         {
             "attach_guest", "cancel_reservation", "change_reservation", "check_in", "check_out",
-            "confirm_channel_request", "create_reservation", "find_availability", "issue_document",
-            "list_messages", "mark_message_relayed", "mark_no_show", "move_room", "process_channel_inbox",
-            "queue_message", "read_booking", "read_booking_account", "read_desk", "read_guest",
+            "confirm_channel_request", "confirm_inbox_booking", "create_reservation", "decline_inbox_booking",
+            "find_availability", "find_booking_by_confirmation", "issue_document",
+            "list_channel_bookings", "list_channels", "list_inbox", "list_messages",
+            "mark_message_relayed", "mark_no_show", "move_room", "process_channel_inbox",
+            "queue_message", "read_booking", "read_booking_account", "read_channel", "read_desk", "read_guest",
             "read_hotel", "read_ledger", "read_night", "read_registration", "read_report",
             "record_drawer", "record_expense", "refund_payment", "save_guest", "search_hotel",
             "sell_at_desk", "set_message_automation", "sign_night", "submit_channel_request", "take_payment"

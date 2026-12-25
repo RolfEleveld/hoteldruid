@@ -1365,8 +1365,8 @@
   <data name="bookings.continuedTo" xml:space="preserve"><value>Continues in the next room</value></data>
   <data name="setup.registration" xml:space="preserve"><value>Guest registration</value></data>
   <data name="setup.registrationHelp" xml:space="preserve"><value>This chooses how many named guests a room must have, and which fields the night audit checks.</value></data>
-  <data name="setup.messageAutomation" xml:space="preserve"><value>Process structured inbox messages automatically</value></data>
-  <data name="setup.messageAutomationHelp" xml:space="preserve"><value>On, a complete Incoming booking from an outside request can be confirmed the next time the inbox is processed. Incomplete stays and overlaps stay on Received. Off, each request waits on Received until someone accepts it.</value></data>
+  <data name="setup.messageAutomation" xml:space="preserve"><value>Confirm complete Incoming bookings automatically</value></data>
+  <data name="setup.messageAutomationHelp" xml:space="preserve"><value>On, a complete Incoming booking from an outside request can be confirmed the next time Received is processed. Incomplete stays and overlaps stay on Received. Off, each request waits on Received until someone accepts it.</value></data>
   <data name="setup.messageAutomationLink" xml:space="preserve"><value>Open Received</value></data>
   <data name="setup.askWhere" xml:space="preserve"><value>Language model</value></data>
   <data name="setup.askOff" xml:space="preserve"><value>Not used</value></data>

@@ -81,7 +81,7 @@ public sealed class AdminTools(HotelClient hotel)
         => HotelCall.Run(() => ReportCore(key, date, cancellationToken));
 
     [McpServerTool(Name = "set_message_automation", Title = "Set inbox automation", ReadOnly = false, Idempotent = true, Destructive = true, OpenWorld = false, UseStructuredContent = true)]
-    [Description("Turn structured-inbox automation on or off. On means process_channel_inbox may create bookings from complete requests. Off means a person confirms each one. Every other hotel setting is written back unchanged.")]
+    [Description("Turn Received-inbox automation on or off. On means process_channel_inbox may confirm complete Incoming bookings from outside requests. Incomplete stays and overlaps stay on Received. Off means a person confirms each one. Every other hotel setting is written back unchanged.")]
     public Task<HotelReply> Automation(
         [Description("True to let the inbox pass create bookings. False to keep a person in the loop.")] bool enabled,
         CancellationToken cancellationToken = default)
@@ -191,6 +191,6 @@ public sealed class AdminTools(HotelClient hotel)
         var body = JsonNode.Parse(current.Value.GetRawText())!.AsObject();
         body["MessageAutomation"] = enabled;
         var saved = await hotel.PutAsync("api/system/configuration", body, cancellationToken);
-        return new HotelReply(true, enabled ? "Inbox automation is on. A complete request can become a booking when the inbox is processed." : "Inbox automation is off. A person confirms each request.", saved is null ? null : new JsonObject { ["messageAutomation"] = enabled }, enabled ? "process_channel_inbox for the waiting requests." : "confirm_channel_request for each request.");
+        return new HotelReply(true, enabled ? "Inbox automation is on. A complete Incoming booking from an outside request can be confirmed when Received is processed." : "Inbox automation is off. A person confirms each Incoming booking on Received.", saved is null ? null : new JsonObject { ["messageAutomation"] = enabled }, enabled ? "process_channel_inbox for the waiting Incoming bookings." : "confirm_inbox_booking for each Incoming stay.");
     }
 }

@@ -1573,11 +1573,13 @@ Slice 6 stores channel sets and derives availability per channel. A set names th
 
 Slice 7 saves incoming OTA reservations through `BookingService`. A tick assigns a free room of the offer. A reservation that needs approval stays Incoming on Received. An instant booking is confirmed when the channel does not need approval. A conflict waits on Received without a room. The same channel and booking reference is stored once. Availability is written again after the stay is saved.
 
-The operator notes are [docs/channels.md](docs/channels.md).
+Slice 8 adds MCP tools for channels, the unified Received inbox, and confirmation lookup. `MessageAutomation` stays. When it is on, `POST /api/dispatch/process` and `process_channel_inbox` confirm complete Incoming bookings from outside requests through `BookingService`. Incomplete stays and overlaps stay on Received. `list_channels`, `read_channel`, and `list_channel_bookings` read the channel add-on and say so when channel management is off. `list_inbox`, `confirm_inbox_booking`, `decline_inbox_booking`, and `find_booking_by_confirmation` work on the hotel booking path. The tools call the hotel HTTP API, so PAT scopes and roles still apply.
+
+The operator notes are [docs/channels.md](docs/channels.md). MCP use is [docs/mcp.md](docs/mcp.md).
 
 Still planned:
 
-- Later slices: MCP extensions for channels, the landing widget, then the hosted agent and real connectors.
+- Later slices: the landing widget, then the hosted agent and real connectors.
 
 ## 27. Tariffs
 

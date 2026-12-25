@@ -30,6 +30,8 @@ public sealed class HotelResources(HotelClient hotel)
         A new reservation starts with find_availability. Offer one free room as the question. A taken room books nothing. After create_reservation, read the price. An empty price is not a finished reservation.
         Source is who sent the stay: desk, phone, email, homepage, Booking.com, or another hotel. External reference is their number.
         An outside request is submit_channel_request, then confirm_channel_request. Confirming writes the message id onto the stay. Their own number is a later change_reservation.
+        Received is list_inbox. Confirm one Incoming stay with confirm_inbox_booking. Decline only when the clerk asked. A confirmation code is found with find_booking_by_confirmation and both dates.
+        When channel management is on, list_channels, read_channel, and list_channel_bookings read the channels. When it is off, those tools say so.
         take_payment is guest money. sell_at_desk is a sale to an in-house stay, or walk-up cash when no stay is named. record_expense is a purchase. record_drawer is petty cash that is neither.
         Rooms are spoken by name, such as 101. The year of a booking is the arrival year.
         sign_night means the day was seen. It does not mean the guests have paid. Do not sign a future date.
