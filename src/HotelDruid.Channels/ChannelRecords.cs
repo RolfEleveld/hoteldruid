@@ -90,6 +90,59 @@ public sealed class ChannelAgentWork
     public string AuthMode { get; set; } = ChannelLimits.AuthServiceAccount;
     public List<ChannelRecord> Channels { get; set; } = [];
     public List<StandInRequest> Queued { get; set; } = [];
+    public List<ChannelRoomType> RoomTypes { get; set; } = [];
+    public List<ChannelOffer> Offers { get; set; } = [];
+}
+
+/// <summary>
+/// A named group of hotel rooms that a channel can sell as one product.
+/// Membership lives here so room files stay unchanged.
+/// </summary>
+public sealed class ChannelRoomType
+{
+    public string Id { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string? Description { get; set; }
+    public int? MaxGuests { get; set; }
+    public List<string> RoomIds { get; set; } = [];
+    public bool Enabled { get; set; } = true;
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
+/// <summary>
+/// A sellable offer: one room type and one Daily tariff that is assigned
+/// to every room of that type. Weekly and Monthly tariffs stay on the desk.
+/// </summary>
+public sealed class ChannelOffer
+{
+    public string Id { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string RoomTypeId { get; set; } = "";
+    public string TariffId { get; set; } = "";
+    public bool Enabled { get; set; } = true;
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
+public sealed class ChannelRoomInfo
+{
+    public string Id { get; set; } = "";
+    public string Name { get; set; } = "";
+    public int Capacity { get; set; }
+}
+
+public sealed class ChannelTariffInfo
+{
+    public string Id { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string RateUnit { get; set; } = ChannelOfferRules.Daily;
+    public bool IsActive { get; set; } = true;
+}
+
+public sealed class ChannelRoomRatePlans
+{
+    public string RoomId { get; set; } = "";
+    public string RoomName { get; set; } = "";
+    public List<ChannelTariffInfo> Tariffs { get; set; } = [];
 }
 
 public sealed class ChannelTickResult

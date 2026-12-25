@@ -58,6 +58,59 @@ public static class ChannelEndpoints
             return key is null ? Results.Conflict(new { error = "feature-off" }) : Results.Ok(key);
         });
 
+        app.MapGet("/api/channels/room-types", async (ChannelService channels) =>
+        {
+            if (!await channels.FeatureAllowedAsync())
+                return Results.Conflict(new { error = "feature-off" });
+            return Results.Ok(await channels.ListRoomTypesAsync());
+        });
+
+        app.MapPost("/api/channels/room-types", async (HttpContext context, ChannelRoomType roomType, ChannelService channels) =>
+        {
+            if (!isAdministrator(context))
+                return Results.Forbid();
+            var (saved, error) = await channels.SaveRoomTypeAsync(roomType);
+            return error is null ? Results.Ok(saved) : Error(error);
+        });
+
+        app.MapDelete("/api/channels/room-types/{id}", async (HttpContext context, string id, ChannelService channels) =>
+        {
+            if (!isAdministrator(context))
+                return Results.Forbid();
+            var (ok, error) = await channels.DeleteRoomTypeAsync(id);
+            return ok ? Results.NoContent() : Error(error ?? "room-type-missing");
+        });
+
+        app.MapGet("/api/channels/offers", async (ChannelService channels) =>
+        {
+            if (!await channels.FeatureAllowedAsync())
+                return Results.Conflict(new { error = "feature-off" });
+            return Results.Ok(await channels.ListOffersAsync());
+        });
+
+        app.MapPost("/api/channels/offers", async (HttpContext context, ChannelOffer offer, ChannelService channels) =>
+        {
+            if (!isAdministrator(context))
+                return Results.Forbid();
+            var (saved, error) = await channels.SaveOfferAsync(offer);
+            return error is null ? Results.Ok(saved) : Error(error);
+        });
+
+        app.MapDelete("/api/channels/offers/{id}", async (HttpContext context, string id, ChannelService channels) =>
+        {
+            if (!isAdministrator(context))
+                return Results.Forbid();
+            var (ok, error) = await channels.DeleteOfferAsync(id);
+            return ok ? Results.NoContent() : Error(error ?? "offer-missing");
+        });
+
+        app.MapGet("/api/channels/rate-plans", async (ChannelService channels) =>
+        {
+            if (!await channels.FeatureAllowedAsync())
+                return Results.Conflict(new { error = "feature-off" });
+            return Results.Ok(await channels.ListRatePlansPerRoomAsync());
+        });
+
         app.MapGet("/api/channels/agent/work", async (HttpContext context, ChannelService channels) =>
         {
             var gate = AgentGate(context, channels, isLoopback, usedPat);
@@ -100,7 +153,9 @@ public static class ChannelEndpoints
     private static IResult Error(string error) => error switch
     {
         "feature-off" or "pat-off" or "auth-mismatch" => Results.Conflict(new { error }),
-        "channel-missing" => Results.NotFound(new { error }),
+        "channel-missing" or "room-type-missing" or "offer-missing" or "room-missing" or "tariff-missing"
+            => Results.NotFound(new { error }),
+        "room-type-in-use" => Results.Conflict(new { error }),
         _ => Results.BadRequest(new { error })
     };
 }

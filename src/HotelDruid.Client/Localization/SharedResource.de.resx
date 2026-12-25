@@ -1565,7 +1565,7 @@
   <data name="bookings.lookupNeedDates" xml:space="preserve"><value>Bestätigungscode, Anreise und Abreise eingeben.</value></data>
   <data name="bookings.lookupMiss" xml:space="preserve"><value>Keine Buchung passt zu diesem Bestätigungscode und diesen Daten.</value></data>
   <data name="setup.channelsAllowed" xml:space="preserve"><value>Kanalverwaltung erlauben</value></data>
-  <data name="setup.channelsAllowedHelp" xml:space="preserve"><value>Aus: Das Hotel weist Kanalarbeit zurück. Ein: Der lokale Agent kann laufen, und das Hotel legt seinen Kanalschlüssel an. Zimmertypen, Verfügbarkeit und echte OTA-Anbindungen folgen später.</value></data>
+  <data name="setup.channelsAllowedHelp" xml:space="preserve"><value>Aus: Das Hotel weist Kanalarbeit zurück. Ein: Der lokale Agent kann laufen, und das Hotel legt seinen Kanalschlüssel an. Zimmertypen und Angebote werden unter Kanäle gesetzt. Verfügbarkeit und echte OTA-Anbindungen folgen später.</value></data>
   <data name="setup.channelsLink" xml:space="preserve"><value>Kanäle öffnen</value></data>
   <data name="Nav.Channels" xml:space="preserve"><value>Kanäle</value></data>
   <data name="channels.pageTitle" xml:space="preserve"><value>Kanäle</value></data>
@@ -1598,4 +1598,34 @@
   <data name="channels.tickOk" xml:space="preserve"><value>Der Agentenlauf ist fertig.</value></data>
   <data name="channels.tickFailed" xml:space="preserve"><value>Der Agentenlauf ist nicht fertig geworden.</value></data>
   <data name="channels.queued" xml:space="preserve"><value>Die Platzhalter-Anfrage ist vorgemerkt.</value></data>
+  <data name="channels.roomTypes" xml:space="preserve"><value>Zimmertypen</value></data>
+  <data name="channels.roomTypesHelp" xml:space="preserve"><value>Ein Zimmertyp fasst Zimmer zusammen, die ein Kanal als ein Produkt verkaufen kann. Ein Zimmer gehört zu einem Typ.</value></data>
+  <data name="channels.noRoomTypes" xml:space="preserve"><value>Noch kein Zimmertyp gespeichert.</value></data>
+  <data name="channels.edit" xml:space="preserve"><value>Bearbeiten</value></data>
+  <data name="channels.delete" xml:space="preserve"><value>Löschen</value></data>
+  <data name="channels.roomTypeName" xml:space="preserve"><value>Name des Zimmertyps</value></data>
+  <data name="channels.roomTypeDescription" xml:space="preserve"><value>Beschreibung</value></data>
+  <data name="channels.maxGuests" xml:space="preserve"><value>Höchstzahl der Gäste</value></data>
+  <data name="channels.roomTypeEnabled" xml:space="preserve"><value>Dieser Zimmertyp ist ein</value></data>
+  <data name="channels.roomsInType" xml:space="preserve"><value>Zimmer in diesem Typ</value></data>
+  <data name="channels.noRooms" xml:space="preserve"><value>Noch kein Zimmer gespeichert.</value></data>
+  <data name="channels.saveRoomType" xml:space="preserve"><value>Zimmertyp speichern</value></data>
+  <data name="channels.ratePlans" xml:space="preserve"><value>Preispläne je Zimmer</value></data>
+  <data name="channels.ratePlansHelp" xml:space="preserve"><value>Jedes Zimmer behält die ihm zugewiesenen Tarife. Ein Angebot nutzt einen Tagestarif, der jedem Zimmer des Typs zugewiesen ist.</value></data>
+  <data name="channels.noRatePlans" xml:space="preserve"><value>Noch ist keinem Zimmer ein Tarif zugewiesen.</value></data>
+  <data name="channels.offers" xml:space="preserve"><value>Angebote</value></data>
+  <data name="channels.offersHelp" xml:space="preserve"><value>Ein Angebot ist ein Zimmertyp mit einem Tagestarif. Wochen- und Monatstarife bleiben am Empfang.</value></data>
+  <data name="channels.noOffers" xml:space="preserve"><value>Noch kein Angebot gespeichert.</value></data>
+  <data name="channels.offerName" xml:space="preserve"><value>Name des Angebots</value></data>
+  <data name="channels.offerRoomType" xml:space="preserve"><value>Zimmertyp</value></data>
+  <data name="channels.offerTariff" xml:space="preserve"><value>Tagestarif</value></data>
+  <data name="channels.chooseRoomType" xml:space="preserve"><value>Zimmertyp wählen</value></data>
+  <data name="channels.chooseTariff" xml:space="preserve"><value>Tagestarif wählen</value></data>
+  <data name="channels.offerEnabled" xml:space="preserve"><value>Dieses Angebot ist ein</value></data>
+  <data name="channels.saveOffer" xml:space="preserve"><value>Angebot speichern</value></data>
+  <data name="channels.roomTypeSaved" xml:space="preserve"><value>Der Zimmertyp ist gespeichert.</value></data>
+  <data name="channels.roomTypeDeleted" xml:space="preserve"><value>Der Zimmertyp ist gelöscht.</value></data>
+  <data name="channels.offerSaved" xml:space="preserve"><value>Das Angebot ist gespeichert.</value></data>
+  <data name="channels.offerDeleted" xml:space="preserve"><value>Das Angebot ist gelöscht.</value></data>
+  <data name="channels.noTariffOnRoom" xml:space="preserve"><value>kein Tarif</value></data>
 </root>

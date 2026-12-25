@@ -6,17 +6,20 @@ public sealed class ChannelService
     private readonly IChannelFeatureSwitch _feature;
     private readonly IChannelPatSwitch _pats;
     private readonly StandInConnector _standIn;
+    private readonly IChannelHotelCatalog _catalog;
 
     public ChannelService(
         ChannelFileStore store,
         IChannelFeatureSwitch feature,
         IChannelPatSwitch pats,
-        StandInConnector standIn)
+        StandInConnector standIn,
+        IChannelHotelCatalog catalog)
     {
         _store = store;
         _feature = feature;
         _pats = pats;
         _standIn = standIn;
+        _catalog = catalog;
     }
 
     public ChannelFileStore Store => _store;
@@ -167,7 +170,9 @@ public sealed class ChannelService
             Allowed = true,
             AuthMode = settings.AuthMode,
             Channels = channels,
-            Queued = queued
+            Queued = queued,
+            RoomTypes = (await ListRoomTypesAsync()).ToList(),
+            Offers = (await ListOffersAsync()).ToList()
         };
     }
 
@@ -245,6 +250,179 @@ public sealed class ChannelService
         return key is null ? null : ChannelKeys.ToPublic(key);
     }
 
+    public async Task<IReadOnlyList<ChannelRoomType>> ListRoomTypesAsync()
+    {
+        if (!await _feature.AllowedAsync())
+            return [];
+        var rows = await _store.ListAsync<ChannelRoomType>(ChannelLimits.RoomTypesCollection);
+        return rows.OrderBy(row => row.Name, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    public async Task<IReadOnlyList<ChannelOffer>> ListOffersAsync()
+    {
+        if (!await _feature.AllowedAsync())
+            return [];
+        var rows = await _store.ListAsync<ChannelOffer>(ChannelLimits.OffersCollection);
+        return rows.OrderBy(row => row.Name, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    public async Task<IReadOnlyList<ChannelRoomRatePlans>> ListRatePlansPerRoomAsync()
+    {
+        if (!await _feature.AllowedAsync())
+            return [];
+
+        var rooms = await _catalog.ListRoomsAsync();
+        var tariffs = await _catalog.ListTariffsAsync();
+        var rows = new List<ChannelRoomRatePlans>();
+        foreach (var room in rooms)
+        {
+            var assigned = new List<ChannelTariffInfo>();
+            foreach (var tariff in tariffs)
+            {
+                if (await _catalog.TariffAssignedToRoomAsync(tariff.Id, room.Id))
+                    assigned.Add(tariff);
+            }
+
+            rows.Add(new ChannelRoomRatePlans
+            {
+                RoomId = room.Id,
+                RoomName = room.Name,
+                Tariffs = assigned
+            });
+        }
+
+        return rows;
+    }
+
+    public async Task<(ChannelRoomType? RoomType, string? Error)> SaveRoomTypeAsync(ChannelRoomType incoming)
+    {
+        if (!await _feature.AllowedAsync())
+            return (null, "feature-off");
+        await EnsureReadyAsync();
+
+        var name = (incoming.Name ?? "").Trim();
+        if (string.IsNullOrWhiteSpace(name))
+            return (null, "name-required");
+
+        var id = string.IsNullOrWhiteSpace(incoming.Id) ? Guid.NewGuid().ToString("N") : incoming.Id.Trim();
+        var existing = await _store.GetAsync<ChannelRoomType>(ChannelLimits.RoomTypesCollection, id);
+        var roomIds = DistinctIds(incoming.RoomIds);
+        foreach (var roomId in roomIds)
+        {
+            if (await _catalog.GetRoomAsync(roomId) is null)
+                return (null, "room-missing");
+        }
+
+        var others = await _store.ListAsync<ChannelRoomType>(ChannelLimits.RoomTypesCollection);
+        foreach (var other in others)
+        {
+            if (string.Equals(other.Id, id, StringComparison.OrdinalIgnoreCase))
+                continue;
+            if (other.RoomIds.Any(roomId => roomIds.Contains(roomId, StringComparer.OrdinalIgnoreCase)))
+                return (null, "room-in-other-type");
+        }
+
+        var offers = (await _store.ListAsync<ChannelOffer>(ChannelLimits.OffersCollection))
+            .Where(offer => string.Equals(offer.RoomTypeId, id, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        if (offers.Count > 0 && roomIds.Count == 0)
+            return (null, "rooms-required");
+        foreach (var offer in offers)
+        {
+            var assigned = await TariffAssignedToAllRoomsAsync(offer.TariffId, roomIds);
+            if (!assigned)
+                return (null, "tariff-not-on-rooms");
+        }
+
+        int? maxGuests = incoming.MaxGuests;
+        if (maxGuests is <= 0)
+            maxGuests = null;
+
+        var record = existing ?? new ChannelRoomType { Id = id, CreatedAt = DateTimeOffset.UtcNow };
+        record.Name = name;
+        record.Description = string.IsNullOrWhiteSpace(incoming.Description) ? null : incoming.Description.Trim();
+        record.MaxGuests = maxGuests;
+        record.RoomIds = roomIds;
+        record.Enabled = incoming.Enabled;
+        await _store.SaveAsync(ChannelLimits.RoomTypesCollection, record.Id, record);
+        return (record, null);
+    }
+
+    public async Task<(bool Ok, string? Error)> DeleteRoomTypeAsync(string id)
+    {
+        if (!await _feature.AllowedAsync())
+            return (false, "feature-off");
+        if (string.IsNullOrWhiteSpace(id))
+            return (false, "room-type-missing");
+
+        var existing = await _store.GetAsync<ChannelRoomType>(ChannelLimits.RoomTypesCollection, id.Trim());
+        if (existing is null)
+            return (false, "room-type-missing");
+
+        var offers = await _store.ListAsync<ChannelOffer>(ChannelLimits.OffersCollection);
+        if (offers.Any(offer => string.Equals(offer.RoomTypeId, existing.Id, StringComparison.OrdinalIgnoreCase)))
+            return (false, "room-type-in-use");
+
+        await _store.DeleteAsync(ChannelLimits.RoomTypesCollection, existing.Id);
+        return (true, null);
+    }
+
+    public async Task<(ChannelOffer? Offer, string? Error)> SaveOfferAsync(ChannelOffer incoming)
+    {
+        if (!await _feature.AllowedAsync())
+            return (null, "feature-off");
+        await EnsureReadyAsync();
+
+        var name = (incoming.Name ?? "").Trim();
+        if (string.IsNullOrWhiteSpace(name))
+            return (null, "name-required");
+
+        var roomTypeId = (incoming.RoomTypeId ?? "").Trim();
+        var roomType = string.IsNullOrWhiteSpace(roomTypeId)
+            ? null
+            : await _store.GetAsync<ChannelRoomType>(ChannelLimits.RoomTypesCollection, roomTypeId);
+        if (roomType is null)
+            return (null, "room-type-missing");
+        if (!roomType.Enabled)
+            return (null, "room-type-disabled");
+        if (roomType.RoomIds.Count == 0)
+            return (null, "rooms-required");
+
+        var tariffId = (incoming.TariffId ?? "").Trim();
+        var tariff = string.IsNullOrWhiteSpace(tariffId) ? null : await _catalog.GetTariffAsync(tariffId);
+        if (tariff is null)
+            return (null, "tariff-missing");
+        if (!tariff.IsActive)
+            return (null, "tariff-inactive");
+        if (!ChannelOfferRules.IsDaily(tariff.RateUnit))
+            return (null, "tariff-daily-only");
+        if (!await TariffAssignedToAllRoomsAsync(tariff.Id, roomType.RoomIds))
+            return (null, "tariff-not-on-rooms");
+
+        var id = string.IsNullOrWhiteSpace(incoming.Id) ? Guid.NewGuid().ToString("N") : incoming.Id.Trim();
+        var existing = await _store.GetAsync<ChannelOffer>(ChannelLimits.OffersCollection, id);
+        var record = existing ?? new ChannelOffer { Id = id, CreatedAt = DateTimeOffset.UtcNow };
+        record.Name = name;
+        record.RoomTypeId = roomType.Id;
+        record.TariffId = tariff.Id;
+        record.Enabled = incoming.Enabled;
+        await _store.SaveAsync(ChannelLimits.OffersCollection, record.Id, record);
+        return (record, null);
+    }
+
+    public async Task<(bool Ok, string? Error)> DeleteOfferAsync(string id)
+    {
+        if (!await _feature.AllowedAsync())
+            return (false, "feature-off");
+        if (string.IsNullOrWhiteSpace(id))
+            return (false, "offer-missing");
+        var existing = await _store.GetAsync<ChannelOffer>(ChannelLimits.OffersCollection, id.Trim());
+        if (existing is null)
+            return (false, "offer-missing");
+        await _store.DeleteAsync(ChannelLimits.OffersCollection, existing.Id);
+        return (true, null);
+    }
+
     public async Task<ChannelAgentSettings> ReadSettingsAsync()
     {
         var stored = await _store.GetAsync<ChannelAgentSettings>(ChannelLimits.AgentCollection, ChannelLimits.AgentSettingsKey);
@@ -276,5 +454,33 @@ public sealed class ChannelService
         };
         await _store.SaveAsync(ChannelLimits.AgentCollection, ChannelLimits.AgentStateKey, state);
         return state;
+    }
+
+    private async Task<bool> TariffAssignedToAllRoomsAsync(string tariffId, IReadOnlyList<string> roomIds)
+    {
+        if (roomIds.Count == 0)
+            return false;
+        foreach (var roomId in roomIds)
+        {
+            if (!await _catalog.TariffAssignedToRoomAsync(tariffId, roomId))
+                return false;
+        }
+        return true;
+    }
+
+    private static List<string> DistinctIds(IEnumerable<string>? ids)
+    {
+        var next = new List<string>();
+        if (ids is null)
+            return next;
+        foreach (var id in ids)
+        {
+            if (string.IsNullOrWhiteSpace(id))
+                continue;
+            var value = id.Trim();
+            if (!next.Contains(value, StringComparer.OrdinalIgnoreCase))
+                next.Add(value);
+        }
+        return next;
     }
 }

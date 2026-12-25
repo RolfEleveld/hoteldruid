@@ -71,6 +71,128 @@
                             </ul>
                         }
 
+                        <h2 class="h5 mt-4">@L["channels.roomTypes", "Room types"]</h2>
+                        <p class="text-muted">@L["channels.roomTypesHelp", "A room type groups rooms that a channel can sell as one product. A room belongs to one type."]</p>
+                        @if (roomTypes.Count == 0)
+                        {
+                            <p class="text-muted">@L["channels.noRoomTypes", "No room type is stored yet."]</p>
+                        }
+                        else
+                        {
+                            <ul>
+                                @foreach (var roomType in roomTypes)
+                                {
+                                    <li>
+                                        @roomType.Name
+                                        (@RoomNames(roomType.RoomIds))
+                                        @(roomType.Enabled ? L["channels.enabled", "on"] : L["channels.disabled", "off"])
+                                        <button class="btn btn-sm btn-outline-dark ms-2" @onclick="() => EditRoomType(roomType)">@L["channels.edit", "Edit"]</button>
+                                        <button class="btn btn-sm btn-outline-danger ms-1" @onclick="() => DeleteRoomTypeAsync(roomType.Id)">@L["channels.delete", "Delete"]</button>
+                                    </li>
+                                }
+                            </ul>
+                        }
+                        <div class="mb-2">
+                            <label class="form-label">@L["channels.roomTypeName", "Room type name"]</label>
+                            <input class="form-control" @bind="roomTypeName" />
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label">@L["channels.roomTypeDescription", "Description"]</label>
+                            <input class="form-control" @bind="roomTypeDescription" />
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label">@L["channels.maxGuests", "Maximum guests"]</label>
+                            <input class="form-control" type="number" min="1" @bind="roomTypeMaxGuests" />
+                        </div>
+                        <div class="mb-2 form-check">
+                            <input class="form-check-input" type="checkbox" id="roomTypeEnabled" @bind="roomTypeEnabled" />
+                            <label class="form-check-label" for="roomTypeEnabled">@L["channels.roomTypeEnabled", "This room type is on"]</label>
+                        </div>
+                        <div class="mb-2">
+                            <div class="form-label">@L["channels.roomsInType", "Rooms in this type"]</div>
+                            @if (rooms.Count == 0)
+                            {
+                                <p class="text-muted">@L["channels.noRooms", "No room is stored yet."]</p>
+                            }
+                            else
+                            {
+                                @foreach (var room in rooms)
+                                {
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="@($"room-{room.Id}")" checked="@roomTypeRoomIds.Contains(room.Id)" @onchange="e => ToggleRoom(room.Id, e)" />
+                                        <label class="form-check-label" for="@($"room-{room.Id}")">@room.Name</label>
+                                    </div>
+                                }
+                            }
+                        </div>
+                        <button class="btn btn-primary" @onclick="SaveRoomTypeAsync">@L["channels.saveRoomType", "Save room type"]</button>
+
+                        <h2 class="h5 mt-4">@L["channels.ratePlans", "Rate plans per room"]</h2>
+                        <p class="text-muted">@L["channels.ratePlansHelp", "Each room keeps the tariffs assigned to it. An offer uses a Daily tariff that is assigned to every room of the type."]</p>
+                        @if (ratePlans.Count == 0)
+                        {
+                            <p class="text-muted">@L["channels.noRatePlans", "No room has a tariff assigned yet."]</p>
+                        }
+                        else
+                        {
+                            <ul>
+                                @foreach (var row in ratePlans)
+                                {
+                                    <li>@row.RoomName: @TariffNames(row.Tariffs)</li>
+                                }
+                            </ul>
+                        }
+
+                        <h2 class="h5 mt-4">@L["channels.offers", "Offers"]</h2>
+                        <p class="text-muted">@L["channels.offersHelp", "An offer is a room type sold with one Daily tariff. Weekly and Monthly tariffs stay on the desk."]</p>
+                        @if (offers.Count == 0)
+                        {
+                            <p class="text-muted">@L["channels.noOffers", "No offer is stored yet."]</p>
+                        }
+                        else
+                        {
+                            <ul>
+                                @foreach (var offer in offers)
+                                {
+                                    <li>
+                                        @offer.Name — @RoomTypeName(offer.RoomTypeId) — @TariffName(offer.TariffId)
+                                        @(offer.Enabled ? L["channels.enabled", "on"] : L["channels.disabled", "off"])
+                                        <button class="btn btn-sm btn-outline-dark ms-2" @onclick="() => EditOffer(offer)">@L["channels.edit", "Edit"]</button>
+                                        <button class="btn btn-sm btn-outline-danger ms-1" @onclick="() => DeleteOfferAsync(offer.Id)">@L["channels.delete", "Delete"]</button>
+                                    </li>
+                                }
+                            </ul>
+                        }
+                        <div class="mb-2">
+                            <label class="form-label">@L["channels.offerName", "Offer name"]</label>
+                            <input class="form-control" @bind="offerName" />
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label">@L["channels.offerRoomType", "Room type"]</label>
+                            <select class="form-select" @bind="offerRoomTypeId">
+                                <option value="">@L["channels.chooseRoomType", "Choose a room type"]</option>
+                                @foreach (var roomType in roomTypes.Where(row => row.Enabled))
+                                {
+                                    <option value="@roomType.Id">@roomType.Name</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label">@L["channels.offerTariff", "Daily tariff"]</label>
+                            <select class="form-select" @bind="offerTariffId">
+                                <option value="">@L["channels.chooseTariff", "Choose a Daily tariff"]</option>
+                                @foreach (var tariff in DailyTariffs())
+                                {
+                                    <option value="@tariff.Id">@tariff.Name</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="mb-2 form-check">
+                            <input class="form-check-input" type="checkbox" id="offerEnabled" @bind="offerEnabled" />
+                            <label class="form-check-label" for="offerEnabled">@L["channels.offerEnabled", "This offer is on"]</label>
+                        </div>
+                        <button class="btn btn-primary" @onclick="SaveOfferAsync">@L["channels.saveOffer", "Save offer"]</button>
+
                         <h2 class="h5 mt-4">@L["channels.standIn", "Stand-in request"]</h2>
                         <p class="text-muted">@L["channels.standInHelp", "Queue a reservation-style request on the stand-in connector. The next agent tick stores it as a delivery. Room assignment comes later."]</p>
                         <div class="row g-2">
@@ -110,10 +232,26 @@
 @code {
     private ChannelStatusModel? status;
     private List<ChannelDeliveryModel> deliveries = [];
+    private List<ChannelRoomTypeModel> roomTypes = [];
+    private List<ChannelOfferModel> offers = [];
+    private List<ChannelRoomRatePlansModel> ratePlans = [];
+    private List<RoomOptionModel> rooms = [];
+    private List<TariffOptionModel> tariffs = [];
     private string authMode = "service-account";
     private string? standInLastName;
     private string? standInArrival;
     private string? standInDeparture;
+    private string? roomTypeId;
+    private string? roomTypeName;
+    private string? roomTypeDescription;
+    private int? roomTypeMaxGuests;
+    private bool roomTypeEnabled = true;
+    private HashSet<string> roomTypeRoomIds = new(StringComparer.OrdinalIgnoreCase);
+    private string? offerId;
+    private string? offerName;
+    private string offerRoomTypeId = "";
+    private string offerTariffId = "";
+    private bool offerEnabled = true;
     private string? message;
     private string? error;
 
@@ -126,7 +264,14 @@
         if (status is not null)
             authMode = status.AuthMode;
         if (status?.Allowed == true)
+        {
             deliveries = await Http.GetFromJsonAsync<List<ChannelDeliveryModel>>("/api/channels/deliveries") ?? [];
+            roomTypes = await Http.GetFromJsonAsync<List<ChannelRoomTypeModel>>("/api/channels/room-types") ?? [];
+            offers = await Http.GetFromJsonAsync<List<ChannelOfferModel>>("/api/channels/offers") ?? [];
+            ratePlans = await Http.GetFromJsonAsync<List<ChannelRoomRatePlansModel>>("/api/channels/rate-plans") ?? [];
+            rooms = await Http.GetFromJsonAsync<List<RoomOptionModel>>("/api/rooms") ?? [];
+            tariffs = await Http.GetFromJsonAsync<List<TariffOptionModel>>("/api/tariffs") ?? [];
+        }
     }
 
     private async Task SaveSettingsAsync()
@@ -187,6 +332,152 @@
         await LoadAsync();
     }
 
+    private async Task SaveRoomTypeAsync()
+    {
+        message = null;
+        error = null;
+        var response = await Http.PostAsJsonAsync("/api/channels/room-types", new
+        {
+            Id = roomTypeId,
+            Name = roomTypeName,
+            Description = roomTypeDescription,
+            MaxGuests = roomTypeMaxGuests,
+            RoomIds = roomTypeRoomIds.ToList(),
+            Enabled = roomTypeEnabled
+        });
+        if (!response.IsSuccessStatusCode)
+        {
+            error = await response.Content.ReadAsStringAsync();
+            return;
+        }
+        message = L["channels.roomTypeSaved", "The room type is saved."];
+        ClearRoomTypeForm();
+        await LoadAsync();
+    }
+
+    private void EditRoomType(ChannelRoomTypeModel roomType)
+    {
+        roomTypeId = roomType.Id;
+        roomTypeName = roomType.Name;
+        roomTypeDescription = roomType.Description;
+        roomTypeMaxGuests = roomType.MaxGuests;
+        roomTypeEnabled = roomType.Enabled;
+        roomTypeRoomIds = new HashSet<string>(roomType.RoomIds, StringComparer.OrdinalIgnoreCase);
+    }
+
+    private async Task DeleteRoomTypeAsync(string id)
+    {
+        message = null;
+        error = null;
+        var response = await Http.DeleteAsync($"/api/channels/room-types/{id}");
+        if (!response.IsSuccessStatusCode)
+        {
+            error = await response.Content.ReadAsStringAsync();
+            return;
+        }
+        message = L["channels.roomTypeDeleted", "The room type is deleted."];
+        if (string.Equals(roomTypeId, id, StringComparison.OrdinalIgnoreCase))
+            ClearRoomTypeForm();
+        await LoadAsync();
+    }
+
+    private async Task SaveOfferAsync()
+    {
+        message = null;
+        error = null;
+        var response = await Http.PostAsJsonAsync("/api/channels/offers", new
+        {
+            Id = offerId,
+            Name = offerName,
+            RoomTypeId = offerRoomTypeId,
+            TariffId = offerTariffId,
+            Enabled = offerEnabled
+        });
+        if (!response.IsSuccessStatusCode)
+        {
+            error = await response.Content.ReadAsStringAsync();
+            return;
+        }
+        message = L["channels.offerSaved", "The offer is saved."];
+        ClearOfferForm();
+        await LoadAsync();
+    }
+
+    private void EditOffer(ChannelOfferModel offer)
+    {
+        offerId = offer.Id;
+        offerName = offer.Name;
+        offerRoomTypeId = offer.RoomTypeId;
+        offerTariffId = offer.TariffId;
+        offerEnabled = offer.Enabled;
+    }
+
+    private async Task DeleteOfferAsync(string id)
+    {
+        message = null;
+        error = null;
+        var response = await Http.DeleteAsync($"/api/channels/offers/{id}");
+        if (!response.IsSuccessStatusCode)
+        {
+            error = await response.Content.ReadAsStringAsync();
+            return;
+        }
+        message = L["channels.offerDeleted", "The offer is deleted."];
+        if (string.Equals(offerId, id, StringComparison.OrdinalIgnoreCase))
+            ClearOfferForm();
+        await LoadAsync();
+    }
+
+    private void ToggleRoom(string roomId, ChangeEventArgs args)
+    {
+        var on = args.Value is bool flag && flag || string.Equals(args.Value?.ToString(), "true", StringComparison.OrdinalIgnoreCase);
+        if (on)
+            roomTypeRoomIds.Add(roomId);
+        else
+            roomTypeRoomIds.Remove(roomId);
+    }
+
+    private void ClearRoomTypeForm()
+    {
+        roomTypeId = null;
+        roomTypeName = null;
+        roomTypeDescription = null;
+        roomTypeMaxGuests = null;
+        roomTypeEnabled = true;
+        roomTypeRoomIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+    }
+
+    private void ClearOfferForm()
+    {
+        offerId = null;
+        offerName = null;
+        offerRoomTypeId = "";
+        offerTariffId = "";
+        offerEnabled = true;
+    }
+
+    private string RoomNames(IEnumerable<string> ids)
+    {
+        var names = ids.Select(id => rooms.FirstOrDefault(room => string.Equals(room.Id, id, StringComparison.OrdinalIgnoreCase))?.Name ?? id);
+        return string.Join(", ", names);
+    }
+
+    private string TariffNames(IEnumerable<TariffOptionModel> rows)
+        => rows.Any() ? string.Join(", ", rows.Select(row => row.Name)) : L["channels.noTariffOnRoom", "no tariff"];
+
+    private string RoomTypeName(string id)
+        => roomTypes.FirstOrDefault(row => string.Equals(row.Id, id, StringComparison.OrdinalIgnoreCase))?.Name ?? id;
+
+    private string TariffName(string id)
+        => tariffs.FirstOrDefault(row => string.Equals(row.Id, id, StringComparison.OrdinalIgnoreCase))?.Name ?? id;
+
+    private IEnumerable<TariffOptionModel> DailyTariffs()
+        => tariffs.Where(row => row.IsActive && IsDaily(row.RateUnit));
+
+    private static bool IsDaily(string? rateUnit)
+        => string.IsNullOrWhiteSpace(rateUnit)
+           || string.Equals(rateUnit, "Daily", StringComparison.OrdinalIgnoreCase);
+
     private string AuthLabel(string mode)
         => string.Equals(mode, "pat", StringComparison.OrdinalIgnoreCase)
             ? L["channels.authPat", "Personal access token"]
@@ -228,5 +519,45 @@
     {
         public bool Ok { get; set; }
         public string? Error { get; set; }
+    }
+
+    private sealed class ChannelRoomTypeModel
+    {
+        public string Id { get; set; } = "";
+        public string Name { get; set; } = "";
+        public string? Description { get; set; }
+        public int? MaxGuests { get; set; }
+        public List<string> RoomIds { get; set; } = [];
+        public bool Enabled { get; set; } = true;
+    }
+
+    private sealed class ChannelOfferModel
+    {
+        public string Id { get; set; } = "";
+        public string Name { get; set; } = "";
+        public string RoomTypeId { get; set; } = "";
+        public string TariffId { get; set; } = "";
+        public bool Enabled { get; set; } = true;
+    }
+
+    private sealed class ChannelRoomRatePlansModel
+    {
+        public string RoomId { get; set; } = "";
+        public string RoomName { get; set; } = "";
+        public List<TariffOptionModel> Tariffs { get; set; } = [];
+    }
+
+    private sealed class RoomOptionModel
+    {
+        public string Id { get; set; } = "";
+        public string Name { get; set; } = "";
+    }
+
+    private sealed class TariffOptionModel
+    {
+        public string Id { get; set; } = "";
+        public string Name { get; set; } = "";
+        public string RateUnit { get; set; } = "Daily";
+        public bool IsActive { get; set; } = true;
     }
 }

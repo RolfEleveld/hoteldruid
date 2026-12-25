@@ -30,6 +30,7 @@ public static class ChannelHost
         services.AddSingleton<IChannelFeatureSwitch, ChannelFeatureSwitch>();
         services.AddSingleton<IChannelPatSwitch, ChannelPatSwitch>();
         services.AddSingleton<StandInConnector>();
+        services.AddSingleton<IChannelHotelCatalog, ChannelHotelCatalog>();
         services.AddSingleton<ChannelService>();
     }
 

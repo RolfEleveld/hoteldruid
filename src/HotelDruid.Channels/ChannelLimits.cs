@@ -7,6 +7,8 @@ public static class ChannelLimits
     public const string KeysCollection = "channel_keys";
     public const string DeliveriesCollection = "channel_deliveries";
     public const string StandInCollection = "channel_standin";
+    public const string RoomTypesCollection = "channel_room_types";
+    public const string OffersCollection = "channel_offers";
     public const string AgentSettingsKey = "settings";
     public const string AgentStateKey = "state";
     public const string HotelKeyId = "hotel";
