@@ -25,7 +25,8 @@ namespace HotelDruid.Client.Services
         double TotalPrice,
         string? AppliedSeasonName,
         string ApplicabilityMode,
-        IReadOnlyList<TariffDailySegmentDto>? DailySegments = null
+        IReadOnlyList<TariffDailySegmentDto>? DailySegments = null,
+        string RateUnit = "Daily"
     );
 
     public record TariffDailySegmentDto(
@@ -52,7 +53,10 @@ namespace HotelDruid.Client.Services
         bool IsActive,
         string TargetType,
         DateTime? CreatedAt,
-        int? MinGuestCount = null
+        int? MinGuestCount = null,
+        int? ArrivalDaysMask = null,
+        int? MaxNights = null,
+        string RateUnit = "Daily"
     );
 
     public class TariffApiService : ITariffApiService

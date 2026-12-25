@@ -400,7 +400,7 @@ static string HotelDruidInformational()
         .GetCustomAttribute<AssemblyInformationalVersionAttribute>()
         ?.InformationalVersion;
     if (string.IsNullOrWhiteSpace(informational))
-        return "4.10.9";
+        return "4.10.10";
     var plus = informational.IndexOf('+', StringComparison.Ordinal);
     return plus >= 0 ? informational[..plus] : informational;
 }
@@ -1201,29 +1201,34 @@ app.MapDelete("/api/inventory/{id}", async (string id, IKeyValueStore store) =>
 
 TariffDto ToTariffDto(string id, TariffStorageModel s) => new(
     id, s.Name ?? "", s.Description, s.ApplicabilityMode ?? "AnyDay", s.WeekdaysMask, s.MinNights,
-    s.PricePerNight, s.PricePerPerson, s.Priority, s.IsActive, s.TargetType ?? "Room", s.CreatedAt, s.MinGuestCount);
+    s.PricePerNight, s.PricePerPerson, s.Priority, s.IsActive, s.TargetType ?? "Room", s.CreatedAt, s.MinGuestCount,
+    s.ArrivalDaysMask, s.MaxNights, TariffRules.NormalizeRateUnit(s.RateUnit));
+
+TariffStorageModel FromTariffRequest(TariffDto request) => new()
+{
+    Name = request.Name,
+    Description = request.Description,
+    ApplicabilityMode = string.IsNullOrWhiteSpace(request.ApplicabilityMode) ? "AnyDay" : request.ApplicabilityMode,
+    WeekdaysMask = request.WeekdaysMask ?? request.ArrivalDaysMask,
+    MinNights = request.MinNights,
+    MinGuestCount = request.MinGuestCount,
+    PricePerNight = request.PricePerNight,
+    PricePerPerson = request.PricePerPerson,
+    Priority = request.Priority,
+    ArrivalDaysMask = request.ArrivalDaysMask ?? request.WeekdaysMask,
+    MaxNights = request.MaxNights,
+    RateUnit = TariffRules.NormalizeRateUnit(request.RateUnit),
+    IsActive = request.IsActive,
+    TargetType = string.IsNullOrWhiteSpace(request.TargetType) ? "Room" : request.TargetType,
+    CreatedAt = request.CreatedAt ?? DateTime.UtcNow
+};
 
 app.MapPost("/api/tariffs", async (TariffDto request, IKeyValueStore store) =>
 {
     if (string.IsNullOrWhiteSpace(request.Name))
         return Results.BadRequest(new { error = "Tariff name is required" });
 
-    var storage = new TariffStorageModel
-    {
-        Name = request.Name,
-        Description = request.Description,
-        ApplicabilityMode = string.IsNullOrWhiteSpace(request.ApplicabilityMode) ? "AnyDay" : request.ApplicabilityMode,
-        WeekdaysMask = request.WeekdaysMask,
-        MinNights = request.MinNights,
-        MinGuestCount = request.MinGuestCount,
-        PricePerNight = request.PricePerNight,
-        PricePerPerson = request.PricePerPerson,
-        Priority = request.Priority,
-        IsActive = request.IsActive,
-        TargetType = string.IsNullOrWhiteSpace(request.TargetType) ? "Room" : request.TargetType,
-        CreatedAt = request.CreatedAt ?? DateTime.UtcNow
-    };
-
+    var storage = FromTariffRequest(request);
     var id = await store.CreateAsync("tariffs", Guid.NewGuid().ToString("N"), storage);
     return Results.Created($"/api/tariffs/{id}", ToTariffDto(id, storage));
 }).WithName("CreateTariff");
@@ -1254,22 +1259,7 @@ app.MapPut("/api/tariffs/{id}", async (string id, TariffDto request, IKeyValueSt
     if (!exists) return Results.NotFound();
     if (string.IsNullOrWhiteSpace(request.Name)) return Results.BadRequest(new { error = "Tariff name is required" });
 
-    var storage = new TariffStorageModel
-    {
-        Name = request.Name,
-        Description = request.Description,
-        ApplicabilityMode = string.IsNullOrWhiteSpace(request.ApplicabilityMode) ? "AnyDay" : request.ApplicabilityMode,
-        WeekdaysMask = request.WeekdaysMask,
-        MinNights = request.MinNights,
-        MinGuestCount = request.MinGuestCount,
-        PricePerNight = request.PricePerNight,
-        PricePerPerson = request.PricePerPerson,
-        Priority = request.Priority,
-        IsActive = request.IsActive,
-        TargetType = string.IsNullOrWhiteSpace(request.TargetType) ? "Room" : request.TargetType,
-        CreatedAt = request.CreatedAt ?? DateTime.UtcNow
-    };
-
+    var storage = FromTariffRequest(request);
     await store.UpdateAsync("tariffs", id, storage);
     return Results.Ok(ToTariffDto(id, storage));
 }).WithName("UpdateTariff");

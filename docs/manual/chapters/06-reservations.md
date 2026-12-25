@@ -8,7 +8,7 @@
 
 ![Bookings](../images/bookings.png)
 
-The price comes from the tariff for that room, those dates, and that number of people. See [Rates](12-rates.md). If no tariff applies, do not leave the stay without a price. An arrival with no tariff is a failed reservation.
+The price comes from the tariff for that room, those dates, and that number of people. Daily, Weekly, and Monthly tariffs use the same resolution. See [Rates](12-rates.md). If no tariff applies, do not leave the stay without a price. An arrival with no tariff is a failed reservation.
 
 **Cancel Booking** moves this stay to [Cancelled](05-guests.md). The guest record stays.
 

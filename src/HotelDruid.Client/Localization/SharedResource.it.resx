@@ -388,7 +388,7 @@
   <data name="tariffs.applicability.minStay" xml:space="preserve"><value>Soggiorno minimo</value></data>
   <data name="tariffs.weekdaysLabel" xml:space="preserve"><value>Giorni della settimana</value></data>
   <data name="tariffs.minNightsLabel" xml:space="preserve"><value>Notti minime</value></data>
-  <data name="tariffs.minNightsHelp" xml:space="preserve"><value>es. 7 per una tariffa settimanale, 30 per una tariffa mensile</value></data>
+  <data name="tariffs.minNightsHelp" xml:space="preserve"><value>Soggiorno più breve. Vuoto significa nessun minimo.</value></data>
   <data name="tariffs.pricePerNightLabel" xml:space="preserve"><value>Prezzo per notte</value></data>
   <data name="tariffs.pricePerPersonLabel" xml:space="preserve"><value>Prezzo per persona aggiuntiva</value></data>
   <data name="tariffs.priorityLabel" xml:space="preserve"><value>Priorità</value></data>
@@ -1520,4 +1520,34 @@
   <data name="access.tokens" xml:space="preserve"><value>Token</value></data>
   <data name="access.revokeTokens" xml:space="preserve"><value>Revoca tutti i token</value></data>
   <data name="access.removeUser" xml:space="preserve"><value>Rimuovi utente</value></data>
+  <data name="tariffs.rateUnitLabel" xml:space="preserve"><value>Unità tariffaria</value></data>
+  <data name="tariffs.rateUnit.daily" xml:space="preserve"><value>Giornaliera</value></data>
+  <data name="tariffs.rateUnit.weekly" xml:space="preserve"><value>Settimanale</value></data>
+  <data name="tariffs.rateUnit.monthly" xml:space="preserve"><value>Mensile</value></data>
+  <data name="tariffs.presetWeek" xml:space="preserve"><value>Settimana</value></data>
+  <data name="tariffs.presetMonth" xml:space="preserve"><value>Mese</value></data>
+  <data name="tariffs.arrivalDaysLabel" xml:space="preserve"><value>Giorni di arrivo</value></data>
+  <data name="tariffs.arrivalDaysHelp" xml:space="preserve"><value>Lasciare tutti i giorni vuoti per consentire l'arrivo in qualsiasi giorno.</value></data>
+  <data name="tariffs.maxNightsLabel" xml:space="preserve"><value>Notti massime</value></data>
+  <data name="tariffs.maxNightsHelp" xml:space="preserve"><value>Soggiorno più lungo. Vuoto significa nessun massimo.</value></data>
+  <data name="tariffs.pricePerWeekLabel" xml:space="preserve"><value>Prezzo per settimana</value></data>
+  <data name="tariffs.pricePerMonthLabel" xml:space="preserve"><value>Prezzo per mese</value></data>
+  <data name="tariffs.pricePerPersonHelp" xml:space="preserve"><value>Addebitato per notte per ogni unità tariffaria.</value></data>
+  <data name="tariffs.weekday.mon" xml:space="preserve"><value>Lun</value></data>
+  <data name="tariffs.weekday.tue" xml:space="preserve"><value>Mar</value></data>
+  <data name="tariffs.weekday.wed" xml:space="preserve"><value>Mer</value></data>
+  <data name="tariffs.weekday.thu" xml:space="preserve"><value>Gio</value></data>
+  <data name="tariffs.weekday.fri" xml:space="preserve"><value>Ven</value></data>
+  <data name="tariffs.weekday.sat" xml:space="preserve"><value>Sab</value></data>
+  <data name="tariffs.weekday.sun" xml:space="preserve"><value>Dom</value></data>
+  <data name="tariffs.rule.exactNights" xml:space="preserve"><value>{0} notti</value></data>
+  <data name="tariffs.rule.rangeNights" xml:space="preserve"><value>da {0} a {1} notti</value></data>
+  <data name="tariffs.rule.minNights" xml:space="preserve"><value>da {0} notti</value></data>
+  <data name="tariffs.rule.maxNights" xml:space="preserve"><value>fino a {0} notti</value></data>
+  <data name="tariffs.rule.arrivalOn" xml:space="preserve"><value>arrivo di {0}</value></data>
+  <data name="tariffs.rule.anyDay" xml:space="preserve"><value>arrivo in qualsiasi giorno</value></data>
+  <data name="tariffs.rule.minGuests" xml:space="preserve"><value>da {0} ospiti</value></data>
+  <data name="tariffs.rule.daily" xml:space="preserve"><value>prezzo giornaliero</value></data>
+  <data name="tariffs.rule.weekly" xml:space="preserve"><value>prezzo settimanale</value></data>
+  <data name="tariffs.rule.monthly" xml:space="preserve"><value>prezzo mensile</value></data>
 </root>

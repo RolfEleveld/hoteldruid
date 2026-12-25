@@ -83,10 +83,18 @@ public class TariffStorageModel
     public int? MinNights { get; set; }
     /// <summary>Minimum guest count required for this rate to apply. Used when ApplicabilityMode == "MinGuests".</summary>
     public int? MinGuestCount { get; set; }
+    /// <summary>Stored unit price: per night when Daily, per week when Weekly, per month when Monthly.</summary>
     public double PricePerNight { get; set; }
+    /// <summary>Extra-person charge per night, for Daily, Weekly, and Monthly tariffs.</summary>
     public double? PricePerPerson { get; set; }
     /// <summary>Higher priority wins when multiple tariffs could apply to the same day.</summary>
     public int Priority { get; set; }
+    /// <summary>Weekdays on which the stay may start. Same bits as WeekdaysMask. Empty or 0 means any day.</summary>
+    public int? ArrivalDaysMask { get; set; }
+    /// <summary>Longest stay in nights. Empty means no maximum.</summary>
+    public int? MaxNights { get; set; }
+    /// <summary>Daily (default), Weekly, or Monthly. Existing tariffs without this field are Daily.</summary>
+    public string? RateUnit { get; set; }
     public bool IsActive { get; set; } = true;
     /// <summary>Type of entity this tariff targets. Currently only "Room"; reserved for future "Amenity"/"Service".</summary>
     public string TargetType { get; set; } = "Room";
@@ -127,7 +135,10 @@ public record TariffDto(
     bool IsActive,
     string TargetType,
     DateTime? CreatedAt,
-    int? MinGuestCount = null
+    int? MinGuestCount = null,
+    int? ArrivalDaysMask = null,
+    int? MaxNights = null,
+    string RateUnit = "Daily"
 );
 
 public record TariffAssignmentDto(string? Id = null, string? TariffId = null, string TargetType = "Room", string? TargetId = null, DateTime? CreatedAt = null);

@@ -861,7 +861,7 @@
     }
 
     private static bool TariffUsesCalendar(TariffServices.TariffDto tariff)
-        => tariff.ApplicabilityMode is "AnyDay" or "Weekdays";
+        => tariff.IsActive;
 
     private bool IsSelectedTariffDay(DateOnly day)
     {
@@ -871,14 +871,10 @@
             return false;
         }
 
-        if (tariff.ApplicabilityMode == "AnyDay")
+        var mask = tariff.ArrivalDaysMask ?? tariff.WeekdaysMask ?? 0;
+        if (mask == 0)
         {
             return true;
-        }
-
-        if (tariff.ApplicabilityMode != "Weekdays")
-        {
-            return false;
         }
 
         var bit = day.DayOfWeek switch
@@ -892,7 +888,7 @@
             DayOfWeek.Sunday => 64,
             _ => 0
         };
-        return ((tariff.WeekdaysMask ?? 0) & bit) != 0;
+        return (mask & bit) != 0;
     }
 
     private static readonly (DayOfWeek Day, int Bit)[] WeekdayBits =
@@ -913,13 +909,28 @@
             return L["tariffs.windowInactive", "Inactive"];
         }
 
-        return tariff.ApplicabilityMode switch
-        {
-            "Weekdays" => L["tariffs.windowWeekdays", FormatWeekdays(tariff.WeekdaysMask ?? 0)],
-            "MinStay" => L["tariffs.windowMinStay", tariff.MinNights ?? 0],
-            "MinGuests" => L["tariffs.windowMinGuests", tariff.MinGuestCount ?? 0],
-            _ => L["tariffs.windowAnyDay", "Every day"]
-        };
+        var mask = tariff.ArrivalDaysMask ?? tariff.WeekdaysMask ?? 0;
+        var parts = new List<string>();
+        if (tariff.MinNights is > 0 && tariff.MaxNights is > 0 && tariff.MinNights == tariff.MaxNights)
+            parts.Add(string.Format(L["tariffs.rule.exactNights", "{0} nights"], tariff.MinNights));
+        else if (tariff.MinNights is > 0 && tariff.MaxNights is > 0)
+            parts.Add(string.Format(L["tariffs.rule.rangeNights", "{0} to {1} nights"], tariff.MinNights, tariff.MaxNights));
+        else if (tariff.MinNights is > 0)
+            parts.Add(L["tariffs.windowMinStay", tariff.MinNights.Value]);
+        else if (tariff.MaxNights is > 0)
+            parts.Add(string.Format(L["tariffs.rule.maxNights", "up to {0} nights"], tariff.MaxNights));
+
+        parts.Add(mask != 0 ? L["tariffs.windowWeekdays", FormatWeekdays(mask)] : L["tariffs.windowAnyDay", "Every day"]);
+
+        if (tariff.MinGuestCount is > 0)
+            parts.Add(L["tariffs.windowMinGuests", tariff.MinGuestCount.Value]);
+
+        if (string.Equals(tariff.RateUnit, "Weekly", StringComparison.OrdinalIgnoreCase))
+            parts.Add(L["tariffs.rule.weekly", "weekly price"]);
+        else if (string.Equals(tariff.RateUnit, "Monthly", StringComparison.OrdinalIgnoreCase))
+            parts.Add(L["tariffs.rule.monthly", "monthly price"]);
+
+        return string.Join(", ", parts);
     }
 
     private static string FormatWeekdays(int mask)

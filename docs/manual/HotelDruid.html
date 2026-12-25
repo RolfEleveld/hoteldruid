@@ -86,7 +86,7 @@ pre{background:#f6f6f6;padding:8px;overflow:auto}
 <h2 id="reservations-new-stay">New stay</h2>
 <ol><li><strong>Bookings</strong> → <strong>New</strong>.</li><li>Fill the room, the arrival, the departure, the number of persons, and the guest surname.</li><li>Save.</li></ol>
 <p><img src="images/bookings.png" alt="Bookings"/></p>
-<p>The price comes from the tariff for that room, those dates, and that number of people. See <a href="#rates">Rates</a>. If no tariff applies, do not leave the stay without a price. An arrival with no tariff is a failed reservation.</p>
+<p>The price comes from the tariff for that room, those dates, and that number of people. Daily, Weekly, and Monthly tariffs use the same resolution. See <a href="#rates">Rates</a>. If no tariff applies, do not leave the stay without a price. An arrival with no tariff is a failed reservation.</p>
 <p>The right-hand panel is the stay. Payments under the guest are a list: what was paid, and the date. The heading opens the money page.</p>
 <h2 id="reservations-calendar">Calendar</h2>
 <p><strong>Calendar</strong> shows who is in which room. Use it to pick a free room before you save.</p>
@@ -158,8 +158,15 @@ pre{background:#f6f6f6;padding:8px;overflow:auto}
 <h1 id="rates">Rates</h1>
 <p>A price is a tariff plus the dates it applies, for a room and a number of guests.</p>
 <h2 id="rates-tariffs">Tariffs</h2>
-<ol><li><strong>Tariffs</strong> → add the plans the house sells.</li><li>Set the price and the dates.</li></ol>
+<ol><li><strong>Tariffs</strong> → add the plans the house sells.</li><li>Set the rate unit, the price, the arrival days, and the nights.</li></ol>
 <p><img src="images/tariffs.png" alt="Tariffs"/></p>
+<p>A tariff has a rate unit: <strong>Daily</strong>, <strong>Weekly</strong>, or <strong>Monthly</strong>. Daily is the default. The price field follows that unit: price per night, price per week, or price per month.</p>
+<p>Arrival days are the weekdays on which the stay may start. Leave every day empty to allow any day. Minimum nights is the shortest stay. Maximum nights is the longest stay. Empty maximum means no maximum. Minimum guests still applies when it is set.</p>
+<p>The page shows the rule as a sentence, for example <code>3 nights, arrival on Tue, daily price</code>.</p>
+<p>When several tariffs assigned to the room match the stay, the highest <strong>Priority</strong> wins. If the priority is equal, the more specific rule wins: an exact length before a range or a minimum, a set arrival-day list before any day, a guest minimum before none. If those are still equal, tariff id order decides.</p>
+<p>A Daily tariff prices each night. A Weekly tariff matches only when the nights are a multiple of 7, and the stay costs the number of weeks times the weekly price. A Monthly tariff matches only when departure is arrival plus a whole number of calendar months, and the stay costs the number of months times the monthly price. If the arrival day does not exist in a later month, for example 31 January, the month ends on the last day of that month. A stay that is not whole weeks or whole calendar months does not get that weekly or monthly tariff; the next matching tariff by priority applies.</p>
+<p>The extra-person price stays per night for Daily, Weekly, and Monthly. A season adjusts the unit price when the arrival is in the season. The stay charge is posted from the computed total.</p>
+<p>This version does not migrate older tariffs. An existing tariff becomes Daily. Open each tariff, set the arrival days, nights, and rate unit the house now sells, and save.</p>
 <h2 id="rates-which-room-gets-which-plan">Which room gets which plan</h2>
 <p><strong>Assignment Rules</strong> binds a tariff to rooms. A room with no rule cannot be quoted. <a href="#reservations">Reservations</a> and <a href="#arrivals">Arrivals</a> then have no price for that room.</p>
 <p><img src="images/assignment-rules.png" alt="Assignment rules"/></p>

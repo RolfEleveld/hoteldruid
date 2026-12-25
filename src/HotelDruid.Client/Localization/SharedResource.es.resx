@@ -388,7 +388,7 @@
   <data name="tariffs.applicability.minStay" xml:space="preserve"><value>Estancia mínima</value></data>
   <data name="tariffs.weekdaysLabel" xml:space="preserve"><value>Días de la semana</value></data>
   <data name="tariffs.minNightsLabel" xml:space="preserve"><value>Noches mínimas</value></data>
-  <data name="tariffs.minNightsHelp" xml:space="preserve"><value>p. ej. 7 para una tarifa semanal, 30 para una tarifa mensual</value></data>
+  <data name="tariffs.minNightsHelp" xml:space="preserve"><value>Estancia más corta. Vacío significa sin mínimo.</value></data>
   <data name="tariffs.pricePerNightLabel" xml:space="preserve"><value>Precio por noche</value></data>
   <data name="tariffs.pricePerPersonLabel" xml:space="preserve"><value>Precio por persona adicional</value></data>
   <data name="tariffs.priorityLabel" xml:space="preserve"><value>Prioridad</value></data>
@@ -1520,4 +1520,34 @@
   <data name="access.tokens" xml:space="preserve"><value>Tokens</value></data>
   <data name="access.revokeTokens" xml:space="preserve"><value>Revocar todos los tokens</value></data>
   <data name="access.removeUser" xml:space="preserve"><value>Quitar usuario</value></data>
+  <data name="tariffs.rateUnitLabel" xml:space="preserve"><value>Unidad de tarifa</value></data>
+  <data name="tariffs.rateUnit.daily" xml:space="preserve"><value>Diaria</value></data>
+  <data name="tariffs.rateUnit.weekly" xml:space="preserve"><value>Semanal</value></data>
+  <data name="tariffs.rateUnit.monthly" xml:space="preserve"><value>Mensual</value></data>
+  <data name="tariffs.presetWeek" xml:space="preserve"><value>Semana</value></data>
+  <data name="tariffs.presetMonth" xml:space="preserve"><value>Mes</value></data>
+  <data name="tariffs.arrivalDaysLabel" xml:space="preserve"><value>Días de llegada</value></data>
+  <data name="tariffs.arrivalDaysHelp" xml:space="preserve"><value>Deje todos los días vacíos para permitir la llegada cualquier día.</value></data>
+  <data name="tariffs.maxNightsLabel" xml:space="preserve"><value>Noches máximas</value></data>
+  <data name="tariffs.maxNightsHelp" xml:space="preserve"><value>Estancia más larga. Vacío significa sin máximo.</value></data>
+  <data name="tariffs.pricePerWeekLabel" xml:space="preserve"><value>Precio por semana</value></data>
+  <data name="tariffs.pricePerMonthLabel" xml:space="preserve"><value>Precio por mes</value></data>
+  <data name="tariffs.pricePerPersonHelp" xml:space="preserve"><value>Se cobra por noche en todas las unidades de tarifa.</value></data>
+  <data name="tariffs.weekday.mon" xml:space="preserve"><value>Lun</value></data>
+  <data name="tariffs.weekday.tue" xml:space="preserve"><value>Mar</value></data>
+  <data name="tariffs.weekday.wed" xml:space="preserve"><value>Mié</value></data>
+  <data name="tariffs.weekday.thu" xml:space="preserve"><value>Jue</value></data>
+  <data name="tariffs.weekday.fri" xml:space="preserve"><value>Vie</value></data>
+  <data name="tariffs.weekday.sat" xml:space="preserve"><value>Sáb</value></data>
+  <data name="tariffs.weekday.sun" xml:space="preserve"><value>Dom</value></data>
+  <data name="tariffs.rule.exactNights" xml:space="preserve"><value>{0} noches</value></data>
+  <data name="tariffs.rule.rangeNights" xml:space="preserve"><value>{0} a {1} noches</value></data>
+  <data name="tariffs.rule.minNights" xml:space="preserve"><value>desde {0} noches</value></data>
+  <data name="tariffs.rule.maxNights" xml:space="preserve"><value>hasta {0} noches</value></data>
+  <data name="tariffs.rule.arrivalOn" xml:space="preserve"><value>llegada el {0}</value></data>
+  <data name="tariffs.rule.anyDay" xml:space="preserve"><value>llegada cualquier día</value></data>
+  <data name="tariffs.rule.minGuests" xml:space="preserve"><value>desde {0} huéspedes</value></data>
+  <data name="tariffs.rule.daily" xml:space="preserve"><value>precio diario</value></data>
+  <data name="tariffs.rule.weekly" xml:space="preserve"><value>precio semanal</value></data>
+  <data name="tariffs.rule.monthly" xml:space="preserve"><value>precio mensual</value></data>
 </root>
