@@ -1590,6 +1590,7 @@
   <data name="channels.standIn" xml:space="preserve"><value>Platzhalter-Anfrage</value></data>
   <data name="channels.standInHelp" xml:space="preserve"><value>Eine Anfrage im Reservierungsstil auf dem Platzhalter-Anschluss vormerken. Der nächste Agentenlauf speichert sie als Zustellung. Die Zimmerzuweisung folgt später.</value></data>
   <data name="channels.lastName" xml:space="preserve"><value>Nachname</value></data>
+  <data name="channels.datePlaceholder" xml:space="preserve"><value>yyyy-MM-dd</value></data>
   <data name="channels.queue" xml:space="preserve"><value>Platzhalter-Anfrage vormerken</value></data>
   <data name="channels.deliveries" xml:space="preserve"><value>Zustellungen</value></data>
   <data name="channels.noDeliveries" xml:space="preserve"><value>Noch keine Zustellung.</value></data>

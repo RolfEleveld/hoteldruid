@@ -1584,6 +1584,7 @@
   <data name="channels.standIn" xml:space="preserve"><value>Solicitud de prueba</value></data>
   <data name="channels.standInHelp" xml:space="preserve"><value>Ponga en cola una solicitud de tipo reserva en el conector de prueba. La siguiente pasada del agente la guarda como entrega. La asignacion de habitacion llega despues.</value></data>
   <data name="channels.lastName" xml:space="preserve"><value>Apellido</value></data>
+  <data name="channels.datePlaceholder" xml:space="preserve"><value>yyyy-MM-dd</value></data>
   <data name="channels.queue" xml:space="preserve"><value>Poner en cola la solicitud de prueba</value></data>
   <data name="channels.deliveries" xml:space="preserve"><value>Entregas</value></data>
   <data name="channels.noDeliveries" xml:space="preserve"><value>Todavia no hay entregas.</value></data>

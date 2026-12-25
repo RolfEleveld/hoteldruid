@@ -1584,6 +1584,7 @@
   <data name="channels.standIn" xml:space="preserve"><value>Richiesta di prova</value></data>
   <data name="channels.standInHelp" xml:space="preserve"><value>Metti in coda una richiesta di tipo prenotazione sul connettore di prova. Il passaggio successivo dell'agente la salva come consegna. L'assegnazione della camera arriva dopo.</value></data>
   <data name="channels.lastName" xml:space="preserve"><value>Cognome</value></data>
+  <data name="channels.datePlaceholder" xml:space="preserve"><value>yyyy-MM-dd</value></data>
   <data name="channels.queue" xml:space="preserve"><value>Metti in coda la richiesta di prova</value></data>
   <data name="channels.deliveries" xml:space="preserve"><value>Consegne</value></data>
   <data name="channels.noDeliveries" xml:space="preserve"><value>Nessuna consegna ancora.</value></data>

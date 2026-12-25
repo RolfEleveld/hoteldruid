@@ -1590,6 +1590,7 @@
   <data name="channels.standIn" xml:space="preserve"><value>Stand-in request</value></data>
   <data name="channels.standInHelp" xml:space="preserve"><value>Queue a reservation-style request on the stand-in connector. The next agent tick stores it as a delivery. Room assignment comes later.</value></data>
   <data name="channels.lastName" xml:space="preserve"><value>Surname</value></data>
+  <data name="channels.datePlaceholder" xml:space="preserve"><value>yyyy-MM-dd</value></data>
   <data name="channels.queue" xml:space="preserve"><value>Queue stand-in request</value></data>
   <data name="channels.deliveries" xml:space="preserve"><value>Deliveries</value></data>
   <data name="channels.noDeliveries" xml:space="preserve"><value>No delivery yet.</value></data>

@@ -193,18 +193,18 @@ public class ChannelModuleTests
     }
 
     [Fact]
-    public void Real_connectors_are_refused_in_this_slice()
+    public async Task Real_connectors_are_refused_in_this_slice()
     {
         var root = NewRoot();
         try
         {
             var service = Service(root, allowed: true, patAllowed: false);
-            var saved = service.SaveChannelAsync(new ChannelRecord
+            var saved = await service.SaveChannelAsync(new ChannelRecord
             {
                 Name = "Booking",
                 Connector = "booking.com",
                 Enabled = true
-            }).GetAwaiter().GetResult();
+            });
             Assert.Null(saved.Channel);
             Assert.Equal("connector-stand-in-only", saved.Error);
         }
