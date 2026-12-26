@@ -56,7 +56,7 @@ public class SetupPageSmokeTests : BunitContext
             component.Markup.Should().Contain("HOTELDRUID_DATAROOT");
             component.Markup.Should().NotContain("Setup.DefaultYear.Label");
             component.Markup.Should().NotContain("Setup.Fallback.Label");
-            component.Markup.Should().Contain("can be confirmed the next time the inbox is processed");
+            component.Markup.Should().Contain("can be confirmed the next time Received is processed");
             component.Markup.Should().Contain("href=\"received\"");
             component.Markup.Should().Contain("Open Received");
         });

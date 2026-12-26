@@ -128,7 +128,7 @@
                     <div class="mb-3 form-check">
                         <input class="form-check-input" type="checkbox" id="messageAutomation" @bind="model.MessageAutomation" />
                         <label class="form-check-label" for="messageAutomation">@L["setup.messageAutomation"]</label>
-                        <div class="form-text">@L["setup.messageAutomationHelp", "On, a complete Incoming booking from an outside request can be confirmed the next time the inbox is processed. Off, each request waits on Received until someone accepts it."]</div>
+                        <div class="form-text">@L["setup.messageAutomationHelp", "On, a complete Incoming booking from an outside request can be confirmed the next time Received is processed. Incomplete stays and overlaps stay on Received. Off, each request waits on Received until someone accepts it."]</div>
                         <div class="form-text"><a href="received">@L["setup.messageAutomationLink", "Open Received"]</a></div>
                     </div>
 

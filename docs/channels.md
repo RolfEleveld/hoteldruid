@@ -14,6 +14,7 @@ PAT is a requirement when the agent signs in with a token. The PAT feature stays
 - Room types and offers. A room type groups hotel rooms. Rate plans stay assigned per room. An offer is a room type sold with one Daily tariff that is assigned to every room of that type. Weekly and Monthly tariffs stay on the desk.
 - Channel sets and availability. A set names the Daily offers one channel sells. Availability is counted from hotel stays. An agent tick writes a snapshot per channel.
 - Incoming reservations. A tick assigns a free room of the offer, stores the stay as Incoming or confirmed, and puts a conflict on Received. The same channel and booking reference is stored once.
+- MCP tools for channels, Received, and confirmation lookup. Channel tools say so when channel management is off. Inbox tools use the shared booking path.
 - A local agent that runs on a schedule and calls the hotel API on the same machine
 
 ## Local agent sign-in
@@ -87,6 +88,8 @@ After each reservation the availability snapshot is written again.
 GET    /api/channels/reservations
 POST   /api/channels/reservations
 ```
+
+MCP can read the same records. `list_channels` returns each channel, whether it is active, the approval rule, and the Daily offers in its sets. `read_channel` adds room types and the last availability snapshot. `list_channel_bookings` lists stays from a channel. When **Allow channel management** is off, those tools say so. `list_inbox`, `confirm_inbox_booking`, `decline_inbox_booking`, `find_booking_by_confirmation`, and `process_channel_inbox` work on Received and the booking path. See [MCP](mcp.md).
 
 `GET /api/channels/availability` needs `from` and `to` (`yyyy-MM-dd`, `to` after `from`). `channelId` is optional. An agent tick writes `collections/channel_availability/<channelId>.json` for the next 90 nights.
 

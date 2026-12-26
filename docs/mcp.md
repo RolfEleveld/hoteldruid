@@ -43,15 +43,15 @@ These were the cuts.
 | Choice | Why | What it changes |
 | --- | --- | --- |
 | Call the hotel's own HTTP API | The posting rules, the invoice series, and the night-audit checks stay in one place. The tools are a desk vocabulary over that API, not a second store | A tool call on `/mcp` calls back into the same process on its public URL. `HotelDruid:Api` or `HOTELDRUID_API` can point that callback elsewhere. The default is `https://127.0.0.1:5001` |
-| 34 task tools | A model can scan the list. A REST mirror cannot | A new API field is invisible until a tool is taught to send it |
+| 41 task tools | A model can scan the list. A REST mirror cannot | A new API field is invisible until a tool is taught to send it |
 | Room name in, store id inside | Clerks and models say "101". The store key is a 26-character id | "101" and the store id both work. A name that is not a room is rejected |
 | Source and external reference | An OTA or a partner hotel is a stay with a who and a their-number. There is no connector catalog | An inbox request becomes an Incoming booking. Source is the channel. The external reference is their number, or the message id when they sent none. |
 | The hotel queues, it does not send | No mailbox password and no channel token live in the hotel | `issue_document` and `queue_message` leave a row. `mark_message_relayed` is only for after a real send |
 | Ambiguous guests stop the call | Two people can share a surname | `create_reservation` lists the matches and does not pick one |
 | `sign_night` needs `confirm`, a desk name, and a date that is not in the future | Signing means the day was seen, not that it was paid | A model cannot close today by accident. The hotel still refuses a future date |
-| Inbox automation is its own switch | Unattended booking creation stays off until someone turns it on | `process_channel_inbox` does nothing useful until `set_message_automation` is true. Confirming one request does not need that switch |
+| Inbox automation is its own switch | Unattended confirmation stays off until someone turns it on | `process_channel_inbox` confirms complete Incoming bookings on Received only when `set_message_automation` is true. Confirming one stay does not need that switch |
 | `openWorld` is false | The server talks only to this hotel | Clients can treat the tools as a closed system |
-| Read tools are `readOnly` and `idempotent`. Cancel, no-show, refund, sign, and the automation switch are `destructive` | Clients can ask before running a destructive tool | A refund or a cancellation still happens if the model calls it. The description says to do that only when a person asked |
+| Read tools are `readOnly` and `idempotent`. Cancel, no-show, decline, refund, sign, and the automation switch are `destructive` | Clients can ask before running a destructive tool | A refund, a cancellation, or a decline still happens if the model calls it. The description says to do that only when a person asked |
 
 Annotations use the MCP names `readOnlyHint`, `destructiveHint`, `idempotentHint`, and `openWorldHint`. The SDK sets them from `ReadOnly`, `Destructive`, `Idempotent`, and `OpenWorld`. Tool results use structured content so the next call can take an id without parsing prose.
 
@@ -123,9 +123,18 @@ sequenceDiagram
 - `submit_channel_request` stores the surname, dates, room, and guest count. The room name is turned into the store id before it is saved. The hotel also writes an Incoming booking on Received.
 - `confirm_channel_request` confirms that Incoming booking and queues a confirmation.
 - `list_messages` reads the inbox and the outbox.
-- `process_channel_inbox` runs the unattended pass on Received. It confirms complete outside Incoming bookings only when automation is on.
+- `list_inbox` is the unified waiting list on Received: Incoming bookings with source, their reference, dates, and the confirmation code when one is present.
+- `confirm_inbox_booking` confirms one Incoming booking through `BookingService`. The stay needs a free room.
+- `decline_inbox_booking` declines one Incoming booking. It is marked destructive.
+- `find_booking_by_confirmation` finds a stay by the Base58 code `XXX-XXX` and both dates, using `GET /api/bookings/lookup`.
+- `process_channel_inbox` runs the unattended pass on Received. It confirms complete outside Incoming bookings only when automation is on. Incomplete stays and overlaps stay on Received.
+- `list_channels` lists channels when channel management is on: active, approval rule, and allowed Daily rate plans. When the feature is off, the tool says so.
+- `read_channel` reads one channel with its room types, rate offers, and the last availability snapshot.
+- `list_channel_bookings` lists stays from a channel, filtered by incoming, confirmed, or all, with booking reference, dates, and confirmation code.
 - `queue_message` puts an inline email, WhatsApp, SMS, or post row on the outbox. Email does not carry an attachment.
 - `mark_message_relayed` writes the time a tool actually handed the message to a channel.
+
+Channel tools call `/api/channels`. Those routes need an administrator, and a PAT needs `channels:read`. Inbox confirm and decline call the booking routes and need `bookings:write`. Lookup needs `bookings:read`. Existing desk tools keep working when channel management is off.
 
 ### Money
 
@@ -210,6 +219,8 @@ On the isolated hotel: Eva Haus checked in to 902 on 1 May 2027 and checked out 
 ### Discovery through the protocol
 
 A second test started the MCP HTTP server and connected with the MCP client, not by calling the C# methods directly. It listed the tools, the `accept_an_ota_booking` prompt, and `hotel://guide`, then called `search_hotel` for room 901.
+
+Channel and Received tools are covered in `ChannelMcpTests`: feature off, channel list and read, incoming and confirmed channel bookings, inbox confirm and decline, automation leaving incomplete and overlapping stays, confirmation lookup, and PAT `channels:read`.
 
 ## What this does not do
 

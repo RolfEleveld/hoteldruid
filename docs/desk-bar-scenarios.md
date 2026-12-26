@@ -4,7 +4,7 @@ The companion stands beside the clerk. It looks at the page that is open and at 
 
 A sentence the clerk types is answered as itself. "Who leaves tomorrow?" is answered. "Check in Bram Visser" is done. Yes applies only to the suggestion the companion just made.
 
-It uses the 34 desk tools and nothing else. The hotel API remains the system of record. The steps for each kind of screen are `hotel://guide`, which the desk server also gives the model as its instructions. The desk sends the page and the selection with the turn. The tools do not see the screen on their own.
+It uses the 41 desk tools and nothing else. The hotel API remains the system of record. The steps for each kind of screen are `hotel://guide`, which the desk server also gives the model as its instructions. The desk sends the page and the selection with the turn. The tools do not see the screen on their own.
 
 The old bar waited for a sentence and then tried to carry it out. A pass is the clerk moving through the desk, answering the question for the selection, and also asking something else.
 
@@ -150,8 +150,15 @@ A guest already in house changes room with the move, not with a change of the re
 | --- | --- |
 | Shall I put this request on the inbox? It waits on Received until it is confirmed. | `submit_channel_request` |
 | What is waiting on the inbox and the outbox? | `list_messages` |
+| What Incoming bookings are waiting on Received? | `list_inbox` |
+| Shall I confirm this Incoming booking? | `confirm_inbox_booking` |
+| Shall I decline this Incoming booking? | `decline_inbox_booking` |
+| Which stay has this confirmation code and these dates? | `find_booking_by_confirmation` |
 | Shall I confirm this request into a stay? | `confirm_channel_request` |
 | Shall I run the unattended inbox? Only after automation is on. | `process_channel_inbox` |
+| Which channels are on, and what may they sell? | `list_channels` |
+| What does this channel sell, and when was availability last written? | `read_channel` |
+| Which bookings came from this channel? | `list_channel_bookings` |
 | Shall I queue this email, WhatsApp, SMS, or post? It is not sent. | `queue_message` |
 | The message was sent. Shall I mark it relayed? | `mark_message_relayed` |
 

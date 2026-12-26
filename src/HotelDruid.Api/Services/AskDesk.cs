@@ -331,7 +331,10 @@ public sealed class AskDesk(AskClient client, HotelClient hotel)
             "refund_payment" or "sell_at_desk" or "record_expense" or "record_drawer" => ("Account", account),
             "sign_night" => ("Night", "/night-audit"),
             "cancel_reservation" or "mark_no_show" or "create_reservation" or "change_reservation" or "move_room" => ("Booking", stay),
-            "list_messages" or "queue_message" or "mark_message_relayed" or "submit_channel_request" or "confirm_channel_request" or "process_channel_inbox" => ("Messages", "/messages"),
+            "list_messages" or "queue_message" or "mark_message_relayed" or "submit_channel_request" or "confirm_channel_request" => ("Messages", "/messages"),
+            "list_inbox" or "confirm_inbox_booking" or "decline_inbox_booking" or "process_channel_inbox" => ("Received", "/received"),
+            "list_channels" or "read_channel" or "list_channel_bookings" => ("Channels", "/channels"),
+            "find_booking_by_confirmation" => ("Booking", stay),
             "save_guest" or "attach_guest" => ("Guests", "/clients"),
             "read_report" => ("Reports", "/reports"),
             _ => ("Desk", string.IsNullOrWhiteSpace(bookingId) ? "/" : stay)
