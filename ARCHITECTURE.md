@@ -1581,11 +1581,13 @@ Slice 10a adds the hosted agent `src/HotelDruid.Channels.Host` and an outbound b
 
 Slice 10b adds the self-hosted booking widget on that hosted agent. A web-form token quotes a stay from the cached availability and daily offer rates. A missing or expired snapshot is refused. `/widget` and `/book` are the landing page, including Google Free Booking Links query parameters. `/widget/embed.js` mounts the widget on the hotel website. `AllowedWidgetOrigins` sets CORS. Submission reuses the hosted request path: online work waits for the hotel action, offline reservations stay encrypted as `pending_at_agent`, and offline instant bookings return `hotel_offline`. Guest details are not stored in readable form on the hosted agent.
 
+Slice 10c adds the Google Hotels ARI connector on that hosted agent. An administrator stores one Google target per hotel as a JSON file: partner and account id, Google hotel id, channel, base URL, landing page, and property metadata. When a changed availability or rate snapshot arrives, the hosted agent builds UTF-8 `Transaction`, `OTA_HotelInvCountNotifRQ`, `OTA_HotelRateAmountNotifRQ`, and `OTA_HotelAvailNotifRQ` messages from the cached snapshots. Consecutive identical nights are coalesced. Nightly amounts match `HostQuote`. Messages stay under 5 MB. A missing or expired snapshot is refused. The generated payload hash is compared with the last acknowledged hash. `lastPushedHash` and `lastSuccessUtc` move only after HTTP 2xx and an XML body with no `<Errors>` or `<Issues>`. Dry-run validates the XML and does not send it. `GET /api/host/google/landing-pages/{hotelId}` returns the `<PointsOfSale>` feed for `/book`.
+
 The operator notes are [docs/channels.md](docs/channels.md). MCP use is [docs/mcp.md](docs/mcp.md).
 
 Still planned:
 
-- Later slices: real connectors.
+- Later slices: other real connectors.
 
 ## 27. Tariffs
 

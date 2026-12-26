@@ -9,14 +9,16 @@ public sealed class HostRuntime
 {
     private readonly HostFileStore _store;
     private readonly HostOptions _options;
+    private readonly HostGoogleAri _google;
     private readonly ConcurrentDictionary<string, HotelSocket> _hotels = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, TaskCompletionSource<ChannelHostActionResult>> _waiters = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, RateWindow> _rates = new(StringComparer.OrdinalIgnoreCase);
 
-    public HostRuntime(HostFileStore store, HostOptions options)
+    public HostRuntime(HostFileStore store, HostOptions options, HostGoogleAri google)
     {
         _store = store;
         _options = options;
+        _google = google;
     }
 
     public HostFileStore Store => _store;
@@ -95,6 +97,7 @@ public sealed class HostRuntime
         cache.Snapshot.Hash = hash;
         cache.Snapshot.Version = cache.Version;
         await _store.SaveAsync(HostCollections.Availability, cache.ChannelId, cache);
+        await NotifyGoogleAsync(cache.ChannelId);
         return (cache, true, null);
     }
 
@@ -132,7 +135,19 @@ public sealed class HostRuntime
             OfferRates = incoming.OfferRates
         };
         await _store.SaveAsync(HostCollections.Rates, cache.ChannelId, cache);
+        await NotifyGoogleAsync(cache.ChannelId);
         return (cache, true, null);
+    }
+
+    private async Task NotifyGoogleAsync(string channelId)
+    {
+        try
+        {
+            await _google.OnChannelPublishedAsync(channelId);
+        }
+        catch (Exception)
+        {
+        }
     }
 
     public async Task<HostCachedAvailability?> ReadAvailabilityAsync(string channelId)

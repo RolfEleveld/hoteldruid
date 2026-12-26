@@ -315,6 +315,9 @@ public sealed class ChannelOfferRate
     public string TariffId { get; set; } = "";
     public double PricePerNight { get; set; }
     public double? PricePerPerson { get; set; }
+    public int? MinNights { get; set; }
+    public int? MaxNights { get; set; }
+    public int? ArrivalDaysMask { get; set; }
     public List<ChannelNightRate> Nights { get; set; } = [];
 }
 

@@ -39,6 +39,63 @@ public static class HostEndpoints
             return error is null ? Results.Ok(created) : Results.NotFound(new { error });
         });
 
+        app.MapPut("/api/host/admin/google/{hotelId}", async (HttpContext context, string hotelId, HostGoogleAriTarget body, HostGoogleAri google, HostOptions options) =>
+        {
+            if (!IsAdmin(context, options))
+                return AdminDenied(options);
+            var (view, error) = await google.SaveAsync(hotelId, body);
+            return error is null ? Results.Ok(view) : Results.BadRequest(new { error });
+        });
+
+        app.MapGet("/api/host/admin/google/{hotelId}", async (HttpContext context, string hotelId, HostGoogleAri google, HostOptions options) =>
+        {
+            if (!IsAdmin(context, options))
+                return AdminDenied(options);
+            var view = await google.ReadAsync(hotelId);
+            return view is null ? Results.NotFound(new { error = "google-target-missing" }) : Results.Ok(view);
+        });
+
+        app.MapDelete("/api/host/admin/google/{hotelId}", async (HttpContext context, string hotelId, HostGoogleAri google, HostOptions options) =>
+        {
+            if (!IsAdmin(context, options))
+                return AdminDenied(options);
+            return await google.DeleteAsync(hotelId) ? Results.NoContent() : Results.NotFound(new { error = "google-target-missing" });
+        });
+
+        app.MapPost("/api/host/admin/google/{hotelId}/push", async (HttpContext context, string hotelId, HostGoogleAri google, HostOptions options) =>
+        {
+            if (!IsAdmin(context, options))
+                return AdminDenied(options);
+            var (result, status, error) = await google.PushAsync(hotelId, force: true);
+            if (status == 404)
+                return Results.NotFound(new { error });
+            if (status == 409)
+                return Results.Json(new { error, result }, statusCode: 409);
+            if (status >= 400)
+                return Results.Json(new { error, result }, statusCode: status);
+            return Results.Ok(result);
+        });
+
+        app.MapGet("/api/host/admin/google/{hotelId}/listings", async (HttpContext context, string hotelId, HostGoogleAri google, HostOptions options) =>
+        {
+            if (!IsAdmin(context, options))
+                return AdminDenied(options);
+            var (xml, error) = await google.HotelListAsync(hotelId);
+            return error is null
+                ? Results.Content(xml!, "application/xml; charset=utf-8")
+                : Results.NotFound(new { error });
+        });
+
+        app.MapGet("/api/host/google/landing-pages/{hotelId}", async (HttpContext context, string hotelId, HostGoogleAri google, HostOptions options) =>
+        {
+            if (!IsAdmin(context, options))
+                return AdminDenied(options);
+            var (xml, error) = await google.LandingPagesAsync(hotelId);
+            return error is null
+                ? Results.Content(xml!, "application/xml; charset=utf-8")
+                : Results.NotFound(new { error });
+        });
+
         app.MapPut("/api/host/admin/hotels/{hotelId}/public-key", async (HttpContext context, string hotelId, HostPublicKeyWrite body, HostRuntime runtime, HostOptions options) =>
         {
             if (!IsAdmin(context, options))
