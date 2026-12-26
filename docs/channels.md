@@ -98,7 +98,9 @@ POST   /api/channels/reservations
 
 MCP can read the same records. `list_channels` returns each channel, whether it is active, the approval rule, and the Daily offers in its sets. `read_channel` adds room types and the last availability snapshot. `list_channel_bookings` lists stays from a channel. When **Allow channel management** is off, those tools say so. `list_inbox`, `confirm_inbox_booking`, `decline_inbox_booking`, `find_booking_by_confirmation`, and `process_channel_inbox` work on Received and the booking path. See [MCP](mcp.md).
 
-`GET /api/channels/availability` needs `from` and `to` (`yyyy-MM-dd`, `to` after `from`). `channelId` is optional. An agent tick writes `collections/channel_availability/<channelId>.json`. The horizon defaults to 90 nights and is `AvailabilityHorizonDays` on the agent settings, up to 730 nights. A snapshot is rewritten only when its hash changes.
+`GET /api/channels/availability` needs `from` and `to` (`yyyy-MM-dd`, `to` after `from`). `channelId` is optional. An agent tick writes `collections/channel_availability/<channelId>.json`. The hotel default horizon stays 90 nights and is `AvailabilityHorizonDays` on the agent settings, up to 730 nights. A snapshot is rewritten only when its hash changes.
+
+Known OTA channels use their own horizon. A `booking.com` or `google` channel publishes 370 nights and never less than 365. That rule does not change the stand-in or hotel default.
 
 ## Hosted agent
 
@@ -197,7 +199,7 @@ GET    /api/host/admin/google/{hotelId}/listings
 GET    /api/host/google/landing-pages/{hotelId}
 ```
 
-`PUT` stores `partnerId` or `accountId`, `googleHotelId`, `channelId`, `baseUrl` (default `https://www.google.com`), `landingPageBaseUrl`, property name, address, city, country, currency, latitude, longitude, phone, `enabled`, and `dryRun`. Files:
+`PUT` stores `partnerId` or `accountId`, `googleHotelId`, `channelId`, `baseUrl` (default `https://www.google.com`), `landingPageBaseUrl`, property name, address, city, country, currency, latitude, longitude, phone, `horizonDays` (default 370, minimum 365), `enabled`, and `dryRun`. A cached snapshot shorter than 365 nights is refused. Files:
 
 ```
 <data>/collections/host_google_ari/<hotelId>.json
@@ -236,7 +238,7 @@ POST   /api/host/admin/booking/{hotelId}/poll
 GET    /api/host/admin/booking/{hotelId}/preview
 ```
 
-`PUT` stores `bookingHotelId`, `channelId`, `username` (optional override), `baseUrl` (default `https://supply-xml.booking.com`), `secureBaseUrl` (default `https://secure-supply-xml.booking.com`), `currencyCode`, `horizonDays` (default 365, up to 730), `roomTypeMap`, `ratePlanMap`, `enabled`, and `dryRun`. Files:
+`PUT` stores `bookingHotelId`, `channelId`, `username` (optional override), `baseUrl` (default `https://supply-xml.booking.com`), `secureBaseUrl` (default `https://secure-supply-xml.booking.com`), `currencyCode`, `horizonDays` (default 370, minimum 365, up to 730), `roomTypeMap`, `ratePlanMap`, `enabled`, and `dryRun`. A cached snapshot shorter than 365 nights is refused. Files:
 
 ```
 <data>/collections/host_booking/<hotelId>.json

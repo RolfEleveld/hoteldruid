@@ -338,6 +338,67 @@ public class ChannelAvailabilityTests
         }
     }
 
+    [Fact]
+    public async Task Booking_and_google_channels_publish_370_nights_while_stand_in_stays_90()
+    {
+        var root = NewRoot();
+        try
+        {
+            var service = await ReadyAsync(root, Catalog());
+            var offer = await DailyOfferAsync(service);
+            var booking = await service.SaveChannelAsync(new ChannelRecord
+            {
+                Id = "booking",
+                Name = "Booking.com",
+                Connector = ChannelLimits.BookingConnector,
+                Enabled = true
+            });
+            Assert.Null(booking.Error);
+            Assert.Equal(ChannelHorizonStandards.DefaultDays, booking.Channel!.AvailabilityHorizonDays);
+            var google = await service.SaveChannelAsync(new ChannelRecord
+            {
+                Id = "google",
+                Name = "Google",
+                Connector = ChannelLimits.GoogleConnector,
+                Enabled = true
+            });
+            Assert.Null(google.Error);
+            var raised = await service.SaveChannelAsync(new ChannelRecord
+            {
+                Id = "booking",
+                Name = "Booking.com",
+                Connector = ChannelLimits.BookingConnector,
+                AvailabilityHorizonDays = 200,
+                Enabled = true
+            });
+            Assert.Equal(ChannelHorizonStandards.MinimumDays, raised.Channel!.AvailabilityHorizonDays);
+
+            foreach (var channelId in new[] { ChannelLimits.StandInChannelId, "booking", "google" })
+            {
+                await service.SaveSetAsync(new ChannelSet
+                {
+                    Name = channelId + " rack",
+                    ChannelId = channelId,
+                    OfferIds = [offer.Id],
+                    Enabled = true
+                });
+            }
+
+            Assert.True((await service.TickAsync(ChannelLimits.AuthServiceAccount)).Ok);
+            var snapshots = (await service.ListAvailabilitySnapshotsAsync()).ToDictionary(row => row.ChannelId, StringComparer.OrdinalIgnoreCase);
+            Assert.Equal(90, Span(snapshots[ChannelLimits.StandInChannelId]));
+            Assert.Equal(ChannelHorizonStandards.MinimumDays, Span(snapshots["booking"]));
+            Assert.Equal(ChannelHorizonStandards.DefaultDays, Span(snapshots["google"]));
+        }
+        finally
+        {
+            TryDelete(root);
+        }
+    }
+
+    private static int Span(ChannelAvailabilitySnapshot snapshot)
+        => DateOnly.Parse(snapshot.To).DayNumber - DateOnly.Parse(snapshot.From).DayNumber;
+
     private static async Task<ChannelService> ReadyAsync(string root, MemoryCatalog catalog)
     {
         var service = Service(root, catalog);

@@ -7,6 +7,7 @@ public sealed class ChannelRecord
     public string Connector { get; set; } = ChannelLimits.StandInConnector;
     public bool Enabled { get; set; } = true;
     public bool NeedsApproval { get; set; } = true;
+    public int AvailabilityHorizonDays { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset? LastSyncAt { get; set; }
 }

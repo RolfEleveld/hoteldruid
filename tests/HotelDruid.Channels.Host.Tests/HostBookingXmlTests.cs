@@ -128,7 +128,7 @@ public class HostBookingXmlTests
             BaseUrl = "https://supply-xml.booking.com",
             SecureBaseUrl = "https://secure-supply-xml.booking.com",
             CurrencyCode = "EUR",
-            HorizonDays = 365,
+            HorizonDays = 370,
             RoomTypeMap = new Dictionary<string, string> { ["type-1"] = "room-101" },
             RatePlanMap = new Dictionary<string, string> { ["offer-1"] = "rate-202" },
             Enabled = true

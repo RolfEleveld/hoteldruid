@@ -571,9 +571,7 @@ public static class HostBookingXml
 
     private static bool InHorizon(HostBookingTarget target, string? from, DateOnly day)
     {
-        var horizon = target.HorizonDays > 0 ? target.HorizonDays : HostBookingCom.DefaultHorizonDays;
-        if (horizon > ChannelLimits.MaxAvailabilityHorizonDays)
-            horizon = ChannelLimits.MaxAvailabilityHorizonDays;
+        var horizon = ChannelHorizonStandards.ClampKnown(target.HorizonDays);
         if (!DateOnly.TryParse(from, out var start))
             return true;
         return day >= start && day < start.AddDays(horizon);

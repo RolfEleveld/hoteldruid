@@ -13,6 +13,8 @@ public sealed class HostGoogleAri
 {
     public const string DefaultBaseUrl = "https://www.google.com";
     public const string ClientName = "google-ari";
+    public const int DefaultHorizonDays = ChannelHorizonStandards.DefaultDays;
+    public const int MinimumHorizonDays = ChannelHorizonStandards.MinimumDays;
 
     private readonly HostFileStore _store;
     private readonly IHttpClientFactory _http;
@@ -64,6 +66,7 @@ public sealed class HostGoogleAri
             Latitude = incoming.Latitude,
             Longitude = incoming.Longitude,
             Phone = (incoming.Phone ?? "").Trim(),
+            HorizonDays = ChannelHorizonStandards.ClampKnown(incoming.HorizonDays),
             Enabled = incoming.Enabled,
             DryRun = incoming.DryRun
         };
@@ -152,6 +155,8 @@ public sealed class HostGoogleAri
             return await FailAsync(target, 409, ratesError);
         if (availability is null || rates is null)
             return await FailAsync(target, 409, "snapshot-missing");
+        if (!ChannelHorizonStandards.SnapshotCoversMinimum(availability.From, availability.To))
+            return await FailAsync(target, 409, "horizon-short");
 
         IReadOnlyList<HostGoogleAriMessage> messages;
         try

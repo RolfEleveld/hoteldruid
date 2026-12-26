@@ -17,8 +17,8 @@ public class HostBookingPushTests
     {
         await using var host = await HostTestContext.StartAsync();
         var hotel = await host.CreateTokenAsync(ChannelHostRoles.Hotel);
-        await host.PublishAvailabilityAsync(hotel.Token, "stand-in");
-        await host.PublishRatesAsync(hotel.Token, "stand-in");
+        await host.PublishAvailabilityAsync(hotel.Token, "stand-in", nights: 370);
+        await host.PublishRatesAsync(hotel.Token, "stand-in", nights: 370);
         var saved = await host.Admin.PutAsJsonAsync("/api/host/admin/booking/hotel", Target("https://supply-xml.booking.com"));
         Assert.True(saved.IsSuccessStatusCode, await saved.Content.ReadAsStringAsync());
         var view = await host.Admin.GetFromJsonAsync<HostBookingView>("/api/host/admin/booking/hotel", ChannelHostJson.Options);
@@ -81,8 +81,8 @@ public class HostBookingPushTests
         await using var booking = await MockBooking.StartAsync();
         await using var host = await HostTestContext.StartAsync();
         var hotel = await host.CreateTokenAsync(ChannelHostRoles.Hotel);
-        await host.PublishAvailabilityAsync(hotel.Token, "stand-in");
-        await host.PublishRatesAsync(hotel.Token, "stand-in");
+        await host.PublishAvailabilityAsync(hotel.Token, "stand-in", nights: 370);
+        await host.PublishRatesAsync(hotel.Token, "stand-in", nights: 370);
         await host.Admin.PutAsJsonAsync("/api/host/admin/booking/hotel", Target(booking.BaseUrl));
 
         booking.Mode = MockBookingMode.XmlErrors;
@@ -119,8 +119,8 @@ public class HostBookingPushTests
         await using var booking = await MockBooking.StartAsync();
         await using var host = await HostTestContext.StartAsync();
         var hotel = await host.CreateTokenAsync(ChannelHostRoles.Hotel);
-        await host.PublishAvailabilityAsync(hotel.Token, "stand-in");
-        await host.PublishRatesAsync(hotel.Token, "stand-in");
+        await host.PublishAvailabilityAsync(hotel.Token, "stand-in", nights: 370);
+        await host.PublishRatesAsync(hotel.Token, "stand-in", nights: 370);
         var target = Target(booking.BaseUrl);
         target.DryRun = true;
         await host.Admin.PutAsJsonAsync("/api/host/admin/booking/hotel", target);
@@ -150,6 +150,13 @@ public class HostBookingPushTests
 
         await host.PublishAvailabilityAsync(hotel.Token, "stand-in");
         await host.PublishRatesAsync(hotel.Token, "stand-in");
+        var shortHorizon = await host.Admin.PostAsync("/api/host/admin/booking/hotel/push", null);
+        Assert.Equal(HttpStatusCode.Conflict, shortHorizon.StatusCode);
+        Assert.Contains("horizon-short", await shortHorizon.Content.ReadAsStringAsync());
+        Assert.Empty(booking.AriRequests);
+
+        await host.PublishAvailabilityAsync(hotel.Token, "stand-in", nights: 370);
+        await host.PublishRatesAsync(hotel.Token, "stand-in", nights: 370);
         var pushed = booking.AriRequests.Count;
         var hash = (await ReadStateAsync(host)).LastPushedHash;
         await ExpireCacheAsync(host, "host_availability", "stand-in");
@@ -168,7 +175,7 @@ public class HostBookingPushTests
         BaseUrl = baseUrl,
         SecureBaseUrl = baseUrl,
         CurrencyCode = "EUR",
-        HorizonDays = 365,
+        HorizonDays = 370,
         RoomTypeMap = new Dictionary<string, string> { ["type-1"] = "room-101" },
         RatePlanMap = new Dictionary<string, string> { ["offer-1"] = "rate-202" },
         Enabled = true
@@ -187,7 +194,7 @@ public class HostBookingPushTests
         {
             ChannelId = "stand-in",
             From = today.ToString("yyyy-MM-dd"),
-            To = today.AddDays(90).ToString("yyyy-MM-dd"),
+            To = today.AddDays(370).ToString("yyyy-MM-dd"),
             ComputedAt = DateTimeOffset.UtcNow,
             Sets =
             [
@@ -203,7 +210,7 @@ public class HostBookingPushTests
                             OfferName = "Garden Double",
                             RoomTypeId = "type-1",
                             TariffId = "rack",
-                            Nights = Enumerable.Range(0, 90).Select(offset => new ChannelNightAvailability
+                            Nights = Enumerable.Range(0, 370).Select(offset => new ChannelNightAvailability
                             {
                                 Date = today.AddDays(offset).ToString("yyyy-MM-dd"),
                                 FreeRooms = published,
@@ -248,7 +255,7 @@ public class HostBookingPushTests
                     TariffId = "rack",
                     PricePerNight = price,
                     PricePerPerson = 10,
-                    Nights = Enumerable.Range(0, 90).Select(offset => new ChannelNightRate
+                    Nights = Enumerable.Range(0, 370).Select(offset => new ChannelNightRate
                     {
                         Date = today.AddDays(offset).ToString("yyyy-MM-dd"),
                         Price = price

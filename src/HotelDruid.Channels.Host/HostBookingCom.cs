@@ -15,7 +15,8 @@ public sealed class HostBookingCom
     public const string DefaultBaseUrl = "https://supply-xml.booking.com";
     public const string DefaultSecureBaseUrl = "https://secure-supply-xml.booking.com";
     public const string ClientName = "booking-com";
-    public const int DefaultHorizonDays = 365;
+    public const int DefaultHorizonDays = ChannelHorizonStandards.DefaultDays;
+    public const int MinimumHorizonDays = ChannelHorizonStandards.MinimumDays;
 
     private readonly HostFileStore _store;
     private readonly HostOptions _options;
@@ -48,9 +49,7 @@ public sealed class HostBookingCom
         if (incoming.Enabled && string.IsNullOrWhiteSpace(incoming.BookingHotelId))
             return (null, "booking-hotel-required");
 
-        var horizon = incoming.HorizonDays > 0 ? incoming.HorizonDays : DefaultHorizonDays;
-        if (horizon > ChannelLimits.MaxAvailabilityHorizonDays)
-            horizon = ChannelLimits.MaxAvailabilityHorizonDays;
+        var horizon = ChannelHorizonStandards.ClampKnown(incoming.HorizonDays);
 
         var target = new HostBookingTarget
         {
@@ -384,6 +383,8 @@ public sealed class HostBookingCom
             return (target, null, 409, ratesError);
         if (availability is null || rates is null)
             return (target, null, 409, "snapshot-missing");
+        if (!ChannelHorizonStandards.SnapshotCoversMinimum(availability.From, availability.To))
+            return (target, null, 409, "horizon-short");
 
         IReadOnlyList<HostBookingMessage> messages;
         try

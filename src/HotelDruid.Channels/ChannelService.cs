@@ -134,13 +134,16 @@ public sealed class ChannelService
         record.Name = string.IsNullOrWhiteSpace(incoming.Name) ? record.Name : incoming.Name.Trim();
         if (string.IsNullOrWhiteSpace(record.Name))
             return (null, "name-required");
-        record.Connector = string.IsNullOrWhiteSpace(incoming.Connector)
-            ? ChannelLimits.StandInConnector
-            : incoming.Connector.Trim();
-        if (!string.Equals(record.Connector, ChannelLimits.StandInConnector, StringComparison.OrdinalIgnoreCase))
-            return (null, "connector-stand-in-only");
+        record.Connector = ChannelHorizonStandards.NormalizeConnector(incoming.Connector);
+        if (!ChannelHorizonStandards.IsAllowedConnector(record.Connector))
+            return (null, "connector-unknown");
         record.Enabled = incoming.Enabled;
         record.NeedsApproval = incoming.NeedsApproval;
+        record.AvailabilityHorizonDays = ChannelHorizonStandards.IsKnown(record.Connector)
+            ? ChannelHorizonStandards.ClampKnown(incoming.AvailabilityHorizonDays)
+            : (incoming.AvailabilityHorizonDays > 0
+                ? ChannelSnapshotHash.ClampHorizon(incoming.AvailabilityHorizonDays)
+                : 0);
         await _store.SaveAsync(ChannelLimits.ChannelsCollection, record.Id, record);
         return (record, null);
     }
@@ -688,7 +691,6 @@ public sealed class ChannelService
 
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var settings = await ReadSettingsAsync();
-        var until = today.AddDays(ChannelSnapshotHash.ClampHorizon(settings.AvailabilityHorizonDays));
         var currency = await _catalog.CurrencyAsync();
         var seasons = await _catalog.ListTariffSeasonsAsync();
         var types = (await _store.ListAsync<ChannelRoomType>(ChannelLimits.RoomTypesCollection))
@@ -706,6 +708,7 @@ public sealed class ChannelService
         var rows = new List<ChannelOfferRateSnapshot>();
         foreach (var channel in channels)
         {
+            var until = today.AddDays(ChannelHorizonStandards.ForChannel(channel, settings.AvailabilityHorizonDays));
             var snapshot = new ChannelOfferRateSnapshot
             {
                 ChannelId = channel.Id,
@@ -822,12 +825,12 @@ public sealed class ChannelService
     {
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var settings = await ReadSettingsAsync();
-        var until = today.AddDays(ChannelSnapshotHash.ClampHorizon(settings.AvailabilityHorizonDays));
         var channels = await _store.ListAsync<ChannelRecord>(ChannelLimits.ChannelsCollection);
         var computedAt = DateTimeOffset.UtcNow;
         var rows = new List<ChannelAvailabilitySnapshot>();
         foreach (var channel in channels)
         {
+            var until = today.AddDays(ChannelHorizonStandards.ForChannel(channel, settings.AvailabilityHorizonDays));
             var result = await ComputeAvailabilityAsync(channel.Id, today, until);
             var snapshot = new ChannelAvailabilitySnapshot
             {
