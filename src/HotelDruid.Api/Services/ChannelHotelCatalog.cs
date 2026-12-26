@@ -1,5 +1,6 @@
 using HotelDruid.Api.Models;
 using HotelDruid.Channels;
+using HotelDruid.Shared.Configuration;
 
 namespace HotelDruid.Api.Services;
 
@@ -79,6 +80,44 @@ public sealed class ChannelHotelCatalog(IKeyValueStore store) : IChannelHotelCat
         return false;
     }
 
+    public async Task<string> CurrencyAsync()
+    {
+        var config = await store.GetAsync<SystemConfiguration>("system_configuration", "system");
+        if (!string.IsNullOrWhiteSpace(config?.DefaultCurrency))
+            return config.DefaultCurrency.Trim();
+
+        foreach (var id in (await store.GetIndexAsync("system_configuration")).Values.Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            var row = await store.GetAsync<SystemConfiguration>("system_configuration", id);
+            if (!string.IsNullOrWhiteSpace(row?.DefaultCurrency))
+                return row.DefaultCurrency.Trim();
+        }
+
+        return "EUR";
+    }
+
+    public async Task<IReadOnlyList<ChannelTariffSeason>> ListTariffSeasonsAsync()
+    {
+        var seasons = new List<ChannelTariffSeason>();
+        foreach (var id in (await store.GetIndexAsync("tariff_seasons")).Values.Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            var season = await store.GetAsync<TariffSeasonStorageModel>("tariff_seasons", id);
+            if (season is null || string.IsNullOrWhiteSpace(season.TariffId))
+                continue;
+            seasons.Add(new ChannelTariffSeason
+            {
+                TariffId = season.TariffId,
+                Name = season.Name,
+                StartDate = season.StartDate,
+                EndDate = season.EndDate,
+                AdjustmentType = string.IsNullOrWhiteSpace(season.AdjustmentType) ? "PercentageAdjustment" : season.AdjustmentType,
+                Value = season.Value
+            });
+        }
+
+        return seasons;
+    }
+
     public async Task<IReadOnlyList<ChannelStayInfo>> ListOccupyingStaysAsync()
     {
         var stays = new List<ChannelStayInfo>();
@@ -140,6 +179,8 @@ public sealed class ChannelHotelCatalog(IKeyValueStore store) : IChannelHotelCat
         Id = id,
         Name = tariff.Name ?? id,
         RateUnit = ChannelOfferRules.NormalizeRateUnit(tariff.RateUnit),
-        IsActive = tariff.IsActive
+        IsActive = tariff.IsActive,
+        PricePerNight = tariff.PricePerNight,
+        PricePerPerson = tariff.PricePerPerson
     };
 }

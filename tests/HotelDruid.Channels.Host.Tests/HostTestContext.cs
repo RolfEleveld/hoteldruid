@@ -101,6 +101,9 @@ internal sealed class HostTestContext : IAsyncDisposable
                         new ChannelOfferAvailability
                         {
                             OfferId = "offer-1",
+                            OfferName = "Garden Double",
+                            RoomTypeId = "type-1",
+                            TariffId = "rack",
                             Nights = Enumerable.Range(0, 90).Select(offset => new ChannelNightAvailability
                             {
                                 Date = today.AddDays(offset).ToString("yyyy-MM-dd"),
@@ -124,6 +127,63 @@ internal sealed class HostTestContext : IAsyncDisposable
             Version = snapshot.Version,
             Snapshot = snapshot
         });
+        Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
+    }
+
+    public async Task PublishRatesAsync(
+        string hotelToken,
+        string channelId,
+        double pricePerNight = 100,
+        double? pricePerPerson = 10,
+        int? maxGuests = 3,
+        bool needsApproval = true,
+        string currency = "EUR",
+        Action<ChannelHostRatesPublish>? configure = null)
+    {
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var publish = new ChannelHostRatesPublish
+        {
+            ChannelId = channelId,
+            Version = 1,
+            Currency = currency,
+            NeedsApproval = needsApproval,
+            Offers =
+            [
+                new ChannelOffer { Id = "offer-1", Name = "Garden Double", RoomTypeId = "type-1", TariffId = "rack", Enabled = true }
+            ],
+            RoomTypes =
+            [
+                new ChannelRoomType { Id = "type-1", Name = "Double", MaxGuests = maxGuests, RoomIds = ["r1"], Enabled = true }
+            ],
+            OfferRates =
+            [
+                new ChannelOfferRate
+                {
+                    OfferId = "offer-1",
+                    OfferName = "Garden Double",
+                    RoomTypeId = "type-1",
+                    TariffId = "rack",
+                    PricePerNight = pricePerNight,
+                    PricePerPerson = pricePerPerson,
+                    Nights = Enumerable.Range(0, 90).Select(offset => new ChannelNightRate
+                    {
+                        Date = today.AddDays(offset).ToString("yyyy-MM-dd"),
+                        Price = pricePerNight
+                    }).ToList()
+                }
+            ]
+        };
+        configure?.Invoke(publish);
+        publish.Hash = ChannelSnapshotHash.Rates(
+            publish.ChannelId,
+            publish.Offers,
+            publish.RatePlans,
+            publish.Currency,
+            publish.NeedsApproval,
+            publish.RoomTypes,
+            publish.OfferRates);
+        using var hotel = Client(hotelToken);
+        var response = await hotel.PostAsJsonAsync("/api/host/hotel/rates", publish);
         Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
     }
 

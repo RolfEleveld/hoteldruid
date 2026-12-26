@@ -74,6 +74,10 @@ public sealed class HostCachedRates
     public DateTimeOffset ExpiresAtUtc { get; set; }
     public List<ChannelOffer> Offers { get; set; } = [];
     public List<ChannelRoomRatePlans> RatePlans { get; set; } = [];
+    public string Currency { get; set; } = "EUR";
+    public bool NeedsApproval { get; set; } = true;
+    public List<ChannelRoomType> RoomTypes { get; set; } = [];
+    public List<ChannelOfferRate> OfferRates { get; set; } = [];
 }
 
 /// <summary>

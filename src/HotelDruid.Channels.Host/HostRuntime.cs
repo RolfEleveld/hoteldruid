@@ -104,7 +104,14 @@ public sealed class HostRuntime
         if (string.IsNullOrWhiteSpace(incoming.ChannelId))
             return (null, false, "channel-required");
         var hash = string.IsNullOrWhiteSpace(incoming.Hash)
-            ? ChannelSnapshotHash.Rates(incoming.ChannelId, incoming.Offers, incoming.RatePlans)
+            ? ChannelSnapshotHash.Rates(
+                incoming.ChannelId,
+                incoming.Offers,
+                incoming.RatePlans,
+                incoming.Currency,
+                incoming.NeedsApproval,
+                incoming.RoomTypes,
+                incoming.OfferRates)
             : incoming.Hash.Trim();
         var stored = await _store.GetAsync<HostCachedRates>(HostCollections.Rates, incoming.ChannelId);
         if (stored is not null && string.Equals(stored.Hash, hash, StringComparison.OrdinalIgnoreCase))
@@ -118,7 +125,11 @@ public sealed class HostRuntime
             PublishedAtUtc = DateTimeOffset.UtcNow,
             ExpiresAtUtc = DateTimeOffset.UtcNow.AddHours(_options.CacheHours),
             Offers = incoming.Offers,
-            RatePlans = incoming.RatePlans
+            RatePlans = incoming.RatePlans,
+            Currency = string.IsNullOrWhiteSpace(incoming.Currency) ? "EUR" : incoming.Currency.Trim(),
+            NeedsApproval = incoming.NeedsApproval,
+            RoomTypes = incoming.RoomTypes,
+            OfferRates = incoming.OfferRates
         };
         await _store.SaveAsync(HostCollections.Rates, cache.ChannelId, cache);
         return (cache, true, null);
@@ -134,6 +145,21 @@ public sealed class HostRuntime
     {
         await SweepAsync();
         return await _store.GetAsync<HostCachedRates>(HostCollections.Rates, channelId);
+    }
+
+    public async Task<(HostQuoteResult? Result, string? Error)> QuoteAsync(HostTokenRecord token, HostQuoteQuery query)
+    {
+        var channelId = token.ChannelId;
+        if (string.IsNullOrWhiteSpace(channelId))
+            return (null, "channel-required");
+        var hotelId = string.IsNullOrWhiteSpace(token.HotelId) ? "hotel" : token.HotelId;
+        return HostQuote.Build(
+            channelId,
+            query,
+            await ReadAvailabilityAsync(channelId),
+            await ReadRatesAsync(channelId),
+            HotelOnline(hotelId),
+            DateTimeOffset.UtcNow);
     }
 
     public bool AllowWebForm(string tokenId, string ip)

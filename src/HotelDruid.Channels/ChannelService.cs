@@ -375,7 +375,7 @@ public sealed class ChannelService
             RoomId = assignment.RoomId,
             TariffId = assignment.TariffId,
             Confirm = confirm,
-            Note = assignment.Note
+            Note = GuestNote(incoming, assignment.Note)
         });
 
         var delivery = DeliveryFrom(id, channel.Id, reference, incoming, arrival, departure, kind, guests, accepted);
@@ -679,6 +679,83 @@ public sealed class ChannelService
             return [];
         var rows = await _store.ListAsync<ChannelAvailabilitySnapshot>(ChannelLimits.AvailabilityCollection);
         return rows.OrderBy(row => row.ChannelId, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    public async Task<IReadOnlyList<ChannelOfferRateSnapshot>> ListOfferRateSnapshotsAsync()
+    {
+        if (!await _feature.AllowedAsync())
+            return [];
+
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var settings = await ReadSettingsAsync();
+        var until = today.AddDays(ChannelSnapshotHash.ClampHorizon(settings.AvailabilityHorizonDays));
+        var currency = await _catalog.CurrencyAsync();
+        var seasons = await _catalog.ListTariffSeasonsAsync();
+        var types = (await _store.ListAsync<ChannelRoomType>(ChannelLimits.RoomTypesCollection))
+            .Where(row => row.Enabled)
+            .OrderBy(row => row.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        var offers = (await _store.ListAsync<ChannelOffer>(ChannelLimits.OffersCollection))
+            .Where(row => row.Enabled)
+            .ToDictionary(row => row.Id, StringComparer.OrdinalIgnoreCase);
+        var sets = await _store.ListAsync<ChannelSet>(ChannelLimits.SetsCollection);
+        var channels = (await _store.ListAsync<ChannelRecord>(ChannelLimits.ChannelsCollection))
+            .Where(row => row.Enabled)
+            .ToList();
+
+        var rows = new List<ChannelOfferRateSnapshot>();
+        foreach (var channel in channels)
+        {
+            var snapshot = new ChannelOfferRateSnapshot
+            {
+                ChannelId = channel.Id,
+                Currency = string.IsNullOrWhiteSpace(currency) ? "EUR" : currency.Trim(),
+                NeedsApproval = channel.NeedsApproval,
+                From = ChannelDay(today),
+                To = ChannelDay(until),
+                RoomTypes = types
+            };
+
+            var sold = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var set in sets.Where(row => row.Enabled && string.Equals(row.ChannelId, channel.Id, StringComparison.OrdinalIgnoreCase)))
+            {
+                foreach (var offerId in set.OfferIds)
+                    sold.Add(offerId);
+            }
+
+            foreach (var offerId in sold.OrderBy(id => id, StringComparer.OrdinalIgnoreCase))
+            {
+                if (!offers.TryGetValue(offerId, out var offer))
+                    continue;
+                var tariff = await _catalog.GetTariffAsync(offer.TariffId);
+                if (tariff is null || !tariff.IsActive || !ChannelOfferRules.IsDaily(tariff.RateUnit))
+                    continue;
+
+                var rate = new ChannelOfferRate
+                {
+                    OfferId = offer.Id,
+                    OfferName = offer.Name,
+                    RoomTypeId = offer.RoomTypeId,
+                    TariffId = tariff.Id,
+                    PricePerNight = tariff.PricePerNight,
+                    PricePerPerson = tariff.PricePerPerson
+                };
+                foreach (var night in ChannelAvailability.Nights(today, until))
+                {
+                    rate.Nights.Add(new ChannelNightRate
+                    {
+                        Date = ChannelDay(night),
+                        Price = ChannelDailyRates.NightPrice(tariff, seasons, night)
+                    });
+                }
+
+                snapshot.Offers.Add(rate);
+            }
+
+            rows.Add(snapshot);
+        }
+
+        return rows;
     }
 
     public async Task<ChannelAgentSettings> ReadSettingsAsync()
@@ -1053,6 +1130,18 @@ public sealed class ChannelService
     }
 
     private static string ChannelDay(DateOnly day) => day.ToString("yyyy-MM-dd");
+
+    private static string? GuestNote(ChannelIncomingReservation incoming, string? assignmentNote)
+    {
+        var parts = new List<string>();
+        if (!string.IsNullOrWhiteSpace(incoming.Note))
+            parts.Add(incoming.Note.Trim());
+        if (!string.IsNullOrWhiteSpace(incoming.Phone))
+            parts.Add("Phone: " + incoming.Phone.Trim());
+        if (!string.IsNullOrWhiteSpace(assignmentNote))
+            parts.Add(assignmentNote.Trim());
+        return parts.Count == 0 ? assignmentNote : string.Join(" ", parts);
+    }
 
     private static List<string> DistinctIds(IEnumerable<string>? ids)
     {

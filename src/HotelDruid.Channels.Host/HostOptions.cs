@@ -9,6 +9,7 @@ public sealed class HostOptions
     public int CacheHours { get; set; } = 168;
     public int WebFormLimitPerMinute { get; set; } = 20;
     public int OnlineWaitSeconds { get; set; } = 25;
+    public string AllowedWidgetOrigins { get; set; } = "";
 
     public TimeSpan PendingLifetime
         => PendingSeconds > 0 ? TimeSpan.FromSeconds(PendingSeconds) : TimeSpan.FromHours(PendingHours);
@@ -23,7 +24,8 @@ public sealed class HostOptions
             PendingSeconds = ReadInt(configuration?["HostPendingSeconds"], "HOTELDRUID_HOST_PENDING_SECONDS", 0),
             CacheHours = ReadInt(configuration?["HostCacheHours"], "HOTELDRUID_HOST_CACHE_HOURS", 168),
             WebFormLimitPerMinute = ReadInt(configuration?["HostWebFormLimit"], "HOTELDRUID_HOST_WEBFORM_LIMIT", 20),
-            OnlineWaitSeconds = ReadInt(configuration?["HostOnlineWait"], "HOTELDRUID_HOST_ONLINE_WAIT", 25)
+            OnlineWaitSeconds = ReadInt(configuration?["HostOnlineWait"], "HOTELDRUID_HOST_ONLINE_WAIT", 25),
+            AllowedWidgetOrigins = First(configuration?["HostAllowedWidgetOrigins"], Environment.GetEnvironmentVariable("HOTELDRUID_HOST_WIDGET_ORIGINS"), "")
         };
     }
 

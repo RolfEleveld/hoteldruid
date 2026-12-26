@@ -12,6 +12,9 @@ public interface IChannelHotelCatalog
     Task<IReadOnlyList<ChannelTariffInfo>> ListTariffsAsync();
     Task<bool> TariffAssignedToRoomAsync(string tariffId, string roomId);
     Task<IReadOnlyList<ChannelStayInfo>> ListOccupyingStaysAsync();
+    Task<string> CurrencyAsync() => Task.FromResult("EUR");
+    Task<IReadOnlyList<ChannelTariffSeason>> ListTariffSeasonsAsync()
+        => Task.FromResult<IReadOnlyList<ChannelTariffSeason>>([]);
 }
 
 public sealed class EmptyChannelHotelCatalog : IChannelHotelCatalog
@@ -33,4 +36,10 @@ public sealed class EmptyChannelHotelCatalog : IChannelHotelCatalog
 
     public Task<IReadOnlyList<ChannelStayInfo>> ListOccupyingStaysAsync()
         => Task.FromResult<IReadOnlyList<ChannelStayInfo>>([]);
+
+    public Task<string> CurrencyAsync()
+        => Task.FromResult("EUR");
+
+    public Task<IReadOnlyList<ChannelTariffSeason>> ListTariffSeasonsAsync()
+        => Task.FromResult<IReadOnlyList<ChannelTariffSeason>>([]);
 }

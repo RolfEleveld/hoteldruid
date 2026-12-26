@@ -126,6 +126,13 @@ public static class ChannelEndpoints
             return Results.Ok(await channels.ListRatePlansPerRoomAsync());
         });
 
+        app.MapGet("/api/channels/offer-rates", async (ChannelService channels) =>
+        {
+            if (!await channels.FeatureAllowedAsync())
+                return Results.Conflict(new { error = "feature-off" });
+            return Results.Ok(await channels.ListOfferRateSnapshotsAsync());
+        });
+
         app.MapGet("/api/channels/sets", async (ChannelService channels) =>
         {
             if (!await channels.FeatureAllowedAsync())

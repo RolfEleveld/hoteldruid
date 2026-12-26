@@ -102,16 +102,28 @@ public sealed class ChannelHostedBridge
 
         var offers = await _client.GetAsync<List<ChannelOffer>>(_settings, "/api/channels/offers", cancellationToken) ?? [];
         var ratePlans = await _client.GetAsync<List<ChannelRoomRatePlans>>(_settings, "/api/channels/rate-plans", cancellationToken) ?? [];
+        var roomTypes = await _client.GetAsync<List<ChannelRoomType>>(_settings, "/api/channels/room-types", cancellationToken) ?? [];
+        var offerRates = await _client.GetAsync<List<ChannelOfferRateSnapshot>>(_settings, "/api/channels/offer-rates", cancellationToken) ?? [];
+        var channels = await _client.GetAsync<List<ChannelRecord>>(_settings, "/api/channels", cancellationToken) ?? [];
         foreach (var channelId in snapshots.Select(row => row.ChannelId).Distinct(StringComparer.OrdinalIgnoreCase))
         {
-            var hash = ChannelSnapshotHash.Rates(channelId, offers, ratePlans);
+            var channelRates = offerRates.FirstOrDefault(row => string.Equals(row.ChannelId, channelId, StringComparison.OrdinalIgnoreCase));
+            var channel = channels.FirstOrDefault(row => string.Equals(row.Id, channelId, StringComparison.OrdinalIgnoreCase));
+            var currency = channelRates?.Currency ?? "EUR";
+            var needsApproval = channelRates?.NeedsApproval ?? channel?.NeedsApproval ?? true;
+            var ratesForChannel = channelRates?.Offers ?? [];
+            var hash = ChannelSnapshotHash.Rates(channelId, offers, ratePlans, currency, needsApproval, roomTypes, ratesForChannel);
             var publish = new ChannelHostRatesPublish
             {
                 ChannelId = channelId,
                 Hash = hash,
                 Version = 1,
                 Offers = offers,
-                RatePlans = ratePlans
+                RatePlans = ratePlans,
+                Currency = currency,
+                NeedsApproval = needsApproval,
+                RoomTypes = roomTypes,
+                OfferRates = ratesForChannel
             };
             await SendAsync(socket, ChannelHostEvents.RatesPublished, publish, cancellationToken);
         }
@@ -170,6 +182,8 @@ public sealed class ChannelHostedBridge
             LastName = payload.LastName,
             FirstName = payload.FirstName,
             Email = payload.Email,
+            Phone = payload.Phone,
+            Note = payload.Notes,
             Guests = payload.Guests,
             OfferId = payload.OfferId,
             RoomTypeId = payload.RoomTypeId,

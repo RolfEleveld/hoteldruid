@@ -1579,6 +1579,8 @@ Slice 9 adds the landing widget. Home shows Channel bookings only while channel 
 
 Slice 10a adds the hosted agent `src/HotelDruid.Channels.Host` and an outbound bridge on the local agent. The hotel opens HTTPS WebSockets to the hosted agent with a hotel token. The hotel needs no inbound channel port. Envelopes are typed JSON events. Delivery state moves only after the hotel confirms the action. Availability and rate snapshots stay cached until they expire or a newer hash arrives. Instant bookings are refused while the hotel is offline. Reservation-style requests are encrypted with the hotel public key and stay pending until `pending.acked` or expiry. Tokens are SHA-256 hashes in three roles: hotel, OTA, and rate-limited web form. The availability horizon defaults to 90 nights and can be set up to 730. The container image is `deploy/container/Dockerfile.channels-host`.
 
+Slice 10b adds the self-hosted booking widget on that hosted agent. A web-form token quotes a stay from the cached availability and daily offer rates. A missing or expired snapshot is refused. `/widget` and `/book` are the landing page, including Google Free Booking Links query parameters. `/widget/embed.js` mounts the widget on the hotel website. `AllowedWidgetOrigins` sets CORS. Submission reuses the hosted request path: online work waits for the hotel action, offline reservations stay encrypted as `pending_at_agent`, and offline instant bookings return `hotel_offline`. Guest details are not stored in readable form on the hosted agent.
+
 The operator notes are [docs/channels.md](docs/channels.md). MCP use is [docs/mcp.md](docs/mcp.md).
 
 Still planned:
