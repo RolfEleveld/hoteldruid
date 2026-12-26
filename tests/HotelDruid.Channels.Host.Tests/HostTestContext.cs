@@ -37,7 +37,10 @@ internal sealed class HostTestContext : IAsyncDisposable
             ["HostAdminToken"] = AdminToken,
             ["HostOnlineWait"] = "8",
             ["HostPendingHours"] = "48",
-            ["HostWebFormLimit"] = "3"
+            ["HostWebFormLimit"] = "3",
+            ["HostBookingUsername"] = "machine-account",
+            ["HostBookingPassword"] = "machine-secret",
+            ["HostBookingPollSeconds"] = "0"
         };
         configure?.Invoke(settings);
 
