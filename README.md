@@ -66,7 +66,17 @@ Channel management is `HotelDruid.Channels`. The local agent runs on the hotel c
 
 HotelDruid can run the Booking.com connector. The hotel itself still onboards with Booking.com: the property account, the Connectivity agreement, room and rate mapping, and the hotel's own policies. That hotel step is separate from the Setup switches. Card payments stay a later add-on.
 
-A hotel that is already deployed moves onto the secured path by export and import. The steps are in [Export and restore](docs/export-and-restore.md). The deploy dependency is in [Deployment and updates](docs/deployment-updates.md).
+A hotel that is already deployed moves onto the secured path like this. Leave the switch off until the import is finished.
+
+1. Update this build and keep the current data folder.
+2. Confirm the public desk uses TLS 1.3. `GET /api/system/secure-path` shows whether that check is ready.
+3. Export while the switch is still off. That package is a plain zip. Keep the zip and a copy of the data folder.
+4. Import the plain zip if the secured hotel is a new desk. Skip the import if the same desk stays in place.
+5. Turn on **Assure secure path and storage** and save. The hotel writes `storage.key` beside the data folder and encrypts the files.
+6. Check `GET /api/system/secure-path` again before enabling Booking.com or Google.
+7. Keep the key folder with the data folder. Later exports are `.zip.hdenc` and import only with that same key.
+
+The longer restore notes are in [Export and restore](docs/export-and-restore.md). The deploy dependency is in [Deployment and updates](docs/deployment-updates.md).
 
 When the publisher machine is lost, or is the wrong size, the replacement continues the same sequence and the desks keep the publisher name. The app does not change DNS. The old machine must stop accepting stays before the name moves.
 

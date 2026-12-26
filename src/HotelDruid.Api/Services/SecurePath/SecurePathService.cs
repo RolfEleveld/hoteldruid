@@ -202,11 +202,7 @@ public sealed class SecurePathService : HotelDruid.Channels.ISecurePathSwitch
         var proxy = string.Equals(context.Request.Headers["X-Forwarded-Proto"], "https", StringComparison.OrdinalIgnoreCase)
             && string.Equals(Environment.GetEnvironmentVariable("HOTELDRUID_TRUST_PROXY"), "true", StringComparison.OrdinalIgnoreCase);
         var https = context.Request.IsHttps || proxy;
-        var protocol = context.Connection.ClientCertificate is null
-            ? context.Features.Get<Microsoft.AspNetCore.Http.Features.ITlsConnectionFeature>()
-            : null;
-        _ = protocol;
-        var feature = context.Features.Get<Microsoft.AspNetCore.Http.Features.ITlsHandshakeFeature>();
+        var feature = context.Features.Get<Microsoft.AspNetCore.Connections.Features.ITlsHandshakeFeature>();
         var tls13 = feature?.Protocol == System.Security.Authentication.SslProtocols.Tls13;
         return (https, tls13, proxy);
     }

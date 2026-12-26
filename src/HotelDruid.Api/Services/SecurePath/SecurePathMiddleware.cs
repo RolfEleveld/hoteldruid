@@ -27,7 +27,7 @@ public sealed class SecurePathMiddleware(RequestDelegate next)
             return;
         }
 
-        var handshake = context.Features.Get<Microsoft.AspNetCore.Http.Features.ITlsHandshakeFeature>();
+        var handshake = context.Features.Get<Microsoft.AspNetCore.Connections.Features.ITlsHandshakeFeature>();
         if (!proxy && handshake is not null && handshake.Protocol != System.Security.Authentication.SslProtocols.Tls13)
         {
             context.Response.StatusCode = StatusCodes.Status403Forbidden;
