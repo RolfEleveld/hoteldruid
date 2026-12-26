@@ -6,6 +6,8 @@ Every scenario below runs that same image. Keycloak and the proxy are the extra 
 
 The runtime image is Alpine, which is the small image that can still call the health check.
 
+Any container or Actions job that runs Node.js must use Node.js 24 or later. GitHub Actions currently force `actions/checkout@v4`, `actions/setup-dotnet@v4`, and `actions/upload-artifact@v4` onto Node.js 24 because those actions still declare Node.js 20. Upgrade those actions when their Node.js 24 releases are available, and do not add a Node.js runtime older than 24 to the hotel or hosted-agent images.
+
 ## The image from the build
 
 A push to `blazor` publishes:
