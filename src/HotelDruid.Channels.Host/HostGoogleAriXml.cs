@@ -103,7 +103,7 @@ public static class HostGoogleAriXml
         var hotelCode = HotelCode(target);
         var xml = OtaOpen("OTA_HotelInvCountNotifRQ", target, now);
         xml.Append("<Inventories HotelCode=\"").Append(Esc(hotelCode)).Append("\">");
-        foreach (var range in InventoryRanges(availability))
+        foreach (var range in InventoryRanges(target, availability))
         {
             xml.Append("<Inventory>");
             xml.Append("<StatusApplicationControl Start=\"").Append(range.Start).Append("\" End=\"").Append(range.End)
@@ -121,7 +121,7 @@ public static class HostGoogleAriXml
         var currency = Currency(target, rates);
         var xml = OtaOpen("OTA_HotelRateAmountNotifRQ", target, now, extra: " NotifType=\"Overlay\" NotifScopeType=\"ProductRate\"");
         xml.Append("<RateAmountMessages HotelCode=\"").Append(Esc(hotelCode)).Append("\">");
-        foreach (var range in RateRanges(rates))
+        foreach (var range in RateRanges(target, rates))
         {
             xml.Append("<RateAmountMessage>");
             xml.Append("<StatusApplicationControl Start=\"").Append(range.Start).Append("\" End=\"").Append(range.End)
@@ -149,7 +149,7 @@ public static class HostGoogleAriXml
         var hotelCode = HotelCode(target);
         var xml = OtaOpen("OTA_HotelAvailNotifRQ", target, now);
         xml.Append("<AvailStatusMessages HotelCode=\"").Append(Esc(hotelCode)).Append("\">");
-        foreach (var range in AvailRanges(availability, rates))
+        foreach (var range in AvailRanges(target, availability, rates))
         {
             xml.Append("<AvailStatusMessage>");
             xml.Append("<StatusApplicationControl Start=\"").Append(range.Start).Append("\" End=\"").Append(range.End)
@@ -382,7 +382,7 @@ public static class HostGoogleAriXml
         return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>" + clone.Root!.ToString(SaveOptions.DisableFormatting);
     }
 
-    private static List<InvRange> InventoryRanges(HostCachedAvailability availability)
+    private static List<InvRange> InventoryRanges(HostGoogleAriTarget target, HostCachedAvailability availability)
     {
         var byType = new Dictionary<string, SortedDictionary<DateOnly, int>>(StringComparer.OrdinalIgnoreCase);
         foreach (var set in availability.Snapshot.Sets)
@@ -399,7 +399,7 @@ public static class HostGoogleAriXml
 
                 foreach (var night in offer.Nights)
                 {
-                    if (!DateOnly.TryParse(night.Date, out var day))
+                    if (!DateOnly.TryParse(night.Date, out var day) || !InHorizon(target, availability.From, day))
                         continue;
                     var count = set.Closed ? 0 : Math.Max(0, night.Published);
                     if (!nights.TryGetValue(day, out var current) || count > current)
@@ -414,10 +414,11 @@ public static class HostGoogleAriXml
         return ranges;
     }
 
-    private static List<RateRange> RateRanges(HostCachedRates rates)
+    private static List<RateRange> RateRanges(HostGoogleAriTarget target, HostCachedRates rates)
     {
         var ranges = new List<RateRange>();
         var types = rates.RoomTypes.ToDictionary(row => row.Id, StringComparer.OrdinalIgnoreCase);
+        var from = rates.OfferRates.SelectMany(row => row.Nights).Select(row => row.Date).Where(date => DateOnly.TryParse(date, out _)).OrderBy(date => date, StringComparer.Ordinal).FirstOrDefault();
         foreach (var rate in rates.OfferRates.OrderBy(row => row.OfferId, StringComparer.OrdinalIgnoreCase))
         {
             types.TryGetValue(rate.RoomTypeId, out var room);
@@ -426,7 +427,7 @@ public static class HostGoogleAriXml
             var amounts = new Dictionary<DateOnly, List<GuestAmount>>();
             foreach (var night in rate.Nights)
             {
-                if (!DateOnly.TryParse(night.Date, out var day))
+                if (!DateOnly.TryParse(night.Date, out var day) || !InHorizon(target, from, day))
                     continue;
                 var row = new List<GuestAmount>();
                 for (var guests = 1; guests <= maxGuests; guests++)
@@ -470,7 +471,7 @@ public static class HostGoogleAriXml
         return ranges;
     }
 
-    private static List<AvailRange> AvailRanges(HostCachedAvailability availability, HostCachedRates rates)
+    private static List<AvailRange> AvailRanges(HostGoogleAriTarget target, HostCachedAvailability availability, HostCachedRates rates)
     {
         var restrictions = rates.OfferRates.ToDictionary(row => row.OfferId, StringComparer.OrdinalIgnoreCase);
         var ranges = new List<AvailRange>();
@@ -483,7 +484,7 @@ public static class HostGoogleAriXml
                 var meta = new Dictionary<DateOnly, AvailNight>();
                 foreach (var night in offer.Nights)
                 {
-                    if (!DateOnly.TryParse(night.Date, out var day))
+                    if (!DateOnly.TryParse(night.Date, out var day) || !InHorizon(target, availability.From, day))
                         continue;
                     var open = !set.Closed && night.Published > 0;
                     var arrivalClosed = rate?.ArrivalDaysMask is int mask && mask != 0 && (mask & WeekdayBit(day)) == 0;
@@ -611,6 +612,14 @@ public static class HostGoogleAriXml
         {
             return xml;
         }
+    }
+
+    private static bool InHorizon(HostGoogleAriTarget target, string? from, DateOnly day)
+    {
+        var horizon = ChannelHorizonStandards.ClampKnown(target.HorizonDays);
+        if (!DateOnly.TryParse(from, out var start))
+            return true;
+        return day >= start && day < start.AddDays(horizon);
     }
 
     private static string HotelCode(HostGoogleAriTarget target)

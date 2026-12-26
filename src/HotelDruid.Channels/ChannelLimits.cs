@@ -30,6 +30,8 @@ public static class ChannelLimits
     public const string HotelKeyId = "hotel";
     public const string StandInChannelId = "stand-in";
     public const string StandInConnector = "stand-in";
+    public const string BookingConnector = "booking.com";
+    public const string GoogleConnector = "google";
     public const string AuthServiceAccount = "service-account";
     public const string AuthPat = "pat";
     public const string AgentHeader = "X-HotelDruid-Channel-Agent";

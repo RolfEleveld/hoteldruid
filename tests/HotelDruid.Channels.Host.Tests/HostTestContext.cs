@@ -37,7 +37,10 @@ internal sealed class HostTestContext : IAsyncDisposable
             ["HostAdminToken"] = AdminToken,
             ["HostOnlineWait"] = "8",
             ["HostPendingHours"] = "48",
-            ["HostWebFormLimit"] = "3"
+            ["HostWebFormLimit"] = "3",
+            ["HostBookingUsername"] = "machine-account",
+            ["HostBookingPassword"] = "machine-secret",
+            ["HostBookingPollSeconds"] = "0"
         };
         configure?.Invoke(settings);
 
@@ -81,14 +84,14 @@ internal sealed class HostTestContext : IAsyncDisposable
         return await client.ConnectAsync(new Uri(Factory.Server.BaseAddress, "/ws/hotel"), CancellationToken.None);
     }
 
-    public async Task PublishAvailabilityAsync(string hotelToken, string channelId, int published = 2)
+    public async Task PublishAvailabilityAsync(string hotelToken, string channelId, int published = 2, int nights = 90)
     {
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var snapshot = new ChannelAvailabilitySnapshot
         {
             ChannelId = channelId,
             From = today.ToString("yyyy-MM-dd"),
-            To = today.AddDays(90).ToString("yyyy-MM-dd"),
+            To = today.AddDays(nights).ToString("yyyy-MM-dd"),
             ComputedAt = DateTimeOffset.UtcNow,
             Sets =
             [
@@ -104,7 +107,7 @@ internal sealed class HostTestContext : IAsyncDisposable
                             OfferName = "Garden Double",
                             RoomTypeId = "type-1",
                             TariffId = "rack",
-                            Nights = Enumerable.Range(0, 90).Select(offset => new ChannelNightAvailability
+                            Nights = Enumerable.Range(0, nights).Select(offset => new ChannelNightAvailability
                             {
                                 Date = today.AddDays(offset).ToString("yyyy-MM-dd"),
                                 FreeRooms = published,
@@ -138,7 +141,8 @@ internal sealed class HostTestContext : IAsyncDisposable
         int? maxGuests = 3,
         bool needsApproval = true,
         string currency = "EUR",
-        Action<ChannelHostRatesPublish>? configure = null)
+        Action<ChannelHostRatesPublish>? configure = null,
+        int nights = 90)
     {
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var publish = new ChannelHostRatesPublish
@@ -165,7 +169,7 @@ internal sealed class HostTestContext : IAsyncDisposable
                     TariffId = "rack",
                     PricePerNight = pricePerNight,
                     PricePerPerson = pricePerPerson,
-                    Nights = Enumerable.Range(0, 90).Select(offset => new ChannelNightRate
+                    Nights = Enumerable.Range(0, nights).Select(offset => new ChannelNightRate
                     {
                         Date = today.AddDays(offset).ToString("yyyy-MM-dd"),
                         Price = pricePerNight

@@ -20,6 +20,7 @@ public sealed class HostGoogleAriTarget
     public double? Latitude { get; set; }
     public double? Longitude { get; set; }
     public string Phone { get; set; } = "";
+    public int HorizonDays { get; set; } = HostGoogleAri.DefaultHorizonDays;
     public bool Enabled { get; set; }
     public bool DryRun { get; set; }
 }

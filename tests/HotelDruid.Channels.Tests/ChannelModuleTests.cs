@@ -193,20 +193,28 @@ public class ChannelModuleTests
     }
 
     [Fact]
-    public async Task Real_connectors_are_refused_in_this_slice()
+    public async Task Known_ota_connectors_are_accepted_and_unknown_connectors_are_refused()
     {
         var root = NewRoot();
         try
         {
             var service = Service(root, allowed: true, patAllowed: false);
-            var saved = await service.SaveChannelAsync(new ChannelRecord
+            var booking = await service.SaveChannelAsync(new ChannelRecord
             {
                 Name = "Booking",
                 Connector = "booking.com",
                 Enabled = true
             });
-            Assert.Null(saved.Channel);
-            Assert.Equal("connector-stand-in-only", saved.Error);
+            Assert.Null(booking.Error);
+            Assert.Equal(ChannelLimits.BookingConnector, booking.Channel!.Connector);
+            var unknown = await service.SaveChannelAsync(new ChannelRecord
+            {
+                Name = "Other",
+                Connector = "expedia",
+                Enabled = true
+            });
+            Assert.Null(unknown.Channel);
+            Assert.Equal("connector-unknown", unknown.Error);
         }
         finally
         {

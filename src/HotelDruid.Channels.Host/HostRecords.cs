@@ -126,4 +126,7 @@ public static class HostCollections
     public const string Pending = "host_pending";
     public const string GoogleAri = "host_google_ari";
     public const string GoogleAriState = "host_google_ari_state";
+    public const string Booking = "host_booking";
+    public const string BookingState = "host_booking_state";
+    public const string BookingReservations = "host_booking_reservations";
 }

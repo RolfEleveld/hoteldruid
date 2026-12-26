@@ -16,8 +16,14 @@ public static class HostApp
         {
             client.Timeout = TimeSpan.FromSeconds(30);
         });
+        builder.Services.AddHttpClient(HostBookingCom.ClientName, client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(30);
+        });
         builder.Services.AddSingleton<HostGoogleAri>();
+        builder.Services.AddSingleton<HostBookingCom>();
         builder.Services.AddSingleton<HostRuntime>();
+        builder.Services.AddHostedService<HostBookingWorker>();
 
         var app = builder.Build();
         app.UseWebSockets();

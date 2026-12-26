@@ -71,8 +71,8 @@ public class HostGoogleAriPushTests
         await using var google = await MockGoogle.StartAsync();
         await using var host = await HostTestContext.StartAsync();
         var hotel = await host.CreateTokenAsync(ChannelHostRoles.Hotel);
-        await host.PublishAvailabilityAsync(hotel.Token, "stand-in", published: 2);
-        await host.PublishRatesAsync(hotel.Token, "stand-in");
+        await host.PublishAvailabilityAsync(hotel.Token, "stand-in", published: 2, nights: 370);
+        await host.PublishRatesAsync(hotel.Token, "stand-in", nights: 370);
         await host.Admin.PutAsJsonAsync("/api/host/admin/google/hotel", Target(google.BaseUrl));
 
         google.Mode = MockGoogleMode.XmlErrors;
@@ -119,6 +119,13 @@ public class HostGoogleAriPushTests
 
         await host.PublishAvailabilityAsync(hotel.Token, "stand-in");
         await host.PublishRatesAsync(hotel.Token, "stand-in");
+        var shortHorizon = await host.Admin.PostAsync("/api/host/admin/google/hotel/push", null);
+        Assert.Equal(HttpStatusCode.Conflict, shortHorizon.StatusCode);
+        Assert.Contains("horizon-short", await shortHorizon.Content.ReadAsStringAsync());
+        Assert.Empty(google.Requests);
+
+        await host.PublishAvailabilityAsync(hotel.Token, "stand-in", nights: 370);
+        await host.PublishRatesAsync(hotel.Token, "stand-in", nights: 370);
         var pushed = google.Requests.Count;
         var hash = (await ReadStateAsync(host)).LastPushedHash;
         await ExpireCacheAsync(host, "host_availability", "stand-in");
@@ -174,7 +181,7 @@ public class HostGoogleAriPushTests
         {
             ChannelId = "stand-in",
             From = today.ToString("yyyy-MM-dd"),
-            To = today.AddDays(90).ToString("yyyy-MM-dd"),
+            To = today.AddDays(370).ToString("yyyy-MM-dd"),
             ComputedAt = DateTimeOffset.UtcNow,
             Sets =
             [
@@ -190,7 +197,7 @@ public class HostGoogleAriPushTests
                             OfferName = "Garden Double",
                             RoomTypeId = "type-1",
                             TariffId = "rack",
-                            Nights = Enumerable.Range(0, 90).Select(offset => new ChannelNightAvailability
+                            Nights = Enumerable.Range(0, 370).Select(offset => new ChannelNightAvailability
                             {
                                 Date = today.AddDays(offset).ToString("yyyy-MM-dd"),
                                 FreeRooms = published,
@@ -235,7 +242,7 @@ public class HostGoogleAriPushTests
                     TariffId = "rack",
                     PricePerNight = price,
                     PricePerPerson = 10,
-                    Nights = Enumerable.Range(0, 90).Select(offset => new ChannelNightRate
+                    Nights = Enumerable.Range(0, 370).Select(offset => new ChannelNightRate
                     {
                         Date = today.AddDays(offset).ToString("yyyy-MM-dd"),
                         Price = price

@@ -96,6 +96,67 @@ public static class HostEndpoints
                 : Results.NotFound(new { error });
         });
 
+        app.MapPut("/api/host/admin/booking/{hotelId}", async (HttpContext context, string hotelId, HostBookingTarget body, HostBookingCom booking, HostOptions options) =>
+        {
+            if (!IsAdmin(context, options))
+                return AdminDenied(options);
+            var (view, error) = await booking.SaveAsync(hotelId, body);
+            return error is null ? Results.Ok(view) : Results.BadRequest(new { error });
+        });
+
+        app.MapGet("/api/host/admin/booking/{hotelId}", async (HttpContext context, string hotelId, HostBookingCom booking, HostOptions options) =>
+        {
+            if (!IsAdmin(context, options))
+                return AdminDenied(options);
+            var view = await booking.ReadAsync(hotelId);
+            return view is null ? Results.NotFound(new { error = "booking-target-missing" }) : Results.Ok(view);
+        });
+
+        app.MapDelete("/api/host/admin/booking/{hotelId}", async (HttpContext context, string hotelId, HostBookingCom booking, HostOptions options) =>
+        {
+            if (!IsAdmin(context, options))
+                return AdminDenied(options);
+            return await booking.DeleteAsync(hotelId) ? Results.NoContent() : Results.NotFound(new { error = "booking-target-missing" });
+        });
+
+        app.MapPost("/api/host/admin/booking/{hotelId}/push", async (HttpContext context, string hotelId, HostBookingCom booking, HostOptions options) =>
+        {
+            if (!IsAdmin(context, options))
+                return AdminDenied(options);
+            var (result, status, error) = await booking.PushAsync(hotelId, force: true);
+            if (status == 404)
+                return Results.NotFound(new { error });
+            if (status == 409)
+                return Results.Json(new { error, result }, statusCode: 409);
+            if (status >= 400)
+                return Results.Json(new { error, result }, statusCode: status);
+            return Results.Ok(result);
+        });
+
+        app.MapPost("/api/host/admin/booking/{hotelId}/poll", async (HttpContext context, string hotelId, HostRuntime runtime, HostOptions options) =>
+        {
+            if (!IsAdmin(context, options))
+                return AdminDenied(options);
+            var (result, status, error) = await runtime.PollBookingAsync(hotelId);
+            if (status == 404)
+                return Results.NotFound(new { error });
+            if (status == 409)
+                return Results.Json(new { error, result }, statusCode: 409);
+            if (status >= 400)
+                return Results.Json(new { error, result }, statusCode: status);
+            return Results.Ok(result);
+        });
+
+        app.MapGet("/api/host/admin/booking/{hotelId}/preview", async (HttpContext context, string hotelId, HostBookingCom booking, HostOptions options) =>
+        {
+            if (!IsAdmin(context, options))
+                return AdminDenied(options);
+            var (preview, error) = await booking.PreviewAsync(hotelId);
+            if (error is "booking-target-missing")
+                return Results.NotFound(new { error });
+            return error is null ? Results.Ok(preview) : Results.Json(new { error }, statusCode: 409);
+        });
+
         app.MapPut("/api/host/admin/hotels/{hotelId}/public-key", async (HttpContext context, string hotelId, HostPublicKeyWrite body, HostRuntime runtime, HostOptions options) =>
         {
             if (!IsAdmin(context, options))

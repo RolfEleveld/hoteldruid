@@ -10,6 +10,9 @@ public sealed class HostOptions
     public int WebFormLimitPerMinute { get; set; } = 20;
     public int OnlineWaitSeconds { get; set; } = 25;
     public string AllowedWidgetOrigins { get; set; } = "";
+    public string BookingUsername { get; set; } = "";
+    public string BookingPassword { get; set; } = "";
+    public int BookingPollSeconds { get; set; } = 60;
 
     public TimeSpan PendingLifetime
         => PendingSeconds > 0 ? TimeSpan.FromSeconds(PendingSeconds) : TimeSpan.FromHours(PendingHours);
@@ -25,7 +28,10 @@ public sealed class HostOptions
             CacheHours = ReadInt(configuration?["HostCacheHours"], "HOTELDRUID_HOST_CACHE_HOURS", 168),
             WebFormLimitPerMinute = ReadInt(configuration?["HostWebFormLimit"], "HOTELDRUID_HOST_WEBFORM_LIMIT", 20),
             OnlineWaitSeconds = ReadInt(configuration?["HostOnlineWait"], "HOTELDRUID_HOST_ONLINE_WAIT", 25),
-            AllowedWidgetOrigins = First(configuration?["HostAllowedWidgetOrigins"], Environment.GetEnvironmentVariable("HOTELDRUID_HOST_WIDGET_ORIGINS"), "")
+            AllowedWidgetOrigins = First(configuration?["HostAllowedWidgetOrigins"], Environment.GetEnvironmentVariable("HOTELDRUID_HOST_WIDGET_ORIGINS"), ""),
+            BookingUsername = First(configuration?["HostBookingUsername"], Environment.GetEnvironmentVariable("HOTELDRUID_HOST_BOOKING_USERNAME"), ""),
+            BookingPassword = First(configuration?["HostBookingPassword"], Environment.GetEnvironmentVariable("HOTELDRUID_HOST_BOOKING_PASSWORD"), ""),
+            BookingPollSeconds = ReadInt(configuration?["HostBookingPollSeconds"], "HOTELDRUID_HOST_BOOKING_POLL_SECONDS", 60)
         };
     }
 

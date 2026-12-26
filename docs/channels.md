@@ -20,6 +20,7 @@ PAT is a requirement when the agent signs in with a token. The PAT feature stays
 - A hosted agent, `HotelDruid.Channels.Host`. The hotel connects outbound over HTTPS WebSockets. The hotel needs no inbound port.
 - A self-hosted booking widget on the hosted agent. A web-form token quotes from the cached availability and daily rates, then submits a booking or a reservation. The hotel website can embed the widget or link the landing page.
 - A Google Hotels ARI connector on the hosted agent. Cached availability and daily rates are pushed as Hotel Center XML when a snapshot changes. Delivery state advances only after Google accepts the payload.
+- A Booking.com Connectivity connector on the hosted agent. Cached availability and daily rates are pushed as OTA 2003B XML. Reservations are polled and acknowledged only after the hotel or the encrypted offline queue has acted.
 
 ## Local agent sign-in
 
@@ -97,7 +98,9 @@ POST   /api/channels/reservations
 
 MCP can read the same records. `list_channels` returns each channel, whether it is active, the approval rule, and the Daily offers in its sets. `read_channel` adds room types and the last availability snapshot. `list_channel_bookings` lists stays from a channel. When **Allow channel management** is off, those tools say so. `list_inbox`, `confirm_inbox_booking`, `decline_inbox_booking`, `find_booking_by_confirmation`, and `process_channel_inbox` work on Received and the booking path. See [MCP](mcp.md).
 
-`GET /api/channels/availability` needs `from` and `to` (`yyyy-MM-dd`, `to` after `from`). `channelId` is optional. An agent tick writes `collections/channel_availability/<channelId>.json`. The horizon defaults to 90 nights and is `AvailabilityHorizonDays` on the agent settings, up to 730 nights. A snapshot is rewritten only when its hash changes.
+`GET /api/channels/availability` needs `from` and `to` (`yyyy-MM-dd`, `to` after `from`). `channelId` is optional. An agent tick writes `collections/channel_availability/<channelId>.json`. The hotel default horizon stays 90 nights and is `AvailabilityHorizonDays` on the agent settings, up to 730 nights. A snapshot is rewritten only when its hash changes.
+
+Known OTA channels use their own horizon. A `booking.com` or `google` channel publishes 370 nights and never less than 365. That rule does not change the stand-in or hotel default.
 
 ## Hosted agent
 
@@ -196,7 +199,7 @@ GET    /api/host/admin/google/{hotelId}/listings
 GET    /api/host/google/landing-pages/{hotelId}
 ```
 
-`PUT` stores `partnerId` or `accountId`, `googleHotelId`, `channelId`, `baseUrl` (default `https://www.google.com`), `landingPageBaseUrl`, property name, address, city, country, currency, latitude, longitude, phone, `enabled`, and `dryRun`. Files:
+`PUT` stores `partnerId` or `accountId`, `googleHotelId`, `channelId`, `baseUrl` (default `https://www.google.com`), `landingPageBaseUrl`, property name, address, city, country, currency, latitude, longitude, phone, `horizonDays` (default 370, minimum 365), `enabled`, and `dryRun`. A cached snapshot shorter than 365 nights is refused. Files:
 
 ```
 <data>/collections/host_google_ari/<hotelId>.json
@@ -219,6 +222,55 @@ The payload hash is compared with `lastPushedHash`. An unchanged hash is not sen
 The landing-page feed is Google `<PointsOfSale>` XML. The URL is the hotel `/book` page with the web-form token and Google variables `(CHECKINYEAR)-(CHECKINMONTH)-(CHECKINDAY)`, `(CHECKOUTYEAR)-(CHECKOUTMONTH)-(CHECKOUTDAY)`, `(NUM-ADULTS)`, `(ROOM-ID)`, `(RATE-PLAN-ID)`, and `(USER-LANGUAGE)`. Those names match the `/book` query parameters `checkin`, `checkout`, `adults`, `roomType`, `offer`, and `lang`. `GET /api/host/admin/google/{hotelId}/listings` returns the hotel-list XML built from the stored property metadata.
 
 Hotel Center onboarding still needs the partner account, the hotel list, and this landing-page feed. Google authenticates ARI uploads by IP allowlisting. Give Hotel Center the public addresses of the hosted agent. Keep the hosted agent on HTTPS. Do not open an inbound port on the hotel.
+
+## Booking.com Connectivity
+
+The hosted agent can push Availability, Rates, and Inventory to Booking.com and poll reservations. The hotel still connects outbound over HTTPS WebSockets. Booking.com never calls the hotel. Configuration and delivery state are one JSON file each under the hosted-agent data folder. There is no database. The hosted agent still stores no readable guest name, email, phone, or notes.
+
+Admin routes use the same admin token as the other hosted-agent admin routes.
+
+```
+PUT    /api/host/admin/booking/{hotelId}
+GET    /api/host/admin/booking/{hotelId}
+DELETE /api/host/admin/booking/{hotelId}
+POST   /api/host/admin/booking/{hotelId}/push
+POST   /api/host/admin/booking/{hotelId}/poll
+GET    /api/host/admin/booking/{hotelId}/preview
+```
+
+`PUT` stores `bookingHotelId`, `channelId`, `username` (optional override), `baseUrl` (default `https://supply-xml.booking.com`), `secureBaseUrl` (default `https://secure-supply-xml.booking.com`), `currencyCode`, `horizonDays` (default 370, minimum 365, up to 730), `roomTypeMap`, `ratePlanMap`, `enabled`, and `dryRun`. A cached snapshot shorter than 365 nights is refused. Files:
+
+```
+<data>/collections/host_booking/<hotelId>.json
+<data>/collections/host_booking_state/<hotelId>.json
+<data>/collections/host_booking_reservations/<id>.json
+```
+
+Machine-account credentials stay out of those files:
+
+```
+HOTELDRUID_HOST_BOOKING_USERNAME=...
+HOTELDRUID_HOST_BOOKING_PASSWORD=...
+HOTELDRUID_HOST_BOOKING_POLL_SECONDS=60
+```
+
+The same values can be set as `HostBookingUsername`, `HostBookingPassword`, and `HostBookingPollSeconds`. A poll interval of 0 turns the background poll off. Live posts use HTTP Basic authentication.
+
+When the hotel publishes a changed availability or rate snapshot, or when an administrator posts the push route, the hosted agent reads the cached snapshots for that channel. A missing or expired snapshot is refused and nothing is sent. The connector builds:
+
+- `OTA_HotelInvCountNotifRQ` inventory counts to `/hotels/ota/OTA_HotelInvCountNotif`
+- `OTA_HotelRateAmountNotifRQ` nightly rates to `/hotels/ota/OTA_HotelRateAmountNotif`
+- `OTA_HotelAvailNotifRQ` open/close, min stay, and CTA to `/hotels/ota/OTA_HotelAvailNotif`
+
+Each message is UTF-8 `application/xml`. Consecutive nights with the same count, price, or restriction are written as one `Start`/`End` range. Nightly amounts match the `/book` quote: the cached room price, plus `PricePerPerson` for each extra guest. Room type and offer ids are mapped through `roomTypeMap` and `ratePlanMap`.
+
+The payload hash is compared with `lastPushedHash`. An unchanged hash is not sent again unless the push is forced. Booking.com can answer HTTP 200 with `<Errors>`, `<Error>`, or `<fault>` in the XML body. That counts as a failed delivery. `lastPushedHash` and `lastSuccessUtc` move only after HTTP 2xx and a clean XML body. A failure is stored with its time, and the next snapshot event or manual push retries the unacknowledged state.
+
+`DryRun` builds and validates the XML and does not POST it. `GET /api/host/admin/booking/{hotelId}/preview` returns the same messages. Point `baseUrl` at a staging or mock host for the same checks.
+
+Reservation poll posts `OTA_HotelResNotifRQ` and `OTA_HotelResModifyNotifRQ` to the secure base URL. New bookings, modifications, and cancellations are parsed for reservation id, guest details, dates, room type, rate plan, occupancy, price, currency, status, and notes. Each one is handed to the hosted request path. While the hotel socket is open, the request is forwarded and Booking.com is acknowledged only after `reservation.processed`. While the hotel is offline, a reservation is encrypted with the hotel public key and stored as `pending_at_agent`, then acknowledged. An instant booking is refused with `hotel_offline` and is not acknowledged. A failed handoff is not acknowledged, so Booking.com keeps the reservation for retry. The same channel, booking reference, and event is stored once.
+
+Booking.com Connectivity Partner requirements still apply. Access needs a Connectivity Partner agreement, a machine account, mapped room types and rate plans, and at least a 12-month availability horizon. Booking.com currently onboards channel managers and PMS partners rather than a single property. Keep the hosted agent on HTTPS. Do not open an inbound port on the hotel. Do not commit machine-account passwords.
 
 Container:
 
