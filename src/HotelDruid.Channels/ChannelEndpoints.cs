@@ -36,7 +36,7 @@ public static class ChannelEndpoints
             var connector = ChannelHorizonStandards.NormalizeConnector(channel.Connector);
             if (channel.Enabled && ChannelHorizonStandards.IsKnown(connector))
             {
-                var gate = context.RequestServices.GetService<HotelDruid.Channels.ISecurePathSwitch>();
+                var gate = context.RequestServices.GetService(typeof(ISecurePathSwitch)) as ISecurePathSwitch;
                 if (gate is not null)
                 {
                     var allowed = await gate.AllowsKnownConnectorAsync();
