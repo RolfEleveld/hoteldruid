@@ -12,6 +12,11 @@ public static class HostApp
         builder.Services.AddSingleton(options);
         builder.Services.AddSingleton(new HostFileStore(options.DataRoot));
         builder.Services.AddSingleton<HostTokenService>();
+        builder.Services.AddHttpClient(HostGoogleAri.ClientName, client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(30);
+        });
+        builder.Services.AddSingleton<HostGoogleAri>();
         builder.Services.AddSingleton<HostRuntime>();
 
         var app = builder.Build();
