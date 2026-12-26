@@ -94,6 +94,7 @@ public class ZipBuilder : IZipBuilder
         try
         {
             var files = Directory.GetFiles(_exportDirectory, "*.zip")
+                .Concat(Directory.GetFiles(_exportDirectory, "*.hdenc"))
                 .OrderByDescending(f => File.GetLastWriteTimeUtc(f))
                 .Skip(offset)
                 .Take(limit)
@@ -151,6 +152,7 @@ public class ZipBuilder : IZipBuilder
         try
         {
             var files = Directory.GetFiles(_exportDirectory, "*.zip")
+                .Concat(Directory.GetFiles(_exportDirectory, "*.hdenc"))
                 .Where(f => Path.GetFileName(f).Contains(exportId))
                 .FirstOrDefault();
 

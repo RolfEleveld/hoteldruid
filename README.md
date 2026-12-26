@@ -52,7 +52,7 @@ HotelDruid keeps every role in its own store. Token roles, groups, and identity-
 
 A caller is `administrator` when the name, verified email, or `sub` is in `IDENTITY_ADMINS` / `Identity:Admins`; or when no environment admin is set, no local administrator exists yet, the caller is the first person, and the bootstrap marker is absent; or when no identity provider is configured. `GET /api/me` returns the caller's roles and claims. Route groups declare the roles that may open them with `[HasRole(...)]` or `.HasRole(...)`. Housekeeping changes a room through `PUT /api/rooms/{id}/condition`.
 
-The longer model is [ARCHITECTURE.md](ARCHITECTURE.md) sections 22 and 23. Keycloak setup is [docs/keycloak-setup.md](docs/keycloak-setup.md). Personal access tokens are the [PAT add-on](docs/pat.md).
+The longer model is [ARCHITECTURE.md](ARCHITECTURE.md) sections 23 and 24. Keycloak setup is [docs/keycloak-setup.md](docs/keycloak-setup.md). Personal access tokens are the [PAT add-on](docs/pat.md).
 
 ## Add-ons
 
@@ -61,6 +61,22 @@ An add-on is a separate project beside the hotel API. The API loads it. A publis
 Personal access tokens are `HotelDruid.Pat`. A token is limited by its scopes and by the owner's current roles. The notes are [docs/pat.md](docs/pat.md).
 
 Channel management is `HotelDruid.Channels`. The local agent runs on the hotel computer and calls the hotel on loopback. The hosted agent `HotelDruid.Channels.Host` accepts the hotel's outbound HTTPS WebSocket, so the hotel needs no inbound channel port. That hosted agent serves the booking widget, the Google Hotels ARI connector, and the Booking.com Connectivity connector. Booking.com and Google publish 370 nights and never less than 365. The hotel default horizon stays 90 nights. Incoming channel reservations use the same booking path as the desk. The notes are [docs/channels.md](docs/channels.md).
+
+**Assure secure path and storage** is the Setup switch for that channel path. Off, the hotel keeps the current files and export. On, the hotel creates a storage key outside the data folder, encrypts hotel files and export packages, and requires TLS 1.3 on the public path. A trusted proxy may terminate that TLS. The same check reports disk encryption, folder encryption, the storage key, and TLS. Booking.com and Google stay closed until the switch is on.
+
+HotelDruid can run the Booking.com connector. The hotel itself still onboards with Booking.com: the property account, the Connectivity agreement, room and rate mapping, and the hotel's own policies. That hotel step is separate from the Setup switches. Card payments stay a later add-on.
+
+A hotel that is already deployed moves onto the secured path like this. Leave the switch off until the import is finished.
+
+1. Update this build and keep the current data folder.
+2. Confirm the public desk uses TLS 1.3. `GET /api/system/secure-path` shows whether that check is ready.
+3. Export while the switch is still off. That package is a plain zip. Keep the zip and a copy of the data folder.
+4. Import the plain zip if the secured hotel is a new desk. Skip the import if the same desk stays in place.
+5. Turn on **Assure secure path and storage** and save. The hotel writes `storage.key` beside the data folder and encrypts the files.
+6. Check `GET /api/system/secure-path` again before enabling Booking.com or Google.
+7. Keep the key folder with the data folder. Later exports are `.zip.hdenc` and import only with that same key.
+
+The longer restore notes are in [Export and restore](docs/export-and-restore.md). The deploy dependency is in [Deployment and updates](docs/deployment-updates.md).
 
 When the publisher machine is lost, or is the wrong size, the replacement continues the same sequence and the desks keep the publisher name. The app does not change DNS. The old machine must stop accepting stays before the name moves.
 

@@ -33,6 +33,17 @@ public static class ChannelEndpoints
         {
             if (!isAdministrator(context))
                 return Results.Forbid();
+            var connector = ChannelHorizonStandards.NormalizeConnector(channel.Connector);
+            if (channel.Enabled && ChannelHorizonStandards.IsKnown(connector))
+            {
+                var gate = context.RequestServices.GetService(typeof(ISecurePathSwitch)) as ISecurePathSwitch;
+                if (gate is not null)
+                {
+                    var allowed = await gate.AllowsKnownConnectorAsync();
+                    if (!allowed.Ok)
+                        return Results.Conflict(new { error = allowed.Error });
+                }
+            }
             var (saved, error) = await channels.SaveChannelAsync(channel);
             return error is null ? Results.Ok(saved) : Error(error);
         });
