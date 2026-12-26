@@ -15,6 +15,7 @@ PAT is a requirement when the agent signs in with a token. The PAT feature stays
 - Channel sets and availability. A set names the Daily offers one channel sells. Availability is counted from hotel stays. An agent tick writes a snapshot per channel.
 - Incoming reservations. A tick assigns a free room of the offer, stores the stay as Incoming or confirmed, and puts a conflict on Received. The same channel and booking reference is stored once.
 - MCP tools for channels, Received, and confirmation lookup. Channel tools say so when channel management is off. Inbox tools use the shared booking path.
+- A landing widget on Home. It appears only while channel management is on. Each activated channel shows its last bookings. The count defaults to 3 and is set on the widget menu. The widget also shows how many Incoming bookings wait on Received.
 - A local agent that runs on a schedule and calls the hotel API on the same machine
 
 ## Local agent sign-in
@@ -55,6 +56,8 @@ The hotel key file holds the private key. Export of the public key is `GET /api/
 ## Desk
 
 Setup has the allowed-feature switch. **Channels** shows the agent sign-in, the last tick, the stand-in channel, incoming reservations, room types, rate plans per room, offers, channel sets, and availability. An administrator can queue a stand-in request and run a tick from that page when the browser is on the hotel computer.
+
+Home shows a **Channel bookings** widget while channel management is on. Each activated channel lists its last bookings, three by default. The widget menu sets how many bookings to show. Inactive channels stay off the widget. The same widget shows the Incoming waiting-list count and opens Received, where those stays are confirmed or declined. When channel management is off, the widget is hidden.
 
 ## Room types and offers
 

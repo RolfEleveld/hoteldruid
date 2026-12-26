@@ -1671,4 +1671,15 @@
   <data name="channels.statusConflict" xml:space="preserve"><value>Konflikt, wartet auf Empfangen</value></data>
   <data name="channels.statusDuplicate" xml:space="preserve"><value>bereits gespeichert</value></data>
   <data name="channels.statusReceived" xml:space="preserve"><value>empfangen</value></data>
+  <data name="Dashboard.Channels.Title" xml:space="preserve"><value>Kanalbuchungen</value></data>
+  <data name="Dashboard.Channels.Subtitle" xml:space="preserve"><value>Letzte Buchungen jedes aktivierten Kanals.</value></data>
+  <data name="Dashboard.Channels.WaitingCount" xml:space="preserve"><value>{0} warten auf Empfangen</value></data>
+  <data name="Dashboard.Channels.WaitingLink" xml:space="preserve"><value>Empfangen öffnen</value></data>
+  <data name="Dashboard.Channels.EmptyChannels" xml:space="preserve"><value>Kein Kanal ist aktiviert.</value></data>
+  <data name="Dashboard.Channels.EmptyBookings" xml:space="preserve"><value>Noch keine Buchung von diesem Kanal.</value></data>
+  <data name="Dashboard.Channels.Button" xml:space="preserve"><value>Kanäle öffnen</value></data>
+  <data name="Dashboard.Channels.UnknownGuest" xml:space="preserve"><value>Unbekannter Gast</value></data>
+  <data name="Dashboard.Channels.StatusIncoming" xml:space="preserve"><value>Eingehend</value></data>
+  <data name="Dashboard.Channels.StatusConfirmed" xml:space="preserve"><value>Bestätigt</value></data>
+  <data name="Dashboard.Widget.VisibleCount.Channels" xml:space="preserve"><value>Anzuzeigende Kanalbuchungen</value></data>
 </root>
