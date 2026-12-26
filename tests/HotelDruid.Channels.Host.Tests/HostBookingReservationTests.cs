@@ -133,7 +133,7 @@ public class HostBookingReservationTests
         Assert.True(first.IsSuccessStatusCode, await first.Content.ReadAsStringAsync());
         Assert.Single(booking.AckRequests);
 
-        var second = await host.Admin.PostFromJsonAsync("/api/host/admin/booking/hotel/poll", new { });
+        var second = await host.Admin.PostAsync("/api/host/admin/booking/hotel/poll", null);
         Assert.True(second.IsSuccessStatusCode, await second.Content.ReadAsStringAsync());
         Assert.Single(booking.AckRequests);
 
