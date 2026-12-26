@@ -52,7 +52,7 @@ HotelDruid keeps every role in its own store. Token roles, groups, and identity-
 
 A caller is `administrator` when the name, verified email, or `sub` is in `IDENTITY_ADMINS` / `Identity:Admins`; or when no environment admin is set, no local administrator exists yet, the caller is the first person, and the bootstrap marker is absent; or when no identity provider is configured. `GET /api/me` returns the caller's roles and claims. Route groups declare the roles that may open them with `[HasRole(...)]` or `.HasRole(...)`. Housekeeping changes a room through `PUT /api/rooms/{id}/condition`.
 
-The longer model is [ARCHITECTURE.md](ARCHITECTURE.md) sections 22 and 23. Keycloak setup is [docs/keycloak-setup.md](docs/keycloak-setup.md). Personal access tokens are the [PAT add-on](docs/pat.md).
+The longer model is [ARCHITECTURE.md](ARCHITECTURE.md) sections 23 and 24. Keycloak setup is [docs/keycloak-setup.md](docs/keycloak-setup.md). Personal access tokens are the [PAT add-on](docs/pat.md).
 
 ## Add-ons
 

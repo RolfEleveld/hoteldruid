@@ -53,7 +53,7 @@ using (await _locks.GetOrAdd(collectionName, _ => new SemaphoreSlim(1)).WaitAsyn
 - ✅ Safe concurrent reads (no lock required)
 - ✅ Single-threaded semantics for writes
 
-More than one desk does not add a lock across machines. Each process still locks only its own files. The publisher orders the records. That channel is section 25.
+More than one desk does not add a lock across machines. Each process still locks only its own files. The publisher orders the records. That channel is section 26.
 
 ---
 
@@ -395,7 +395,7 @@ graph TD
   H --> E
 ```
 
-The project map above is the solution layout. The component and connectivity map, including optional add-ons and TLS, is in [Component and connectivity map](#component-and-connectivity-map).
+The project map above is the solution layout. The component and connectivity map, including optional add-ons and TLS, is in [17.1 Component and connectivity map](#171-component-and-connectivity-map).
 
 ---
 
@@ -1049,7 +1049,7 @@ sequenceDiagram
 The key sanitization matches the API endpoint: hyphens and other non-alphanumeric characters are replaced with `_`, so `booking-confirmation` → index key `booking_confirmation_1`.
 
 
-## Container Deployment Profiles (Neutral)
+## 17. Container Deployment Profiles (Neutral)
 
 For hosted, publicly accessible deployments, the architecture is intentionally
 provider-neutral. The application does not hardcode a single reverse proxy,
@@ -1077,7 +1077,7 @@ profile choices selected by administrators.
 - SSO/MFA support for hardened public access
 - Scales well in containerized deployments
 
-### Component and connectivity map
+### 17.1 Component and connectivity map
 
 This map supersedes the earlier short container sketch. Blue components are always present. Amber components are optional. Edge labels name the traffic. A TLS edge is HTTPS or WSS. When **Assure secure path and storage** is on, public TLS is 1.3. A reverse proxy may terminate that TLS.
 
@@ -1171,7 +1171,7 @@ flowchart LR
 
 ---
 
-## 17. Getting Started
+## 18. Getting Started
 
 **Next Steps:**
 1. Create `src/HotelDruid.Services/` project
@@ -1188,11 +1188,11 @@ flowchart LR
 
 ---
 
-## 18. Initial Setup, Configuration, and Assumption Engine (Current)
+## 19. Initial Setup, Configuration, and Assumption Engine (Current)
 
 This section documents the latest implemented behavior for first-run setup, system configuration persistence, and assumption-driven self-healing.
 
-### 16.1 Configuration Persistence Model
+### 19.1 Configuration Persistence Model
 
 - Configuration is persisted in the same file-backed object store pattern as other entities.
 - Collection: `system_configuration`
@@ -1208,7 +1208,7 @@ Export/import integration:
 - Export includes a canonical `system_configuration` table when configuration exists.
 - Import can ingest `system_configuration` and persist it into the configured data store.
 
-### 16.2 Setup State Detection and Admin Gating
+### 19.2 Setup State Detection and Admin Gating
 
 Setup status endpoint:
 - `GET /api/system/setup/status`
@@ -1222,13 +1222,13 @@ Decision intent:
 - enable guided setup for fresh deployments
 - allow explicit re-entry into setup for reconfiguration
 
-### 16.3 Setup UI Entry Point
+### 19.3 Setup UI Entry Point
 
 - Blazor setup page: `/setup`
 - Landing page checks setup status and redirects when setup is required.
 - Setup page allows baseline configuration of defaults and assumption settings.
 
-### 16.4 Assumption Rule Engine (Async Self-Healing)
+### 19.4 Assumption Rule Engine (Async Self-Healing)
 
 Service:
 - `IAssumptionRuleEngine` / `AssumptionRuleEngine`
@@ -1253,7 +1253,7 @@ Boundary condition:
 - Assumption healing does not apply to invalid entity identifiers.
 - Example: unknown room id remains `404 Not Found`.
 
-### 16.5 Flow Overview
+### 19.5 Flow Overview
 
 ```mermaid
 flowchart TD
@@ -1270,7 +1270,7 @@ flowchart TD
   J --> K[Next request returns generated data]
 ```
 
-### 16.6 Test Coverage Snapshot
+### 19.6 Test Coverage Snapshot
 
 Implemented regression tests cover:
 - configuration storage and CRUD endpoint behavior
@@ -1280,7 +1280,7 @@ Implemented regression tests cover:
 - non-healed invalid-entity paths returning `404`
 
 
-## 19. Future Considerations
+## 20. Future Considerations
 
 **Scalability Options** (when/if needed):
 - Multi-instance deployment — would need distributed locking or message queue
@@ -1294,7 +1294,7 @@ Implemented regression tests cover:
 
 ---
 
-## 20. Software Bill of Materials (SBOM)
+## 21. Software Bill of Materials (SBOM)
 
 For electronic processing, the industry-standard SBOM formats are:
 - **SPDX** — broadly used for license and compliance exchange
@@ -1302,7 +1302,7 @@ For electronic processing, the industry-standard SBOM formats are:
 
 For this project, **CycloneDX JSON** is a practical format to embed in documentation because it is both machine-readable and easy to inspect in a fenced code block. The canonical SBOM should still be generated as a build artifact in CI/CD; the embedded example below is an architecture-level snapshot of the current solution structure and direct dependencies.
 
-### 18.1 Embedded CycloneDX Example
+### 21.1 Embedded CycloneDX Example
 
 ```json
 {
@@ -1433,7 +1433,7 @@ For this project, **CycloneDX JSON** is a practical format to embed in documenta
 }
 ```
 
-### 18.2 Architectural Guidance
+### 21.2 Architectural Guidance
 
 - Keep the authoritative SBOM as a generated file published with build artifacts, not only as documentation text.
 - Regenerate the SBOM whenever package references, target frameworks, base container images, or deployable components change.
@@ -1442,7 +1442,7 @@ For this project, **CycloneDX JSON** is a practical format to embed in documenta
 
 ---
 
-## 21. Ledger parity and booking classification
+## 22. Ledger parity and booking classification
 
 The PHP ledger and the Blazor ledger are one book. Section 10 is how a booking's finance list is read back. This section is what the book posts, and how a stay is classified. Both are derived from the stored fields. Neither keeps a second copy of the same fact.
 
@@ -1488,13 +1488,13 @@ Check-in sets `ActualArrivalDate` to today, sets `ActualGuestCount` to 1 when it
 
 The lists the desk reads are `GET /api/bookings/reservations`, `GET /api/bookings/arrivals` (with `lookAheadDays`), `GET /api/bookings/stays`, and `GET /api/bookings/departures`. The landing widgets and the booking page both use those four routes. The actions are `POST /api/bookings/{year}/{id}/check-in`, `check-out`, and `no-show`. A payment is a ledger journal on `POST /api/bookings/{year}/{id}/transactions`. `Layer4ApiTests` covers the four lists and the three actions. Still open are tests that an imported booking appears on the right list, and a client test that clicks check-in, check-out, and no-show.
 
-## 22. Identity front
+## 23. Identity front
 
 Keycloak is a deployment choice, not a compile-time dependency. `IdentityFrontProbe` calls `GET /api/system/identity-front`.
 
 The result is a front when an identity provider is configured. For OpenID Connect that means `Identity:Provider` is `keycloak`, `entra`, `azuread`, `oidc`, or `ldap` and the API receives a discovery document from `Identity:Issuer`. For localhost Windows accounts, `Identity:Provider` is `windows`. The browser address of the admin console is `Identity:AdminConsoleUrl` and is not used for the probe. Compose maps these from `IDENTITY_PROVIDER`, `IDENTITY_ISSUER`, `IDENTITY_ADMIN_CONSOLE_URL`, and `IDENTITY_ADMINS`.
 
-The identity provider proves who a caller is. It issues `sub`, `iss`, `preferred_username`, `email`, `email_verified`, and `azp`. It does not decide what the caller may do. HotelDruid owns every role. A personal access token is a second credential for the same caller, after Setup allows it. Section 26.
+The identity provider proves who a caller is. It issues `sub`, `iss`, `preferred_username`, `email`, `email_verified`, and `azp`. It does not decide what the caller may do. HotelDruid owns every role. A personal access token is a second credential for the same caller, after Setup allows it. Section 27.
 
 The realm to import is [deploy/container/keycloak/hoteldruid-realm.json](deploy/container/keycloak/hoteldruid-realm.json). It creates the realm `HotelDruid`, the clients `HotelDruid-api` and `HotelDruid-desk`, and the service client `HotelDruid-messages`. The clients need no role mapper. The messages client is a service account with no browser sign-in. Keycloak generates that client's secret at import. The hotel does not store it.
 
@@ -1559,7 +1559,7 @@ The browser cannot read the operating-system account, and it cannot read a Keycl
 
 The host steps that sit beside this model are [Keycloak](docs/keycloak-setup.md), the [deployment runbook](docs/deployment-runbook.md), and [several hotels on one computer](docs/several-hotels.md). The desk chapters for these lists are Reservations and Check-out in the hotel manual.
 
-## 23. Navigation
+## 24. Navigation
 
 The drawer in `Layout/NavMenu.razor` is the menu. Rooms and Calendar are on it because the dashboard already works through those pages.
 
@@ -1571,7 +1571,7 @@ These groups stay because the ledger and the desk still use them:
 - Expenses, money history, general ledger, chart of accounts. Money history is the cash journal. The ledger is the book. They are not two copies of the same screen.
 - Messages, contract templates, external integrations, settings, and setup.
 
-Users, user groups, privileges, group memberships, and user preferences are the imported staff register. A cash row still names a person from that register. They are not the login directory. Section 22 shows them in the drawer only while an identity front is configured. Sessions stays under Communication.
+Users, user groups, privileges, group memberships, and user preferences are the imported staff register. A cash row still names a person from that register. They are not the login directory. Section 23 shows them in the drawer only while an identity front is configured. Sessions stays under Communication.
 
 Access is the list of callers who signed in or tried to, newest first, with the roles assigned in the hotel. It is shown only while an identity front is configured and the caller holds `administrator`.
 
@@ -1579,13 +1579,13 @@ Access is the list of callers who signed in or tried to, newest first, with the 
 
 Resource keys used by the screens exist in English, Italian, and Spanish. A number of one-off buttons on the older maintenance pages are still literal English (`Add User`, `Change Password`, `Settle & Close Folio`, `Remove from Archive`, `Mark Read`, and similar). Load and Edit on those pages use the shared resource keys.
 
-## 24. Backup and logs
+## 25. Backup and logs
 
 The desk backup is a scheduled call to `POST /api/export/create`, then a download of that zip. The task is `HotelDruid Backup`. It runs as the Windows user who configured it, and only while that user is signed in, so the destination can be a OneDrive folder or a network share. The service account writes the working zip under `C:\ProgramData\HotelDruid\exports` and does not need rights to the destination. How to set the folder, the time, and the retention, and which log files to prune, is the Deploy chapter of [docs/manual](docs/manual/chapters/01-deploy.md).
 
 Application logs are written to the process console. When `HOTELDRUID_LOGDIR` is set, the same lines are also one file per calendar day, `api-yyyyMMdd.log`, in that directory. On the installed desk the console is redirected to `api-startup.log`. A container group has no log directory, so `az container logs` is the console. Each export attempt appends one line to `backup.log`.
 
-## 25. Hotel link
+## 26. Hotel link
 
 One hotel is one data root. The link stays off until Hotel link is saved, and nothing is written under `link/` until then. The procedures, the conflict table, the size of a first connection, and both fallbacks are [docs/link-replication.md](docs/link-replication.md).
 
@@ -1611,7 +1611,7 @@ The replacement continues the same sequence. Desks keep the publisher name. The 
 
 **Hot standby.** A subscriber in another building ticks Hot standby. It keeps every building and stores the feed under the publisher’s sequence numbers. A booking is one feed record, pulled once. Heartbeats are not written into the feed. `GET /api/link/status` shows whether the publisher is answering, the sequence applied here, and `upstreamHead`, the publisher sequence from the last feed answer that arrived. Those match when the copy is caught up. `POST /api/link/promote` makes this desk the publisher and leaves the sequence where it is. The call is refused while the copy is behind. Promote reads the stored sequence and does not call the publisher, so the check still works after the publisher is down. A record accepted after that last answer, and never sent, is not on the standby. The SIEM calls promote. After it succeeds, the name moves to this building and the other desks follow it without a new address.
 
-## 26. Add-ons
+## 27. Add-ons
 
 An add-on is a separate project beside the hotel API. The API loads it. A published desk copies it into its own folder. Personal access tokens and channel management are on `blazor`. Channel management includes the local agent, the hosted agent, the booking widget, the Google Hotels ARI connector, and the Booking.com Connectivity connector. **Assure secure path and storage** is the Setup switch that turns on encrypted storage, encrypted export, and TLS 1.3 for that path. Booking.com depends on that switch and on `HOTELDRUID_HOST_SECURE_PATH=true`. The hotel itself still completes Booking.com onboarding.
 
@@ -1636,7 +1636,7 @@ OTA and channel management is the add-on `HotelDruid.Channels`. PAT is a require
 Already on `blazor`, in the hotel itself:
 
 - Slice 1: one booking path, `BookingService`, for desk saves, imports, the hotel link, and outside requests. An outside request waits as an Incoming booking on Received. Each booking gets a running `ConfirmationNumber`.
-- Slice 2: tariff arrival days, minimum and maximum nights, a guest minimum, priority before specificity, and Daily, Weekly, and Monthly rate units. Version 4.10.10. Section 27.
+- Slice 2: tariff arrival days, minimum and maximum nights, a guest minimum, priority before specificity, and Daily, Weekly, and Monthly rate units. Version 4.10.10. Section 28.
 - Slice 3: a Base58 confirmation code `XXX-XXX` from the running number, accepted with the booking dates, and a QR on confirmations.
 
 The current MCP tools `submit_channel_request` and `confirm_channel_request` place an outside request on the inbox and confirm it. They use the shared booking path. They are the desk tools already in the API.
@@ -1671,7 +1671,7 @@ Still planned:
 
 - Later slices: further OTA connectors.
 
-## 27. Tariffs
+## 28. Tariffs
 
 A room price is a tariff assigned to that room, for a stay and a guest count. Version 4.10.10 stores the rules on the tariff. Matching and pricing live in `TariffRules` and `TariffResolutionService`. The desk edits them on Tariffs. `GET /api/tariffs/resolve` and booking create, update, and check-in use the same resolution.
 
