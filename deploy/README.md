@@ -9,7 +9,7 @@ Everything used to put HotelDruid on a computer is in this folder.
 | [azure](azure/README.md) | One Azure Container Instance group. Two names on one address, the hotel on a file share. |
 | [winget](winget/HotelDruid.HotelDruid.yaml) | The Windows Package Manager manifest. The GitHub build fills the zip hash. |
 
-A desk computer does not need this folder. The install command is in the root [README](../README.md). That install opens `https://localhost:5001/` on the same computer. The port and the data folder, for that one hotel and for several hotels on this machine, are the two sections below.
+A desk computer does not need this folder. The install command is in the root [README](../README.md). Booking.com needs **Assure secure path and storage** on the hotel and `HOTELDRUID_HOST_SECURE_PATH=true` on the hosted agent, with TLS 1.3 on the public path. A hotel that is already deployed follows the export and import steps in [Export and restore](../docs/export-and-restore.md). That install opens `https://localhost:5001/` on the same computer. The port and the data folder, for that one hotel and for several hotels on this machine, are the two sections below.
 
 Windows leaves PowerShell script files disabled. The install command is downloaded text, so that setting does not block the command itself, and the installer starts the hotel script with a bypass for that run. If the window says `HotelDruid.ps1` cannot be loaded because running scripts is disabled, run this in the same window and then run the install command again:
 
