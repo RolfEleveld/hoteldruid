@@ -1,5 +1,6 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text.RegularExpressions;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using HotelDruid.Mcp;
@@ -265,7 +266,7 @@ public sealed class ChannelMcpTests
         var failed = result.IsError == true
             || text.Contains("\"Ok\":false", StringComparison.OrdinalIgnoreCase)
             || text.Contains("\"ok\":false", StringComparison.OrdinalIgnoreCase)
-            || text.Contains("403")
+            || Regex.IsMatch(text, @"\b403\b")
             || text.Contains("pat-scope", StringComparison.OrdinalIgnoreCase);
         return (failed, text);
     }
