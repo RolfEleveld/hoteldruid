@@ -1503,6 +1503,8 @@
   <data name="setup.updatesNoPreviousBuild" xml:space="preserve"><value>Questa casa non ha una build precedente a cui tornare.</value></data>
   <data name="setup.patAllowed" xml:space="preserve"><value>Consenti token di accesso personali</value></data>
   <data name="setup.patAllowedHelp" xml:space="preserve"><value>Spento, l'hotel rifiuta ogni token di accesso personale. Acceso, una persona autenticata può creare token in Profilo. Un token non concede mai più accesso di quanto abbia quella persona.</value></data>
+  <data name="setup.securePath" xml:space="preserve"><value>Garantire percorso e archiviazione sicuri</value></data>
+  <data name="setup.securePathHelp" xml:space="preserve"><value>Spento: l'hotel mantiene i file e l'esportazione attuali. Acceso: archiviazione, esportazione e percorso pubblico sono cifrati. È richiesto TLS 1.3. Booking.com e Google restano chiusi finché questo interruttore è acceso e il controllo riesce.</value></data>
   <data name="profile.patTitle" xml:space="preserve"><value>Token di accesso personali</value></data>
   <data name="profile.patLead" xml:space="preserve"><value>Un token consente a uno strumento o a un agente di chiamare l'API dell'hotel come lei, limitato dagli ambiti scelti. Il token viene mostrato una sola volta.</value></data>
   <data name="profile.patShownOnce" xml:space="preserve"><value>Copi questo token ora. Non verrà mostrato di nuovo.</value></data>
