@@ -14,9 +14,6 @@ on:
         type: boolean
         default: false
 
-env:
-  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
-
 jobs:
   build-deployment-package:
     runs-on: windows-latest
@@ -24,7 +21,7 @@ jobs:
       contents: write
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Run build script
         env:
@@ -43,14 +40,14 @@ jobs:
         shell: pwsh
 
       - name: Upload deployment package artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: hoteldruid-deployment-package-${{ github.run_number }}
           path: deployment-package/
           retention-days: 14
 
       - name: Upload SBOM artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: hoteldruid-sbom-${{ github.run_number }}
           path: deployment-package/sbom/
@@ -63,14 +60,14 @@ jobs:
         shell: pwsh
 
       - name: Upload the Windows self-contained copy
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: hoteldruid-selfcontained-win-x64-${{ github.run_number }}
           path: artifacts/HotelDruid-selfcontained-win-x64.zip
           retention-days: 14
 
       - name: Upload the Linux self-contained copy
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: hoteldruid-selfcontained-linux-x64-${{ github.run_number }}
           path: artifacts/HotelDruid-selfcontained-linux-x64.zip
@@ -85,7 +82,7 @@ jobs:
         shell: pwsh
 
       - name: Upload version.json artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: hoteldruid-version-${{ github.run_number }}
           path: version.json
@@ -99,10 +96,10 @@ jobs:
     timeout-minutes: 45
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install the .NET SDK
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
 
@@ -154,7 +151,7 @@ jobs:
 
       - name: Upload the test results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: hoteldruid-test-results-${{ github.run_number }}
           path: artifacts/test-results/
@@ -168,7 +165,7 @@ jobs:
       packages: write
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Build the hotel image
         run: |
@@ -180,7 +177,7 @@ jobs:
           docker save hoteldruid:local -o hoteldruid-container.tar
 
       - name: Upload the hotel image
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: hoteldruid-container-${{ github.run_number }}
           path: hoteldruid-container.tar
@@ -193,7 +190,7 @@ jobs:
           docker save hoteldruid-channels-host:local -o hoteldruid-channels-host.tar
 
       - name: Upload the hosted channel agent image
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: hoteldruid-channels-host-${{ github.run_number }}
           path: hoteldruid-channels-host.tar
@@ -214,7 +211,7 @@ jobs:
 
       - name: Upload the container digest
         if: github.event_name != 'pull_request'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: hoteldruid-container-digest-${{ github.run_number }}
           path: container-digest.txt
@@ -228,28 +225,28 @@ jobs:
       contents: write
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Download the desktop package
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: hoteldruid-deployment-package-${{ github.run_number }}
           path: deployment-package
 
       - name: Download the Windows self-contained copy
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: hoteldruid-selfcontained-win-x64-${{ github.run_number }}
           path: packages
 
       - name: Download the Linux self-contained copy
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: hoteldruid-selfcontained-linux-x64-${{ github.run_number }}
           path: packages
 
       - name: Download the container digest
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: hoteldruid-container-digest-${{ github.run_number }}
           path: digest
@@ -334,7 +331,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Run the performance test
         shell: pwsh
@@ -362,7 +359,7 @@ jobs:
 
       - name: Upload the performance results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: hoteldruid-performance-${{ github.run_number }}
           path: artifacts/performance/
