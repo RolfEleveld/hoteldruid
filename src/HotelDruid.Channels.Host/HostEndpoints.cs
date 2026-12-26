@@ -115,13 +115,13 @@ public static class HostEndpoints
             if (token is null)
                 return Results.Unauthorized();
             if (token.Role == ChannelHostRoles.WebForm)
-                return Results.Forbid();
+                return Forbidden();
             var delivery = await runtime.Store.GetAsync<HostDeliveryRecord>(HostCollections.Deliveries, id);
             if (delivery is null)
                 return Results.NotFound(new { error = "request-missing" });
             if (!string.IsNullOrWhiteSpace(token.ChannelId)
                 && !string.Equals(token.ChannelId, delivery.ChannelId, StringComparison.OrdinalIgnoreCase))
-                return Results.Forbid();
+                return Forbidden();
             return Results.Ok(delivery);
         });
 
@@ -162,7 +162,7 @@ public static class HostEndpoints
         if (token is null)
             return Results.Unauthorized();
         if (token.Role == ChannelHostRoles.Hotel)
-            return Results.Forbid();
+            return Forbidden();
         if (token.Role == ChannelHostRoles.WebForm)
         {
             var ip = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
@@ -176,7 +176,7 @@ public static class HostEndpoints
         if (status == 409)
             return Results.Json(new { error }, statusCode: 409);
         if (status == 403)
-            return Results.Forbid();
+            return Forbidden();
         if (status == 400)
             return Results.BadRequest(new { error });
         if (status == 202)
@@ -200,7 +200,7 @@ public static class HostEndpoints
         if (!string.IsNullOrWhiteSpace(token.ChannelId)
             && !string.Equals(token.ChannelId, channel, StringComparison.OrdinalIgnoreCase)
             && token.Role != ChannelHostRoles.Hotel)
-            return Results.Forbid();
+            return Forbidden();
 
         if (rates)
         {
@@ -253,6 +253,9 @@ public static class HostEndpoints
             secret = context.Request.Headers["X-HotelDruid-Host-Admin"].ToString();
         return string.Equals(secret, options.AdminToken, StringComparison.Ordinal);
     }
+
+    private static IResult Forbidden()
+        => Results.Json(new { error = "forbidden" }, statusCode: StatusCodes.Status403Forbidden);
 
     private static IResult AdminDenied(HostOptions options)
         => string.IsNullOrWhiteSpace(options.AdminToken)
