@@ -7,6 +7,7 @@
     <Project Path="src/HotelDruid.Pat/HotelDruid.Pat.csproj" />
     <Project Path="src/HotelDruid.Channels/HotelDruid.Channels.csproj" />
     <Project Path="src/HotelDruid.Channels.Agent/HotelDruid.Channels.Agent.csproj" />
+    <Project Path="src/HotelDruid.Channels.Host/HotelDruid.Channels.Host.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/HotelDruid.Api.Tests/HotelDruid.Api.Tests.csproj" />
@@ -14,6 +15,7 @@
     <Project Path="tests/HotelDruid.Manager.Tests/HotelDruid.Manager.Tests.csproj" />
     <Project Path="tests/HotelDruid.Pat.Tests/HotelDruid.Pat.Tests.csproj" />
     <Project Path="tests/HotelDruid.Channels.Tests/HotelDruid.Channels.Tests.csproj" />
+    <Project Path="tests/HotelDruid.Channels.Host.Tests/HotelDruid.Channels.Host.Tests.csproj" />
     <Project Path="tests/HotelDruid.Mcp.Tests/HotelDruid.Mcp.Tests.csproj" />
   </Folder>
   <Folder Name="/tools/" />

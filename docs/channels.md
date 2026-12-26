@@ -1,6 +1,6 @@
 # Channel management
 
-Channel management is an add-on beside the hotel API, in the same way as personal access tokens. The library is `src/HotelDruid.Channels`. The local agent is `src/HotelDruid.Channels.Agent`. The API loads the library. Channel records stay in the hotel data folder as one JSON file each. There is no database.
+Channel management is an add-on beside the hotel API, in the same way as personal access tokens. The library is `src/HotelDruid.Channels`. The local agent is `src/HotelDruid.Channels.Agent`. The hosted agent is `src/HotelDruid.Channels.Host`. The API loads the library. Channel records stay in the hotel data folder as one JSON file each. There is no database.
 
 The feature is off until an administrator turns on **Allow channel management** on Setup. While it is off, channel writes are refused and the agent tick does nothing.
 
@@ -17,6 +17,7 @@ PAT is a requirement when the agent signs in with a token. The PAT feature stays
 - MCP tools for channels, Received, and confirmation lookup. Channel tools say so when channel management is off. Inbox tools use the shared booking path.
 - A landing widget on Home. It appears only while channel management is on. Each activated channel shows its last bookings. The count defaults to 3 and is set on the widget menu. The widget also shows how many Incoming bookings wait on Received.
 - A local agent that runs on a schedule and calls the hotel API on the same machine
+- A hosted agent, `HotelDruid.Channels.Host`. The hotel connects outbound over HTTPS WebSockets. The hotel needs no inbound port.
 
 ## Local agent sign-in
 
@@ -94,7 +95,44 @@ POST   /api/channels/reservations
 
 MCP can read the same records. `list_channels` returns each channel, whether it is active, the approval rule, and the Daily offers in its sets. `read_channel` adds room types and the last availability snapshot. `list_channel_bookings` lists stays from a channel. When **Allow channel management** is off, those tools say so. `list_inbox`, `confirm_inbox_booking`, `decline_inbox_booking`, `find_booking_by_confirmation`, and `process_channel_inbox` work on Received and the booking path. See [MCP](mcp.md).
 
-`GET /api/channels/availability` needs `from` and `to` (`yyyy-MM-dd`, `to` after `from`). `channelId` is optional. An agent tick writes `collections/channel_availability/<channelId>.json` for the next 90 nights.
+`GET /api/channels/availability` needs `from` and `to` (`yyyy-MM-dd`, `to` after `from`). `channelId` is optional. An agent tick writes `collections/channel_availability/<channelId>.json`. The horizon defaults to 90 nights and is `AvailabilityHorizonDays` on the agent settings, up to 730 nights. A snapshot is rewritten only when its hash changes.
+
+## Hosted agent
+
+`src/HotelDruid.Channels.Host` is a separate ASP.NET Core service. It keeps one JSON file per record under a data folder. There is no database. Cached availability, rate plans, token hashes, and delivery state stay until they expire or a later publish replaces them.
+
+The hotel never accepts inbound channel traffic. `HotelDruid.Channels.Agent bridge` opens `wss://` to the hosted agent with the hotel token. Loopback `ws://` is allowed for tests. Local `tick` stays the default when no hosted URL is set.
+
+Communication is event envelopes on that socket: `availability.published`, `rates.published`, `reservation.requested`, `reservation.processed`, `pending.pickup`, `pending.acked`, and `heartbeat`. Delivery state changes only after the hotel reports the action.
+
+### Tokens
+
+The hosted agent stores only a SHA-256 hash of each token, the same way as a personal access token. The secret is shown once.
+
+- **Hotel token.** Opens `/ws/hotel` and the hotel publish routes.
+- **OTA token.** Scoped to one channel. It reads that channel's cached availability and rates, submits requests, and reads its own delivery status.
+- **Web-form token.** Scoped to one channel. It submits requests and may read public availability and rates. It is rate-limited per token and address, and it can be revoked or replaced.
+
+Admin routes need `HOTELDRUID_HOST_ADMIN_TOKEN` (or `--admin-token`). They create, list, revoke, and replace tokens, and they store the hotel RSA public key.
+
+### Online and offline
+
+An OTA or web form posts `POST /api/host/requests`. The hosted agent reads the cached availability and does not rewrite it. While the hotel socket is open, the request is forwarded as `reservation.requested` and stays `forwarded` until the hotel sends `reservation.processed` with the confirmation code and status.
+
+While the hotel is offline, an instant booking (`requestType: booking`) is refused with HTTP 503 and `hotel_offline`. A reservation-style request is encrypted with the hotel public key (RSA-OAEP-SHA256 wrapping AES-GCM) and stored as `pending_at_agent`. The unencrypted file holds only the request id, channel, booking reference, dates, status, and expiry. When the hotel reconnects, the hosted agent sends `pending.pickup`. The local agent decrypts with the private key in `ChannelKeys`, posts `POST /api/channels/reservations`, and sends `pending.acked` only after that save. The encrypted file is deleted after that ack, or after the pending expiry.
+
+```
+HotelDruid.Channels.Agent bridge --data <folder> --hosted https://channels.example
+```
+
+The hotel token file defaults to `<data>/channels/hosted.token`.
+
+Container:
+
+```
+docker build -f deploy/container/Dockerfile.channels-host -t hoteldruid-channels-host .
+docker run --rm -p 8080:8080 -e HOTELDRUID_HOST_ADMIN_TOKEN=... -v host-data:/data hoteldruid-channels-host
+```
 
 ```
 GET    /api/channels/room-types

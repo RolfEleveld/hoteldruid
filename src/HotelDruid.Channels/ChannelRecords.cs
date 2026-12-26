@@ -16,6 +16,9 @@ public sealed class ChannelAgentSettings
     public string AuthMode { get; set; } = ChannelLimits.AuthServiceAccount;
     public string HotelUrl { get; set; } = ChannelLimits.DefaultHotelUrl;
     public string? PatPath { get; set; }
+    public string? HostedUrl { get; set; }
+    public string? HostedTokenPath { get; set; }
+    public int AvailabilityHorizonDays { get; set; }
 }
 
 public sealed class ChannelAgentState
@@ -262,6 +265,8 @@ public sealed class ChannelAvailabilitySnapshot
     public string From { get; set; } = "";
     public string To { get; set; } = "";
     public DateTimeOffset ComputedAt { get; set; }
+    public string Hash { get; set; } = "";
+    public int Version { get; set; }
     public List<ChannelSetAvailability> Sets { get; set; } = [];
 }
 

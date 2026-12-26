@@ -32,7 +32,8 @@ $testProjects = @(
     'tests/HotelDruid.Manager.Tests/HotelDruid.Manager.Tests.csproj',
     'tests/HotelDruid.Mcp.Tests/HotelDruid.Mcp.Tests.csproj',
     'tests/HotelDruid.Pat.Tests/HotelDruid.Pat.Tests.csproj',
-    'tests/HotelDruid.Channels.Tests/HotelDruid.Channels.Tests.csproj'
+    'tests/HotelDruid.Channels.Tests/HotelDruid.Channels.Tests.csproj',
+    'tests/HotelDruid.Channels.Host.Tests/HotelDruid.Channels.Host.Tests.csproj'
 )
 
 if ($Clean) {

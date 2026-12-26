@@ -61,7 +61,7 @@ public static class ChannelEndpoints
 
         app.MapPost("/api/channels/reservations", async (HttpContext context, ChannelIncomingReservation reservation, ChannelService channels) =>
         {
-            if (!isAdministrator(context))
+            if (!isAdministrator(context) && AgentGate(context, channels, isLoopback, usedPat) is not null)
                 return Results.Forbid();
             var (saved, error) = await channels.AcceptReservationAsync(reservation);
             return error is null ? Results.Ok(saved) : Error(error);

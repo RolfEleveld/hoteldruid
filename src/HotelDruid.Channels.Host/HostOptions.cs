@@ -1,0 +1,46 @@
+namespace HotelDruid.Channels.Host;
+
+public sealed class HostOptions
+{
+    public string DataRoot { get; set; } = "";
+    public string AdminToken { get; set; } = "";
+    public int PendingHours { get; set; } = 48;
+    public int PendingSeconds { get; set; }
+    public int CacheHours { get; set; } = 168;
+    public int WebFormLimitPerMinute { get; set; } = 20;
+    public int OnlineWaitSeconds { get; set; } = 25;
+
+    public TimeSpan PendingLifetime
+        => PendingSeconds > 0 ? TimeSpan.FromSeconds(PendingSeconds) : TimeSpan.FromHours(PendingHours);
+
+    public static HostOptions FromEnvironment(string? dataRoot = null, string? adminToken = null, IConfiguration? configuration = null)
+    {
+        return new HostOptions
+        {
+            DataRoot = First(dataRoot, configuration?["HostData"], Environment.GetEnvironmentVariable("HOTELDRUID_HOST_DATA"), Path.Combine(Path.GetTempPath(), "hoteldruid-host")),
+            AdminToken = First(adminToken, configuration?["HostAdminToken"], Environment.GetEnvironmentVariable("HOTELDRUID_HOST_ADMIN_TOKEN"), ""),
+            PendingHours = ReadInt(configuration?["HostPendingHours"], "HOTELDRUID_HOST_PENDING_HOURS", 48),
+            PendingSeconds = ReadInt(configuration?["HostPendingSeconds"], "HOTELDRUID_HOST_PENDING_SECONDS", 0),
+            CacheHours = ReadInt(configuration?["HostCacheHours"], "HOTELDRUID_HOST_CACHE_HOURS", 168),
+            WebFormLimitPerMinute = ReadInt(configuration?["HostWebFormLimit"], "HOTELDRUID_HOST_WEBFORM_LIMIT", 20),
+            OnlineWaitSeconds = ReadInt(configuration?["HostOnlineWait"], "HOTELDRUID_HOST_ONLINE_WAIT", 25)
+        };
+    }
+
+    private static string First(params string?[] values)
+    {
+        foreach (var value in values)
+        {
+            if (!string.IsNullOrWhiteSpace(value))
+                return value.Trim();
+        }
+        return "";
+    }
+
+    private static int ReadInt(string? configured, string name, int fallback)
+    {
+        if (int.TryParse(configured, out var fromConfig) && fromConfig >= 0 && configured is not null)
+            return fromConfig;
+        return int.TryParse(Environment.GetEnvironmentVariable(name), out var value) && value >= 0 ? value : fallback;
+    }
+}

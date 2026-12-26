@@ -306,12 +306,24 @@ public sealed class DeskAccessMiddleware
     private static bool IsLocalChannelAgent(HttpContext context)
     {
         var path = DeskAccess.Normalize(context.Request.Path);
-        if (!path.StartsWith("/api/channels/agent", StringComparison.OrdinalIgnoreCase))
+        if (!IsChannelAgentPath(path))
             return false;
         if (!CertificateBinding.IsLoopback(context))
             return false;
         var header = context.Request.Headers[HotelDruid.Channels.ChannelLimits.AgentHeader].ToString();
         return string.Equals(header, HotelDruid.Channels.ChannelLimits.AgentHeaderValue, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool IsChannelAgentPath(string path)
+    {
+        if (path.StartsWith("/api/channels/agent", StringComparison.OrdinalIgnoreCase))
+            return true;
+        return path.Equals("/api/channels/reservations", StringComparison.OrdinalIgnoreCase)
+            || path.Equals("/api/channels/availability", StringComparison.OrdinalIgnoreCase)
+            || path.Equals("/api/channels/availability/snapshots", StringComparison.OrdinalIgnoreCase)
+            || path.Equals("/api/channels/rate-plans", StringComparison.OrdinalIgnoreCase)
+            || path.Equals("/api/channels/offers", StringComparison.OrdinalIgnoreCase)
+            || path.Equals("/api/channels/public-key", StringComparison.OrdinalIgnoreCase);
     }
 }
 

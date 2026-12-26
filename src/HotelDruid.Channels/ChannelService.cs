@@ -99,13 +99,24 @@ public sealed class ChannelService
         if (mode == ChannelLimits.AuthPat && !await _pats.AllowedAsync())
             return (null, "pat-off");
 
+        var previous = await ReadSettingsAsync();
         var settings = new ChannelAgentSettings
         {
             AuthMode = mode,
             HotelUrl = string.IsNullOrWhiteSpace(incoming.HotelUrl)
                 ? ChannelLimits.DefaultHotelUrl
                 : incoming.HotelUrl.Trim().TrimEnd('/'),
-            PatPath = string.IsNullOrWhiteSpace(incoming.PatPath) ? null : incoming.PatPath.Trim()
+            PatPath = string.IsNullOrWhiteSpace(incoming.PatPath) ? previous.PatPath : incoming.PatPath.Trim(),
+            HostedUrl = incoming.HostedUrl is null
+                ? previous.HostedUrl
+                : (string.IsNullOrWhiteSpace(incoming.HostedUrl) ? null : incoming.HostedUrl.Trim().TrimEnd('/')),
+            HostedTokenPath = incoming.HostedTokenPath is null
+                ? previous.HostedTokenPath
+                : (string.IsNullOrWhiteSpace(incoming.HostedTokenPath) ? null : incoming.HostedTokenPath.Trim()),
+            AvailabilityHorizonDays = ChannelSnapshotHash.ClampHorizon(
+                incoming.AvailabilityHorizonDays > 0
+                    ? incoming.AvailabilityHorizonDays
+                    : previous.AvailabilityHorizonDays)
         };
         await _store.SaveAsync(ChannelLimits.AgentCollection, ChannelLimits.AgentSettingsKey, settings);
         return (settings, null);
@@ -678,7 +689,8 @@ public sealed class ChannelService
             return new ChannelAgentSettings
             {
                 AuthMode = ChannelLimits.AuthServiceAccount,
-                HotelUrl = ChannelLimits.DefaultHotelUrl
+                HotelUrl = ChannelLimits.DefaultHotelUrl,
+                AvailabilityHorizonDays = ChannelLimits.AvailabilityHorizonDays
             };
         }
 
@@ -686,6 +698,7 @@ public sealed class ChannelService
             stored.AuthMode = ChannelLimits.AuthServiceAccount;
         if (string.IsNullOrWhiteSpace(stored.HotelUrl))
             stored.HotelUrl = ChannelLimits.DefaultHotelUrl;
+        stored.AvailabilityHorizonDays = ChannelSnapshotHash.ClampHorizon(stored.AvailabilityHorizonDays);
         return stored;
     }
 
@@ -718,27 +731,43 @@ public sealed class ChannelService
     private async Task WriteAvailabilitySnapshotsAsync()
     {
         foreach (var snapshot in await LiveAvailabilityAsync())
+        {
+            var stored = await _store.GetAsync<ChannelAvailabilitySnapshot>(ChannelLimits.AvailabilityCollection, snapshot.ChannelId);
+            if (stored is not null
+                && string.Equals(stored.Hash, snapshot.Hash, StringComparison.OrdinalIgnoreCase)
+                && stored.Version == snapshot.Version)
+                continue;
             await _store.SaveAsync(ChannelLimits.AvailabilityCollection, snapshot.ChannelId, snapshot);
+        }
     }
 
     private async Task<IReadOnlyList<ChannelAvailabilitySnapshot>> LiveAvailabilityAsync()
     {
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        var until = today.AddDays(ChannelLimits.AvailabilityHorizonDays);
+        var settings = await ReadSettingsAsync();
+        var until = today.AddDays(ChannelSnapshotHash.ClampHorizon(settings.AvailabilityHorizonDays));
         var channels = await _store.ListAsync<ChannelRecord>(ChannelLimits.ChannelsCollection);
         var computedAt = DateTimeOffset.UtcNow;
         var rows = new List<ChannelAvailabilitySnapshot>();
         foreach (var channel in channels)
         {
             var result = await ComputeAvailabilityAsync(channel.Id, today, until);
-            rows.Add(new ChannelAvailabilitySnapshot
+            var snapshot = new ChannelAvailabilitySnapshot
             {
                 ChannelId = channel.Id,
                 From = ChannelDay(today),
                 To = ChannelDay(until),
                 ComputedAt = computedAt,
                 Sets = result.Sets
-            });
+            };
+            snapshot.Hash = ChannelSnapshotHash.Availability(snapshot);
+            var stored = await _store.GetAsync<ChannelAvailabilitySnapshot>(ChannelLimits.AvailabilityCollection, snapshot.ChannelId);
+            snapshot.Version = stored is null
+                ? 1
+                : (string.Equals(stored.Hash, snapshot.Hash, StringComparison.OrdinalIgnoreCase)
+                    ? Math.Max(stored.Version, 1)
+                    : Math.Max(stored.Version, 1) + 1);
+            rows.Add(snapshot);
         }
 
         return rows;

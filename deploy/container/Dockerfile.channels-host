@@ -1,0 +1,29 @@
+# Hosted channel agent. The hotel connects outbound. The container stores files only.
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+WORKDIR /src
+COPY Directory.Build.props ./
+COPY src/HotelDruid.Shared/ src/HotelDruid.Shared/
+COPY src/HotelDruid.Channels/ src/HotelDruid.Channels/
+COPY src/HotelDruid.Channels.Host/ src/HotelDruid.Channels.Host/
+RUN dotnet publish src/HotelDruid.Channels.Host/HotelDruid.Channels.Host.csproj \
+    -c Release -o /artifacts/host
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-alpine AS final
+WORKDIR /app
+COPY --from=build /artifacts/host ./
+
+USER root
+RUN apk add --no-cache curl \
+ && mkdir -p /data \
+ && chown app:app /data
+USER app
+
+ENV ASPNETCORE_URLS=http://+:8080
+ENV ASPNETCORE_ENVIRONMENT=Production
+ENV HOTELDRUID_HOST_DATA=/data
+
+EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=10s --start-period=20s --retries=3 \
+    CMD curl -f http://localhost:8080/health || exit 1
+
+ENTRYPOINT ["dotnet", "HotelDruid.Channels.Host.dll"]

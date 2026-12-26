@@ -241,7 +241,9 @@ public class ChannelAvailabilityTests
             var service = await ReadyAsync(root, Catalog());
             Assert.Equal("dates-required", (await service.AvailabilityAsync(null, null, "2027-06-02")).Error);
             Assert.Equal("dates-invalid", (await service.AvailabilityAsync(null, "2027-06-02", "2027-06-02")).Error);
-            Assert.Equal("dates-too-long", (await service.AvailabilityAsync(null, "2027-01-01", "2028-01-03")).Error);
+            Assert.Equal("dates-too-long", (await service.AvailabilityAsync(null, "2027-01-01", "2029-01-03")).Error);
+            var year = await service.AvailabilityAsync(null, "2027-01-01", "2028-01-02");
+            Assert.Null(year.Error);
             Assert.Equal("channel-missing", (await service.AvailabilityAsync("no-such", "2027-06-01", "2027-06-02")).Error);
         }
         finally
@@ -279,6 +281,56 @@ public class ChannelAvailabilityTests
             Assert.Single(work.Sets);
             Assert.Single(work.Availability);
             Assert.NotEmpty(work.Availability[0].Sets);
+            Assert.False(string.IsNullOrWhiteSpace(snapshots[0].Hash));
+            var firstHash = snapshots[0].Hash;
+            var firstVersion = snapshots[0].Version;
+            var again = await service.TickAsync(ChannelLimits.AuthServiceAccount);
+            Assert.True(again.Ok);
+            var unchanged = await service.ListAvailabilitySnapshotsAsync();
+            Assert.Equal(firstHash, unchanged[0].Hash);
+            Assert.Equal(firstVersion, unchanged[0].Version);
+        }
+        finally
+        {
+            TryDelete(root);
+        }
+    }
+
+    [Fact]
+    public async Task Availability_horizon_defaults_to_90_and_accepts_365()
+    {
+        var root = NewRoot();
+        try
+        {
+            var service = await ReadyAsync(root, Catalog());
+            var offer = await DailyOfferAsync(service);
+            await service.SaveSetAsync(new ChannelSet
+            {
+                Name = "Stand-in rack",
+                ChannelId = ChannelLimits.StandInChannelId,
+                OfferIds = [offer.Id],
+                Enabled = true
+            });
+
+            Assert.True((await service.TickAsync(ChannelLimits.AuthServiceAccount)).Ok);
+            var snapshot = (await service.ListAvailabilitySnapshotsAsync()).Single();
+            var from = DateOnly.Parse(snapshot.From);
+            var to = DateOnly.Parse(snapshot.To);
+            Assert.Equal(ChannelLimits.AvailabilityHorizonDays, to.DayNumber - from.DayNumber);
+
+            var saved = await service.SaveSettingsAsync(new ChannelAgentSettings
+            {
+                AuthMode = ChannelLimits.AuthServiceAccount,
+                HotelUrl = ChannelLimits.DefaultHotelUrl,
+                AvailabilityHorizonDays = 365
+            });
+            Assert.Null(saved.Error);
+            Assert.Equal(365, saved.Settings!.AvailabilityHorizonDays);
+            Assert.True((await service.TickAsync(ChannelLimits.AuthServiceAccount)).Ok);
+            snapshot = (await service.ListAvailabilitySnapshotsAsync()).Single();
+            from = DateOnly.Parse(snapshot.From);
+            to = DateOnly.Parse(snapshot.To);
+            Assert.Equal(365, to.DayNumber - from.DayNumber);
         }
         finally
         {

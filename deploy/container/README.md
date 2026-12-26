@@ -1,6 +1,6 @@
 # Container
 
-The GitHub build publishes one hotel image. It listens on port 8080 inside the container. The hotel files are written under `/data`. At start the container makes that folder writable by the desk user, including when `HOTELDRUID_DATA` is a host folder. `HOTELDRUID_PORT` changes the host port. `HOTELDRUID_DATA` points `/data` at a folder. `HOTELDRUID_IMAGE` selects the image.
+The GitHub build publishes one hotel image. A second image, `Dockerfile.channels-host`, builds the hosted channel agent. That agent listens for the hotel's outbound WebSocket and for OTA or web-form requests. It keeps snapshots and delivery state as files under `/data`. It listens on port 8080 inside the container. The hotel files are written under `/data`. At start the container makes that folder writable by the desk user, including when `HOTELDRUID_DATA` is a host folder. `HOTELDRUID_PORT` changes the host port. `HOTELDRUID_DATA` points `/data` at a folder. `HOTELDRUID_IMAGE` selects the image.
 
 Every scenario below runs that same image. Keycloak and the proxy are the extra images a scenario adds beside it.
 

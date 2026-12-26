@@ -1,0 +1,32 @@
+namespace HotelDruid.Channels.Host;
+
+public static class HostApp
+{
+    public static WebApplication Build(string[] args, HostOptions? options = null)
+    {
+        var builder = WebApplication.CreateBuilder(args);
+        options ??= HostOptions.FromEnvironment(
+            ReadOption(args, "--data"),
+            ReadOption(args, "--admin-token"),
+            builder.Configuration);
+        builder.Services.AddSingleton(options);
+        builder.Services.AddSingleton(new HostFileStore(options.DataRoot));
+        builder.Services.AddSingleton<HostTokenService>();
+        builder.Services.AddSingleton<HostRuntime>();
+
+        var app = builder.Build();
+        app.UseWebSockets();
+        HostEndpoints.Map(app);
+        return app;
+    }
+
+    public static string? ReadOption(string[] args, string name)
+    {
+        for (var i = 0; i < args.Length - 1; i++)
+        {
+            if (string.Equals(args[i], name, StringComparison.OrdinalIgnoreCase))
+                return args[i + 1];
+        }
+        return null;
+    }
+}

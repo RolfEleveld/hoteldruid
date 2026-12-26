@@ -1577,11 +1577,13 @@ Slice 8 adds MCP tools for channels, the unified Received inbox, and confirmatio
 
 Slice 9 adds the landing widget. Home shows Channel bookings only while channel management is on. Each activated channel lists its last bookings. The count defaults to 3 and follows the same visible-count setting as the other landing widgets. The widget also shows the Incoming waiting-list count and opens Received.
 
+Slice 10a adds the hosted agent `src/HotelDruid.Channels.Host` and an outbound bridge on the local agent. The hotel opens HTTPS WebSockets to the hosted agent with a hotel token. The hotel needs no inbound channel port. Envelopes are typed JSON events. Delivery state moves only after the hotel confirms the action. Availability and rate snapshots stay cached until they expire or a newer hash arrives. Instant bookings are refused while the hotel is offline. Reservation-style requests are encrypted with the hotel public key and stay pending until `pending.acked` or expiry. Tokens are SHA-256 hashes in three roles: hotel, OTA, and rate-limited web form. The availability horizon defaults to 90 nights and can be set up to 730. The container image is `deploy/container/Dockerfile.channels-host`.
+
 The operator notes are [docs/channels.md](docs/channels.md). MCP use is [docs/mcp.md](docs/mcp.md).
 
 Still planned:
 
-- Later slices: the hosted agent and real connectors.
+- Later slices: real connectors.
 
 ## 27. Tariffs
 

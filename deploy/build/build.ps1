@@ -166,6 +166,7 @@ try {
         'src/HotelDruid.Pat/HotelDruid.Pat.csproj',
         'src/HotelDruid.Channels/HotelDruid.Channels.csproj',
         'src/HotelDruid.Channels.Agent/HotelDruid.Channels.Agent.csproj',
+        'src/HotelDruid.Channels.Host/HotelDruid.Channels.Host.csproj',
         'src/HotelDruid.Api/HotelDruid.Api.csproj'
     )
 
@@ -173,6 +174,13 @@ try {
         dotnet restore $project --nologo 2>&1 | Where-Object { $_ -notmatch 'up-to-date' }
         if ($LASTEXITCODE -ne 0) { throw "dotnet restore failed for $project (exit $LASTEXITCODE)" }
     }
+} finally { Pop-Location }
+
+Write-Host "`nBuilding the hosted channel agent..." -ForegroundColor Cyan
+Push-Location $root
+try {
+    dotnet build src/HotelDruid.Channels.Host/HotelDruid.Channels.Host.csproj -c $Configuration --nologo @versionArguments
+    if ($LASTEXITCODE -ne 0) { throw "dotnet build channels host failed (exit $LASTEXITCODE)" }
 } finally { Pop-Location }
 
 # 2. Publish Client
