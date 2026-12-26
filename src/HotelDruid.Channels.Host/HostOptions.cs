@@ -13,6 +13,7 @@ public sealed class HostOptions
     public string BookingUsername { get; set; } = "";
     public string BookingPassword { get; set; } = "";
     public int BookingPollSeconds { get; set; } = 60;
+    public bool SecurePath { get; set; }
 
     public TimeSpan PendingLifetime
         => PendingSeconds > 0 ? TimeSpan.FromSeconds(PendingSeconds) : TimeSpan.FromHours(PendingHours);
@@ -31,7 +32,8 @@ public sealed class HostOptions
             AllowedWidgetOrigins = First(configuration?["HostAllowedWidgetOrigins"], Environment.GetEnvironmentVariable("HOTELDRUID_HOST_WIDGET_ORIGINS"), ""),
             BookingUsername = First(configuration?["HostBookingUsername"], Environment.GetEnvironmentVariable("HOTELDRUID_HOST_BOOKING_USERNAME"), ""),
             BookingPassword = First(configuration?["HostBookingPassword"], Environment.GetEnvironmentVariable("HOTELDRUID_HOST_BOOKING_PASSWORD"), ""),
-            BookingPollSeconds = ReadInt(configuration?["HostBookingPollSeconds"], "HOTELDRUID_HOST_BOOKING_POLL_SECONDS", 60)
+            BookingPollSeconds = ReadInt(configuration?["HostBookingPollSeconds"], "HOTELDRUID_HOST_BOOKING_POLL_SECONDS", 60),
+            SecurePath = ReadFlag(configuration?["HostSecurePath"], "HOTELDRUID_HOST_SECURE_PATH")
         };
     }
 
@@ -50,5 +52,11 @@ public sealed class HostOptions
         if (int.TryParse(configured, out var fromConfig) && fromConfig >= 0 && configured is not null)
             return fromConfig;
         return int.TryParse(Environment.GetEnvironmentVariable(name), out var value) && value >= 0 ? value : fallback;
+    }
+
+    private static bool ReadFlag(string? configured, string name)
+    {
+        var value = string.IsNullOrWhiteSpace(configured) ? Environment.GetEnvironmentVariable(name) : configured;
+        return string.Equals(value, "true", StringComparison.OrdinalIgnoreCase) || value == "1";
     }
 }

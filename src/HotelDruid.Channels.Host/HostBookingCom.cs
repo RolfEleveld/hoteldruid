@@ -48,6 +48,8 @@ public sealed class HostBookingCom
             return (null, "channel-required");
         if (incoming.Enabled && string.IsNullOrWhiteSpace(incoming.BookingHotelId))
             return (null, "booking-hotel-required");
+        if (incoming.Enabled && !_options.SecurePath)
+            return (null, "secure-path-required");
 
         var horizon = ChannelHorizonStandards.ClampKnown(incoming.HorizonDays);
 

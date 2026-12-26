@@ -40,7 +40,8 @@ internal sealed class HostTestContext : IAsyncDisposable
             ["HostWebFormLimit"] = "3",
             ["HostBookingUsername"] = "machine-account",
             ["HostBookingPassword"] = "machine-secret",
-            ["HostBookingPollSeconds"] = "0"
+            ["HostBookingPollSeconds"] = "0",
+            ["HostSecurePath"] = "true"
         };
         configure?.Invoke(settings);
 

@@ -27,6 +27,7 @@ public class FileKeyValueStore : IKeyValueStore, IDisposable
     private readonly string _dataRoot;
     private readonly JsonSerializerOptions _jsonOptions;
     private readonly ILogger<FileKeyValueStore> _logger;
+    private readonly HotelDruid.Api.Services.SecurePath.SecurePathService? _secure;
     
     // Per-collection locks for write serialization
     private readonly Dictionary<string, SemaphoreSlim> _collectionLocks = new();
@@ -36,10 +37,11 @@ public class FileKeyValueStore : IKeyValueStore, IDisposable
     private const string MetadataKey = "_metadata";
     private const string CollectionsDir = "collections";
 
-    public FileKeyValueStore(string dataRoot, ILogger<FileKeyValueStore> logger)
+    public FileKeyValueStore(string dataRoot, ILogger<FileKeyValueStore> logger, HotelDruid.Api.Services.SecurePath.SecurePathService? secure = null)
     {
         _dataRoot = dataRoot ?? throw new ArgumentNullException(nameof(dataRoot));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _secure = secure;
         
         // Ensure data root exists
         Directory.CreateDirectory(_dataRoot);
@@ -71,7 +73,7 @@ public class FileKeyValueStore : IKeyValueStore, IDisposable
 
         try
         {
-            var json = await File.ReadAllTextAsync(filePath);
+            var json = ReadStored(await File.ReadAllTextAsync(filePath));
             var document = JsonSerializer.Deserialize<T>(json, _jsonOptions);
             return document;
         }
@@ -120,7 +122,7 @@ public class FileKeyValueStore : IKeyValueStore, IDisposable
         {
             try
             {
-                var json = await File.ReadAllTextAsync(file);
+                var json = ReadStored(await File.ReadAllTextAsync(file));
                 var document = JsonSerializer.Deserialize<T>(json, _jsonOptions);
                 if (document != null)
                     documents.Add(document);
@@ -375,7 +377,7 @@ public class FileKeyValueStore : IKeyValueStore, IDisposable
             {
                 try
                 {
-                    var json = await File.ReadAllTextAsync(file);
+                    var json = ReadStored(await File.ReadAllTextAsync(file));
                     
                     // Try to extract 'name' field from JSON for index mapping
                     using (var doc = JsonDocument.Parse(json))
@@ -432,7 +434,7 @@ public class FileKeyValueStore : IKeyValueStore, IDisposable
 
         try
         {
-            var json = await File.ReadAllTextAsync(indexPath);
+            var json = ReadStored(await File.ReadAllTextAsync(indexPath));
             var index = JsonSerializer.Deserialize<Dictionary<string, string>>(json, _jsonOptions) 
                 ?? new Dictionary<string, string>();
             
@@ -484,7 +486,7 @@ public class FileKeyValueStore : IKeyValueStore, IDisposable
         try
         {
             // Write to temp file
-            await File.WriteAllTextAsync(tempPath, content);
+            await File.WriteAllTextAsync(tempPath, WriteStored(content));
             
             // Atomic rename (OS guarantees atomicity)
             File.Move(tempPath, filePath, overwrite: true);
@@ -505,6 +507,12 @@ public class FileKeyValueStore : IKeyValueStore, IDisposable
     /// Get or create a SemaphoreSlim for a collection.
     /// Serializes writes to a collection.
     /// </summary>
+    private string ReadStored(string stored)
+        => _secure?.Cipher is null ? stored : _secure.Cipher.ReadStoredText(stored);
+
+    private string WriteStored(string plain)
+        => _secure?.Cipher is null ? plain : _secure.Cipher.WriteStoredText(plain);
+
     private SemaphoreSlim GetCollectionLock(string collectionName)
     {
         lock (_lockDictionaryLock)

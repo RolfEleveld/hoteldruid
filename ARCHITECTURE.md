@@ -1536,7 +1536,7 @@ The replacement continues the same sequence. Desks keep the publisher name. The 
 
 ## 26. Add-ons
 
-An add-on is a separate project beside the hotel API. The API loads it. A published desk copies it into its own folder. Personal access tokens and channel management are on `blazor`. Channel management includes the local agent, the hosted agent, the booking widget, the Google Hotels ARI connector, and the Booking.com Connectivity connector.
+An add-on is a separate project beside the hotel API. The API loads it. A published desk copies it into its own folder. Personal access tokens and channel management are on `blazor`. Channel management includes the local agent, the hosted agent, the booking widget, the Google Hotels ARI connector, and the Booking.com Connectivity connector. **Assure secure path and storage** is the Setup switch that turns on encrypted storage, encrypted export, and TLS 1.3 for that path.
 
 ### Personal access tokens
 

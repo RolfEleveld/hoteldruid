@@ -14,6 +14,7 @@ public class ImportService : IImportService
     private readonly ICanonicalMapper _canonicalMapper;
     private readonly IApiDistributor _apiDistributor;
     private readonly ILogger<ImportService> _logger;
+    private readonly HotelDruid.Api.Services.SecurePath.SecurePathService? _secure;
 
     // JSON options matching PackageBuilder for consistency
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -33,12 +34,14 @@ public class ImportService : IImportService
         IZipBuilder zipBuilder,
         ICanonicalMapper canonicalMapper,
         IApiDistributor apiDistributor,
-        ILogger<ImportService> logger)
+        ILogger<ImportService> logger,
+        HotelDruid.Api.Services.SecurePath.SecurePathService? secure = null)
     {
         _zipBuilder = zipBuilder;
         _canonicalMapper = canonicalMapper;
         _apiDistributor = apiDistributor;
         _logger = logger;
+        _secure = secure;
     }
 
     public async Task<ImportValidationResponse> ValidatePackageAsync(IFormFile zipFile)
@@ -50,7 +53,7 @@ public class ImportService : IImportService
             _logger.LogInformation("Validating package {PackageId}", packageId);
 
             // Extract ZIP
-            var tempDir = await _zipBuilder.ExtractZipAsync(zipFile);
+            var tempDir = await _zipBuilder.ExtractZipAsync(await OpenImportAsync(zipFile));
 
             // Read and validate manifest
             var manifestPath = Path.Combine(tempDir, "manifest.json");
@@ -341,6 +344,20 @@ public class ImportService : IImportService
             // Clean up temp directory
             try { if (Directory.Exists(tempDir)) Directory.Delete(tempDir, true); } catch { }
         }
+    }
+
+    private async Task<IFormFile> OpenImportAsync(IFormFile file)
+    {
+        if (_secure is null)
+            return file;
+        await using var input = file.OpenReadStream();
+        using var memory = new MemoryStream();
+        await input.CopyToAsync(memory);
+        var bytes = memory.ToArray();
+        var plain = _secure.OpenExport(bytes);
+        if (plain.AsSpan().SequenceEqual(bytes))
+            return file;
+        return new FormFile(new MemoryStream(plain), 0, plain.Length, file.Name, file.FileName);
     }
 
     private class ImportStatusTracker

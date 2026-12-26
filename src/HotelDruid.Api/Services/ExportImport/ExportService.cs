@@ -17,6 +17,7 @@ public class ExportService : IExportService
     private readonly IKeyValueStore _store;
     private readonly ILedgerRepository? _ledger;
     private readonly ILogger<ExportService> _logger;
+    private readonly HotelDruid.Api.Services.SecurePath.SecurePathService? _secure;
     
     // Shared across requests. A scoped service would forget an export as soon as the create request ended.
     private static readonly ConcurrentDictionary<string, ExportStatusTracker> ExportStatus = new();
@@ -27,7 +28,8 @@ public class ExportService : IExportService
         IZipBuilder zipBuilder,
         IKeyValueStore store,
         ILogger<ExportService> logger,
-        ILedgerRepository? ledger = null)
+        ILedgerRepository? ledger = null,
+        HotelDruid.Api.Services.SecurePath.SecurePathService? secure = null)
     {
         _canonicalMapper = canonicalMapper;
         _packageBuilder = packageBuilder;
@@ -35,6 +37,7 @@ public class ExportService : IExportService
         _store = store;
         _ledger = ledger;
         _logger = logger;
+        _secure = secure;
     }
 
     public async Task<string> CreateExportPackageAsync(ExportRequest? options = null)
@@ -180,6 +183,18 @@ public class ExportService : IExportService
             {
                 File.Move(zipPath, namedPath, overwrite: true);
                 zipPath = namedPath;
+            }
+            if (_secure is not null)
+            {
+                var zipBytes = await File.ReadAllBytesAsync(zipPath);
+                var stored = await _secure.ProtectExportAsync(zipBytes);
+                if (!stored.AsSpan().SequenceEqual(zipBytes))
+                {
+                    var encryptedPath = zipPath + ".hdenc";
+                    await File.WriteAllBytesAsync(encryptedPath, stored);
+                    File.Delete(zipPath);
+                    zipPath = encryptedPath;
+                }
             }
             var fileSize = new FileInfo(zipPath).Length;
             tracker.FileSizeBytes = fileSize;
