@@ -1665,4 +1665,15 @@
   <data name="channels.statusConflict" xml:space="preserve"><value>conflitto, in attesa in Ricevute</value></data>
   <data name="channels.statusDuplicate" xml:space="preserve"><value>gia salvata</value></data>
   <data name="channels.statusReceived" xml:space="preserve"><value>ricevuta</value></data>
+  <data name="Dashboard.Channels.Title" xml:space="preserve"><value>Prenotazioni di canale</value></data>
+  <data name="Dashboard.Channels.Subtitle" xml:space="preserve"><value>Ultime prenotazioni di ogni canale attivato.</value></data>
+  <data name="Dashboard.Channels.WaitingCount" xml:space="preserve"><value>{0} in attesa in Ricevute</value></data>
+  <data name="Dashboard.Channels.WaitingLink" xml:space="preserve"><value>Apri Ricevute</value></data>
+  <data name="Dashboard.Channels.EmptyChannels" xml:space="preserve"><value>Nessun canale e attivato.</value></data>
+  <data name="Dashboard.Channels.EmptyBookings" xml:space="preserve"><value>Nessuna prenotazione da questo canale ancora.</value></data>
+  <data name="Dashboard.Channels.Button" xml:space="preserve"><value>Apri Canali</value></data>
+  <data name="Dashboard.Channels.UnknownGuest" xml:space="preserve"><value>Ospite sconosciuto</value></data>
+  <data name="Dashboard.Channels.StatusIncoming" xml:space="preserve"><value>In arrivo</value></data>
+  <data name="Dashboard.Channels.StatusConfirmed" xml:space="preserve"><value>Confermata</value></data>
+  <data name="Dashboard.Widget.VisibleCount.Channels" xml:space="preserve"><value>Prenotazioni di canale da mostrare</value></data>
 </root>

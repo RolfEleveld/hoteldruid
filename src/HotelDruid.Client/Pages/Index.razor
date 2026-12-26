@@ -344,6 +344,73 @@
         </div>
       </div>
 
+      @if (channelWidgetAllowed)
+      {
+      <div class="@GetWidgetColumnClass("channels")">
+        <div class="card feature-card border-primary dashboard-widget h-100">
+          @WidgetHeader("channels", "bi-broadcast", L["Dashboard.Channels.Title"], "Dashboard.Widget.VisibleCount.Channels", "Dashboard.Channels.Button", "/channels")
+          <div class="card-body d-flex flex-column">
+            <p class="text-muted small">@L["Dashboard.Channels.Subtitle"]</p>
+            <p class="small fw-semibold">
+              @(bookingsLoading || channelWidgetLoading ? L["common.loading"] : L["Dashboard.Channels.WaitingCount", GetIncoming().Count])
+              <a class="ms-1" href="/received">@L["Dashboard.Channels.WaitingLink"]</a>
+            </p>
+            @if (channelWidgetLoading)
+            {
+              <p class="small text-muted">@L["common.loading"]</p>
+            }
+            else if (GetActivatedChannels().Count == 0)
+            {
+              <p class="small text-muted">@L["Dashboard.Channels.EmptyChannels"]</p>
+            }
+            else
+            {
+              @foreach (var channel in GetActivatedChannels())
+              {
+                var channelBookings = GetVisibleChannelBookings(channel.Id);
+                <div class="mb-3 channel-widget-group">
+                  <div class="fw-semibold small">@channel.Name</div>
+                  @if (channelBookings.Count == 0)
+                  {
+                    <p class="small text-muted mb-0">@L["Dashboard.Channels.EmptyBookings"]</p>
+                  }
+                  else
+                  {
+                    <ul class="list-group list-group-flush reservation-widget-list">
+                      @foreach (var row in channelBookings)
+                      {
+                        <li class="list-group-item px-0 py-2 reservation-widget-item">
+                          <button type="button" class="btn btn-link p-0 text-start reservation-details-link" @onclick="() => OpenChannelBooking(row)">
+                            <div class="reservation-card-main">
+                              <div class="d-flex justify-content-between align-items-start gap-2">
+                                <div>
+                                  <div class="fw-semibold reservation-link">@GetChannelGuestName(row)</div>
+                                  <div class="text-muted small">@GetChannelBookingReference(row)</div>
+                                  @if (!string.IsNullOrWhiteSpace(row.ConfirmationCode))
+                                  {
+                                    <div class="small text-muted">@L["channels.confirmationCode"] @row.ConfirmationCode</div>
+                                  }
+                                </div>
+                                <span class="badge text-bg-light reservation-status">@GetChannelBookingStatus(row)</span>
+                              </div>
+                            </div>
+                          </button>
+                        </li>
+                      }
+                    </ul>
+                  }
+                </div>
+              }
+            }
+            <div class="d-flex gap-2 mt-auto">
+              <a class="btn btn-outline-primary btn-sm" href="/channels">@L["Dashboard.Channels.Button"]</a>
+              <a class="btn btn-outline-dark btn-sm" href="/received">@L["Dashboard.Incoming.Button"]</a>
+            </div>
+          </div>
+        </div>
+      </div>
+      }
+
       <div class="@GetWidgetColumnClass("clients")">
         <div class="card feature-card border-warning dashboard-widget h-100">
           @WidgetHeader("clients", "bi-people-fill", L["Index.Feature.Clients.Title"], "Dashboard.Widget.VisibleCount.Clients", "Index.QuickAction.NewClient", "/clients/new")
@@ -812,6 +879,10 @@
     private bool departuresLoading = true;
     private bool clientsLoading = true;
     private bool bookingsLoading = true;
+    private bool channelWidgetLoading = true;
+    private bool channelWidgetAllowed;
+    private List<ChannelWidgetChannel> channelWidgetChannels = new();
+    private List<ChannelWidgetReservation> channelWidgetReservations = new();
     private string hotelName = "Welcome to HotelDruid";
     private string hotelNameDraft = string.Empty;
     private bool isEditingHotelName;
@@ -832,6 +903,7 @@
       ["stays"] = "1x1",
       ["departures"] = "1x1",
       ["incoming"] = "1x1",
+      ["channels"] = "1x1",
       ["clients"] = "1x1",
       ["rooms"] = "2x1",
       ["calendar"] = "1x1",
@@ -848,6 +920,7 @@
       ["stays"] = 3,
       ["departures"] = 3,
       ["incoming"] = 3,
+      ["channels"] = 3,
       ["clients"] = 3,
       ["rooms"] = 3,
       ["calendar"] = 3,
@@ -926,7 +999,8 @@
             LoadRoomsAsync(),
             LoadInventoryAsync(),
             LoadWarehousesAsync(),
-            LoadTariffsAsync()
+            LoadTariffsAsync(),
+            LoadChannelWidgetAsync()
         };
 
         await configurationTask;
@@ -1031,6 +1105,29 @@
         finally
         {
             departuresLoading = false;
+            Notify();
+        }
+    }
+
+    private async Task LoadChannelWidgetAsync()
+    {
+        try
+        {
+            var status = await TryGetFromJsonAsync<ChannelWidgetStatus>("/api/channels/status", "channels");
+            channelWidgetAllowed = status?.Allowed == true;
+            if (!channelWidgetAllowed)
+            {
+                channelWidgetChannels = new();
+                channelWidgetReservations = new();
+                return;
+            }
+
+            channelWidgetChannels = status!.Channels ?? new();
+            channelWidgetReservations = await TryGetFromJsonAsync<List<ChannelWidgetReservation>>("/api/channels/reservations", "channels") ?? new();
+        }
+        finally
+        {
+            channelWidgetLoading = false;
             Notify();
         }
     }
@@ -1679,6 +1776,81 @@
         .Where(booking => string.Equals(booking.Status, "Incoming", StringComparison.OrdinalIgnoreCase))
         .OrderBy(booking => booking.ArrivalDate)
         .ToList();
+
+    private List<ChannelWidgetChannel> GetActivatedChannels()
+      => channelWidgetChannels
+        .Where(channel => channel.Enabled)
+        .OrderBy(channel => channel.Name, StringComparer.OrdinalIgnoreCase)
+        .ToList();
+
+    private List<ChannelWidgetReservation> GetVisibleChannelBookings(string channelId)
+      => channelWidgetReservations
+        .Where(row => string.Equals(row.ChannelId, channelId, StringComparison.OrdinalIgnoreCase))
+        .OrderByDescending(row => row.ReceivedAt)
+        .Take(GetWidgetVisibleCount("channels"))
+        .ToList();
+
+    private string GetChannelGuestName(ChannelWidgetReservation row)
+    {
+      if (!string.IsNullOrWhiteSpace(row.LastName) && !string.IsNullOrWhiteSpace(row.FirstName))
+        return $"{row.LastName}, {row.FirstName}";
+      if (!string.IsNullOrWhiteSpace(row.LastName))
+        return row.LastName;
+      if (!string.IsNullOrWhiteSpace(row.FirstName))
+        return row.FirstName;
+
+      var booking = FindChannelBooking(row);
+      return booking is null ? L["Dashboard.Channels.UnknownGuest"] : GetBookingClientDisplayName(booking);
+    }
+
+    private string GetChannelBookingReference(ChannelWidgetReservation row)
+    {
+      var dates = string.IsNullOrWhiteSpace(row.Arrival) && string.IsNullOrWhiteSpace(row.Departure)
+        ? string.Empty
+        : $"{row.Arrival} → {row.Departure}";
+      if (string.IsNullOrWhiteSpace(row.BookingReference))
+        return dates;
+      return string.IsNullOrWhiteSpace(dates) ? row.BookingReference : $"{row.BookingReference} · {dates}";
+    }
+
+    private string GetChannelBookingStatus(ChannelWidgetReservation row)
+    {
+      var booking = FindChannelBooking(row);
+      if (!string.IsNullOrWhiteSpace(booking?.Status))
+        return booking.Status;
+
+      return (row.Status ?? string.Empty).ToLowerInvariant() switch
+      {
+        "waiting" or "conflict" => L["Dashboard.Channels.StatusIncoming"],
+        "confirmed" => L["Dashboard.Channels.StatusConfirmed"],
+        _ => string.IsNullOrWhiteSpace(row.Status) ? L["Dashboard.Reservations.StatusUnknown"] : row.Status
+      };
+    }
+
+    private BookingDto? FindChannelBooking(ChannelWidgetReservation row)
+    {
+      if (string.IsNullOrWhiteSpace(row.BookingId) || bookings is null)
+        return null;
+      return bookings.FirstOrDefault(booking => string.Equals(booking.Id, row.BookingId, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private void OpenChannelBooking(ChannelWidgetReservation row)
+    {
+      var booking = FindChannelBooking(row);
+      if (booking is not null)
+      {
+        GoToBooking(booking.Id, booking.Year, edit: true);
+        return;
+      }
+
+      if (!string.IsNullOrWhiteSpace(row.BookingId))
+      {
+        GoToBooking(row.BookingId, 0, edit: true);
+        return;
+      }
+
+      Navigation.NavigateTo("/received");
+    }
 
     private static bool IsPendingDeparture(BookingDto booking, DateOnly today)
     {
@@ -2559,6 +2731,34 @@
       public string? GroupCode { get; set; }
       public string? GroupName { get; set; }
       public decimal? OpenDue { get; set; }
+      public string? ConfirmationCode { get; set; }
+    }
+
+    private sealed class ChannelWidgetStatus
+    {
+      public bool Allowed { get; set; }
+      public List<ChannelWidgetChannel>? Channels { get; set; }
+    }
+
+    private sealed class ChannelWidgetChannel
+    {
+      public string Id { get; set; } = "";
+      public string Name { get; set; } = "";
+      public bool Enabled { get; set; }
+    }
+
+    private sealed class ChannelWidgetReservation
+    {
+      public string ChannelId { get; set; } = "";
+      public string BookingReference { get; set; } = "";
+      public string Arrival { get; set; } = "";
+      public string Departure { get; set; } = "";
+      public string Status { get; set; } = "";
+      public string? LastName { get; set; }
+      public string? FirstName { get; set; }
+      public string? ConfirmationCode { get; set; }
+      public string? BookingId { get; set; }
+      public DateTimeOffset ReceivedAt { get; set; }
     }
 
     private class SetupStatusDto

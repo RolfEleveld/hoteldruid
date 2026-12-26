@@ -1575,11 +1575,13 @@ Slice 7 saves incoming OTA reservations through `BookingService`. A tick assigns
 
 Slice 8 adds MCP tools for channels, the unified Received inbox, and confirmation lookup. `MessageAutomation` stays. When it is on, `POST /api/dispatch/process` and `process_channel_inbox` confirm complete Incoming bookings from outside requests through `BookingService`. Incomplete stays and overlaps stay on Received. `list_channels`, `read_channel`, and `list_channel_bookings` read the channel add-on and say so when channel management is off. `list_inbox`, `confirm_inbox_booking`, `decline_inbox_booking`, and `find_booking_by_confirmation` work on the hotel booking path. The tools call the hotel HTTP API, so PAT scopes and roles still apply.
 
+Slice 9 adds the landing widget. Home shows Channel bookings only while channel management is on. Each activated channel lists its last bookings. The count defaults to 3 and follows the same visible-count setting as the other landing widgets. The widget also shows the Incoming waiting-list count and opens Received.
+
 The operator notes are [docs/channels.md](docs/channels.md). MCP use is [docs/mcp.md](docs/mcp.md).
 
 Still planned:
 
-- Later slices: the landing widget, then the hosted agent and real connectors.
+- Later slices: the hosted agent and real connectors.
 
 ## 27. Tariffs
 
