@@ -395,6 +395,8 @@ graph TD
   H --> E
 ```
 
+The project map above is the solution layout. The component and connectivity map, including optional add-ons and TLS, is in [Component and connectivity map](#component-and-connectivity-map).
+
 ---
 
 ## 8. Call Hierarchy and Repository Groups
@@ -1075,16 +1077,91 @@ profile choices selected by administrators.
 - SSO/MFA support for hardened public access
 - Scales well in containerized deployments
 
-### Scalable Container Topology
+### Component and connectivity map
+
+This map supersedes the earlier short container sketch. Blue components are always present. Amber components are optional. Edge labels name the traffic. A TLS edge is HTTPS or WSS. When **Assure secure path and storage** is on, public TLS is 1.3. A reverse proxy may terminate that TLS.
 
 ```mermaid
 flowchart LR
-  U[Users / Browsers] --> RP[Reverse Proxy or Ingress]
-  RP --> API[HotelDruid API + Blazor Static Assets]
-  API --> DATA[(Persistent Volume / Data Store)]
-  RP --> IDP[Keycloak / OIDC Provider]
-  API --> IDP
+  subgraph people [People and outside systems]
+    DeskUser[Desk browser]
+    Guest[Guest browser]
+    McpClient[MCP client]
+    BookingCom[Booking.com]
+    Google[Google Hotels]
+    IdP[Identity provider]
+    Siem[SIEM]
+  end
+
+  subgraph hotel [One hotel]
+    Proxy[Reverse proxy]
+    Api[HotelDruid API and Blazor desk]
+    Store[(Data folder)]
+    Key[(Storage key)]
+    Agent[Local channel agent]
+    Manager[HotelDruid Manager]
+  end
+
+  subgraph hosted [Hosted channel agent]
+    Host[Channels Host]
+    Widget[Booking widget]
+  end
+
+  subgraph link [Hotel link]
+    Publisher[Publisher desk]
+    Subscriber[Subscriber desk]
+  end
+
+  DeskUser -->|TLS desk pages and JSON API| Proxy
+  Proxy -->|HTTP or TLS JSON API| Api
+  DeskUser -->|TLS when no proxy| Api
+  Guest -->|TLS widget quote and booking| Widget
+  Widget -->|in process| Host
+  McpClient -->|TLS MCP and PAT| Api
+  Api -->|local files| Store
+  Api -->|local key read| Key
+  Api -->|TLS OIDC| IdP
+  Proxy -->|TLS OIDC| IdP
+  Agent -->|loopback channel tick| Api
+  Api -->|TLS WSS hotel token| Host
+  Host -->|TLS OTA XML| BookingCom
+  Host -->|TLS ARI XML| Google
+  Subscriber -->|TLS gzip JSON feed| Publisher
+  Api -->|TLS log lines| Siem
+  Manager -->|local health and update| Api
+
+  classDef core fill:#1f4e79,stroke:#0d2a44,color:#ffffff
+  classDef optional fill:#8a5a00,stroke:#5c3c00,color:#ffffff
+  classDef external fill:#3f3f3f,stroke:#1f1f1f,color:#ffffff
+  classDef store fill:#1e6b45,stroke:#0f3d27,color:#ffffff
+  class Api,Store core
+  class Proxy,Key,Agent,Manager,Host,Widget,Publisher,Subscriber optional
+  class DeskUser,Guest,McpClient,BookingCom,Google,IdP,Siem external
+  class Store store
 ```
+
+| Color | Meaning |
+| --- | --- |
+| Blue | Always-on hotel API, Blazor desk, and data folder |
+| Amber | Optional: proxy, Manager, storage key, channel agents, widget, hotel link |
+| Dark | Outside the hotel: browsers, MCP, identity provider, Booking.com, Google, SIEM |
+| Green | Data folder. The storage key stays outside that folder |
+
+| Connection | TLS | Traffic |
+| --- | --- | --- |
+| Desk browser to proxy or API | Yes, TLS 1.3 when the secure-path switch is on | Desk pages, JSON API |
+| Proxy to API | Optional inside the host | Forwarded JSON API |
+| Guest browser to booking widget | Yes | Quote and booking form |
+| MCP client to API | Yes | MCP tools, PAT bearer |
+| API to identity provider | Yes | OIDC discovery and tokens |
+| Local channel agent to API | Loopback | Channel tick and snapshots |
+| Hotel API to hosted agent | Yes, outbound WSS | Availability, rates, reservations |
+| Hosted agent to Booking.com | Yes | OTA 2003B XML |
+| Hosted agent to Google | Yes | Hotel Center ARI XML |
+| Subscriber to publisher | Yes | Gzip JSON hotel-link feed |
+| API to SIEM | Yes | Log lines |
+| API to data folder | Local disk | Hotel JSON, encrypted when the switch is on |
+| Manager to API | Local | Health, stage, switch |
 
 **Scalability notes:**
 - Run multiple API replicas behind a reverse proxy/ingress.
