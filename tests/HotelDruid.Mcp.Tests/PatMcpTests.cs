@@ -3,7 +3,6 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using HotelDruid.Mcp;
 using HotelDruid.Shared.Configuration;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -108,12 +107,18 @@ public sealed class PatMcpTests
         var text = rooms.StructuredContent is { ValueKind: not JsonValueKind.Undefined and not JsonValueKind.Null } structured
             ? structured.GetRawText()
             : string.Join('\n', rooms.Content.Select(block => block.ToString()));
+        Assert.True(rooms.StructuredContent is { ValueKind: JsonValueKind.Object }, text);
+        var reply = rooms.StructuredContent!.Value;
+        var ok = (reply.TryGetProperty("ok", out var okNode) || reply.TryGetProperty("Ok", out okNode))
+            && okNode.ValueKind is JsonValueKind.True or JsonValueKind.False
+            && okNode.GetBoolean();
+        Assert.False(ok, text);
         Assert.True(
-            rooms.IsError == true
-            || text.Contains("\"Ok\":false", StringComparison.OrdinalIgnoreCase)
-            || text.Contains("\"ok\":false", StringComparison.OrdinalIgnoreCase)
-            || Regex.IsMatch(text, @"\b403\b")
-            || text.Contains("pat-scope", StringComparison.OrdinalIgnoreCase),
+            (reply.TryGetProperty("data", out var data) || reply.TryGetProperty("Data", out data))
+            && data.ValueKind == JsonValueKind.Object
+            && (data.TryGetProperty("status", out var statusNode) || data.TryGetProperty("Status", out statusNode))
+            && statusNode.TryGetInt32(out var status)
+            && status == 403,
             text);
         Assert.DoesNotContain("912", text);
     }

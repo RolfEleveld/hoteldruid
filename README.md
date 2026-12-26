@@ -54,6 +54,14 @@ A caller is `administrator` when the name, verified email, or `sub` is in `IDENT
 
 The longer model is [ARCHITECTURE.md](ARCHITECTURE.md) sections 22 and 23. Keycloak setup is [docs/keycloak-setup.md](docs/keycloak-setup.md). Personal access tokens are the [PAT add-on](docs/pat.md).
 
+## Add-ons
+
+An add-on is a separate project beside the hotel API. The API loads it. A published desk copies it into its own folder. Each add-on stays off until an administrator turns it on in Setup.
+
+Personal access tokens are `HotelDruid.Pat`. A token is limited by its scopes and by the owner's current roles. The notes are [docs/pat.md](docs/pat.md).
+
+Channel management is `HotelDruid.Channels`. The local agent runs on the hotel computer and calls the hotel on loopback. The hosted agent `HotelDruid.Channels.Host` accepts the hotel's outbound HTTPS WebSocket, so the hotel needs no inbound channel port. That hosted agent serves the booking widget, the Google Hotels ARI connector, and the Booking.com Connectivity connector. Booking.com and Google publish 370 nights and never less than 365. The hotel default horizon stays 90 nights. Incoming channel reservations use the same booking path as the desk. The notes are [docs/channels.md](docs/channels.md).
+
 When the publisher machine is lost, or is the wrong size, the replacement continues the same sequence and the desks keep the publisher name. The app does not change DNS. The old machine must stop accepting stays before the name moves.
 
 - **File backup and restore.** Copy the publisher’s data root, including `link/feed`, onto the new machine and start the app. The next record continues after the last one in that copy. Stays saved after the backup are not in it.

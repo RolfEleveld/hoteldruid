@@ -339,14 +339,13 @@ public class CachedKeyValueStoreComparisonTests : IAsyncLifetime
     }
 
     /// <summary>
-    /// Shared CI runners make these comparisons noisy at sub-millisecond scale.
-    /// Keep the measurement, and fail only when the cached path is clearly slower.
+    /// The cache step itself can cost about 0.02 ms. On a few records that overhead
+    /// can hide the gain, so a cached time at or under the baseline plus 0.02 ms still holds.
     /// </summary>
     private static void AssertTimingHolds(double cachedMs, double baselineMs, string label)
     {
-        var limit = Math.Max(baselineMs * 3.0, baselineMs + 1.0);
         Assert.True(
-            cachedMs <= limit,
-            $"{label}: cache should stay near the baseline (cached={cachedMs:F2}ms vs baseline={baselineMs:F2}ms)");
+            cachedMs <= baselineMs + 0.02,
+            $"{label}: cache should be no more than 0.02 ms slower than the baseline (cached={cachedMs:F2}ms vs baseline={baselineMs:F2}ms)");
     }
 }

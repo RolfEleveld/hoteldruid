@@ -1,6 +1,5 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using System.Text.RegularExpressions;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using HotelDruid.Mcp;
@@ -9,6 +8,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using ModelContextProtocol.Client;
+using ModelContextProtocol.Protocol;
 
 namespace HotelDruid.Mcp.Tests;
 
@@ -207,11 +207,11 @@ public sealed class ChannelMcpTests
         await SeedCatalogAsync(hotel);
 
         var denied = await CallWithPatAsync(hotel, ["mcp:read"], "list_channels", new Dictionary<string, object?>());
-        Assert.True(denied.Failed, denied.Text);
-        Assert.DoesNotContain("stand-in", denied.Text, StringComparison.OrdinalIgnoreCase);
+        Assert.False(denied.Ok, denied.Text);
+        Assert.Equal(403, denied.Status);
 
         var allowed = await CallWithPatAsync(hotel, ["mcp:read", "channels:read"], "list_channels", new Dictionary<string, object?>());
-        Assert.False(allowed.Failed, allowed.Text);
+        Assert.True(allowed.Ok, allowed.Text);
         Assert.Contains("stand-in", allowed.Text, StringComparison.OrdinalIgnoreCase);
     }
 
@@ -226,7 +226,7 @@ public sealed class ChannelMcpTests
         throw new InvalidOperationException("No Incoming booking arrived on " + arrival + ": " + reply.Data.ToJsonString());
     }
 
-    private static async Task<(bool Failed, string Text)> CallWithPatAsync(
+    private static async Task<(bool Ok, int? Status, string Text)> CallWithPatAsync(
         IsolatedHotel hotel,
         string[] scopes,
         string tool,
@@ -260,16 +260,34 @@ public sealed class ChannelMcpTests
             ownsHttpClient: false);
         await using var mcp = await McpClient.CreateAsync(transport);
         var result = await mcp.CallToolAsync(tool, arguments);
+        return ReadToolStatus(result);
+    }
+
+    private static (bool Ok, int? Status, string Text) ReadToolStatus(CallToolResult result)
+    {
         var text = result.StructuredContent is { ValueKind: not JsonValueKind.Undefined and not JsonValueKind.Null } structured
             ? structured.GetRawText()
             : string.Join('\n', result.Content.Select(block => block.ToString()));
-        var failed = result.IsError == true
-            || text.Contains("\"Ok\":false", StringComparison.OrdinalIgnoreCase)
-            || text.Contains("\"ok\":false", StringComparison.OrdinalIgnoreCase)
-            || Regex.IsMatch(text, @"\b403\b")
-            || text.Contains("pat-scope", StringComparison.OrdinalIgnoreCase);
-        return (failed, text);
+        if (result.StructuredContent is not { ValueKind: JsonValueKind.Object } reply)
+            return (result.IsError != true, null, text);
+
+        var ok = ReadBool(reply, "ok") ?? ReadBool(reply, "Ok") ?? result.IsError != true;
+        int? status = null;
+        if ((reply.TryGetProperty("data", out var data) || reply.TryGetProperty("Data", out data))
+            && data.ValueKind == JsonValueKind.Object
+            && (data.TryGetProperty("status", out var statusNode) || data.TryGetProperty("Status", out statusNode))
+            && statusNode.TryGetInt32(out var code))
+        {
+            status = code;
+        }
+
+        return (ok && result.IsError != true, status, text);
     }
+
+    private static bool? ReadBool(JsonElement element, string name)
+        => element.TryGetProperty(name, out var value) && value.ValueKind is JsonValueKind.True or JsonValueKind.False
+            ? value.GetBoolean()
+            : null;
 
     private static async Task<IsolatedHotel> OpenAsync(bool channels, bool pats = false)
     {

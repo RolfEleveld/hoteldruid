@@ -16,6 +16,7 @@ This document defines the architectural decisions for migrating HotelDruid from 
 - Self-healing indexes
 - Simple, robust concurrency via in-memory mutexes
 - Scalable naming scheme using GUID-base32
+- Optional add-ons beside the hotel API: personal access tokens, and channel management with a local agent, a hosted agent, a booking widget, Google Hotels, and Booking.com
 
 ---
 
@@ -1535,7 +1536,7 @@ The replacement continues the same sequence. Desks keep the publisher name. The 
 
 ## 26. Add-ons
 
-An add-on is a separate project beside the hotel API. The API loads it. A published desk copies it into its own folder. Personal access tokens and channel management are on `blazor`.
+An add-on is a separate project beside the hotel API. The API loads it. A published desk copies it into its own folder. Personal access tokens and channel management are on `blazor`. Channel management includes the local agent, the hosted agent, the booking widget, the Google Hotels ARI connector, and the Booking.com Connectivity connector.
 
 ### Personal access tokens
 
@@ -1591,7 +1592,7 @@ The operator notes are [docs/channels.md](docs/channels.md). MCP use is [docs/mc
 
 Still planned:
 
-- Later slices: other real connectors.
+- Later slices: further OTA connectors.
 
 ## 27. Tariffs
 
