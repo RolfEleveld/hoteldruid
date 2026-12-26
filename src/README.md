@@ -10,6 +10,7 @@ HotelDruid is these projects.
 | [HotelDruid.Pat](HotelDruid.Pat) | Personal access token add-on. The API loads it. Tokens stay in the hotel data folder. |
 | [HotelDruid.Channels](HotelDruid.Channels) | Channel management add-on. The API loads it. Channel files stay in the hotel data folder. |
 | [HotelDruid.Channels.Agent](HotelDruid.Channels.Agent) | Local channel agent. A scheduled task or timer runs it on the hotel computer. |
+| [HotelDruid.Channels.Host](HotelDruid.Channels.Host) | Hosted channel agent. The hotel connects outbound over HTTPS WebSockets. Files only, no database. |
 
 The API is the program that a desk install and a container both run. The client is copied into the API `wwwroot` by the build. A PHP MySQL or SQLite database is loaded by [tools/HotelDruid.Migration](../tools/HotelDruid.Migration/README.md). The steps are in [Import a PHP hotel](../docs/import-from-php.md).
 

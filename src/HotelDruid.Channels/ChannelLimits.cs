@@ -21,7 +21,10 @@ public static class ChannelLimits
     public const string StatusConflict = "conflict";
     public const string StatusDuplicate = "duplicate";
     public const int AvailabilityHorizonDays = 90;
-    public const int MaxAvailabilityNights = 366;
+    public const int MaxAvailabilityHorizonDays = 730;
+    public const int MaxAvailabilityNights = 730;
+    public const string HostedTokenFileName = "hosted.token";
+    public const string HostedKeyFileName = "hosted.snapshot";
     public const string AgentSettingsKey = "settings";
     public const string AgentStateKey = "state";
     public const string HotelKeyId = "hotel";

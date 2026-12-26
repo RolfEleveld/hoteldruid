@@ -1,0 +1,464 @@
+using System.Collections.Concurrent;
+using System.Net.WebSockets;
+using System.Text;
+using HotelDruid.Channels;
+
+namespace HotelDruid.Channels.Host;
+
+public sealed class HostRuntime
+{
+    private readonly HostFileStore _store;
+    private readonly HostOptions _options;
+    private readonly ConcurrentDictionary<string, HotelSocket> _hotels = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, TaskCompletionSource<ChannelHostActionResult>> _waiters = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, RateWindow> _rates = new(StringComparer.OrdinalIgnoreCase);
+
+    public HostRuntime(HostFileStore store, HostOptions options)
+    {
+        _store = store;
+        _options = options;
+    }
+
+    public HostFileStore Store => _store;
+    public HostOptions Options => _options;
+
+    public bool HotelOnline(string hotelId)
+        => _hotels.TryGetValue(hotelId, out var socket) && socket.Socket.State == WebSocketState.Open;
+
+    public async Task SweepAsync()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        foreach (var pending in await _store.ListAsync<HostPendingRecord>(HostCollections.Pending))
+        {
+            if (pending.ExpiresAtUtc <= now)
+            {
+                await _store.DeleteAsync(HostCollections.Pending, pending.RequestId);
+                var delivery = await _store.GetAsync<HostDeliveryRecord>(HostCollections.Deliveries, pending.RequestId);
+                if (delivery is not null && delivery.Status == ChannelHostStatus.PendingAtAgent)
+                {
+                    delivery.Status = ChannelHostStatus.Declined;
+                    delivery.CompletedAtUtc = now;
+                    await _store.SaveAsync(HostCollections.Deliveries, delivery.RequestId, delivery);
+                }
+            }
+        }
+
+        foreach (var cache in await _store.ListAsync<HostCachedAvailability>(HostCollections.Availability))
+        {
+            if (cache.ExpiresAtUtc <= now || Past(cache.To, today))
+                await _store.DeleteAsync(HostCollections.Availability, cache.ChannelId);
+        }
+
+        foreach (var cache in await _store.ListAsync<HostCachedRates>(HostCollections.Rates))
+        {
+            if (cache.ExpiresAtUtc <= now)
+                await _store.DeleteAsync(HostCollections.Rates, cache.ChannelId);
+        }
+    }
+
+    public async Task<(HostHotelRecord? Hotel, string? Error)> SavePublicKeyAsync(string hotelId, string? pem)
+    {
+        if (string.IsNullOrWhiteSpace(pem) || !pem.Contains("BEGIN", StringComparison.Ordinal))
+            return (null, "public-key-required");
+        var id = string.IsNullOrWhiteSpace(hotelId) ? "hotel" : hotelId.Trim();
+        var hotel = await _store.GetAsync<HostHotelRecord>(HostCollections.Hotels, id) ?? new HostHotelRecord { Id = id };
+        hotel.PublicKeyPem = pem.Trim();
+        hotel.PublicKeyAt = DateTimeOffset.UtcNow;
+        await _store.SaveAsync(HostCollections.Hotels, hotel.Id, hotel);
+        return (hotel, null);
+    }
+
+    public async Task<(HostCachedAvailability? Cache, bool Changed, string? Error)> PublishAvailabilityAsync(ChannelHostAvailabilityPublish incoming)
+    {
+        await SweepAsync();
+        if (string.IsNullOrWhiteSpace(incoming.ChannelId) || incoming.Snapshot is null)
+            return (null, false, "snapshot-required");
+        var hash = string.IsNullOrWhiteSpace(incoming.Hash)
+            ? ChannelSnapshotHash.Availability(incoming.Snapshot)
+            : incoming.Hash.Trim();
+        var stored = await _store.GetAsync<HostCachedAvailability>(HostCollections.Availability, incoming.ChannelId);
+        if (stored is not null && string.Equals(stored.Hash, hash, StringComparison.OrdinalIgnoreCase))
+            return (stored, false, null);
+
+        var cache = new HostCachedAvailability
+        {
+            ChannelId = incoming.ChannelId.Trim(),
+            From = incoming.Snapshot.From,
+            To = incoming.Snapshot.To,
+            Hash = hash,
+            Version = incoming.Version > 0 ? incoming.Version : (stored?.Version ?? 0) + 1,
+            PublishedAtUtc = DateTimeOffset.UtcNow,
+            ExpiresAtUtc = DateTimeOffset.UtcNow.AddHours(_options.CacheHours),
+            Snapshot = incoming.Snapshot
+        };
+        cache.Snapshot.Hash = hash;
+        cache.Snapshot.Version = cache.Version;
+        await _store.SaveAsync(HostCollections.Availability, cache.ChannelId, cache);
+        return (cache, true, null);
+    }
+
+    public async Task<(HostCachedRates? Cache, bool Changed, string? Error)> PublishRatesAsync(ChannelHostRatesPublish incoming)
+    {
+        await SweepAsync();
+        if (string.IsNullOrWhiteSpace(incoming.ChannelId))
+            return (null, false, "channel-required");
+        var hash = string.IsNullOrWhiteSpace(incoming.Hash)
+            ? ChannelSnapshotHash.Rates(incoming.ChannelId, incoming.Offers, incoming.RatePlans)
+            : incoming.Hash.Trim();
+        var stored = await _store.GetAsync<HostCachedRates>(HostCollections.Rates, incoming.ChannelId);
+        if (stored is not null && string.Equals(stored.Hash, hash, StringComparison.OrdinalIgnoreCase))
+            return (stored, false, null);
+
+        var cache = new HostCachedRates
+        {
+            ChannelId = incoming.ChannelId.Trim(),
+            Hash = hash,
+            Version = incoming.Version > 0 ? incoming.Version : (stored?.Version ?? 0) + 1,
+            PublishedAtUtc = DateTimeOffset.UtcNow,
+            ExpiresAtUtc = DateTimeOffset.UtcNow.AddHours(_options.CacheHours),
+            Offers = incoming.Offers,
+            RatePlans = incoming.RatePlans
+        };
+        await _store.SaveAsync(HostCollections.Rates, cache.ChannelId, cache);
+        return (cache, true, null);
+    }
+
+    public async Task<HostCachedAvailability?> ReadAvailabilityAsync(string channelId)
+    {
+        await SweepAsync();
+        return await _store.GetAsync<HostCachedAvailability>(HostCollections.Availability, channelId);
+    }
+
+    public async Task<HostCachedRates?> ReadRatesAsync(string channelId)
+    {
+        await SweepAsync();
+        return await _store.GetAsync<HostCachedRates>(HostCollections.Rates, channelId);
+    }
+
+    public bool AllowWebForm(string tokenId, string ip)
+    {
+        var key = tokenId + "/" + ip;
+        var now = DateTimeOffset.UtcNow;
+        var window = _rates.GetOrAdd(key, _ => new RateWindow());
+        lock (window)
+        {
+            window.Hits.RemoveAll(hit => hit <= now.AddMinutes(-1));
+            if (window.Hits.Count >= _options.WebFormLimitPerMinute)
+                return false;
+            window.Hits.Add(now);
+            return true;
+        }
+    }
+
+    public async Task<(HostDeliveryRecord? Delivery, ChannelHostActionResult? Result, int Status, string? Error)> SubmitAsync(
+        HostTokenRecord token,
+        ChannelHostRequestPayload incoming)
+    {
+        await SweepAsync();
+        var channelId = string.IsNullOrWhiteSpace(incoming.ChannelId) ? token.ChannelId : incoming.ChannelId.Trim();
+        if (string.IsNullOrWhiteSpace(channelId))
+            return (null, null, 400, "channel-required");
+        if (!string.IsNullOrWhiteSpace(token.ChannelId)
+            && !string.Equals(token.ChannelId, channelId, StringComparison.OrdinalIgnoreCase))
+            return (null, null, 403, "channel-scope");
+
+        if (!ChannelReservationRules.TryStay(incoming.Arrival, incoming.Departure, out _, out _, out var dateError))
+            return (null, null, 400, dateError);
+
+        var requestId = string.IsNullOrWhiteSpace(incoming.RequestId) ? Guid.NewGuid().ToString("N") : incoming.RequestId.Trim();
+        var existing = await _store.GetAsync<HostDeliveryRecord>(HostCollections.Deliveries, requestId);
+        if (existing is not null && IsTerminal(existing.Status))
+            return (existing, ResultFrom(existing), 200, null);
+
+        incoming.RequestId = requestId;
+        incoming.ChannelId = channelId;
+        incoming.RequestType = ChannelReservationRules.NormalizeKind(incoming.RequestType);
+        if (string.IsNullOrWhiteSpace(incoming.BookingReference))
+            incoming.BookingReference = requestId[..Math.Min(8, requestId.Length)];
+
+        if (!HasCachedRoom(await ReadAvailabilityAsync(channelId), incoming))
+            return (null, null, 409, "unavailable");
+
+        var hotelId = string.IsNullOrWhiteSpace(token.HotelId) ? "hotel" : token.HotelId;
+        if (HotelOnline(hotelId))
+        {
+            var delivery = DeliveryFrom(incoming, ChannelHostStatus.Forwarded, null);
+            await _store.SaveAsync(HostCollections.Deliveries, delivery.RequestId, delivery);
+            var waiter = new TaskCompletionSource<ChannelHostActionResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+            _waiters[requestId] = waiter;
+            await SendToHotelAsync(hotelId, ChannelHostEvents.ReservationRequested, incoming);
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(_options.OnlineWaitSeconds));
+            try
+            {
+                using var _ = timeout.Token.Register(() => waiter.TrySetCanceled(timeout.Token));
+                var result = await waiter.Task;
+                var done = await _store.GetAsync<HostDeliveryRecord>(HostCollections.Deliveries, requestId);
+                return (done, result, 200, null);
+            }
+            catch (OperationCanceledException)
+            {
+                var waiting = await _store.GetAsync<HostDeliveryRecord>(HostCollections.Deliveries, requestId);
+                return (waiting, null, 202, "forwarded");
+            }
+            finally
+            {
+                _waiters.TryRemove(requestId, out _);
+            }
+        }
+
+        if (string.Equals(incoming.RequestType, ChannelLimits.KindBooking, StringComparison.OrdinalIgnoreCase))
+            return (null, null, 503, ChannelHostStatus.HotelOffline);
+
+        var hotel = await _store.GetAsync<HostHotelRecord>(HostCollections.Hotels, hotelId);
+        if (hotel is null || string.IsNullOrWhiteSpace(hotel.PublicKeyPem))
+            return (null, null, 503, "hotel-key-missing");
+
+        var expires = DateTimeOffset.UtcNow.Add(_options.PendingLifetime);
+        var pending = new HostPendingRecord
+        {
+            RequestId = requestId,
+            ChannelId = channelId,
+            BookingReference = incoming.BookingReference,
+            ArrivalDate = incoming.Arrival,
+            DepartureDate = incoming.Departure,
+            Status = ChannelHostStatus.PendingAtAgent,
+            ExpiresAtUtc = expires,
+            Encrypted = ChannelHostCrypto.Encrypt(hotel.PublicKeyPem, incoming)
+        };
+        await _store.SaveAsync(HostCollections.Pending, pending.RequestId, pending);
+        var offline = DeliveryFrom(incoming, ChannelHostStatus.PendingAtAgent, expires);
+        await _store.SaveAsync(HostCollections.Deliveries, offline.RequestId, offline);
+        return (offline, null, 202, ChannelHostStatus.PendingAtAgent);
+    }
+
+    public async Task ApplyActionAsync(ChannelHostActionResult result)
+    {
+        if (string.IsNullOrWhiteSpace(result.RequestId) || string.IsNullOrWhiteSpace(result.Status))
+            return;
+        if (!IsTerminal(result.Status))
+            return;
+
+        var delivery = await _store.GetAsync<HostDeliveryRecord>(HostCollections.Deliveries, result.RequestId)
+            ?? new HostDeliveryRecord { RequestId = result.RequestId, CreatedAtUtc = DateTimeOffset.UtcNow };
+        delivery.Status = result.Status;
+        delivery.ConfirmationCode = result.ConfirmationCode;
+        delivery.BookingId = result.BookingId;
+        if (!string.IsNullOrWhiteSpace(result.BookingReference))
+            delivery.BookingReference = result.BookingReference;
+        if (!string.IsNullOrWhiteSpace(result.Arrival))
+            delivery.ArrivalDate = result.Arrival;
+        if (!string.IsNullOrWhiteSpace(result.Departure))
+            delivery.DepartureDate = result.Departure;
+        delivery.CompletedAtUtc = DateTimeOffset.UtcNow;
+        await _store.SaveAsync(HostCollections.Deliveries, delivery.RequestId, delivery);
+        await _store.DeleteAsync(HostCollections.Pending, delivery.RequestId);
+
+        if (_waiters.TryGetValue(result.RequestId, out var waiter))
+            waiter.TrySetResult(result);
+    }
+
+    public async Task AttachHotelAsync(string hotelId, WebSocket socket, CancellationToken cancellationToken)
+    {
+        var session = new HotelSocket(socket);
+        if (_hotels.TryRemove(hotelId, out var previous))
+            await previous.CloseAsync();
+        _hotels[hotelId] = session;
+        await PushPendingAsync(hotelId, cancellationToken);
+
+        var buffer = new byte[64 * 1024];
+        var pending = new MemoryStream();
+        try
+        {
+            while (socket.State == WebSocketState.Open && !cancellationToken.IsCancellationRequested)
+            {
+                var received = await socket.ReceiveAsync(buffer, cancellationToken);
+                if (received.MessageType == WebSocketMessageType.Close)
+                    break;
+                pending.Write(buffer, 0, received.Count);
+                if (!received.EndOfMessage)
+                    continue;
+                var json = Encoding.UTF8.GetString(pending.ToArray());
+                pending.SetLength(0);
+                await HandleHotelMessageAsync(hotelId, json);
+            }
+        }
+        finally
+        {
+            _hotels.TryRemove(hotelId, out _);
+        }
+    }
+
+    public async Task HandleHotelMessageAsync(string hotelId, string json)
+    {
+        var envelope = ChannelHostJson.Deserialize(json);
+        if (envelope is null)
+            return;
+
+        if (string.Equals(envelope.Type, ChannelHostEvents.Heartbeat, StringComparison.OrdinalIgnoreCase))
+        {
+            await SendToHotelAsync(hotelId, ChannelHostEvents.Heartbeat, new { ok = true });
+            return;
+        }
+
+        if (string.Equals(envelope.Type, ChannelHostEvents.AvailabilityPublished, StringComparison.OrdinalIgnoreCase))
+        {
+            var payload = ChannelHostJson.Payload<ChannelHostAvailabilityPublish>(envelope);
+            if (payload is not null)
+                await PublishAvailabilityAsync(payload);
+            return;
+        }
+
+        if (string.Equals(envelope.Type, ChannelHostEvents.RatesPublished, StringComparison.OrdinalIgnoreCase))
+        {
+            var payload = ChannelHostJson.Payload<ChannelHostRatesPublish>(envelope);
+            if (payload is not null)
+                await PublishRatesAsync(payload);
+            return;
+        }
+
+        if (string.Equals(envelope.Type, ChannelHostEvents.ReservationProcessed, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(envelope.Type, ChannelHostEvents.PendingAcked, StringComparison.OrdinalIgnoreCase))
+        {
+            var result = ChannelHostJson.Payload<ChannelHostActionResult>(envelope);
+            if (result is not null)
+                await ApplyActionAsync(result);
+        }
+    }
+
+    private async Task PushPendingAsync(string hotelId, CancellationToken cancellationToken)
+    {
+        await SweepAsync();
+        foreach (var pending in await _store.ListAsync<HostPendingRecord>(HostCollections.Pending))
+        {
+            if (pending.ExpiresAtUtc <= DateTimeOffset.UtcNow)
+                continue;
+            var pickup = new ChannelHostPendingPickup
+            {
+                RequestId = pending.RequestId,
+                ChannelId = pending.ChannelId,
+                BookingReference = pending.BookingReference,
+                ArrivalDate = pending.ArrivalDate,
+                DepartureDate = pending.DepartureDate,
+                Status = pending.Status,
+                ExpiresAtUtc = pending.ExpiresAtUtc,
+                Encrypted = pending.Encrypted
+            };
+            await SendToHotelAsync(hotelId, ChannelHostEvents.PendingPickup, pickup, cancellationToken);
+        }
+    }
+
+    private async Task SendToHotelAsync(string hotelId, string type, object payload, CancellationToken cancellationToken = default)
+    {
+        if (!_hotels.TryGetValue(hotelId, out var session) || session.Socket.State != WebSocketState.Open)
+            return;
+        var json = ChannelHostJson.Serialize(ChannelHostJson.Envelope(type, payload));
+        var bytes = Encoding.UTF8.GetBytes(json);
+        await session.SendAsync(bytes, cancellationToken);
+    }
+
+    private static bool HasCachedRoom(HostCachedAvailability? cache, ChannelHostRequestPayload incoming)
+    {
+        if (cache?.Snapshot.Sets is null || cache.Snapshot.Sets.Count == 0)
+            return true;
+        if (!ChannelReservationRules.TryStay(incoming.Arrival, incoming.Departure, out var arrival, out var departure, out _))
+            return false;
+
+        foreach (var set in cache.Snapshot.Sets)
+        {
+            if (set.Closed)
+                continue;
+            foreach (var offer in set.Offers)
+            {
+                if (!string.IsNullOrWhiteSpace(incoming.OfferId)
+                    && !string.Equals(offer.OfferId, incoming.OfferId, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                var nights = offer.Nights
+                    .Where(night => DateOnly.TryParse(night.Date, out var day) && day >= arrival && day < departure)
+                    .ToList();
+                if (nights.Count == 0)
+                    continue;
+                if (nights.All(night => night.Published > 0))
+                    return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static HostDeliveryRecord DeliveryFrom(ChannelHostRequestPayload incoming, string status, DateTimeOffset? expires)
+        => new()
+        {
+            RequestId = incoming.RequestId,
+            ChannelId = incoming.ChannelId,
+            BookingReference = incoming.BookingReference,
+            ArrivalDate = incoming.Arrival,
+            DepartureDate = incoming.Departure,
+            RequestType = incoming.RequestType,
+            Status = status,
+            CreatedAtUtc = DateTimeOffset.UtcNow,
+            ExpiresAtUtc = expires
+        };
+
+    private static ChannelHostActionResult ResultFrom(HostDeliveryRecord delivery) => new()
+    {
+        RequestId = delivery.RequestId,
+        Status = delivery.Status,
+        ConfirmationCode = delivery.ConfirmationCode,
+        BookingReference = delivery.BookingReference,
+        Arrival = delivery.ArrivalDate,
+        Departure = delivery.DepartureDate,
+        BookingId = delivery.BookingId
+    };
+
+    private static bool IsTerminal(string status)
+        => status is ChannelHostStatus.Confirmed
+            or ChannelHostStatus.IncomingWaitingApproval
+            or ChannelHostStatus.ConflictWaitingList
+            or ChannelHostStatus.Declined;
+
+    private static bool Past(string? to, DateOnly today)
+        => DateOnly.TryParse(to, out var end) && end < today;
+
+    private sealed class RateWindow
+    {
+        public List<DateTimeOffset> Hits { get; } = [];
+    }
+
+    private sealed class HotelSocket
+    {
+        private readonly SemaphoreSlim _send = new(1, 1);
+        public WebSocket Socket { get; }
+
+        public HotelSocket(WebSocket socket)
+        {
+            Socket = socket;
+        }
+
+        public async Task SendAsync(byte[] bytes, CancellationToken cancellationToken)
+        {
+            await _send.WaitAsync(cancellationToken);
+            try
+            {
+                if (Socket.State == WebSocketState.Open)
+                    await Socket.SendAsync(bytes, WebSocketMessageType.Text, true, cancellationToken);
+            }
+            finally
+            {
+                _send.Release();
+            }
+        }
+
+        public async Task CloseAsync()
+        {
+            try
+            {
+                if (Socket.State == WebSocketState.Open)
+                    await Socket.CloseAsync(WebSocketCloseStatus.NormalClosure, "replaced", CancellationToken.None);
+            }
+            catch (Exception)
+            {
+            }
+        }
+    }
+}

@@ -117,6 +117,7 @@ jobs:
             tests/HotelDruid.Mcp.Tests/HotelDruid.Mcp.Tests.csproj \
             tests/HotelDruid.Pat.Tests/HotelDruid.Pat.Tests.csproj \
             tests/HotelDruid.Channels.Tests/HotelDruid.Channels.Tests.csproj \
+            tests/HotelDruid.Channels.Host.Tests/HotelDruid.Channels.Host.Tests.csproj \
             tests/HotelDruid.Migration.Tests/HotelDruid.Migration.Tests.csproj
           do
             name=$(basename "$proj" .csproj)
@@ -144,7 +145,7 @@ jobs:
           {
             echo '## HotelDruid tests'
             echo
-            echo 'This job runs the xUnit projects: API, client, manager, MCP, PAT, channels, and migration.'
+            echo 'This job runs the xUnit projects: API, client, manager, MCP, PAT, channels, hosted channel agent, and migration.'
             echo
             echo 'Playwright browser tests in `tests/HotelDruid.Client.Tests/Playwright` are not compiled into the client test project (`Compile Remove` in the csproj). They need a browser, a running desk, and unfinished booking-finance steps, so this runner does not execute them.'
             echo
@@ -183,6 +184,19 @@ jobs:
         with:
           name: hoteldruid-container-${{ github.run_number }}
           path: hoteldruid-container.tar
+          retention-days: 14
+
+      - name: Build the hosted channel agent image
+        run: |
+          docker build -f deploy/container/Dockerfile.channels-host \
+            -t hoteldruid-channels-host:local .
+          docker save hoteldruid-channels-host:local -o hoteldruid-channels-host.tar
+
+      - name: Upload the hosted channel agent image
+        uses: actions/upload-artifact@v4
+        with:
+          name: hoteldruid-channels-host-${{ github.run_number }}
+          path: hoteldruid-channels-host.tar
           retention-days: 14
 
       - name: Publish the hotel image

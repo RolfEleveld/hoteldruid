@@ -1,0 +1,261 @@
+using HotelDruid.Channels;
+
+namespace HotelDruid.Channels.Host;
+
+public static class HostEndpoints
+{
+    public static void Map(WebApplication app)
+    {
+        app.MapGet("/health", () => Results.Ok(new { ok = true }));
+
+        app.MapPost("/api/host/admin/tokens", async (HttpContext context, HostTokenWrite body, HostTokenService tokens, HostOptions options) =>
+        {
+            if (!IsAdmin(context, options))
+                return AdminDenied(options);
+            var (created, error) = await tokens.CreateAsync(body);
+            return error is null ? Results.Ok(created) : Results.BadRequest(new { error });
+        });
+
+        app.MapGet("/api/host/admin/tokens", async (HttpContext context, HostTokenService tokens, HostOptions options) =>
+        {
+            if (!IsAdmin(context, options))
+                return AdminDenied(options);
+            return Results.Ok(await tokens.ListAsync());
+        });
+
+        app.MapPost("/api/host/admin/tokens/{id}/revoke", async (HttpContext context, string id, HostTokenService tokens, HostOptions options) =>
+        {
+            if (!IsAdmin(context, options))
+                return AdminDenied(options);
+            var (record, error) = await tokens.RevokeAsync(id);
+            return error is null ? Results.Ok(record) : Results.NotFound(new { error });
+        });
+
+        app.MapPost("/api/host/admin/tokens/{id}/replace", async (HttpContext context, string id, HostTokenService tokens, HostOptions options) =>
+        {
+            if (!IsAdmin(context, options))
+                return AdminDenied(options);
+            var (created, error) = await tokens.ReplaceAsync(id);
+            return error is null ? Results.Ok(created) : Results.NotFound(new { error });
+        });
+
+        app.MapPut("/api/host/admin/hotels/{hotelId}/public-key", async (HttpContext context, string hotelId, HostPublicKeyWrite body, HostRuntime runtime, HostOptions options) =>
+        {
+            if (!IsAdmin(context, options))
+                return AdminDenied(options);
+            var (hotel, error) = await runtime.SavePublicKeyAsync(hotelId, body.PublicKeyPem);
+            return error is null ? Results.Ok(new { hotel!.Id, hotel.PublicKeyAt }) : Results.BadRequest(new { error });
+        });
+
+        app.MapPut("/api/host/hotel/public-key", async (HttpContext context, HostPublicKeyWrite body, HostTokenService tokens, HostRuntime runtime) =>
+        {
+            var token = await HotelTokenAsync(context, tokens);
+            if (token is null)
+                return Results.Unauthorized();
+            var (hotel, error) = await runtime.SavePublicKeyAsync(token.HotelId, body.PublicKeyPem);
+            return error is null ? Results.Ok(new { hotel!.Id, hotel.PublicKeyAt }) : Results.BadRequest(new { error });
+        });
+
+        app.MapPost("/api/host/hotel/availability", async (HttpContext context, ChannelHostAvailabilityPublish body, HostTokenService tokens, HostRuntime runtime) =>
+        {
+            var token = await HotelTokenAsync(context, tokens);
+            if (token is null)
+                return Results.Unauthorized();
+            var (cache, changed, error) = await runtime.PublishAvailabilityAsync(body);
+            return error is null ? Results.Ok(new { cache!.ChannelId, cache.Hash, cache.Version, changed }) : Results.BadRequest(new { error });
+        });
+
+        app.MapPost("/api/host/hotel/rates", async (HttpContext context, ChannelHostRatesPublish body, HostTokenService tokens, HostRuntime runtime) =>
+        {
+            var token = await HotelTokenAsync(context, tokens);
+            if (token is null)
+                return Results.Unauthorized();
+            var (cache, changed, error) = await runtime.PublishRatesAsync(body);
+            return error is null ? Results.Ok(new { cache!.ChannelId, cache.Hash, cache.Version, changed }) : Results.BadRequest(new { error });
+        });
+
+        app.MapPost("/api/host/hotel/requests/{id}/result", async (HttpContext context, string id, ChannelHostActionResult body, HostTokenService tokens, HostRuntime runtime) =>
+        {
+            var token = await HotelTokenAsync(context, tokens);
+            if (token is null)
+                return Results.Unauthorized();
+            body.RequestId = string.IsNullOrWhiteSpace(body.RequestId) ? id : body.RequestId;
+            await runtime.ApplyActionAsync(body);
+            var delivery = await runtime.Store.GetAsync<HostDeliveryRecord>(HostCollections.Deliveries, body.RequestId);
+            return Results.Ok(delivery);
+        });
+
+        app.MapGet("/api/host/availability", async (HttpContext context, string? channelId, HostTokenService tokens, HostRuntime runtime) =>
+            await ReadCachedAsync(context, channelId, tokens, runtime, rates: false));
+
+        app.MapGet("/api/host/rates", async (HttpContext context, string? channelId, HostTokenService tokens, HostRuntime runtime) =>
+            await ReadCachedAsync(context, channelId, tokens, runtime, rates: true));
+
+        app.MapGet("/api/host/channels/{channelId}/availability", async (HttpContext context, string channelId, HostTokenService tokens, HostRuntime runtime) =>
+            await ReadCachedAsync(context, channelId, tokens, runtime, rates: false));
+
+        app.MapGet("/api/host/channels/{channelId}/rates", async (HttpContext context, string channelId, HostTokenService tokens, HostRuntime runtime) =>
+            await ReadCachedAsync(context, channelId, tokens, runtime, rates: true));
+
+        app.MapPost("/api/host/requests", SubmitAsync);
+        app.MapPost("/api/host/channels/{channelId}/requests", async (
+            HttpContext context,
+            string channelId,
+            ChannelHostRequestPayload body,
+            HostTokenService tokens,
+            HostRuntime runtime) =>
+        {
+            body.ChannelId = channelId;
+            return await SubmitCoreAsync(context, body, tokens, runtime);
+        });
+
+        app.MapGet("/api/host/requests/{id}", async (HttpContext context, string id, HostTokenService tokens, HostRuntime runtime) =>
+        {
+            var token = await CallerAsync(context, tokens);
+            if (token is null)
+                return Results.Unauthorized();
+            if (token.Role == ChannelHostRoles.WebForm)
+                return Results.Forbid();
+            var delivery = await runtime.Store.GetAsync<HostDeliveryRecord>(HostCollections.Deliveries, id);
+            if (delivery is null)
+                return Results.NotFound(new { error = "request-missing" });
+            if (!string.IsNullOrWhiteSpace(token.ChannelId)
+                && !string.Equals(token.ChannelId, delivery.ChannelId, StringComparison.OrdinalIgnoreCase))
+                return Results.Forbid();
+            return Results.Ok(delivery);
+        });
+
+        app.Map("/ws/hotel", async (HttpContext context, HostTokenService tokens, HostRuntime runtime) =>
+        {
+            if (!context.WebSockets.IsWebSocketRequest)
+            {
+                context.Response.StatusCode = StatusCodes.Status400BadRequest;
+                return;
+            }
+
+            var token = await HotelTokenAsync(context, tokens);
+            if (token is null)
+            {
+                context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                return;
+            }
+
+            using var socket = await context.WebSockets.AcceptWebSocketAsync();
+            await runtime.AttachHotelAsync(token.HotelId, socket, context.RequestAborted);
+        });
+    }
+
+    private static async Task<IResult> SubmitAsync(
+        HttpContext context,
+        ChannelHostRequestPayload body,
+        HostTokenService tokens,
+        HostRuntime runtime)
+        => await SubmitCoreAsync(context, body, tokens, runtime);
+
+    private static async Task<IResult> SubmitCoreAsync(
+        HttpContext context,
+        ChannelHostRequestPayload body,
+        HostTokenService tokens,
+        HostRuntime runtime)
+    {
+        var token = await CallerAsync(context, tokens);
+        if (token is null)
+            return Results.Unauthorized();
+        if (token.Role == ChannelHostRoles.Hotel)
+            return Results.Forbid();
+        if (token.Role == ChannelHostRoles.WebForm)
+        {
+            var ip = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+            if (!runtime.AllowWebForm(token.Id, ip))
+                return Results.Json(new { error = "rate-limited" }, statusCode: StatusCodes.Status429TooManyRequests);
+        }
+
+        var (delivery, result, status, error) = await runtime.SubmitAsync(token, body);
+        if (status == 503)
+            return Results.Json(new { error = error ?? ChannelHostStatus.HotelOffline, message = "hotel not reachable / not bookable now" }, statusCode: 503);
+        if (status == 409)
+            return Results.Json(new { error }, statusCode: 409);
+        if (status == 403)
+            return Results.Forbid();
+        if (status == 400)
+            return Results.BadRequest(new { error });
+        if (status == 202)
+            return Results.Json(new { delivery, status = delivery?.Status, error }, statusCode: 202);
+        return Results.Ok(new { delivery, result });
+    }
+
+    private static async Task<IResult> ReadCachedAsync(
+        HttpContext context,
+        string? channelId,
+        HostTokenService tokens,
+        HostRuntime runtime,
+        bool rates)
+    {
+        var token = await CallerAsync(context, tokens);
+        if (token is null)
+            return Results.Unauthorized();
+        var channel = string.IsNullOrWhiteSpace(channelId) ? token.ChannelId : channelId.Trim();
+        if (string.IsNullOrWhiteSpace(channel))
+            return Results.BadRequest(new { error = "channel-required" });
+        if (!string.IsNullOrWhiteSpace(token.ChannelId)
+            && !string.Equals(token.ChannelId, channel, StringComparison.OrdinalIgnoreCase)
+            && token.Role != ChannelHostRoles.Hotel)
+            return Results.Forbid();
+
+        if (rates)
+        {
+            var cache = await runtime.ReadRatesAsync(channel);
+            return cache is null ? Results.NotFound(new { error = "rates-missing" }) : Results.Ok(cache);
+        }
+
+        var availability = await runtime.ReadAvailabilityAsync(channel);
+        return availability is null ? Results.NotFound(new { error = "availability-missing" }) : Results.Ok(availability);
+    }
+
+    private static async Task<HostTokenRecord?> HotelTokenAsync(HttpContext context, HostTokenService tokens)
+    {
+        var token = await tokens.ResolveAsync(ReadSecret(context));
+        return token is not null && token.Role == ChannelHostRoles.Hotel ? token : null;
+    }
+
+    private static async Task<HostTokenRecord?> CallerAsync(HttpContext context, HostTokenService tokens)
+        => await tokens.ResolveAsync(ReadSecret(context));
+
+    public static string? ReadSecret(HttpContext context)
+    {
+        var header = context.Request.Headers.Authorization.ToString();
+        if (header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+            return header["Bearer ".Length..].Trim();
+        if (header.StartsWith("Basic ", StringComparison.OrdinalIgnoreCase))
+        {
+            try
+            {
+                var raw = System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(header["Basic ".Length..].Trim()));
+                var colon = raw.IndexOf(':');
+                return colon >= 0 ? raw[(colon + 1)..] : raw;
+            }
+            catch (FormatException)
+            {
+                return null;
+            }
+        }
+
+        var query = context.Request.Query["access_token"].ToString();
+        return string.IsNullOrWhiteSpace(query) ? null : query;
+    }
+
+    private static bool IsAdmin(HttpContext context, HostOptions options)
+    {
+        if (string.IsNullOrWhiteSpace(options.AdminToken))
+            return false;
+        var secret = ReadSecret(context);
+        if (string.IsNullOrWhiteSpace(secret))
+            secret = context.Request.Headers["X-HotelDruid-Host-Admin"].ToString();
+        return string.Equals(secret, options.AdminToken, StringComparison.Ordinal);
+    }
+
+    private static IResult AdminDenied(HostOptions options)
+        => string.IsNullOrWhiteSpace(options.AdminToken)
+            ? Results.Json(new { error = "admin-token-missing" }, statusCode: StatusCodes.Status503ServiceUnavailable)
+            : Results.Unauthorized();
+}
