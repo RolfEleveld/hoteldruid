@@ -119,6 +119,16 @@
                     </div>
 
                     <div class="mb-3 form-check">
+                        <input class="form-check-input" type="checkbox" id="securePath" @bind="model.AssureSecurePathAndStorage" />
+                        <label class="form-check-label" for="securePath">@L["setup.securePath", "Assure secure path and storage"]</label>
+                        <div class="form-text">@L["setup.securePathHelp", "Off, the hotel keeps the current files and export. On, storage, export, and the public path are encrypted. TLS 1.3 is required. Booking.com and Google stay closed until this switch is on and the check passes."]</div>
+                        @if (securePath is not null)
+                        {
+                            <div class="form-text">@SecurePathSummary()</div>
+                        }
+                    </div>
+
+                    <div class="mb-3 form-check">
                         <input class="form-check-input" type="checkbox" id="channelManagement" @bind="model.ChannelManagementAllowed" />
                         <label class="form-check-label" for="channelManagement">@L["setup.channelsAllowed", "Allow channel management"]</label>
                         <div class="form-text">@L["setup.channelsAllowedHelp", "Off, the hotel refuses channel work. On, the local agent can run, and the hotel creates its channel key. Room types, offers, channel sets, and availability are set on Channels. Real OTA connectors come later."]</div>
@@ -407,6 +417,7 @@
             ? chart.Accounts
             : AccountChart.Usali.Accounts;
     private StorageInfoResponse? storageInfo;
+    private SecurePathReport? securePath;
     private string? message;
     private string? error;
     private UpdateEnvelope? update;
@@ -428,6 +439,7 @@
         try
         {
             storageInfo = await Http.GetFromJsonAsync<StorageInfoResponse>("/api/system/storage");
+            securePath = await Http.GetFromJsonAsync<SecurePathReport>("/api/system/secure-path");
 
             var existing = await Http.GetFromJsonAsync<SystemConfiguration>("/api/system/configuration");
             if (existing is not null)
@@ -733,6 +745,23 @@
     {
         public bool Passed { get; set; }
         public string? Detail { get; set; }
+    }
+
+    private string SecurePathSummary()
+    {
+        if (securePath is null)
+            return "";
+        var ready = securePath.Ready ? "ready" : "not ready";
+        return $"Secure path is {ready}. TLS {(securePath.Tls13 ? "1.3" : "missing")}. Disk {securePath.DiskEncryption}. Folder {securePath.FolderEncryption}. Storage key {(securePath.StorageKey ? "present" : "missing")}.";
+    }
+
+    private sealed class SecurePathReport
+    {
+        public bool Ready { get; set; }
+        public bool Tls13 { get; set; }
+        public string DiskEncryption { get; set; } = "";
+        public string FolderEncryption { get; set; } = "";
+        public bool StorageKey { get; set; }
     }
 
     private string StateLabel(string? state) => (state ?? "idle") switch

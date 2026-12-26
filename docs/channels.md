@@ -4,6 +4,8 @@ Channel management is an add-on beside the hotel API, in the same way as persona
 
 The feature is off until an administrator turns on **Allow channel management** on Setup. While it is off, channel writes are refused and the agent tick does nothing.
 
+**Assure secure path and storage** is a separate Setup switch. On, the hotel requires TLS 1.3, keeps a storage key outside the data folder, encrypts hotel files, and encrypts export packages. `GET /api/system/secure-path` reports TLS, disk encryption, folder encryption, and the storage key. The hosted agent uses the same rule when `HOTELDRUID_HOST_SECURE_PATH=true`. Booking.com and Google stay closed until that host switch is on. The hotel still completes its own Booking.com onboarding.
+
 PAT is a requirement when the agent signs in with a token. The PAT feature stays a separate switch.
 
 ## What this slice includes
