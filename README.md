@@ -62,7 +62,11 @@ Personal access tokens are `HotelDruid.Pat`. A token is limited by its scopes an
 
 Channel management is `HotelDruid.Channels`. The local agent runs on the hotel computer and calls the hotel on loopback. The hosted agent `HotelDruid.Channels.Host` accepts the hotel's outbound HTTPS WebSocket, so the hotel needs no inbound channel port. That hosted agent serves the booking widget, the Google Hotels ARI connector, and the Booking.com Connectivity connector. Booking.com and Google publish 370 nights and never less than 365. The hotel default horizon stays 90 nights. Incoming channel reservations use the same booking path as the desk. The notes are [docs/channels.md](docs/channels.md).
 
-**Assure secure path and storage** is the Setup switch for that channel path. Off, the hotel keeps the current files and export. On, the hotel creates a storage key outside the data folder, encrypts hotel files and export packages, and requires TLS 1.3 on the public path. A trusted proxy may terminate that TLS. The same check reports disk encryption, folder encryption, the storage key, and TLS. Booking.com and Google stay closed until the switch is on. The hotel still completes its own Booking.com property onboarding. Card payments stay a later add-on.
+**Assure secure path and storage** is the Setup switch for that channel path. Off, the hotel keeps the current files and export. On, the hotel creates a storage key outside the data folder, encrypts hotel files and export packages, and requires TLS 1.3 on the public path. A trusted proxy may terminate that TLS. The same check reports disk encryption, folder encryption, the storage key, and TLS. Booking.com and Google stay closed until the switch is on.
+
+HotelDruid can run the Booking.com connector. The hotel itself still onboards with Booking.com: the property account, the Connectivity agreement, room and rate mapping, and the hotel's own policies. That hotel step is separate from the Setup switches. Card payments stay a later add-on.
+
+A hotel that is already deployed moves onto the secured path by export and import. The steps are in [Export and restore](docs/export-and-restore.md). The deploy dependency is in [Deployment and updates](docs/deployment-updates.md).
 
 When the publisher machine is lost, or is the wrong size, the replacement continues the same sequence and the desks keep the publisher name. The app does not change DNS. The old machine must stop accepting stays before the name moves.
 
