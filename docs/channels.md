@@ -18,6 +18,7 @@ PAT is a requirement when the agent signs in with a token. The PAT feature stays
 - A landing widget on Home. It appears only while channel management is on. Each activated channel shows its last bookings. The count defaults to 3 and is set on the widget menu. The widget also shows how many Incoming bookings wait on Received.
 - A local agent that runs on a schedule and calls the hotel API on the same machine
 - A hosted agent, `HotelDruid.Channels.Host`. The hotel connects outbound over HTTPS WebSockets. The hotel needs no inbound port.
+- A self-hosted booking widget on the hosted agent. A web-form token quotes from the cached availability and daily rates, then submits a booking or a reservation. The hotel website can embed the widget or link the landing page.
 
 ## Local agent sign-in
 
@@ -127,6 +128,58 @@ HotelDruid.Channels.Agent bridge --data <folder> --hosted https://channels.examp
 
 The hotel token file defaults to `<data>/channels/hosted.token`.
 
+## Booking widget
+
+The hosted agent serves a booking widget with no npm or CDN runtime. `/widget` and `/book` are the landing page. `/widget/embed.js` mounts a responsive iframe on the hotel website.
+
+A quote reads the cached availability snapshot and the cached daily offer rates. If either snapshot is missing or expired, the hosted agent refuses the quote and does not invent availability. A stay uses every night from arrival up to, but not including, departure. A closed set or a stop-sell night is not sold. The total is the sum of the cached nightly prices, plus `PricePerPerson` for each extra guest on each night.
+
+```
+GET  /api/widget/quotes?arrival=YYYY-MM-DD&departure=YYYY-MM-DD&guests=2
+POST /api/widget/requests
+```
+
+`/api/host/widget/quotes` and `/api/host/widget/requests` are the same routes. Both need a web-form token (`Authorization: Bearer`, or `token` / `access_token` on the query). The token is scoped to one channel, rate-limited, and can be revoked or replaced. The quote returns nightly prices, the stay total, currency, occupancy, `booking` or `reservation`, and whether the hotel socket is open.
+
+The landing page accepts `arrival` or `checkin`, `departure` or `checkout`, `guests` or `adults`, `roomType`, `offer` or `rate`, `lang` (`en`, `de`, `es`, `it`), and `token`. Those values are HTML-escaped. Google Free Booking Links can land on `/book` with the same dates and the matching price.
+
+Issue a web-form token:
+
+```
+POST /api/host/admin/tokens
+Authorization: Bearer <admin>
+{ "role": "web-form", "channelId": "stand-in", "name": "website" }
+```
+
+Allow the hotel website to call the hosted agent from the browser:
+
+```
+HOTELDRUID_HOST_WIDGET_ORIGINS=https://villa-annunziata.example
+```
+
+The same list can be set as `HostAllowedWidgetOrigins`. Only those origins receive CORS headers.
+
+Embed on the hotel site:
+
+```
+<div id="book"></div>
+<script src="https://channels.example/widget/embed.js"
+        data-host="https://channels.example"
+        data-token="hdweb_..."
+        data-lang="en"
+        data-target="#book"></script>
+```
+
+Or link the landing page:
+
+```
+https://channels.example/book?checkin=2026-07-01&checkout=2026-07-04&adults=2&lang=en&token=hdweb_...
+```
+
+While the hotel is online, the widget waits for the hotel action and then shows the `XXX-XXX` confirmation code, or the Incoming / waiting-list status. While the hotel is offline, an instant booking is refused with `hotel_offline`. A reservation is encrypted with the hotel public key and stored as `pending_at_agent`. The hosted agent still keeps no readable guest name, email, phone, or notes.
+
+The hotel bridge publishes daily offer rates from `GET /api/channels/offer-rates` together with room types, currency, and whether the channel needs approval.
+
 Container:
 
 ```
@@ -142,6 +195,7 @@ GET    /api/channels/offers
 POST   /api/channels/offers
 DELETE /api/channels/offers/{id}
 GET    /api/channels/rate-plans
+GET    /api/channels/offer-rates
 GET    /api/channels/sets
 POST   /api/channels/sets
 DELETE /api/channels/sets/{id}

@@ -23,7 +23,26 @@ public static class ChannelSnapshotHash
     }
 
     public static string Rates(string channelId, IReadOnlyList<ChannelOffer> offers, IReadOnlyList<ChannelRoomRatePlans> ratePlans)
-        => Hash(new { channelId, offers, ratePlans });
+        => Rates(channelId, offers, ratePlans, "EUR", true, [], []);
+
+    public static string Rates(
+        string channelId,
+        IReadOnlyList<ChannelOffer> offers,
+        IReadOnlyList<ChannelRoomRatePlans> ratePlans,
+        string? currency,
+        bool needsApproval,
+        IReadOnlyList<ChannelRoomType>? roomTypes,
+        IReadOnlyList<ChannelOfferRate>? offerRates)
+        => Hash(new
+        {
+            channelId,
+            offers,
+            ratePlans,
+            currency = string.IsNullOrWhiteSpace(currency) ? "EUR" : currency.Trim(),
+            needsApproval,
+            roomTypes = roomTypes ?? [],
+            offerRates = offerRates ?? []
+        });
 
     public static int ClampHorizon(int days)
     {

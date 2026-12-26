@@ -56,6 +56,7 @@ public sealed class ChannelHostRequestPayload
     public string? FirstName { get; set; }
     public string? Email { get; set; }
     public string? Phone { get; set; }
+    public string? Notes { get; set; }
     public int Guests { get; set; } = 1;
     public string? OfferId { get; set; }
     public string? RoomTypeId { get; set; }
@@ -112,6 +113,10 @@ public sealed class ChannelHostRatesPublish
     public int Version { get; set; }
     public List<ChannelOffer> Offers { get; set; } = [];
     public List<ChannelRoomRatePlans> RatePlans { get; set; } = [];
+    public string Currency { get; set; } = "EUR";
+    public bool NeedsApproval { get; set; } = true;
+    public List<ChannelRoomType> RoomTypes { get; set; } = [];
+    public List<ChannelOfferRate> OfferRates { get; set; } = [];
 }
 
 public static class ChannelHostJson

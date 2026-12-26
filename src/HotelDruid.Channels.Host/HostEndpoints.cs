@@ -125,6 +125,15 @@ public static class HostEndpoints
             return Results.Ok(delivery);
         });
 
+        app.MapGet("/widget", WidgetPage);
+        app.MapGet("/book", WidgetPage);
+        app.MapGet("/widget/embed.js", () => Results.Text(HostWidget.EmbedScript(), "application/javascript; charset=utf-8"));
+
+        app.MapGet("/api/widget/quotes", QuoteAsync);
+        app.MapGet("/api/host/widget/quotes", QuoteAsync);
+        app.MapPost("/api/widget/requests", WidgetSubmitAsync);
+        app.MapPost("/api/host/widget/requests", WidgetSubmitAsync);
+
         app.Map("/ws/hotel", async (HttpContext context, HostTokenService tokens, HostRuntime runtime) =>
         {
             if (!context.WebSockets.IsWebSocketRequest)
@@ -241,7 +250,120 @@ public static class HostEndpoints
         }
 
         var query = context.Request.Query["access_token"].ToString();
+        if (string.IsNullOrWhiteSpace(query))
+            query = context.Request.Query["token"].ToString();
         return string.IsNullOrWhiteSpace(query) ? null : query;
+    }
+
+    private static IResult WidgetPage(HttpContext context)
+        => Results.Content(HostWidget.Page(HostWidget.Read(context.Request)), "text/html; charset=utf-8");
+
+    private static async Task<IResult> QuoteAsync(HttpContext context, HostTokenService tokens, HostRuntime runtime)
+    {
+        var token = await WidgetTokenAsync(context, tokens, runtime);
+        if (token.Error is not null)
+            return token.Error;
+        var query = new HostQuoteQuery
+        {
+            Arrival = FirstQuery(context, "arrival", "checkin"),
+            Departure = FirstQuery(context, "departure", "checkout"),
+            Guests = int.TryParse(FirstQuery(context, "guests", "adults"), out var guests) ? guests : 1,
+            RoomTypeId = FirstQuery(context, "roomTypeId", "roomType"),
+            OfferId = FirstQuery(context, "offerId", "offer"),
+            TariffId = FirstQuery(context, "tariffId", "rate"),
+            Lang = HostWidget.NormalizeLang(FirstQuery(context, "lang"))
+        };
+        var (result, error) = await runtime.QuoteAsync(token.Record!, query);
+        if (error is "dates-required" or "dates-invalid")
+            return Results.BadRequest(new { error });
+        if (error is not null)
+            return Results.Json(new { error, available = false }, statusCode: StatusCodes.Status409Conflict);
+        return Results.Ok(result);
+    }
+
+    private static async Task<IResult> WidgetSubmitAsync(
+        HttpContext context,
+        ChannelHostRequestPayload body,
+        HostTokenService tokens,
+        HostRuntime runtime)
+    {
+        var token = await WidgetTokenAsync(context, tokens, runtime);
+        if (token.Error is not null)
+            return token.Error;
+
+        var (quote, quoteError) = await runtime.QuoteAsync(token.Record!, new HostQuoteQuery
+        {
+            Arrival = body.Arrival,
+            Departure = body.Departure,
+            Guests = body.Guests,
+            RoomTypeId = body.RoomTypeId,
+            OfferId = body.OfferId
+        });
+        if (quoteError is "dates-required" or "dates-invalid")
+            return Results.BadRequest(new { error = quoteError });
+        if (quoteError is not null)
+            return Results.Json(new { error = quoteError, available = false }, statusCode: StatusCodes.Status409Conflict);
+
+        var chosen = HostQuote.Find(quote!, body.OfferId, body.RoomTypeId, null);
+        if (chosen is null)
+            return Results.Json(new { error = "unavailable", available = false }, statusCode: StatusCodes.Status409Conflict);
+
+        body.ChannelId = token.Record!.ChannelId ?? body.ChannelId;
+        body.OfferId = chosen.OfferId;
+        body.RoomTypeId = chosen.RoomTypeId;
+        if (string.IsNullOrWhiteSpace(body.RequestType))
+            body.RequestType = quote!.RequestType;
+        if (string.IsNullOrWhiteSpace(body.LastName))
+            return Results.BadRequest(new { error = "guest-required" });
+
+        var (delivery, result, status, error) = await runtime.SubmitAsync(token.Record, body);
+        if (status == 503)
+            return Results.Json(new { error = error ?? ChannelHostStatus.HotelOffline, message = "hotel not reachable / not bookable now" }, statusCode: 503);
+        if (status == 409)
+            return Results.Json(new { error }, statusCode: 409);
+        if (status == 403)
+            return Forbidden();
+        if (status == 400)
+            return Results.BadRequest(new { error });
+
+        var payload = new
+        {
+            status = delivery?.Status,
+            confirmationCode = result?.ConfirmationCode ?? delivery?.ConfirmationCode,
+            requestId = delivery?.RequestId,
+            bookingReference = delivery?.BookingReference,
+            delivery,
+            result,
+            error
+        };
+        return status == 202 ? Results.Json(payload, statusCode: 202) : Results.Ok(payload);
+    }
+
+    private static async Task<(HostTokenRecord? Record, IResult? Error)> WidgetTokenAsync(
+        HttpContext context,
+        HostTokenService tokens,
+        HostRuntime runtime)
+    {
+        var token = await CallerAsync(context, tokens);
+        if (token is null)
+            return (null, Results.Unauthorized());
+        if (token.Role != ChannelHostRoles.WebForm)
+            return (null, Forbidden());
+        var ip = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        if (!runtime.AllowWebForm(token.Id, ip))
+            return (null, Results.Json(new { error = "rate-limited" }, statusCode: StatusCodes.Status429TooManyRequests));
+        return (token, null);
+    }
+
+    private static string FirstQuery(HttpContext context, params string[] names)
+    {
+        foreach (var name in names)
+        {
+            var value = context.Request.Query[name].ToString();
+            if (!string.IsNullOrWhiteSpace(value))
+                return value.Trim();
+        }
+        return "";
     }
 
     private static bool IsAdmin(HttpContext context, HostOptions options)

@@ -99,6 +99,8 @@ public sealed class ChannelIncomingReservation
     public string? LastName { get; set; }
     public string? FirstName { get; set; }
     public string? Email { get; set; }
+    public string? Phone { get; set; }
+    public string? Note { get; set; }
     public int Guests { get; set; } = 1;
     public string? OfferId { get; set; }
     public string? RoomTypeId { get; set; }
@@ -276,6 +278,55 @@ public sealed class ChannelTariffInfo
     public string Name { get; set; } = "";
     public string RateUnit { get; set; } = ChannelOfferRules.Daily;
     public bool IsActive { get; set; } = true;
+    public double PricePerNight { get; set; }
+    public double? PricePerPerson { get; set; }
+}
+
+/// <summary>
+/// A seasonal adjustment on a Daily tariff. The hosted quote uses the same
+/// FixedOverride, AmountAdjustment, and PercentageAdjustment rules as the desk.
+/// </summary>
+public sealed class ChannelTariffSeason
+{
+    public string TariffId { get; set; } = "";
+    public string? Name { get; set; }
+    public DateOnly StartDate { get; set; }
+    public DateOnly EndDate { get; set; }
+    public string AdjustmentType { get; set; } = "PercentageAdjustment";
+    public double Value { get; set; }
+}
+
+public sealed class ChannelNightRate
+{
+    public string Date { get; set; } = "";
+    public double Price { get; set; }
+}
+
+/// <summary>
+/// Daily prices for one offer across the availability horizon. Price is the
+/// room charge for that night after any season that covers the night.
+/// PricePerPerson stays per extra guest per night.
+/// </summary>
+public sealed class ChannelOfferRate
+{
+    public string OfferId { get; set; } = "";
+    public string OfferName { get; set; } = "";
+    public string RoomTypeId { get; set; } = "";
+    public string TariffId { get; set; } = "";
+    public double PricePerNight { get; set; }
+    public double? PricePerPerson { get; set; }
+    public List<ChannelNightRate> Nights { get; set; } = [];
+}
+
+public sealed class ChannelOfferRateSnapshot
+{
+    public string ChannelId { get; set; } = "";
+    public string Currency { get; set; } = "EUR";
+    public bool NeedsApproval { get; set; } = true;
+    public string From { get; set; } = "";
+    public string To { get; set; } = "";
+    public List<ChannelRoomType> RoomTypes { get; set; } = [];
+    public List<ChannelOfferRate> Offers { get; set; } = [];
 }
 
 public sealed class ChannelRoomRatePlans

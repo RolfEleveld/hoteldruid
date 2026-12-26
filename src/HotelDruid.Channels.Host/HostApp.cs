@@ -16,6 +16,17 @@ public static class HostApp
 
         var app = builder.Build();
         app.UseWebSockets();
+        app.Use(async (context, next) =>
+        {
+            HostCors.Apply(context, options);
+            if (HttpMethods.IsOptions(context.Request.Method))
+            {
+                context.Response.StatusCode = StatusCodes.Status204NoContent;
+                return;
+            }
+
+            await next();
+        });
         HostEndpoints.Map(app);
         return app;
     }
