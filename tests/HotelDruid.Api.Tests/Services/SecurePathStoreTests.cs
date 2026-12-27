@@ -33,10 +33,11 @@ public sealed class SecurePathStoreTests : IDisposable
         AssertEnvelope(indexPath);
         Assert.DoesNotContain("101", await File.ReadAllTextAsync(roomPath), StringComparison.Ordinal);
 
-        var keyPath = Path.Combine(_hotel.KeyDirectory, "storage.key");
+        var keyPath = Path.Combine(_hotel.KeyDirectory, "storage", "rooms.key");
         Assert.True(File.Exists(keyPath));
         Assert.False(keyPath.StartsWith(_hotel.DataRoot + Path.DirectorySeparatorChar, StringComparison.Ordinal));
-        Assert.Empty(Directory.GetFiles(_hotel.DataRoot, "storage.key", SearchOption.AllDirectories));
+        Assert.Empty(Directory.GetFiles(_hotel.DataRoot, "*.key", SearchOption.AllDirectories));
+        Assert.Null(_hotel.Secure.ExportRecoveryText());
 
         var room = await _hotel.Store.GetAsync<RoomStorageModel>("rooms", id);
         Assert.NotNull(room);
@@ -74,7 +75,8 @@ public sealed class SecurePathStoreTests : IDisposable
 
         await _hotel.Config.SaveAsync(new SystemConfiguration { AssureSecurePathAndStorage = true });
         Directory.CreateDirectory(_hotel.KeyDirectory);
-        await File.WriteAllBytesAsync(Path.Combine(_hotel.KeyDirectory, "storage.key"), RandomNumberGenerator.GetBytes(32));
+        Directory.CreateDirectory(Path.Combine(_hotel.KeyDirectory, "storage"));
+        await File.WriteAllBytesAsync(Path.Combine(_hotel.KeyDirectory, "storage", "rooms.key"), RandomNumberGenerator.GetBytes(32));
         _hotel.ReloadSecure();
         await _hotel.Secure.ApplySavedConfigurationAsync();
 
@@ -89,7 +91,8 @@ public sealed class SecurePathStoreTests : IDisposable
         var id = await _hotel.Store.CreateAsync("rooms", "404", new RoomStorageModel { Name = "404", Capacity = 2 });
         await _hotel.EnableAsync();
 
-        await File.WriteAllBytesAsync(Path.Combine(_hotel.KeyDirectory, "storage.key"), RandomNumberGenerator.GetBytes(32));
+        Directory.CreateDirectory(Path.Combine(_hotel.KeyDirectory, "storage"));
+        await File.WriteAllBytesAsync(Path.Combine(_hotel.KeyDirectory, "storage", "rooms.key"), RandomNumberGenerator.GetBytes(32));
         _hotel.ReloadSecure();
         await _hotel.Secure.ApplySavedConfigurationAsync();
 

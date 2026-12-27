@@ -33,20 +33,20 @@ public sealed class SecurePathExportImportTests
         var packagePath = Directory.GetFiles(exportDir).Single();
         Assert.EndsWith(".hdenc", packagePath, StringComparison.OrdinalIgnoreCase);
         var packed = await File.ReadAllBytesAsync(packagePath);
-        Assert.True(SecurePathCipher.IsEnvelope(packed));
+        Assert.True(ExportPackageCipher.IsEnvelope(packed));
         Assert.False(packed.Length >= 2 && packed[0] == (byte)'P' && packed[1] == (byte)'K');
-        var sourceKey = await File.ReadAllBytesAsync(Path.Combine(source.KeyDirectory, "storage.key"));
-        var zipBytes = new SecurePathCipher(sourceKey).Unprotect(packed);
+        var sourceKey = await File.ReadAllBytesAsync(Path.Combine(source.KeyDirectory, "export.key"));
+        var zipBytes = ExportPackageCipher.Unprotect(sourceKey, packed);
         var zipPath = Path.Combine(source.DataRoot, "opened.zip");
         await File.WriteAllBytesAsync(zipPath, zipBytes);
         using (var archive = System.IO.Compression.ZipFile.OpenRead(zipPath))
         {
-            Assert.DoesNotContain(archive.Entries, entry => entry.FullName.Contains("storage.key", StringComparison.OrdinalIgnoreCase));
+            Assert.DoesNotContain(archive.Entries, entry => entry.FullName.Contains("export.key", StringComparison.OrdinalIgnoreCase));
         }
 
         using var target = new SecurePathHarness();
         Directory.CreateDirectory(target.KeyDirectory);
-        File.Copy(Path.Combine(source.KeyDirectory, "storage.key"), Path.Combine(target.KeyDirectory, "storage.key"));
+        File.Copy(Path.Combine(source.KeyDirectory, "export.key"), Path.Combine(target.KeyDirectory, "export.key"));
         target.ReloadSecure();
         await target.EnableAsync();
 
@@ -86,13 +86,13 @@ public sealed class SecurePathExportImportTests
         Assert.True(validation.NeedsKey);
         Assert.Contains("storage-key-required", validation.Errors);
 
-        var key = Convert.ToBase64String(await File.ReadAllBytesAsync(Path.Combine(source.KeyDirectory, "storage.key")));
+        var key = Convert.ToBase64String(await File.ReadAllBytesAsync(Path.Combine(source.KeyDirectory, "export.key")));
         var opened = await import.ApplyImportKeyAsync(validation.PackageId, "HDKEY1:" + key);
         Assert.True(opened.Valid, string.Join(", ", opened.Errors));
-        Assert.True(File.Exists(Path.Combine(target.KeyDirectory, "storage.key")));
+        Assert.True(File.Exists(Path.Combine(target.KeyDirectory, "export.key")));
         Assert.Equal(
-            await File.ReadAllBytesAsync(Path.Combine(source.KeyDirectory, "storage.key")),
-            await File.ReadAllBytesAsync(Path.Combine(target.KeyDirectory, "storage.key")));
+            await File.ReadAllBytesAsync(Path.Combine(source.KeyDirectory, "export.key")),
+            await File.ReadAllBytesAsync(Path.Combine(target.KeyDirectory, "export.key")));
     }
 
     [Fact]
@@ -109,10 +109,11 @@ public sealed class SecurePathExportImportTests
         var packed = await File.ReadAllBytesAsync(Directory.GetFiles(exportDir, "*.hdenc").Single());
 
         using var target = new SecurePathHarness();
+        await target.Store.CreateAsync("rooms", "202", new RoomStorageModel { Name = "202", Capacity = 1 });
         await target.EnableAsync();
         Assert.NotEqual(
-            await File.ReadAllBytesAsync(Path.Combine(source.KeyDirectory, "storage.key")),
-            await File.ReadAllBytesAsync(Path.Combine(target.KeyDirectory, "storage.key")));
+            await File.ReadAllBytesAsync(Path.Combine(source.KeyDirectory, "storage", "rooms.key")),
+            await File.ReadAllBytesAsync(Path.Combine(target.KeyDirectory, "storage", "rooms.key")));
 
         var import = CreateImport(target, Path.Combine(target.DataRoot, "imports"));
         var validation = await import.ValidatePackageAsync(new FormFileWrapper(new MemoryStream(packed), "hotel.zip.hdenc"));
@@ -120,15 +121,12 @@ public sealed class SecurePathExportImportTests
         Assert.True(validation.NeedsKey);
         Assert.Empty(await target.Store.ListAsync<RoomStorageModel>("rooms"));
 
-        var sourceKey = Convert.ToBase64String(await File.ReadAllBytesAsync(Path.Combine(source.KeyDirectory, "storage.key")));
+        var sourceKey = Convert.ToBase64String(await File.ReadAllBytesAsync(Path.Combine(source.KeyDirectory, "export.key")));
         var opened = await import.ApplyImportKeyAsync(validation.PackageId, sourceKey);
         Assert.True(opened.Valid, string.Join(", ", opened.Errors));
-        Assert.Equal(
-            await File.ReadAllBytesAsync(Path.Combine(target.KeyDirectory, "storage.key")),
-            await File.ReadAllBytesAsync(Path.Combine(target.KeyDirectory, "storage.key")));
         Assert.NotEqual(
-            await File.ReadAllBytesAsync(Path.Combine(source.KeyDirectory, "storage.key")),
-            await File.ReadAllBytesAsync(Path.Combine(target.KeyDirectory, "storage.key")));
+            await File.ReadAllBytesAsync(Path.Combine(source.KeyDirectory, "storage", "rooms.key")),
+            await File.ReadAllBytesAsync(Path.Combine(target.KeyDirectory, "storage", "rooms.key")));
     }
 
     [Fact]

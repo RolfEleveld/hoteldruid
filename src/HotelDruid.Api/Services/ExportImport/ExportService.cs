@@ -187,13 +187,26 @@ public class ExportService : IExportService
             if (_secure is not null)
             {
                 var zipBytes = await File.ReadAllBytesAsync(zipPath);
-                var stored = await _secure.ProtectExportAsync(zipBytes);
-                if (!stored.AsSpan().SequenceEqual(zipBytes))
+                var seal = await _secure.ProtectExportAsync(zipBytes);
+                if (!seal.Bytes.AsSpan().SequenceEqual(zipBytes))
                 {
                     var encryptedPath = zipPath + ".hdenc";
-                    await File.WriteAllBytesAsync(encryptedPath, stored);
+                    await File.WriteAllBytesAsync(encryptedPath, seal.Bytes);
                     File.Delete(zipPath);
                     zipPath = encryptedPath;
+                    if (_ledger is not null)
+                    {
+                        await _ledger.AppendEntryAsync(DateTime.UtcNow.Date, new LedgerEntry
+                        {
+                            EntryType = "export_snapshot",
+                            SourceType = "export",
+                            SourceId = exportId,
+                            Reference = seal.Hash,
+                            Notes = seal.Salt,
+                            Status = "completed",
+                            CreatedBy = "export"
+                        });
+                    }
                 }
             }
             var fileSize = new FileInfo(zipPath).Length;

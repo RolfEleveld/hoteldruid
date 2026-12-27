@@ -1505,6 +1505,11 @@
   <data name="setup.patAllowedHelp" xml:space="preserve"><value>Spento, l'hotel rifiuta ogni token di accesso personale. Acceso, una persona autenticata può creare token in Profilo. Un token non concede mai più accesso di quanto abbia quella persona.</value></data>
   <data name="setup.securePath" xml:space="preserve"><value>Garantire percorso e archiviazione sicuri</value></data>
   <data name="setup.securePathHelp" xml:space="preserve"><value>Spento: l'hotel mantiene i file e l'esportazione attuali. Acceso: archiviazione, esportazione e percorso pubblico sono cifrati. È richiesto TLS 1.3. Booking.com e Google restano chiusi finché questo interruttore è acceso e il controllo riesce.</value></data>
+  <data name="setup.exportKey" xml:space="preserve"><value>Chiave di esportazione</value></data>
+  <data name="setup.exportKeyHelp" xml:space="preserve"><value>Questa chiave apre i backup cifrati. Le chiavi di archiviazione restano nel sistema operativo e non vengono mostrate. Salvi l'immagine QR quando l'esportazione viene impostata.</value></data>
+  <data name="setup.exportKeySetup" xml:space="preserve"><value>Imposta chiave di esportazione</value></data>
+  <data name="setup.exportKeyMissing" xml:space="preserve"><value>Questo hotel non ha ancora una chiave di esportazione.</value></data>
+  <data name="setup.exportSalt" xml:space="preserve"><value>Usa un sale nuovo per ogni backup</value></data>
   <data name="setup.storageKey" xml:space="preserve"><value>Chiave di archiviazione</value></data>
   <data name="setup.storageKeyHelp" xml:space="preserve"><value>Conservi questa chiave in un luogo sicuro. Un hotel nuovo ha bisogno della stessa chiave per aprire un'esportazione cifrata. L'immagine QR si può conservare e portare in quell'hotel.</value></data>
   <data name="setup.storageKeyShow" xml:space="preserve"><value>Mostra chiave</value></data>

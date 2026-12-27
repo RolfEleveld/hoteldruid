@@ -25,6 +25,8 @@ namespace HotelDruid.Shared.Configuration
         public bool ChannelManagementAllowed { get; set; }
         /// <summary>Assure secure path and storage. Off until an administrator turns the feature on.</summary>
         public bool AssureSecurePathAndStorage { get; set; }
+        /// <summary>Each encrypted backup gets its own salt. The export key stays the same.</summary>
+        public bool ExportSaltPerBackup { get; set; } = true;
         public Dictionary<string, int>? InvoiceSequence { get; set; }
         /// <summary>Receipts take a number of their own. Invoices already do. Off leaves a receipt without that number.</summary>
         public bool NumberReceipts { get; set; }

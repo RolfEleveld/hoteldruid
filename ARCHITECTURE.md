@@ -1680,7 +1680,29 @@ The hotel keeps room types, Daily offers, channel sets, and availability counted
 
 The booking widget quotes from that cache and submits on the same hosted path. Google Hotels and Booking.com receive availability and rates only when a snapshot changes, and only after the partner accepts the payload. Both publish 370 nights and never less than 365. The hotel default horizon stays 90 nights. Booking.com reservations are polled and acknowledged only after the hotel acts or the encrypted queue has stored them. The same channel and booking reference is stored once. Every incoming stay uses `BookingService` and Received. MCP tools and the Home channel widget read that same path.
 
-**Assure secure path and storage** is the Setup switch for this public path. On, the hotel requires TLS 1.3, keeps a storage key outside the data folder, and encrypts hotel files and export packages. Booking.com and Google stay closed until that switch is on and the hosted agent has `HOTELDRUID_HOST_SECURE_PATH=true`. The hotel still completes its own Booking.com onboarding. Operator notes: [docs/channels.md](docs/channels.md). Further OTA connectors stay later work.
+**Assure secure path and storage** is the Setup switch for this public path. On, the hotel requires TLS 1.3 and encrypts hotel files. Booking.com and Google stay closed until that switch is on and the hosted agent has `HOTELDRUID_HOST_SECURE_PATH=true`. The hotel still completes its own Booking.com onboarding. Operator notes: [docs/channels.md](docs/channels.md). Further OTA connectors stay later work.
+
+### Storage keys and the export key
+
+Work in progress. Storage keys and the export key are separate.
+
+The operating system holds the storage keys. Each collection folder, and the ledger folder, has its own 32-byte key under `<data>.keys/storage/`. The hotel service account can read those files. On Linux the key folder is mode `700` and each key file is mode `600`. On Windows the folder can also be marked encrypted, and BitLocker or LUKS can encrypt the disk under the files. A vault may hold the same keys. The desk and the API do not return a storage key.
+
+The export key is created when an administrator sets up export on Setup. `GET /api/system/export-key` returns that key and its QR code to an administrator. `POST /api/system/export-key` creates the key if it is missing. Scheduled backups reuse the same export key. When **Use a new salt for each backup** is on, each package gets a new salt. The package key is derived from the export key and that salt, so two backups of the same hotel do not share the same bytes. The salt is stored in the package header and is not a secret.
+
+A new hotel already has its own storage keys. Import opens the package with the stored export key, or with the key or QR supplied after the package is uploaded. The rows are then written with the new hotel’s storage keys.
+
+An export writes one ledger line, `export_snapshot`. The line’s reference is the SHA-256 hash of the package, and its notes are the salt. A restore writes `restore_snapshot` as the first ledger line after the restored data. That line carries the same hash and the same salt. The two lines match when the restored package is the package that was exported.
+
+```mermaid
+flowchart LR
+  Os[Operating system] -->|folder keys| Store[(Collection folders)]
+  Admin[Administrator] -->|request export key and QR| Api[Hotel API]
+  Api -->|derive package key from export key and salt| Package[Encrypted backup]
+  Package -->|same hash and salt| ExportLine[Ledger export line]
+  Package -->|restore| NewHotel[New hotel]
+  NewHotel -->|same hash and salt| RestoreLine[Ledger restore line]
+```
 
 ## 28. Tariffs
 
