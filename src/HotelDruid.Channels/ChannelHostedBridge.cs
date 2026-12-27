@@ -188,7 +188,8 @@ public sealed class ChannelHostedBridge
             OfferId = payload.OfferId,
             RoomTypeId = payload.RoomTypeId,
             RoomId = payload.RoomId,
-            Kind = payload.RequestType
+            Kind = payload.RequestType,
+            Event = payload.Event
         }, cancellationToken);
 
         if (delivery is null)
@@ -219,6 +220,8 @@ public sealed class ChannelHostedBridge
 
     public static string MapStatus(string? status)
     {
+        if (string.Equals(status, ChannelLimits.StatusCancelled, StringComparison.OrdinalIgnoreCase))
+            return ChannelHostStatus.Cancelled;
         if (string.Equals(status, ChannelLimits.StatusConfirmed, StringComparison.OrdinalIgnoreCase)
             || string.Equals(status, ChannelLimits.StatusDuplicate, StringComparison.OrdinalIgnoreCase))
             return ChannelHostStatus.Confirmed;

@@ -169,9 +169,10 @@ public sealed class HostRuntime
     private async Task<HostIncomingHandoff> HandoffBookingAsync(HostBookingTarget target, HostBookingReservation reservation)
     {
         var rates = await ReadRatesAsync(target.ChannelId);
-        var kind = string.Equals(reservation.Event, HostBookingEvents.Cancelled, StringComparison.OrdinalIgnoreCase)
+        var change = ChannelReservationRules.IsChangeEvent(reservation.Event);
+        var kind = change || rates is not { NeedsApproval: false }
             ? ChannelLimits.KindReservation
-            : rates is { NeedsApproval: false } ? ChannelLimits.KindBooking : ChannelLimits.KindReservation;
+            : ChannelLimits.KindBooking;
         var notes = reservation.Notes;
         if (string.Equals(reservation.Event, HostBookingEvents.Cancelled, StringComparison.OrdinalIgnoreCase))
             notes = string.IsNullOrWhiteSpace(notes) ? "cancelled" : "cancelled " + notes;
@@ -188,6 +189,7 @@ public sealed class HostRuntime
             Arrival = reservation.Arrival,
             Departure = reservation.Departure,
             RequestType = kind,
+            Event = ChannelReservationRules.NormalizeEvent(reservation.Event),
             LastName = reservation.LastName,
             FirstName = reservation.FirstName,
             Email = reservation.Email,
@@ -247,8 +249,14 @@ public sealed class HostRuntime
         var channelId = incoming.ChannelId?.Trim() ?? "";
         if (string.IsNullOrWhiteSpace(channelId))
             return new HostIncomingHandoff { Status = 400, Error = "channel-required" };
-        if (!ChannelReservationRules.TryStay(incoming.Arrival, incoming.Departure, out _, out _, out var dateError))
-            return new HostIncomingHandoff { Status = 400, Error = dateError };
+        incoming.Event = ChannelReservationRules.NormalizeEvent(incoming.Event);
+        if (incoming.Event != ChannelLimits.EventCancelled
+            || !string.IsNullOrWhiteSpace(incoming.Arrival)
+            || !string.IsNullOrWhiteSpace(incoming.Departure))
+        {
+            if (!ChannelReservationRules.TryStay(incoming.Arrival, incoming.Departure, out _, out _, out var dateError))
+                return new HostIncomingHandoff { Status = 400, Error = dateError };
+        }
 
         var requestId = string.IsNullOrWhiteSpace(incoming.RequestId) ? Guid.NewGuid().ToString("N") : incoming.RequestId.Trim();
         incoming.RequestId = requestId;
@@ -597,7 +605,8 @@ public sealed class HostRuntime
         => status is ChannelHostStatus.Confirmed
             or ChannelHostStatus.IncomingWaitingApproval
             or ChannelHostStatus.ConflictWaitingList
-            or ChannelHostStatus.Declined;
+            or ChannelHostStatus.Declined
+            or ChannelHostStatus.Cancelled;
 
     private static bool Past(string? to, DateOnly today)
         => DateOnly.TryParse(to, out var end) && end < today;
