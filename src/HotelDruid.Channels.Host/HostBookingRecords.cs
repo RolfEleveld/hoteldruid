@@ -53,6 +53,11 @@ public sealed class HostBookingState
     public DateTimeOffset? LastPollSuccessUtc { get; set; }
     public string? LastPollError { get; set; }
     public int LastPollCount { get; set; }
+    public DateTimeOffset? LastReportUtc { get; set; }
+    public DateTimeOffset? LastReportSuccessUtc { get; set; }
+    public string? LastReportError { get; set; }
+    public string? LastReportStatus { get; set; }
+    public bool LastReportDryRun { get; set; }
 }
 
 public sealed class HostBookingView

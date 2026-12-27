@@ -247,6 +247,53 @@ public sealed class ChannelService
         await WriteAvailabilitySnapshotsAsync();
     }
 
+    public async Task<ChannelBookingStatus?> BookingStatusAsync()
+    {
+        if (!await _feature.AllowedAsync())
+            return null;
+        await EnsureReadyAsync();
+        var mapping = await BookingMappingAsync() ?? new ChannelBookingMapping();
+        var delivery = await _store.GetAsync<ChannelBookingDeliveryState>(ChannelLimits.BookingStateCollection, ChannelLimits.BookingStateKey)
+            ?? new ChannelBookingDeliveryState { ChannelId = mapping.ChannelId };
+        var reports = (await _store.ListAsync<ChannelBookingReport>(ChannelLimits.BookingReportsCollection))
+            .OrderByDescending(row => row.CreatedAt)
+            .Take(20)
+            .ToList();
+        return new ChannelBookingStatus
+        {
+            Mapping = mapping,
+            Delivery = delivery,
+            Reports = reports
+        };
+    }
+
+    public async Task<(ChannelBookingDeliveryState? State, string? Error)> SaveBookingDeliveryStateAsync(ChannelBookingDeliveryState incoming)
+    {
+        if (!await _feature.AllowedAsync())
+            return (null, "feature-off");
+        await EnsureReadyAsync();
+        var state = new ChannelBookingDeliveryState
+        {
+            ChannelId = (incoming.ChannelId ?? "").Trim(),
+            LastSuccessUtc = incoming.LastSuccessUtc,
+            LastAttemptUtc = incoming.LastAttemptUtc,
+            LastFailureUtc = incoming.LastFailureUtc,
+            LastError = string.IsNullOrWhiteSpace(incoming.LastError) ? null : incoming.LastError.Trim(),
+            LastDryRun = incoming.LastDryRun,
+            LastPollUtc = incoming.LastPollUtc,
+            LastPollSuccessUtc = incoming.LastPollSuccessUtc,
+            LastPollError = string.IsNullOrWhiteSpace(incoming.LastPollError) ? null : incoming.LastPollError.Trim(),
+            LastPollCount = incoming.LastPollCount,
+            LastReportUtc = incoming.LastReportUtc,
+            LastReportSuccessUtc = incoming.LastReportSuccessUtc,
+            LastReportError = string.IsNullOrWhiteSpace(incoming.LastReportError) ? null : incoming.LastReportError.Trim(),
+            LastReportStatus = string.IsNullOrWhiteSpace(incoming.LastReportStatus) ? null : incoming.LastReportStatus.Trim(),
+            LastReportDryRun = incoming.LastReportDryRun
+        };
+        await _store.SaveAsync(ChannelLimits.BookingStateCollection, ChannelLimits.BookingStateKey, state);
+        return (state, null);
+    }
+
     public async Task<IReadOnlyList<ChannelBookingReport>> ListBookingReportsAsync()
     {
         if (!await _feature.AllowedAsync())

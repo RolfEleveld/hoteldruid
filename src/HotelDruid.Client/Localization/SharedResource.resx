@@ -1688,6 +1688,17 @@
   <data name="channels.bookingMappingSaved" xml:space="preserve"><value>Booking.com mapping saved.</value></data>
   <data name="channels.bookingPaymentDetails" xml:space="preserve"><value>Exchange payment details with Booking.com</value></data>
   <data name="channels.bookingPaymentDetailsHelp" xml:space="preserve"><value>This stays off. The connector is prepared for payment details, and the hotel does not send or store card data.</value></data>
+  <data name="channels.bookingStatus" xml:space="preserve"><value>Booking.com delivery</value></data>
+  <data name="channels.bookingStatusHelp" xml:space="preserve"><value>The hosted agent keeps the latest Booking.com push, poll, and no-show report. Other channels do not use this report.</value></data>
+  <data name="channels.bookingStatusMissing" xml:space="preserve"><value>No Booking.com delivery state has arrived yet.</value></data>
+  <data name="channels.bookingLastPush" xml:space="preserve"><value>Last availability push</value></data>
+  <data name="channels.bookingLastPushDryRun" xml:space="preserve"><value>The last availability push was a dry run.</value></data>
+  <data name="channels.bookingLastPushError" xml:space="preserve"><value>Last push error</value></data>
+  <data name="channels.bookingLastPoll" xml:space="preserve"><value>Last reservation poll</value></data>
+  <data name="channels.bookingLastPollError" xml:space="preserve"><value>Last poll error</value></data>
+  <data name="channels.bookingLastReport" xml:space="preserve"><value>Last no-show report</value></data>
+  <data name="channels.bookingLastReportError" xml:space="preserve"><value>Last report error</value></data>
+  <data name="channels.bookingNoReports" xml:space="preserve"><value>No Booking.com no-show report is queued.</value></data>
   <data name="channels.availability" xml:space="preserve"><value>Availability</value></data>
   <data name="channels.availabilityHelp" xml:space="preserve"><value>Free rooms are counted from stays. Departure morning is free. A closed set publishes zero. Only Daily offers are counted.</value></data>
   <data name="channels.allChannels" xml:space="preserve"><value>Every channel</value></data>

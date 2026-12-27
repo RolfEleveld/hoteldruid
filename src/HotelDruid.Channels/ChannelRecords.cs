@@ -54,6 +54,39 @@ public sealed class ChannelBookingReport
     public DateTimeOffset? CompletedAt { get; set; }
 }
 
+/// <summary>
+/// Latest Booking.com delivery state copied from the hosted agent.
+/// The hotel stores no machine-account password here.
+/// </summary>
+public sealed class ChannelBookingDeliveryState
+{
+    public string ChannelId { get; set; } = "";
+    public DateTimeOffset? LastSuccessUtc { get; set; }
+    public DateTimeOffset? LastAttemptUtc { get; set; }
+    public DateTimeOffset? LastFailureUtc { get; set; }
+    public string? LastError { get; set; }
+    public bool LastDryRun { get; set; }
+    public DateTimeOffset? LastPollUtc { get; set; }
+    public DateTimeOffset? LastPollSuccessUtc { get; set; }
+    public string? LastPollError { get; set; }
+    public int LastPollCount { get; set; }
+    public DateTimeOffset? LastReportUtc { get; set; }
+    public DateTimeOffset? LastReportSuccessUtc { get; set; }
+    public string? LastReportError { get; set; }
+    public string? LastReportStatus { get; set; }
+    public bool LastReportDryRun { get; set; }
+}
+
+/// <summary>
+/// Desk view of Booking.com mapping, hosted delivery state, and queued reports.
+/// </summary>
+public sealed class ChannelBookingStatus
+{
+    public ChannelBookingMapping Mapping { get; set; } = new();
+    public ChannelBookingDeliveryState Delivery { get; set; } = new();
+    public List<ChannelBookingReport> Reports { get; set; } = [];
+}
+
 public sealed class ChannelAgentSettings
 {
     public string AuthMode { get; set; } = ChannelLimits.AuthServiceAccount;

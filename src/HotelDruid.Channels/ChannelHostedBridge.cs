@@ -205,6 +205,14 @@ public sealed class ChannelHostedBridge
             return;
         }
 
+        if (string.Equals(envelope.Type, ChannelHostEvents.BookingStatePublished, StringComparison.OrdinalIgnoreCase))
+        {
+            var state = ChannelHostJson.Payload<ChannelBookingDeliveryState>(envelope);
+            if (state is not null)
+                await _client.PostAsync(_settings, "/api/channels/booking-status", state, cancellationToken);
+            return;
+        }
+
         if (string.Equals(envelope.Type, ChannelHostEvents.BookingReportProcessed, StringComparison.OrdinalIgnoreCase))
         {
             var result = ChannelHostJson.Payload<ChannelHostBookingReportResult>(envelope);

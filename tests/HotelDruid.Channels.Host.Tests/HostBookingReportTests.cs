@@ -110,6 +110,51 @@ public class HostBookingReportTests
         });
         Assert.Equal(HttpStatusCode.BadGateway, posted.StatusCode);
         Assert.Single(booking.ReportRequests);
+
+        var view = await host.Admin.GetFromJsonAsync<HostBookingView>("/api/host/admin/booking/hotel", ChannelHostJson.Options);
+        Assert.Equal(ChannelLimits.ReportFailed, view!.State.LastReportStatus);
+        Assert.False(string.IsNullOrWhiteSpace(view.State.LastReportError));
+    }
+
+    [Fact]
+    public async Task Hotel_socket_receives_the_latest_booking_delivery_state()
+    {
+        await using var booking = await MockBooking.StartAsync();
+        await using var host = await HostTestContext.StartAsync();
+        var hotel = await host.CreateTokenAsync(ChannelHostRoles.Hotel);
+        await host.Admin.PutAsJsonAsync("/api/host/admin/booking/hotel", Target(booking.BaseUrl));
+
+        using var socket = await host.ConnectHotelAsync(hotel.Token);
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        ChannelBookingDeliveryState? state = null;
+        var hotelLoop = Task.Run(async () =>
+        {
+            while (socket.State == System.Net.WebSockets.WebSocketState.Open && !stop.IsCancellationRequested)
+            {
+                var envelope = await HostSocket.ReceiveAsync(socket, stop.Token);
+                if (envelope.Type != ChannelHostEvents.BookingStatePublished)
+                    continue;
+                var published = ChannelHostJson.Payload<ChannelBookingDeliveryState>(envelope);
+                if (published is null || !string.Equals(published.LastReportStatus, ChannelLimits.ReportSent, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                state = published;
+                break;
+            }
+        }, stop.Token);
+
+        await host.Admin.PostAsJsonAsync("/api/host/admin/booking/hotel/report", new ChannelHostBookingReport
+        {
+            Id = "stay-5",
+            ChannelId = "stand-in",
+            BookingReference = "381239012",
+            Kind = ChannelLimits.ReportNoShow
+        });
+
+        await hotelLoop.WaitAsync(TimeSpan.FromSeconds(8));
+        Assert.NotNull(state);
+        Assert.Equal("stand-in", state!.ChannelId);
+        Assert.Equal(ChannelLimits.ReportSent, state.LastReportStatus);
+        stop.Cancel();
     }
 
     private static HostBookingTarget Target(string baseUrl, bool exchangePaymentDetails = false) => new()

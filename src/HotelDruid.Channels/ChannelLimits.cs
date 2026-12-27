@@ -14,6 +14,8 @@ public static class ChannelLimits
     public const string BookingMappingCollection = "channel_booking_mapping";
     public const string BookingMappingKey = "booking";
     public const string BookingReportsCollection = "channel_booking_reports";
+    public const string BookingStateCollection = "channel_booking_state";
+    public const string BookingStateKey = "booking";
     public const string ReportNoShow = "no_show";
     public const string ReportInvalidCard = "invalid_card";
     public const string ReportPending = "pending";

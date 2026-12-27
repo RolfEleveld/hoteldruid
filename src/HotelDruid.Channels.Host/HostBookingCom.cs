@@ -30,6 +30,31 @@ public sealed class HostBookingCom
         _http = http;
     }
 
+    public async Task<ChannelBookingDeliveryState?> DeliveryStateAsync(string hotelId)
+    {
+        var view = await ReadAsync(hotelId);
+        if (view is null)
+            return null;
+        return new ChannelBookingDeliveryState
+        {
+            ChannelId = view.Target.ChannelId,
+            LastSuccessUtc = view.State.LastSuccessUtc,
+            LastAttemptUtc = view.State.LastAttemptUtc,
+            LastFailureUtc = view.State.LastFailureUtc,
+            LastError = view.State.LastError,
+            LastDryRun = view.State.LastDryRun,
+            LastPollUtc = view.State.LastPollUtc,
+            LastPollSuccessUtc = view.State.LastPollSuccessUtc,
+            LastPollError = view.State.LastPollError,
+            LastPollCount = view.State.LastPollCount,
+            LastReportUtc = view.State.LastReportUtc,
+            LastReportSuccessUtc = view.State.LastReportSuccessUtc,
+            LastReportError = view.State.LastReportError,
+            LastReportStatus = view.State.LastReportStatus,
+            LastReportDryRun = view.State.LastReportDryRun
+        };
+    }
+
     public async Task<HostBookingView?> ReadAsync(string hotelId)
     {
         var id = HostGoogleAri.NormalizeHotelId(hotelId);
@@ -206,6 +231,7 @@ public sealed class HostBookingCom
 
         if (target.DryRun)
         {
+            await RecordReportAsync(target, ChannelLimits.ReportDryRun, null, dryRun: true);
             return (new HostBookingReportResult
             {
                 HotelId = target.HotelId,
@@ -218,12 +244,16 @@ public sealed class HostBookingCom
         }
 
         if (!CredentialsReady(target))
+        {
+            await RecordReportAsync(target, ChannelLimits.ReportFailed, "booking-credentials-missing", dryRun: false);
             return (null, 409, "booking-credentials-missing");
+        }
 
         var client = _http.CreateClient(ClientName);
         var posted = await PostXmlAsync(client, target, target.BaseUrl.TrimEnd('/') + HostBookingXml.ReportingPath, xml);
         if (!posted.Accepted)
         {
+            await RecordReportAsync(target, ChannelLimits.ReportFailed, posted.Error ?? "booking-rejected", dryRun: false);
             return (new HostBookingReportResult
             {
                 HotelId = target.HotelId,
@@ -235,6 +265,7 @@ public sealed class HostBookingCom
             }, 502, posted.Error ?? "booking-rejected");
         }
 
+        await RecordReportAsync(target, ChannelLimits.ReportSent, null, dryRun: false);
         return (new HostBookingReportResult
         {
             HotelId = target.HotelId,
@@ -244,6 +275,20 @@ public sealed class HostBookingCom
             Accepted = true,
             Xml = xml
         }, 200, null);
+    }
+
+    private async Task RecordReportAsync(HostBookingTarget target, string status, string? error, bool dryRun)
+    {
+        var state = await _store.GetAsync<HostBookingState>(HostCollections.BookingState, target.HotelId)
+            ?? new HostBookingState { HotelId = target.HotelId, ChannelId = target.ChannelId };
+        state.ChannelId = target.ChannelId;
+        state.LastReportUtc = DateTimeOffset.UtcNow;
+        state.LastReportStatus = status;
+        state.LastReportDryRun = dryRun;
+        state.LastReportError = string.IsNullOrWhiteSpace(error) ? null : error;
+        if (string.Equals(status, ChannelLimits.ReportSent, StringComparison.OrdinalIgnoreCase))
+            state.LastReportSuccessUtc = state.LastReportUtc;
+        await _store.SaveAsync(HostCollections.BookingState, target.HotelId, state);
     }
 
     private async Task<HostBookingTarget?> FindTargetAsync(string hotelId, string? channelId)

@@ -124,6 +124,7 @@ public static class HostEndpoints
             if (!IsAdmin(context, options))
                 return AdminDenied(options);
             var (result, status, error) = await booking.PushAsync(hotelId, force: true);
+            await context.RequestServices.GetRequiredService<HostRuntime>().PublishBookingStateAsync(hotelId);
             if (status == 404)
                 return Results.NotFound(new { error });
             if (status == 409)
@@ -152,6 +153,7 @@ public static class HostEndpoints
             if (!IsAdmin(context, options))
                 return AdminDenied(options);
             var (result, status, error) = await booking.ReportAsync(hotelId, body);
+            await context.RequestServices.GetRequiredService<HostRuntime>().PublishBookingStateAsync(hotelId);
             if (status == 404)
                 return Results.NotFound(new { error });
             if (status >= 400)
