@@ -61,7 +61,7 @@ public sealed class SecurePathExportImportTests
 
         var rooms = await target.Store.ListAsync<RoomStorageModel>("rooms");
         Assert.Contains(rooms, room => room.Name == "101" && room.Capacity == 2 && room.HouseNumber == "A");
-        var stored = Directory.GetFiles(Path.Combine(target.DataRoot, "collections", "rooms"), "*.json")
+        var stored = Directory.GetFiles(Path.Combine(target.DataRoot, "collections", "rooms"), "*.json", SearchOption.AllDirectories)
             .Single(path => Path.GetFileName(path) != "_index.json");
         Assert.True(SecurePathCipher.IsEnvelope(Convert.FromBase64String(await File.ReadAllTextAsync(stored))));
     }

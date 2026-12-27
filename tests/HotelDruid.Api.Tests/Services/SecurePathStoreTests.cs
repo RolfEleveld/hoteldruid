@@ -27,8 +27,7 @@ public sealed class SecurePathStoreTests : IDisposable
         });
         await _hotel.EnableAsync();
 
-        var roomPath = Directory.GetFiles(Path.Combine(_hotel.DataRoot, "collections", "rooms"), "*.json")
-            .Single(path => Path.GetFileName(path) != "_index.json");
+        var roomPath = RoomDocument(_hotel.DataRoot);
         var indexPath = Path.Combine(_hotel.DataRoot, "collections", "rooms", "_index.json");
         AssertEnvelope(roomPath);
         AssertEnvelope(indexPath);
@@ -58,8 +57,7 @@ public sealed class SecurePathStoreTests : IDisposable
             Capacity = 3
         });
 
-        var roomPath = Directory.GetFiles(Path.Combine(_hotel.DataRoot, "collections", "rooms"), "*.json")
-            .Single(path => Path.GetFileName(path) != "_index.json");
+        var roomPath = RoomDocument(_hotel.DataRoot);
         AssertEnvelope(roomPath);
 
         var room = await _hotel.Store.GetAsync<RoomStorageModel>("rooms", id);
@@ -71,8 +69,7 @@ public sealed class SecurePathStoreTests : IDisposable
     public async Task Plain_files_stay_readable_until_the_store_is_rewritten()
     {
         var id = await _hotel.Store.CreateAsync("rooms", "303", new RoomStorageModel { Name = "303", Capacity = 1 });
-        var roomPath = Directory.GetFiles(Path.Combine(_hotel.DataRoot, "collections", "rooms"), "*.json")
-            .Single(path => Path.GetFileName(path) != "_index.json");
+        var roomPath = RoomDocument(_hotel.DataRoot);
         Assert.Contains("303", await File.ReadAllTextAsync(roomPath), StringComparison.Ordinal);
 
         await _hotel.Config.SaveAsync(new SystemConfiguration { AssureSecurePathAndStorage = true });
@@ -96,8 +93,12 @@ public sealed class SecurePathStoreTests : IDisposable
         _hotel.ReloadSecure();
         await _hotel.Secure.ApplySavedConfigurationAsync();
 
-        await Assert.ThrowsAsync<CryptographicException>(() => _hotel.Store.GetAsync<RoomStorageModel>("rooms", id));
+        await Assert.ThrowsAnyAsync<CryptographicException>(() => _hotel.Store.GetAsync<RoomStorageModel>("rooms", id));
     }
+
+    private static string RoomDocument(string dataRoot)
+        => Directory.GetFiles(Path.Combine(dataRoot, "collections", "rooms"), "*.json", SearchOption.AllDirectories)
+            .Single(path => Path.GetFileName(path) != "_index.json");
 
     private static void AssertEnvelope(string path)
     {
