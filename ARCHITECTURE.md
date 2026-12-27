@@ -53,7 +53,7 @@ using (await _locks.GetOrAdd(collectionName, _ => new SemaphoreSlim(1)).WaitAsyn
 - ✅ Safe concurrent reads (no lock required)
 - ✅ Single-threaded semantics for writes
 
-More than one desk does not add a lock across machines. Each process still locks only its own files. The publisher orders the records. That channel is section 25.
+More than one desk does not add a lock across machines. Each process still locks only its own files. The publisher orders the records. That channel is section 26.
 
 ---
 
@@ -394,6 +394,8 @@ graph TD
   G --> C
   H --> E
 ```
+
+The project map above is the solution layout. The component and connectivity map, including optional add-ons and TLS, is in [17.1 Component and connectivity map](#171-component-and-connectivity-map).
 
 ---
 
@@ -1047,7 +1049,7 @@ sequenceDiagram
 The key sanitization matches the API endpoint: hyphens and other non-alphanumeric characters are replaced with `_`, so `booking-confirmation` → index key `booking_confirmation_1`.
 
 
-## Container Deployment Profiles (Neutral)
+## 17. Container Deployment Profiles (Neutral)
 
 For hosted, publicly accessible deployments, the architecture is intentionally
 provider-neutral. The application does not hardcode a single reverse proxy,
@@ -1075,16 +1077,91 @@ profile choices selected by administrators.
 - SSO/MFA support for hardened public access
 - Scales well in containerized deployments
 
-### Scalable Container Topology
+### 17.1 Component and connectivity map
+
+This map supersedes the earlier short container sketch. Blue components are always present. Amber components are optional. Edge labels name the traffic. A TLS edge is HTTPS or WSS. When **Assure secure path and storage** is on, public TLS is 1.3. A reverse proxy may terminate that TLS.
 
 ```mermaid
 flowchart LR
-  U[Users / Browsers] --> RP[Reverse Proxy or Ingress]
-  RP --> API[HotelDruid API + Blazor Static Assets]
-  API --> DATA[(Persistent Volume / Data Store)]
-  RP --> IDP[Keycloak / OIDC Provider]
-  API --> IDP
+  subgraph people [People and outside systems]
+    DeskUser[Desk browser]
+    Guest[Guest browser]
+    McpClient[MCP client]
+    BookingCom[Booking.com]
+    Google[Google Hotels]
+    IdP[Identity provider]
+    Siem[SIEM]
+  end
+
+  subgraph hotel [One hotel]
+    Proxy[Reverse proxy]
+    Api[HotelDruid API and Blazor desk]
+    Store[(Data folder)]
+    Key[(Storage key)]
+    Agent[Local channel agent]
+    Manager[HotelDruid Manager]
+  end
+
+  subgraph hosted [Hosted channel agent]
+    Host[Channels Host]
+    Widget[Booking widget]
+  end
+
+  subgraph link [Hotel link]
+    Publisher[Publisher desk]
+    Subscriber[Subscriber desk]
+  end
+
+  DeskUser -->|TLS desk pages and JSON API| Proxy
+  Proxy -->|HTTP or TLS JSON API| Api
+  DeskUser -->|TLS when no proxy| Api
+  Guest -->|TLS widget quote and booking| Widget
+  Widget -->|in process| Host
+  McpClient -->|TLS MCP and PAT| Api
+  Api -->|local files| Store
+  Api -->|local key read| Key
+  Api -->|TLS OIDC| IdP
+  Proxy -->|TLS OIDC| IdP
+  Agent -->|loopback channel tick| Api
+  Api -->|TLS WSS hotel token| Host
+  Host -->|TLS OTA XML| BookingCom
+  Host -->|TLS ARI XML| Google
+  Subscriber -->|TLS gzip JSON feed| Publisher
+  Api -->|TLS log lines| Siem
+  Manager -->|local health and update| Api
+
+  classDef core fill:#1f4e79,stroke:#0d2a44,color:#ffffff
+  classDef optional fill:#8a5a00,stroke:#5c3c00,color:#ffffff
+  classDef external fill:#3f3f3f,stroke:#1f1f1f,color:#ffffff
+  classDef store fill:#1e6b45,stroke:#0f3d27,color:#ffffff
+  class Api,Store core
+  class Proxy,Key,Agent,Manager,Host,Widget,Publisher,Subscriber optional
+  class DeskUser,Guest,McpClient,BookingCom,Google,IdP,Siem external
+  class Store store
 ```
+
+| Color | Meaning |
+| --- | --- |
+| Blue | Always-on hotel API, Blazor desk, and data folder |
+| Amber | Optional: proxy, Manager, storage key, channel agents, widget, hotel link |
+| Dark | Outside the hotel: browsers, MCP, identity provider, Booking.com, Google, SIEM |
+| Green | Data folder. The storage key stays outside that folder |
+
+| Connection | TLS | Traffic |
+| --- | --- | --- |
+| Desk browser to proxy or API | Yes, TLS 1.3 when the secure-path switch is on | Desk pages, JSON API |
+| Proxy to API | Optional inside the host | Forwarded JSON API |
+| Guest browser to booking widget | Yes | Quote and booking form |
+| MCP client to API | Yes | MCP tools, PAT bearer |
+| API to identity provider | Yes | OIDC discovery and tokens |
+| Local channel agent to API | Loopback | Channel tick and snapshots |
+| Hotel API to hosted agent | Yes, outbound WSS | Availability, rates, reservations |
+| Hosted agent to Booking.com | Yes | OTA 2003B XML |
+| Hosted agent to Google | Yes | Hotel Center ARI XML |
+| Subscriber to publisher | Yes | Gzip JSON hotel-link feed |
+| API to SIEM | Yes | Log lines |
+| API to data folder | Local disk | Hotel JSON, encrypted when the switch is on |
+| Manager to API | Local | Health, stage, switch |
 
 **Scalability notes:**
 - Run multiple API replicas behind a reverse proxy/ingress.
@@ -1094,7 +1171,7 @@ flowchart LR
 
 ---
 
-## 17. Getting Started
+## 18. Getting Started
 
 **Next Steps:**
 1. Create `src/HotelDruid.Services/` project
@@ -1111,11 +1188,11 @@ flowchart LR
 
 ---
 
-## 18. Initial Setup, Configuration, and Assumption Engine (Current)
+## 19. Initial Setup, Configuration, and Assumption Engine (Current)
 
 This section documents the latest implemented behavior for first-run setup, system configuration persistence, and assumption-driven self-healing.
 
-### 16.1 Configuration Persistence Model
+### 19.1 Configuration Persistence Model
 
 - Configuration is persisted in the same file-backed object store pattern as other entities.
 - Collection: `system_configuration`
@@ -1131,7 +1208,7 @@ Export/import integration:
 - Export includes a canonical `system_configuration` table when configuration exists.
 - Import can ingest `system_configuration` and persist it into the configured data store.
 
-### 16.2 Setup State Detection and Admin Gating
+### 19.2 Setup State Detection and Admin Gating
 
 Setup status endpoint:
 - `GET /api/system/setup/status`
@@ -1145,13 +1222,13 @@ Decision intent:
 - enable guided setup for fresh deployments
 - allow explicit re-entry into setup for reconfiguration
 
-### 16.3 Setup UI Entry Point
+### 19.3 Setup UI Entry Point
 
 - Blazor setup page: `/setup`
 - Landing page checks setup status and redirects when setup is required.
 - Setup page allows baseline configuration of defaults and assumption settings.
 
-### 16.4 Assumption Rule Engine (Async Self-Healing)
+### 19.4 Assumption Rule Engine (Async Self-Healing)
 
 Service:
 - `IAssumptionRuleEngine` / `AssumptionRuleEngine`
@@ -1176,7 +1253,7 @@ Boundary condition:
 - Assumption healing does not apply to invalid entity identifiers.
 - Example: unknown room id remains `404 Not Found`.
 
-### 16.5 Flow Overview
+### 19.5 Flow Overview
 
 ```mermaid
 flowchart TD
@@ -1193,7 +1270,7 @@ flowchart TD
   J --> K[Next request returns generated data]
 ```
 
-### 16.6 Test Coverage Snapshot
+### 19.6 Test Coverage Snapshot
 
 Implemented regression tests cover:
 - configuration storage and CRUD endpoint behavior
@@ -1203,7 +1280,7 @@ Implemented regression tests cover:
 - non-healed invalid-entity paths returning `404`
 
 
-## 19. Future Considerations
+## 20. Future Considerations
 
 **Scalability Options** (when/if needed):
 - Multi-instance deployment — would need distributed locking or message queue
@@ -1217,7 +1294,7 @@ Implemented regression tests cover:
 
 ---
 
-## 20. Software Bill of Materials (SBOM)
+## 21. Software Bill of Materials (SBOM)
 
 For electronic processing, the industry-standard SBOM formats are:
 - **SPDX** — broadly used for license and compliance exchange
@@ -1225,7 +1302,7 @@ For electronic processing, the industry-standard SBOM formats are:
 
 For this project, **CycloneDX JSON** is a practical format to embed in documentation because it is both machine-readable and easy to inspect in a fenced code block. The canonical SBOM should still be generated as a build artifact in CI/CD; the embedded example below is an architecture-level snapshot of the current solution structure and direct dependencies.
 
-### 18.1 Embedded CycloneDX Example
+### 21.1 Embedded CycloneDX Example
 
 ```json
 {
@@ -1356,7 +1433,7 @@ For this project, **CycloneDX JSON** is a practical format to embed in documenta
 }
 ```
 
-### 18.2 Architectural Guidance
+### 21.2 Architectural Guidance
 
 - Keep the authoritative SBOM as a generated file published with build artifacts, not only as documentation text.
 - Regenerate the SBOM whenever package references, target frameworks, base container images, or deployable components change.
@@ -1365,7 +1442,7 @@ For this project, **CycloneDX JSON** is a practical format to embed in documenta
 
 ---
 
-## 21. Ledger parity and booking classification
+## 22. Ledger parity and booking classification
 
 The PHP ledger and the Blazor ledger are one book. Section 10 is how a booking's finance list is read back. This section is what the book posts, and how a stay is classified. Both are derived from the stored fields. Neither keeps a second copy of the same fact.
 
@@ -1411,13 +1488,13 @@ Check-in sets `ActualArrivalDate` to today, sets `ActualGuestCount` to 1 when it
 
 The lists the desk reads are `GET /api/bookings/reservations`, `GET /api/bookings/arrivals` (with `lookAheadDays`), `GET /api/bookings/stays`, and `GET /api/bookings/departures`. The landing widgets and the booking page both use those four routes. The actions are `POST /api/bookings/{year}/{id}/check-in`, `check-out`, and `no-show`. A payment is a ledger journal on `POST /api/bookings/{year}/{id}/transactions`. `Layer4ApiTests` covers the four lists and the three actions. Still open are tests that an imported booking appears on the right list, and a client test that clicks check-in, check-out, and no-show.
 
-## 22. Identity front
+## 23. Identity front
 
 Keycloak is a deployment choice, not a compile-time dependency. `IdentityFrontProbe` calls `GET /api/system/identity-front`.
 
 The result is a front when an identity provider is configured. For OpenID Connect that means `Identity:Provider` is `keycloak`, `entra`, `azuread`, `oidc`, or `ldap` and the API receives a discovery document from `Identity:Issuer`. For localhost Windows accounts, `Identity:Provider` is `windows`. The browser address of the admin console is `Identity:AdminConsoleUrl` and is not used for the probe. Compose maps these from `IDENTITY_PROVIDER`, `IDENTITY_ISSUER`, `IDENTITY_ADMIN_CONSOLE_URL`, and `IDENTITY_ADMINS`.
 
-The identity provider proves who a caller is. It issues `sub`, `iss`, `preferred_username`, `email`, `email_verified`, and `azp`. It does not decide what the caller may do. HotelDruid owns every role. A personal access token is a second credential for the same caller, after Setup allows it. Section 26.
+The identity provider proves who a caller is. It issues `sub`, `iss`, `preferred_username`, `email`, `email_verified`, and `azp`. It does not decide what the caller may do. HotelDruid owns every role. A personal access token is a second credential for the same caller, after Setup allows it. Section 27.
 
 The realm to import is [deploy/container/keycloak/hoteldruid-realm.json](deploy/container/keycloak/hoteldruid-realm.json). It creates the realm `HotelDruid`, the clients `HotelDruid-api` and `HotelDruid-desk`, and the service client `HotelDruid-messages`. The clients need no role mapper. The messages client is a service account with no browser sign-in. Keycloak generates that client's secret at import. The hotel does not store it.
 
@@ -1482,7 +1559,7 @@ The browser cannot read the operating-system account, and it cannot read a Keycl
 
 The host steps that sit beside this model are [Keycloak](docs/keycloak-setup.md), the [deployment runbook](docs/deployment-runbook.md), and [several hotels on one computer](docs/several-hotels.md). The desk chapters for these lists are Reservations and Check-out in the hotel manual.
 
-## 23. Navigation
+## 24. Navigation
 
 The drawer in `Layout/NavMenu.razor` is the menu. Rooms and Calendar are on it because the dashboard already works through those pages.
 
@@ -1494,7 +1571,7 @@ These groups stay because the ledger and the desk still use them:
 - Expenses, money history, general ledger, chart of accounts. Money history is the cash journal. The ledger is the book. They are not two copies of the same screen.
 - Messages, contract templates, external integrations, settings, and setup.
 
-Users, user groups, privileges, group memberships, and user preferences are the imported staff register. A cash row still names a person from that register. They are not the login directory. Section 22 shows them in the drawer only while an identity front is configured. Sessions stays under Communication.
+Users, user groups, privileges, group memberships, and user preferences are the imported staff register. A cash row still names a person from that register. They are not the login directory. Section 23 shows them in the drawer only while an identity front is configured. Sessions stays under Communication.
 
 Access is the list of callers who signed in or tried to, newest first, with the roles assigned in the hotel. It is shown only while an identity front is configured and the caller holds `administrator`.
 
@@ -1502,13 +1579,13 @@ Access is the list of callers who signed in or tried to, newest first, with the 
 
 Resource keys used by the screens exist in English, Italian, and Spanish. A number of one-off buttons on the older maintenance pages are still literal English (`Add User`, `Change Password`, `Settle & Close Folio`, `Remove from Archive`, `Mark Read`, and similar). Load and Edit on those pages use the shared resource keys.
 
-## 24. Backup and logs
+## 25. Backup and logs
 
 The desk backup is a scheduled call to `POST /api/export/create`, then a download of that zip. The task is `HotelDruid Backup`. It runs as the Windows user who configured it, and only while that user is signed in, so the destination can be a OneDrive folder or a network share. The service account writes the working zip under `C:\ProgramData\HotelDruid\exports` and does not need rights to the destination. How to set the folder, the time, and the retention, and which log files to prune, is the Deploy chapter of [docs/manual](docs/manual/chapters/01-deploy.md).
 
 Application logs are written to the process console. When `HOTELDRUID_LOGDIR` is set, the same lines are also one file per calendar day, `api-yyyyMMdd.log`, in that directory. On the installed desk the console is redirected to `api-startup.log`. A container group has no log directory, so `az container logs` is the console. Each export attempt appends one line to `backup.log`.
 
-## 25. Hotel link
+## 26. Hotel link
 
 One hotel is one data root. The link stays off until Hotel link is saved, and nothing is written under `link/` until then. The procedures, the conflict table, the size of a first connection, and both fallbacks are [docs/link-replication.md](docs/link-replication.md).
 
@@ -1534,67 +1611,78 @@ The replacement continues the same sequence. Desks keep the publisher name. The 
 
 **Hot standby.** A subscriber in another building ticks Hot standby. It keeps every building and stores the feed under the publisher’s sequence numbers. A booking is one feed record, pulled once. Heartbeats are not written into the feed. `GET /api/link/status` shows whether the publisher is answering, the sequence applied here, and `upstreamHead`, the publisher sequence from the last feed answer that arrived. Those match when the copy is caught up. `POST /api/link/promote` makes this desk the publisher and leaves the sequence where it is. The call is refused while the copy is behind. Promote reads the stored sequence and does not call the publisher, so the check still works after the publisher is down. A record accepted after that last answer, and never sent, is not on the standby. The SIEM calls promote. After it succeeds, the name moves to this building and the other desks follow it without a new address.
 
-## 26. Add-ons
+## 27. Add-ons
 
-An add-on is a separate project beside the hotel API. The API loads it. A published desk copies it into its own folder. Personal access tokens and channel management are on `blazor`. Channel management includes the local agent, the hosted agent, the booking widget, the Google Hotels ARI connector, and the Booking.com Connectivity connector.
+The hotel is a desk, one booking path, and a file store. An add-on is a separate project the API loads. It stays off until Setup turns it on. It adds a capability the desk does not provide: a machine credential, or a public sales path that still writes the same stay book.
+
+```mermaid
+flowchart LR
+  Desk[Blazor desk] --> Api[Hotel API]
+  Api --> Book[BookingService]
+  Book --> Store[(Data folder)]
+  Pat[Personal access tokens] -->|scoped caller| Api
+  Channels[Channel management] -->|availability, rates, reservations| Book
+  classDef core fill:#1f4e79,stroke:#0d2a44,color:#ffffff
+  classDef optional fill:#8a5a00,stroke:#5c3c00,color:#ffffff
+  classDef store fill:#1e6b45,stroke:#0f3d27,color:#ffffff
+  class Desk,Api,Book core
+  class Pat,Channels optional
+  class Store store
+```
 
 ### Personal access tokens
 
-The PAT add-on is `src/HotelDruid.Pat`. The API references that project. Desktop, self-contained, and build packages copy `HotelDruid.Pat.dll` into the `pat` folder beside the API.
+A browser sign-in does not serve MCP, a local agent, or another program. The PAT add-on gives an existing hotel user a second credential. The token is limited by its scopes and by that user's current roles. It never grants more than the user has.
 
-The feature stays off until an administrator turns on **Allow personal access tokens** on Setup (`PersonalAccessTokensAllowed`). While it is off, every PAT is refused.
+```mermaid
+flowchart LR
+  Mcp[MCP client] -->|Bearer PAT| Api[Hotel API]
+  Agent[Local channel agent] -->|Basic PAT| Api
+  Api -->|hash, expiry, scopes, owner roles| Store[(Token hashes)]
+  classDef core fill:#1f4e79,stroke:#0d2a44,color:#ffffff
+  classDef optional fill:#8a5a00,stroke:#5c3c00,color:#ffffff
+  classDef external fill:#3f3f3f,stroke:#1f1f1f,color:#ffffff
+  classDef store fill:#1e6b45,stroke:#0f3d27,color:#ffffff
+  class Api core
+  class Agent optional
+  class Mcp external
+  class Store store
+```
 
-A token is a random secret. The hotel stores only a SHA-256 hash under `collections/personal_access_tokens`, with the owner, name, scopes, creation date, last use, expiry, and revoked state. The owner comes from the stored record that matches the hash. A new token is shown once, on `/profile`.
-
-The hotel API accepts `Authorization: Basic` with Base64 of `:{PAT}` and an empty username. `/mcp` accepts `Authorization: Bearer <PAT>`. MCP then passes the same PAT to the hotel API as Basic. On every request the API hashes the PAT and checks expiry, revocation, scopes, and the owner's current roles. The caller gets those roles, limited by the token's scopes. A token never grants more than its user has.
-
-Each API area has `read` and `write`. When a token is saved, only access the user currently has may be stored. The signed-in user creates, lists, changes, and revokes their own tokens on `/profile`, and can revoke all of their own tokens. The PAT section on that page appears only when the allowed feature is on. An administrator on Access can revoke all tokens of a user, or remove the user. Removing a user expires all of that user's tokens. When a user's roles are reduced, every token with more access than the remaining roles expires. A token that still fits stays valid. After roles are added again, the user can change an expired token's expiration or allowed access on Profile.
-
-The operator notes are [docs/pat.md](docs/pat.md). MCP use is [docs/mcp.md](docs/mcp.md).
+The hotel stores only a SHA-256 hash. The secret is shown once. The API accepts `Authorization: Basic` with an empty username. `/mcp` accepts `Authorization: Bearer`. Each request rechecks expiry, revocation, scopes, and the owner's roles. A role reduction or user removal expires tokens that no longer fit. Operator notes: [docs/pat.md](docs/pat.md), [docs/mcp.md](docs/mcp.md).
 
 ### Channel management
 
-OTA and channel management is the add-on `HotelDruid.Channels`. PAT is a requirement for PAT sign-in of the local agent, and PAT is already in place.
+The desk sells rooms to a clerk. Channels sell the same rooms to a guest site and to OTAs, without a second stay book and without an inbound port on the hotel.
 
-Already on `blazor`, in the hotel itself:
+```mermaid
+flowchart TB
+  Guest[Guest browser] -->|TLS quote and booking| Host[Hosted agent]
+  Host -->|TLS ARI XML| Google[Google Hotels]
+  Host -->|TLS OTA XML| Booking[Booking.com]
+  Booking -->|TLS reservation poll| Host
+  Api[Hotel API] -->|outbound TLS WSS| Host
+  Local[Local agent] -->|loopback tick| Api
+  Host -->|reservation| Book[BookingService]
+  Local -->|reservation| Book
+  Book --> Store[(Data folder)]
+  classDef core fill:#1f4e79,stroke:#0d2a44,color:#ffffff
+  classDef optional fill:#8a5a00,stroke:#5c3c00,color:#ffffff
+  classDef external fill:#3f3f3f,stroke:#1f1f1f,color:#ffffff
+  classDef store fill:#1e6b45,stroke:#0f3d27,color:#ffffff
+  class Api,Book core
+  class Host,Local optional
+  class Guest,Google,Booking external
+  class Store store
+```
 
-- Slice 1: one booking path, `BookingService`, for desk saves, imports, the hotel link, and outside requests. An outside request waits as an Incoming booking on Received. Each booking gets a running `ConfirmationNumber`.
-- Slice 2: tariff arrival days, minimum and maximum nights, a guest minimum, priority before specificity, and Daily, Weekly, and Monthly rate units. Version 4.10.10. Section 27.
-- Slice 3: a Base58 confirmation code `XXX-XXX` from the running number, accepted with the booking dates, and a QR on confirmations.
+The hotel keeps room types, Daily offers, channel sets, and availability counted from stays. Weekly and Monthly tariffs stay on the desk. The local agent ticks on the hotel computer and calls loopback, with a service account or a PAT. The hosted agent holds cached availability and rates. The hotel opens the WebSocket outward. Instant bookings are refused while the hotel is offline. A reservation then waits encrypted with the hotel public key. Guest details are not stored in readable form on the hosted agent.
 
-The current MCP tools `submit_channel_request` and `confirm_channel_request` place an outside request on the inbox and confirm it. They use the shared booking path. They are the desk tools already in the API.
+The booking widget quotes from that cache and submits on the same hosted path. Google Hotels and Booking.com receive availability and rates only when a snapshot changes, and only after the partner accepts the payload. Both publish 370 nights and never less than 365. The hotel default horizon stays 90 nights. Booking.com reservations are polled and acknowledged only after the hotel acts or the encrypted queue has stored them. The same channel and booking reference is stored once. Every incoming stay uses `BookingService` and Received. MCP tools and the Home channel widget read that same path.
 
-Slice 4 is the add-on itself. The library is `src/HotelDruid.Channels`. The local agent is `src/HotelDruid.Channels.Agent`. Desktop, self-contained, and build packages copy the agent into the `channels` folder beside the API. The feature stays off until an administrator turns on **Allow channel management** on Setup (`ChannelManagementAllowed`). Turning it on creates the hotel channel key pair and a stand-in channel.
+**Assure secure path and storage** is the Setup switch for this public path. On, the hotel requires TLS 1.3, keeps a storage key outside the data folder, and encrypts hotel files and export packages. Booking.com and Google stay closed until that switch is on and the hosted agent has `HOTELDRUID_HOST_SECURE_PATH=true`. The hotel still completes its own Booking.com onboarding. Operator notes: [docs/channels.md](docs/channels.md). Further OTA connectors stay later work.
 
-The local agent runs every five minutes: a Windows scheduled task as Local Service, or a Linux systemd timer or cron job. It calls the hotel on loopback. Service-account mode sends `X-HotelDruid-Channel-Agent: local` and no PAT. PAT mode reads a token file readable only by that account and sends `Authorization: Basic` with Base64 of `:{PAT}`. Agent routes accept only loopback. The stand-in connector queues reservation-style requests; a tick stores them as deliveries.
-
-Slice 5 stores room types and offers in the same file collections. A room type groups hotel rooms; a room belongs to one type. Rate plans stay the tariffs assigned to each room. An offer is a room type sold with one Daily tariff assigned to every room of that type. Weekly and Monthly tariffs stay on the desk.
-
-Slice 6 stores channel sets and derives availability per channel. A set names the Daily offers one channel sells, with an optional allotment and a closed stop-sell. Free rooms come from occupying stays. Departure morning is free. Blocked and maintenance rooms are not sold. An agent tick writes a snapshot under `collections/channel_availability`.
-
-Slice 7 saves incoming OTA reservations through `BookingService`. A tick assigns a free room of the offer. A reservation that needs approval stays Incoming on Received. An instant booking is confirmed when the channel does not need approval. A conflict waits on Received without a room. The same channel and booking reference is stored once. Availability is written again after the stay is saved.
-
-Slice 8 adds MCP tools for channels, the unified Received inbox, and confirmation lookup. `MessageAutomation` stays. When it is on, `POST /api/dispatch/process` and `process_channel_inbox` confirm complete Incoming bookings from outside requests through `BookingService`. Incomplete stays and overlaps stay on Received. `list_channels`, `read_channel`, and `list_channel_bookings` read the channel add-on and say so when channel management is off. `list_inbox`, `confirm_inbox_booking`, `decline_inbox_booking`, and `find_booking_by_confirmation` work on the hotel booking path. The tools call the hotel HTTP API, so PAT scopes and roles still apply.
-
-Slice 9 adds the landing widget. Home shows Channel bookings only while channel management is on. Each activated channel lists its last bookings. The count defaults to 3 and follows the same visible-count setting as the other landing widgets. The widget also shows the Incoming waiting-list count and opens Received.
-
-Slice 10a adds the hosted agent `src/HotelDruid.Channels.Host` and an outbound bridge on the local agent. The hotel opens HTTPS WebSockets to the hosted agent with a hotel token. The hotel needs no inbound channel port. Envelopes are typed JSON events. Delivery state moves only after the hotel confirms the action. Availability and rate snapshots stay cached until they expire or a newer hash arrives. Instant bookings are refused while the hotel is offline. Reservation-style requests are encrypted with the hotel public key and stay pending until `pending.acked` or expiry. Tokens are SHA-256 hashes in three roles: hotel, OTA, and rate-limited web form. The availability horizon defaults to 90 nights and can be set up to 730. The container image is `deploy/container/Dockerfile.channels-host`.
-
-Slice 10b adds the self-hosted booking widget on that hosted agent. A web-form token quotes a stay from the cached availability and daily offer rates. A missing or expired snapshot is refused. `/widget` and `/book` are the landing page, including Google Free Booking Links query parameters. `/widget/embed.js` mounts the widget on the hotel website. `AllowedWidgetOrigins` sets CORS. Submission reuses the hosted request path: online work waits for the hotel action, offline reservations stay encrypted as `pending_at_agent`, and offline instant bookings return `hotel_offline`. Guest details are not stored in readable form on the hosted agent.
-
-Slice 10c adds the Google Hotels ARI connector on that hosted agent. An administrator stores one Google target per hotel as a JSON file: partner and account id, Google hotel id, channel, base URL, landing page, horizon, and property metadata. Google uses the same known horizon as Booking.com: 370 nights, minimum 365. When a changed availability or rate snapshot arrives, the hosted agent builds UTF-8 `Transaction`, `OTA_HotelInvCountNotifRQ`, `OTA_HotelRateAmountNotifRQ`, and `OTA_HotelAvailNotifRQ` messages from the cached snapshots. Consecutive identical nights are coalesced. Nightly amounts match `HostQuote`. Messages stay under 5 MB. A missing or expired snapshot is refused. The generated payload hash is compared with the last acknowledged hash. `lastPushedHash` and `lastSuccessUtc` move only after HTTP 2xx and an XML body with no `<Errors>` or `<Issues>`. Dry-run validates the XML and does not send it. `GET /api/host/google/landing-pages/{hotelId}` returns the `<PointsOfSale>` feed for `/book`.
-
-Slice 10d adds the Booking.com Connectivity connector on that hosted agent. An administrator stores one Booking.com target per hotel as a JSON file: Booking.com hotel id, channel, room-type and rate-plan maps, endpoint base URLs, currency, horizon, `enabled`, and `dryRun`. Machine-account credentials come from `HOTELDRUID_HOST_BOOKING_USERNAME` and `HOTELDRUID_HOST_BOOKING_PASSWORD` (or host config). They are never written to the JSON files. When a changed availability or rate snapshot arrives, the hosted agent builds UTF-8 OTA 2003B `OTA_HotelInvCountNotifRQ`, `OTA_HotelRateAmountNotifRQ`, and `OTA_HotelAvailNotifRQ` messages from the cached snapshots, mapped to Booking.com room and rate ids. The Booking.com and Google channels publish 370 nights and never less than 365. The hotel default horizon stays 90 nights. A cached snapshot shorter than 365 nights is refused. Consecutive identical nights are coalesced. Nightly amounts match `HostQuote`. A missing or expired snapshot is refused. The generated payload hash is compared with the last acknowledged hash. `lastPushedHash` and `lastSuccessUtc` move only after HTTP 2xx and an XML body with no `<Errors>`, `<Error>`, or `<fault>`. Dry-run validates the XML and does not POST it.
-
-The same connector polls `OTA_HotelResNotif` and `OTA_HotelResModifyNotif` for new bookings, modifications, and cancellations. Each reservation is handed to the existing hosted request path: online WebSocket pass-through while the hotel is connected, or the encrypted offline pending queue while it is offline. Instant bookings stay refused while the hotel is offline. The pair of channel id and booking reference, plus the event, is stored once. Booking.com is acknowledged only after the hotel action or durable encrypted persistence. A failed handoff leaves the reservation unacknowledged so Booking.com can retry. Guest details are not stored in readable form on the hosted agent.
-
-The operator notes are [docs/channels.md](docs/channels.md). MCP use is [docs/mcp.md](docs/mcp.md).
-
-Still planned:
-
-- Later slices: further OTA connectors.
-
-## 27. Tariffs
+## 28. Tariffs
 
 A room price is a tariff assigned to that room, for a stay and a guest count. Version 4.10.10 stores the rules on the tariff. Matching and pricing live in `TariffRules` and `TariffResolutionService`. The desk edits them on Tariffs. `GET /api/tariffs/resolve` and booking create, update, and check-in use the same resolution.
 

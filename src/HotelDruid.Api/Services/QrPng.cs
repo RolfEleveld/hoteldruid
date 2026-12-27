@@ -5,10 +5,12 @@ namespace HotelDruid.Api.Services;
 internal static class QrPng
 {
     public static string DataUrl(string payload)
+        => "data:image/png;base64," + Convert.ToBase64String(Png(payload));
+
+    public static byte[] Png(string payload)
     {
         using var generator = new QRCodeGenerator();
         using var data = generator.CreateQrCode(payload, QRCodeGenerator.ECCLevel.M);
-        var png = new PngByteQRCode(data).GetGraphic(4);
-        return "data:image/png;base64," + Convert.ToBase64String(png);
+        return new PngByteQRCode(data).GetGraphic(4);
     }
 }

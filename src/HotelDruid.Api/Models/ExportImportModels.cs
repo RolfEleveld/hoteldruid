@@ -39,8 +39,11 @@ public record ImportValidationResponse(
     ManifestInfo? Manifest,
     List<TablePreview> Tables,
     Dictionary<string, string> NameMapping,
-    List<string> Errors
+    List<string> Errors,
+    bool NeedsKey = false
 );
+
+public record ImportKeyRequest(string Key);
 
 public record TablePreview(
     string Name,

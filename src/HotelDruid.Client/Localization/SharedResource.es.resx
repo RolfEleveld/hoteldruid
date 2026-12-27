@@ -1503,6 +1503,30 @@
   <data name="setup.updatesNoPreviousBuild" xml:space="preserve"><value>Esta casa no tiene una versión anterior a la que revertir.</value></data>
   <data name="setup.patAllowed" xml:space="preserve"><value>Permitir tokens de acceso personal</value></data>
   <data name="setup.patAllowedHelp" xml:space="preserve"><value>Apagado, el hotel rechaza todo token de acceso personal. Encendido, una persona identificada puede crear tokens en Perfil. Un token nunca da más acceso del que tiene esa persona.</value></data>
+  <data name="setup.securePath" xml:space="preserve"><value>Asegurar ruta y almacenamiento seguros</value></data>
+  <data name="setup.securePathHelp" xml:space="preserve"><value>Apagado: el hotel conserva los archivos y la exportación actuales. Encendido: el almacenamiento, la exportación y la ruta pública están cifrados. Se exige TLS 1.3. Booking.com y Google permanecen cerrados hasta que este interruptor esté encendido y la comprobación pase.</value></data>
+  <data name="setup.storageKey" xml:space="preserve"><value>Clave de almacenamiento</value></data>
+  <data name="setup.storageKeyHelp" xml:space="preserve"><value>Guarde esta clave en un lugar seguro. Un hotel nuevo necesita la misma clave para abrir una exportación cifrada. La imagen QR se puede guardar y llevar a ese hotel.</value></data>
+  <data name="setup.storageKeyShow" xml:space="preserve"><value>Mostrar clave</value></data>
+  <data name="setup.storageKeyHide" xml:space="preserve"><value>Ocultar clave</value></data>
+  <data name="setup.storageKeyQr" xml:space="preserve"><value>Código QR de la clave de almacenamiento</value></data>
+  <data name="setup.storageKeyDownload" xml:space="preserve"><value>Descargar imagen QR</value></data>
+  <data name="setup.storageKeyMissing" xml:space="preserve"><value>Este hotel aún no tiene una clave de almacenamiento.</value></data>
+  <data name="setup.secureExport" xml:space="preserve"><value>Exportación e importación cifradas</value></data>
+  <data name="setup.secureExportHelp" xml:space="preserve"><value>Descargue primero el paquete. Si está cifrado, indique la clave de almacenamiento en el paso siguiente. Un hotel nuevo guarda esa clave para el almacenamiento local.</value></data>
+  <data name="setup.exportDownload" xml:space="preserve"><value>Exportar y descargar</value></data>
+  <data name="setup.exportReady" xml:space="preserve"><value>La exportación está lista. La descarga empieza ahora.</value></data>
+  <data name="setup.exportFailed" xml:space="preserve"><value>No se pudo crear la exportación.</value></data>
+  <data name="setup.importCheck" xml:space="preserve"><value>Comprobar paquete</value></data>
+  <data name="setup.importKey" xml:space="preserve"><value>Clave de almacenamiento de este paquete</value></data>
+  <data name="setup.importKeyHelp" xml:space="preserve"><value>Pegue la clave o el texto del código QR guardado.</value></data>
+  <data name="setup.importApplyKey" xml:space="preserve"><value>Aplicar clave</value></data>
+  <data name="setup.importExecute" xml:space="preserve"><value>Importar paquete</value></data>
+  <data name="setup.importNeedsKey" xml:space="preserve"><value>Este paquete está cifrado. Indique la clave de almacenamiento para abrirlo.</value></data>
+  <data name="setup.importReady" xml:space="preserve"><value>El paquete está abierto. Impórtelo en este hotel.</value></data>
+  <data name="setup.importDone" xml:space="preserve"><value>El paquete se importó.</value></data>
+  <data name="setup.importFailed" xml:space="preserve"><value>No se pudo comprobar el paquete.</value></data>
+  <data name="setup.importKeyFailed" xml:space="preserve"><value>La clave de almacenamiento no pudo abrir este paquete.</value></data>
   <data name="profile.patTitle" xml:space="preserve"><value>Tokens de acceso personal</value></data>
   <data name="profile.patLead" xml:space="preserve"><value>Un token permite que una herramienta o un agente llame a la API del hotel como usted, limitado por los ámbitos que elija. El token se muestra una sola vez.</value></data>
   <data name="profile.patShownOnce" xml:space="preserve"><value>Copie este token ahora. No se volverá a mostrar.</value></data>

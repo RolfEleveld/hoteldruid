@@ -36,6 +36,16 @@ An existing Windows install has no update console. Run the new one-line installe
 
 Copy-folder hotels have no `install-meta.json`. Add each one once on `/setup`, with its port and data folder. The folder stays where it is.
 
+## Booking.com and the secure path switch
+
+Booking.com depends on **Assure secure path and storage**. The hotel Setup switch and the hosted-agent setting `HOTELDRUID_HOST_SECURE_PATH=true` both have to be on before a Booking.com or Google connector can be enabled. The public desk and the hosted agent need TLS 1.3. A reverse proxy may terminate that TLS when `HOTELDRUID_TRUST_PROXY=true`.
+
+The storage key is not inside the data folder. For a data folder `...\data`, the key is `...\data.keys\storage.key`. A deploy, a backup, and a move keep that key folder with the hotel. `GET /api/system/secure-path` reports TLS, disk encryption, folder encryption, and whether the key is present.
+
+A hotel that is already running stays on the plain path until an administrator exports it and turns the switch on. Those steps are in [Export and restore](export-and-restore.md).
+
+The hotel still completes its own Booking.com onboarding. The connector does not replace the property account, the Connectivity agreement, or the room and rate mapping.
+
 ## Certificates
 
 A certificate belongs to names, not to ports. The same certificate works on 5001, 5003, or a staged build on 15001.

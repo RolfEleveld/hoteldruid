@@ -18,12 +18,14 @@ public sealed class HostGoogleAri
 
     private readonly HostFileStore _store;
     private readonly IHttpClientFactory _http;
+    private readonly HostOptions _options;
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _gates = new(StringComparer.OrdinalIgnoreCase);
 
-    public HostGoogleAri(HostFileStore store, IHttpClientFactory http)
+    public HostGoogleAri(HostFileStore store, IHttpClientFactory http, HostOptions options)
     {
         _store = store;
         _http = http;
+        _options = options;
     }
 
     public async Task<HostGoogleAriView?> ReadAsync(string hotelId)
@@ -48,6 +50,8 @@ public sealed class HostGoogleAri
             return (null, "partner-required");
         if (incoming.Enabled && string.IsNullOrWhiteSpace(incoming.LandingPageBaseUrl))
             return (null, "landing-page-required");
+        if (incoming.Enabled && !_options.SecurePath)
+            return (null, "secure-path-required");
 
         var target = new HostGoogleAriTarget
         {

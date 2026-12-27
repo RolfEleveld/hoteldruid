@@ -139,7 +139,12 @@ public interface IImportService
     /// Validate import package (ZIP file)
     /// Returns validation result with table preview
     /// </summary>
-    Task<ImportValidationResponse> ValidatePackageAsync(IFormFile zipFile);
+    Task<ImportValidationResponse> ValidatePackageAsync(IFormFile zipFile, string? key = null);
+
+    /// <summary>
+    /// Open a package that was uploaded first and then given its storage key.
+    /// </summary>
+    Task<ImportValidationResponse> ApplyImportKeyAsync(string packageId, string key);
 
     /// <summary>
     /// Get preview of data that will be imported

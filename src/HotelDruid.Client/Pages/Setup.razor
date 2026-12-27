@@ -5,7 +5,9 @@
 @using HotelDruid.Client.Services
 @using HotelDruid.Shared
 @using HotelDruid.Shared.Configuration
+@using Microsoft.AspNetCore.Components.Forms
 @inject HttpClient Http
+@inject NavigationManager Navigation
 
 @inject IStringLocalizer<SharedResource> L
 
@@ -116,6 +118,71 @@
                         <input class="form-check-input" type="checkbox" id="personalAccessTokens" @bind="model.PersonalAccessTokensAllowed" />
                         <label class="form-check-label" for="personalAccessTokens">@L["setup.patAllowed", "Allow personal access tokens"]</label>
                         <div class="form-text">@L["setup.patAllowedHelp", "Off, the hotel refuses every personal access token. On, a signed-in person can create tokens on Profile. A token never grants more than that person has."]</div>
+                    </div>
+
+                    <div class="mb-3 form-check">
+                        <input class="form-check-input" type="checkbox" id="securePath" @bind="model.AssureSecurePathAndStorage" />
+                        <label class="form-check-label" for="securePath">@L["setup.securePath", "Assure secure path and storage"]</label>
+                        <div class="form-text">@L["setup.securePathHelp", "Off, the hotel keeps the current files and export. On, storage, export, and the public path are encrypted. TLS 1.3 is required. Booking.com and Google stay closed until this switch is on and the check passes."]</div>
+                        @if (securePath is not null)
+                        {
+                            <div class="form-text">@SecurePathSummary()</div>
+                        }
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">@L["setup.storageKey", "Storage key"]</label>
+                        <div class="form-text">@L["setup.storageKeyHelp", "Keep this key in a safe place. A new hotel needs the same key to open an encrypted export. The QR image can be stored and carried to that hotel."]</div>
+                        @if (storageKey?.Present == true)
+                        {
+                            <div class="mb-2">
+                                <button class="btn btn-outline-secondary btn-sm" type="button" @onclick="() => showStorageKey = !showStorageKey">
+                                    @(showStorageKey ? L["setup.storageKeyHide", "Hide key"] : L["setup.storageKeyShow", "Show key"])
+                                </button>
+                            </div>
+                            @if (showStorageKey)
+                            {
+                                <input class="form-control mb-2" value="@storageKey.Key" readonly />
+                            }
+                            @if (!string.IsNullOrWhiteSpace(storageKey.Qr))
+                            {
+                                <img class="mb-2" src="@storageKey.Qr" alt="@L["setup.storageKeyQr", "Storage key QR code"]" width="180" height="180" />
+                                <div>
+                                    <a class="btn btn-outline-primary btn-sm" href="@storageKey.Qr" download="hoteldruid-storage-key.png">@L["setup.storageKeyDownload", "Download QR image"]</a>
+                                </div>
+                            }
+                        }
+                        else
+                        {
+                            <div class="form-text">@L["setup.storageKeyMissing", "No storage key is stored on this hotel yet."]</div>
+                        }
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">@L["setup.secureExport", "Encrypted export and import"]</label>
+                        <div class="form-text">@L["setup.secureExportHelp", "Download the package first. If it is encrypted, give the storage key in the next step. A new hotel stores that key for local storage."]</div>
+                        <div class="d-flex gap-2 mb-2">
+                            <button class="btn btn-outline-primary btn-sm" type="button" @onclick="ExportHotelAsync" disabled="@transferBusy">@L["setup.exportDownload", "Export and download"]</button>
+                        </div>
+                        <InputFile OnChange="OnImportFileSelected" />
+                        <div class="d-flex gap-2 mt-2">
+                            <button class="btn btn-outline-primary btn-sm" type="button" @onclick="ValidateImportAsync" disabled="@(transferBusy || importFile is null)">@L["setup.importCheck", "Check package"]</button>
+                        </div>
+                        @if (importNeedsKey)
+                        {
+                            <label class="form-label mt-2">@L["setup.importKey", "Storage key for this package"]</label>
+                            <input class="form-control" @bind="importKey" />
+                            <div class="form-text">@L["setup.importKeyHelp", "Paste the key, or the text from the stored QR code."]</div>
+                            <button class="btn btn-outline-primary btn-sm mt-2" type="button" @onclick="ApplyImportKeyAsync" disabled="@transferBusy">@L["setup.importApplyKey", "Apply key"]</button>
+                        }
+                        @if (importReady)
+                        {
+                            <button class="btn btn-primary btn-sm mt-2" type="button" @onclick="ExecuteImportAsync" disabled="@transferBusy">@L["setup.importExecute", "Import package"]</button>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(transferMessage))
+                        {
+                            <div class="form-text">@transferMessage</div>
+                        }
                     </div>
 
                     <div class="mb-3 form-check">
@@ -407,6 +474,16 @@
             ? chart.Accounts
             : AccountChart.Usali.Accounts;
     private StorageInfoResponse? storageInfo;
+    private SecurePathReport? securePath;
+    private StorageKeyResponse? storageKey;
+    private bool showStorageKey;
+    private IBrowserFile? importFile;
+    private string importKey = "";
+    private string? importPackageId;
+    private bool importNeedsKey;
+    private bool importReady;
+    private bool transferBusy;
+    private string? transferMessage;
     private string? message;
     private string? error;
     private UpdateEnvelope? update;
@@ -428,6 +505,8 @@
         try
         {
             storageInfo = await Http.GetFromJsonAsync<StorageInfoResponse>("/api/system/storage");
+            securePath = await Http.GetFromJsonAsync<SecurePathReport>("/api/system/secure-path");
+            storageKey = await Http.GetFromJsonAsync<StorageKeyResponse>("/api/system/storage-key");
 
             var existing = await Http.GetFromJsonAsync<SystemConfiguration>("/api/system/configuration");
             if (existing is not null)
@@ -733,6 +812,162 @@
     {
         public bool Passed { get; set; }
         public string? Detail { get; set; }
+    }
+
+    private string SecurePathSummary()
+    {
+        if (securePath is null)
+            return "";
+        var ready = securePath.Ready ? "ready" : "not ready";
+        return $"Secure path is {ready}. TLS {(securePath.Tls13 ? "1.3" : "missing")}. Disk {securePath.DiskEncryption}. Folder {securePath.FolderEncryption}. Storage key {(securePath.StorageKey ? "present" : "missing")}.";
+    }
+
+    private sealed class SecurePathReport
+    {
+        public bool Ready { get; set; }
+        public bool Tls13 { get; set; }
+        public string DiskEncryption { get; set; } = "";
+        public string FolderEncryption { get; set; } = "";
+        public bool StorageKey { get; set; }
+    }
+
+    private sealed class StorageKeyResponse
+    {
+        public bool Present { get; set; }
+        public string? Key { get; set; }
+        public string? Qr { get; set; }
+    }
+
+    private sealed class ExportCreated
+    {
+        public string ExportId { get; set; } = "";
+        public string? DownloadUrl { get; set; }
+    }
+
+    private sealed class ImportCheck
+    {
+        public bool Valid { get; set; }
+        public string PackageId { get; set; } = "";
+        public bool NeedsKey { get; set; }
+        public List<string> Errors { get; set; } = new();
+    }
+
+    private void OnImportFileSelected(InputFileChangeEventArgs args)
+    {
+        importFile = args.File;
+        importPackageId = null;
+        importNeedsKey = false;
+        importReady = false;
+        transferMessage = null;
+    }
+
+    private async Task ExportHotelAsync()
+    {
+        transferBusy = true;
+        transferMessage = null;
+        try
+        {
+            var created = await Http.PostAsJsonAsync("/api/export/create", new { });
+            created.EnsureSuccessStatusCode();
+            var export = await created.Content.ReadFromJsonAsync<ExportCreated>();
+            if (string.IsNullOrWhiteSpace(export?.ExportId))
+                throw new InvalidOperationException("export");
+            transferMessage = L["setup.exportReady", "The export is ready. The download starts now."];
+            Navigation.NavigateTo($"/api/export/{export.ExportId}/download", forceLoad: true);
+        }
+        catch
+        {
+            transferMessage = L["setup.exportFailed", "The export could not be created."];
+        }
+        finally
+        {
+            transferBusy = false;
+        }
+    }
+
+    private async Task ValidateImportAsync()
+    {
+        if (importFile is null)
+            return;
+        transferBusy = true;
+        transferMessage = null;
+        try
+        {
+            using var content = new MultipartFormDataContent();
+            await using var stream = importFile.OpenReadStream(200_000_000);
+            content.Add(new StreamContent(stream), "file", importFile.Name);
+            var response = await Http.PostAsync("/api/import/validate", content);
+            var check = await response.Content.ReadFromJsonAsync<ImportCheck>();
+            ApplyImportCheck(check);
+        }
+        catch
+        {
+            transferMessage = L["setup.importFailed", "The package could not be checked."];
+        }
+        finally
+        {
+            transferBusy = false;
+        }
+    }
+
+    private async Task ApplyImportKeyAsync()
+    {
+        if (string.IsNullOrWhiteSpace(importPackageId))
+            return;
+        transferBusy = true;
+        transferMessage = null;
+        try
+        {
+            var response = await Http.PostAsJsonAsync($"/api/import/{importPackageId}/key", new { key = importKey });
+            var check = await response.Content.ReadFromJsonAsync<ImportCheck>();
+            ApplyImportCheck(check);
+            if (check?.Valid == true)
+                storageKey = await Http.GetFromJsonAsync<StorageKeyResponse>("/api/system/storage-key");
+        }
+        catch
+        {
+            transferMessage = L["setup.importKeyFailed", "The storage key could not open this package."];
+        }
+        finally
+        {
+            transferBusy = false;
+        }
+    }
+
+    private async Task ExecuteImportAsync()
+    {
+        if (string.IsNullOrWhiteSpace(importPackageId))
+            return;
+        transferBusy = true;
+        transferMessage = null;
+        try
+        {
+            var response = await Http.PostAsJsonAsync($"/api/import/{importPackageId}/execute", new { packageId = importPackageId, dryRun = false });
+            response.EnsureSuccessStatusCode();
+            transferMessage = L["setup.importDone", "The package was imported."];
+            importReady = false;
+        }
+        catch
+        {
+            transferMessage = L["setup.importFailed", "The package could not be checked."];
+        }
+        finally
+        {
+            transferBusy = false;
+        }
+    }
+
+    private void ApplyImportCheck(ImportCheck? check)
+    {
+        importPackageId = check?.PackageId;
+        importNeedsKey = check?.NeedsKey == true;
+        importReady = check?.Valid == true;
+        if (importNeedsKey)
+            transferMessage = L["setup.importNeedsKey", "This package is encrypted. Give the storage key to open it."];
+        else if (importReady)
+            transferMessage = L["setup.importReady", "The package is open. Import it into this hotel."];
+        else
+            transferMessage = check?.Errors.FirstOrDefault() ?? L["setup.importFailed", "The package could not be checked."];
     }
 
     private string StateLabel(string? state) => (state ?? "idle") switch

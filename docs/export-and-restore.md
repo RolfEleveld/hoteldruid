@@ -53,6 +53,32 @@ The scheduled file and the file under `exports` are the same package. A full exp
 
 The computer name in the manifest is not a path. The other desk does not read the source computer's files.
 
+## Move a deployed hotel onto the secured path
+
+Do this on a hotel that is already running. Leave **Assure secure path and storage** off until the import is finished.
+
+1. Install or update this build. Keep the current data folder.
+2. Confirm the public desk address uses TLS 1.3. `GET /api/system/secure-path` shows whether TLS is ready. The switch cannot be turned on while that check fails.
+3. Export the hotel while the switch is still off. The package is a plain zip.
+4. Keep that zip, and keep a copy of the data folder.
+5. If the secured hotel is a new desk, start it with its own data folder and port, then import the plain zip with the restore steps below. If the same desk stays in place, skip the import.
+6. On Setup, turn on **Assure secure path and storage** and save. The hotel creates `storage.key` beside the data folder, encrypts the hotel files, and from then on writes export packages as `.zip.hdenc`.
+7. Call `GET /api/system/secure-path` again. TLS, the storage key, and the encryption report must be ready before Booking.com or Google is enabled.
+8. On Setup, show the storage key and download the QR image. Keep that image in a safe place.
+
+A plain zip from step 3 still imports into a secured hotel. The hotel encrypts those rows after the switch is on.
+
+## Open a secured export on a new hotel
+
+1. Create the new hotel with its own data folder and port.
+2. On the source hotel, Setup shows the storage key and its QR code. Download that QR image and keep it.
+3. Export the source hotel and download the `.zip.hdenc` package.
+4. On the new hotel, open Setup and check the package first.
+5. When the desk asks for the storage key, paste the key or the text from the QR code.
+6. Import the opened package. If this hotel had no storage key yet, it stores the supplied key for local storage.
+
+The package can be uploaded before the key is known. The key is the second step.
+
 ## Restore onto a second desk
 
 Start a second hotel with its own data folder and its own port, as in [Several hotels](several-hotels.md). Import the zip there. The live desk is left as it is, and the second desk is the one you look at.

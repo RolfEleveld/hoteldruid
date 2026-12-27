@@ -71,12 +71,19 @@ builder.Services.AddSingleton(new LinkJournal(resolvedDataRoot));
 builder.Services.AddSingleton<LinkHub>();
 builder.Services.AddSingleton<StandbyState>();
 builder.Services.AddHostedService<LinkWorker>();
+builder.Services.AddSingleton(sp => new HotelDruid.Api.Services.SecurePath.SecurePathService(
+    resolvedDataRoot,
+    sp,
+    sp.GetRequiredService<ILogger<HotelDruid.Api.Services.SecurePath.SecurePathService>>()));
+builder.Services.AddSingleton<HotelDruid.Channels.ISecurePathSwitch>(sp =>
+    sp.GetRequiredService<HotelDruid.Api.Services.SecurePath.SecurePathService>());
 builder.Services.AddSingleton<IKeyValueStore>(sp =>
 {
     var config = sp.GetRequiredService<IConfiguration>();
     var logger = sp.GetRequiredService<ILogger<FileKeyValueStore>>();
+    var secure = sp.GetRequiredService<HotelDruid.Api.Services.SecurePath.SecurePathService>();
     
-    var baseStore = new FileKeyValueStore(resolvedDataRoot, logger);
+    var baseStore = new FileKeyValueStore(resolvedDataRoot, logger, secure);
     
     // Optional: wrap with caching decorator for performance
     // Enable via configuration: "CacheKeyValueStore": true or HOTELDRUID_CACHE env var
@@ -237,6 +244,8 @@ if (trustProxy)
 {
     app.UseForwardedHeaders();
 }
+app.UseMiddleware<HotelDruid.Api.Services.SecurePath.SecurePathMiddleware>();
+await app.Services.GetRequiredService<HotelDruid.Api.Services.SecurePath.SecurePathService>().ApplySavedConfigurationAsync();
 
 if (DeskAccessGate.Enforced(app.Configuration))
     app.UseAuthentication();
@@ -506,6 +515,13 @@ app.MapPut("/api/system/configuration", async (HttpContext httpContext, SystemCo
     config.AccountingStandard = chart.StandardId;
     config.AccountCodes = new Dictionary<string, string>(chart.Codes);
 
+    var secure = httpContext.RequestServices.GetRequiredService<HotelDruid.Api.Services.SecurePath.SecurePathService>();
+    if (config.AssureSecurePathAndStorage || previous?.AssureSecurePathAndStorage == true)
+    {
+        var prepared = await secure.PrepareAsync(httpContext, config.AssureSecurePathAndStorage);
+        if (!prepared.Ok)
+            return Results.Conflict(new { error = prepared.Error });
+    }
     await configurationStore.SaveAsync(config);
     if (config.ChannelManagementAllowed)
         await httpContext.RequestServices.GetRequiredService<HotelDruid.Channels.ChannelService>().EnsureReadyAsync();
@@ -514,6 +530,26 @@ app.MapPut("/api/system/configuration", async (HttpContext httpContext, SystemCo
         await ChartAdoptionLog.WriteAsync(ledger, previous, chart, RequestActor.KnownName(httpContext));
     return Results.Ok(config);
 });
+
+app.MapGet("/api/system/secure-path", async (HttpContext httpContext, HotelDruid.Api.Services.SecurePath.SecurePathService secure) =>
+    Results.Ok(await secure.InspectAsync(httpContext)));
+
+app.MapGet("/api/system/storage-key", (HotelDruid.Api.Services.SecurePath.SecurePathService secure) =>
+{
+    var text = secure.ExportKeyText();
+    var payload = secure.QrPayload();
+    if (text is null || payload is null)
+        return Results.Ok(new { present = false, key = (string?)null, qr = (string?)null });
+    return Results.Ok(new { present = true, key = text, qr = HotelDruid.Api.Services.QrPng.DataUrl(payload) });
+}).HasRole(DeskRole.Administrator);
+
+app.MapGet("/api/system/storage-key/qr", (HotelDruid.Api.Services.SecurePath.SecurePathService secure) =>
+{
+    var payload = secure.QrPayload();
+    if (payload is null)
+        return Results.NotFound(new { error = "storage-key-missing" });
+    return Results.File(HotelDruid.Api.Services.QrPng.Png(payload), "image/png", "hoteldruid-storage-key.png");
+}).HasRole(DeskRole.Administrator);
 
 app.MapGet("/api/system/ask", async (AskSettingsStore ask) =>
     Results.Ok((await ask.ReadAsync()).ToPublic()));
@@ -1452,7 +1488,10 @@ app.MapGet("/api/export/{exportId}/download", async (string exportId, IExportSer
     try
     {
         var (stream, fileName) = await exportService.DownloadExportAsync(exportId);
-        return Results.File(stream, "application/zip", fileName);
+        var contentType = fileName.EndsWith(".hdenc", StringComparison.OrdinalIgnoreCase)
+            ? "application/octet-stream"
+            : "application/zip";
+        return Results.File(stream, contentType, fileName);
     }
     catch (InvalidOperationException ex)
     {
@@ -1470,14 +1509,18 @@ app.MapGet("/api/export/list", async (IExportService exportService, int limit = 
 .WithName("ListExports")
 ;
 
-app.MapPost("/api/import/validate", async (IFormFile file, IImportService importService) =>
+app.MapPost("/api/import/validate", async (HttpRequest request, IImportService importService) =>
 {
+    if (!request.HasFormContentType)
+        return Results.BadRequest(new { error = "File is required" });
+    var form = await request.ReadFormAsync();
+    var file = form.Files.GetFile("file") ?? form.Files.FirstOrDefault();
     if (file == null || file.Length == 0)
         return Results.BadRequest(new { error = "File is required" });
 
     try
     {
-        var validation = await importService.ValidatePackageAsync(file);
+        var validation = await importService.ValidatePackageAsync(file, form["key"].ToString());
         return Results.Ok(validation);
     }
     catch (Exception ex)
@@ -1487,6 +1530,21 @@ app.MapPost("/api/import/validate", async (IFormFile file, IImportService import
 })
 .WithName("ValidateImport")
 .DisableAntiforgery()
+;
+
+app.MapPost("/api/import/{packageId}/key", async (string packageId, ImportKeyRequest request, IImportService importService) =>
+{
+    try
+    {
+        var validation = await importService.ApplyImportKeyAsync(packageId, request.Key);
+        return Results.Ok(validation);
+    }
+    catch (KeyNotFoundException)
+    {
+        return Results.NotFound(new { error = $"Package {packageId} not found" });
+    }
+})
+.WithName("ApplyImportKey")
 ;
 
 app.MapGet("/api/import/{packageId}/preview", async (string packageId, IImportService importService) =>
