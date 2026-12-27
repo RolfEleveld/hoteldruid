@@ -5,9 +5,21 @@
     <Project Path="src/HotelDruid.Shared/HotelDruid.Shared.csproj" />
     <Project Path="src/HotelDruid.Manager/HotelDruid.Manager.csproj" />
     <Project Path="src/HotelDruid.Pat/HotelDruid.Pat.csproj" />
-    <Project Path="src/HotelDruid.Channels/HotelDruid.Channels.csproj" />
-    <Project Path="src/HotelDruid.Channels.Agent/HotelDruid.Channels.Agent.csproj" />
-    <Project Path="src/HotelDruid.Channels.Host/HotelDruid.Channels.Host.csproj" />
+  </Folder>
+  <Folder Name="/components/channels/">
+    <Project Path="components/channels/HotelDruid.Channels/HotelDruid.Channels.csproj" />
+    <Project Path="components/channels/HotelDruid.Channels.Agent/HotelDruid.Channels.Agent.csproj" />
+    <Project Path="components/channels/HotelDruid.Channels.Host.Core/HotelDruid.Channels.Host.Core.csproj" />
+    <Project Path="components/channels/HotelDruid.Channels.OtaXml/HotelDruid.Channels.OtaXml.csproj" />
+    <Project Path="components/channels/HotelDruid.Channels.BookingCom/HotelDruid.Channels.BookingCom.csproj" />
+    <Project Path="components/channels/HotelDruid.Channels.Google/HotelDruid.Channels.Google.csproj" />
+    <Project Path="components/channels/HotelDruid.Channels.Expedia/HotelDruid.Channels.Expedia.csproj" />
+    <Project Path="components/channels/HotelDruid.Channels.Airbnb/HotelDruid.Channels.Airbnb.csproj" />
+    <Project Path="components/channels/HotelDruid.Channels.Host/HotelDruid.Channels.Host.csproj" />
+  </Folder>
+  <Folder Name="/components/extensions/">
+    <Project Path="components/extensions/HotelDruid.Extensions.SecureStorage/HotelDruid.Extensions.SecureStorage.csproj" />
+    <Project Path="components/extensions/HotelDruid.Extensions.Tls/HotelDruid.Extensions.Tls.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/HotelDruid.Api.Tests/HotelDruid.Api.Tests.csproj" />

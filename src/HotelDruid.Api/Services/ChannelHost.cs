@@ -22,6 +22,23 @@ public sealed class ChannelPatSwitch(ISystemConfigurationStore configuration) : 
     }
 }
 
+public sealed class ChannelComponentHost(
+    ISystemConfigurationStore configuration,
+    ChannelService channels) : IChannelComponentHost
+{
+    public async Task EnableChannelsAsync()
+    {
+        var config = await configuration.GetAsync() ?? new SystemConfiguration { Id = "system" };
+        if (!config.ChannelManagementAllowed)
+        {
+            config.ChannelManagementAllowed = true;
+            await configuration.SaveAsync(config);
+        }
+
+        await channels.EnsureReadyAsync();
+    }
+}
+
 public static class ChannelHost
 {
     public static void Add(IServiceCollection services, string dataRoot)
@@ -33,6 +50,8 @@ public static class ChannelHost
         services.AddSingleton<IChannelHotelCatalog, ChannelHotelCatalog>();
         services.AddSingleton<IChannelBookingSink, ChannelBookingSink>();
         services.AddSingleton<ChannelService>();
+        services.AddSingleton<IChannelComponentHost, ChannelComponentHost>();
+        services.AddSingleton<ChannelComponentService>();
     }
 
     public static bool UsedPat(HttpContext context)

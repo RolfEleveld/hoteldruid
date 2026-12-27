@@ -1596,10 +1596,30 @@
   <data name="setup.channelsAllowed" xml:space="preserve"><value>Kanalverwaltung erlauben</value></data>
   <data name="setup.channelsAllowedHelp" xml:space="preserve"><value>Aus: Das Hotel weist Kanalarbeit zurück. Ein: Der lokale Agent kann laufen, und das Hotel legt seinen Kanalschlüssel an. Zimmertypen, Angebote, Kanalsätze und Verfügbarkeit werden unter Kanäle gesetzt. Echte OTA-Anbindungen folgen später.</value></data>
   <data name="setup.channelsLink" xml:space="preserve"><value>Kanäle öffnen</value></data>
+  <data name="setup.components" xml:space="preserve"><value>Kanalkomponenten</value></data>
+  <data name="setup.componentsHelp" xml:space="preserve"><value>Ein einfaches Hotel läuft ohne Kanalkomponenten. Ein Kanal fügt die Komponenten hinzu, die er braucht. Eine vorhandene Komponente bleibt. TLS braucht Secure Storage. Die lokale TLS-Einrichtung kann geprüft werden. Das Vertrauen im Browser bleibt Sache des Hotels.</value></data>
+  <data name="setup.componentInstalled" xml:space="preserve"><value>hinzugefügt</value></data>
+  <data name="setup.componentMissing" xml:space="preserve"><value>nicht hinzugefügt</value></data>
+  <data name="setup.componentNotTested" xml:space="preserve"><value>nicht getestet</value></data>
+  <data name="setup.addStandIn" xml:space="preserve"><value>Stand-in hinzufügen</value></data>
+  <data name="setup.addBooking" xml:space="preserve"><value>Booking.com hinzufügen</value></data>
+  <data name="setup.addGoogle" xml:space="preserve"><value>Google Hotels hinzufügen</value></data>
+  <data name="setup.addExpedia" xml:space="preserve"><value>Expedia-Beispiel hinzufügen</value></data>
+  <data name="setup.addAirbnb" xml:space="preserve"><value>Airbnb-Beispiel hinzufügen</value></data>
+  <data name="setup.addCustom" xml:space="preserve"><value>Eigenes API-Beispiel hinzufügen</value></data>
+  <data name="setup.componentAdded" xml:space="preserve"><value>Die Kanalkomponenten sind hinzugefügt. Eine vorhandene Komponente blieb unverändert.</value></data>
   <data name="Nav.Channels" xml:space="preserve"><value>Kanäle</value></data>
   <data name="channels.pageTitle" xml:space="preserve"><value>Kanäle</value></data>
   <data name="channels.header" xml:space="preserve"><value>Kanäle</value></data>
-  <data name="channels.lead" xml:space="preserve"><value>Der lokale Agent spricht mit dem Hotel auf diesem Computer. Ein Platzhalter-Anschluss reicht, bis ein echter OTA-Anschluss dazukommt.</value></data>
+  <data name="channels.lead" xml:space="preserve"><value>Der lokale Agent spricht mit dem Hotel auf diesem Computer. Ein Kanal ist ein Satz Komponenten. Ein Kanal fügt die Komponenten hinzu, die er braucht.</value></data>
+  <data name="channels.components" xml:space="preserve"><value>Kanalkomponenten</value></data>
+  <data name="channels.componentsHelp" xml:space="preserve"><value>Ein Kanal fügt die Komponenten hinzu, die er braucht. Eine vorhandene Komponente bleibt.</value></data>
+  <data name="channels.addBooking" xml:space="preserve"><value>Booking.com hinzufügen</value></data>
+  <data name="channels.addGoogle" xml:space="preserve"><value>Google Hotels hinzufügen</value></data>
+  <data name="channels.addExpedia" xml:space="preserve"><value>Expedia-Beispiel hinzufügen</value></data>
+  <data name="channels.addAirbnb" xml:space="preserve"><value>Airbnb-Beispiel hinzufügen</value></data>
+  <data name="channels.addCustom" xml:space="preserve"><value>Eigenes API-Beispiel hinzufügen</value></data>
+  <data name="channels.componentAdded" xml:space="preserve"><value>Die Kanalkomponenten sind hinzugefügt.</value></data>
   <data name="channels.featureOff" xml:space="preserve"><value>Die Kanalverwaltung ist aus. Schalten Sie sie unter Einrichtung ein.</value></data>
   <data name="channels.authMode" xml:space="preserve"><value>Anmeldung des Agenten</value></data>
   <data name="channels.hotelUrl" xml:space="preserve"><value>Hoteladresse</value></data>

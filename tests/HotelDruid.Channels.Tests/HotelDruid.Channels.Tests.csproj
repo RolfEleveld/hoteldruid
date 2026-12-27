@@ -18,7 +18,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\HotelDruid.Channels\HotelDruid.Channels.csproj" />
+    <ProjectReference Include="..\..\components\channels\HotelDruid.Channels\HotelDruid.Channels.csproj" />
     <ProjectReference Include="..\..\src\HotelDruid.Pat\HotelDruid.Pat.csproj" />
   </ItemGroup>
 

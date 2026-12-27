@@ -410,7 +410,7 @@ static string HotelDruidInformational()
         .GetCustomAttribute<AssemblyInformationalVersionAttribute>()
         ?.InformationalVersion;
     if (string.IsNullOrWhiteSpace(informational))
-        return "4.10.10";
+        return "4.10.11";
     var plus = informational.IndexOf('+', StringComparison.Ordinal);
     return plus >= 0 ? informational[..plus] : informational;
 }

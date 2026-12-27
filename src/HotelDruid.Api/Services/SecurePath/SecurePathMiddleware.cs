@@ -1,3 +1,4 @@
+using HotelDruid.Extensions.Tls;
 using HotelDruid.Shared.Configuration;
 
 namespace HotelDruid.Api.Services.SecurePath;
@@ -18,17 +19,15 @@ public sealed class SecurePathMiddleware(RequestDelegate next)
             return;
         }
 
-        var proxy = string.Equals(context.Request.Headers["X-Forwarded-Proto"], "https", StringComparison.OrdinalIgnoreCase)
-            && string.Equals(Environment.GetEnvironmentVariable("HOTELDRUID_TRUST_PROXY"), "true", StringComparison.OrdinalIgnoreCase);
-        if (!context.Request.IsHttps && !proxy)
+        var tls = TlsExtension.Inspect(context);
+        if (!tls.Https)
         {
             context.Response.StatusCode = StatusCodes.Status403Forbidden;
             await context.Response.WriteAsJsonAsync(new { error = "tls-required" });
             return;
         }
 
-        var handshake = context.Features.Get<Microsoft.AspNetCore.Connections.Features.ITlsHandshakeFeature>();
-        if (!proxy && handshake is not null && handshake.Protocol != System.Security.Authentication.SslProtocols.Tls13)
+        if (!tls.Tls13)
         {
             context.Response.StatusCode = StatusCodes.Status403Forbidden;
             await context.Response.WriteAsJsonAsync(new { error = "tls13-required" });

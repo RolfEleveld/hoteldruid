@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>HotelDruid.Channels.Host</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\HotelDruid.Channels\HotelDruid.Channels.csproj" />
+    <ProjectReference Include="..\HotelDruid.Channels.Host.Core\HotelDruid.Channels.Host.Core.csproj" />
+    <ProjectReference Include="..\HotelDruid.Channels.OtaXml\HotelDruid.Channels.OtaXml.csproj" />
+    <ProjectReference Include="..\HotelDruid.Channels.BookingCom\HotelDruid.Channels.BookingCom.csproj" />
+    <ProjectReference Include="..\HotelDruid.Channels.Google\HotelDruid.Channels.Google.csproj" />
+    <ProjectReference Include="..\HotelDruid.Channels.Expedia\HotelDruid.Channels.Expedia.csproj" />
+    <ProjectReference Include="..\HotelDruid.Channels.Airbnb\HotelDruid.Channels.Airbnb.csproj" />
+  </ItemGroup>
+
+</Project>

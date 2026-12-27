@@ -200,7 +200,7 @@ $channelsOut = Join-Path $apiOut 'channels'
 Ensure-Dir $channelsOut
 Push-Location $root
 try {
-    & dotnet publish src/HotelDruid.Channels.Agent -c $Configuration -r $rid --self-contained true -o $channelsOut @apiProps --nologo
+    & dotnet publish components/channels/HotelDruid.Channels.Agent -c $Configuration -r $rid --self-contained true -o $channelsOut @apiProps --nologo
     if ($LASTEXITCODE -ne 0) { throw "Channel agent publish failed for $rid (exit $LASTEXITCODE)." }
 } finally { Pop-Location }
 Copy-Item -Path (Join-Path $apiOut 'HotelDruid.Channels.dll') -Destination $channelsOut -Force

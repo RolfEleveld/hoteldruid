@@ -197,6 +197,28 @@
                         <div class="form-text"><a href="channels">@L["setup.channelsLink", "Open Channels"]</a></div>
                     </div>
 
+                    <div class="mb-3">
+                        <label class="form-label">@L["setup.components", "Channel components"]</label>
+                        <div class="form-text">@L["setup.componentsHelp", "A plain hotel runs with no channel components. Adding a channel adds the components it needs. A component that is already present is left as it is. TLS depends on secure storage. Local TLS setup can be validated. Browser certificate trust stays the hotel's responsibility."]</div>
+                        @if (componentCatalog is not null)
+                        {
+                            <ul class="small">
+                                @foreach (var component in componentCatalog.Components)
+                                {
+                                    <li>@component.Name — @(component.Installed ? L["setup.componentInstalled", "added"] : L["setup.componentMissing", "not added"])@(component.Tested ? "" : " — " + L["setup.componentNotTested", "not tested"])</li>
+                                }
+                            </ul>
+                            <div class="d-flex flex-wrap gap-2">
+                                <button class="btn btn-outline-primary btn-sm" type="button" @onclick='() => AddRecipeAsync("stand-in")'>@L["setup.addStandIn", "Add stand-in"]</button>
+                                <button class="btn btn-outline-primary btn-sm" type="button" @onclick='() => AddRecipeAsync("booking.com")'>@L["setup.addBooking", "Add Booking.com"]</button>
+                                <button class="btn btn-outline-primary btn-sm" type="button" @onclick='() => AddRecipeAsync("google")'>@L["setup.addGoogle", "Add Google Hotels"]</button>
+                                <button class="btn btn-outline-primary btn-sm" type="button" @onclick='() => AddRecipeAsync("expedia")'>@L["setup.addExpedia", "Add Expedia sample"]</button>
+                                <button class="btn btn-outline-primary btn-sm" type="button" @onclick='() => AddRecipeAsync("airbnb")'>@L["setup.addAirbnb", "Add Airbnb sample"]</button>
+                                <button class="btn btn-outline-primary btn-sm" type="button" @onclick='() => AddRecipeAsync("custom")'>@L["setup.addCustom", "Add custom API sample"]</button>
+                            </div>
+                        }
+                    </div>
+
                     <div class="mb-3 form-check">
                         <input class="form-check-input" type="checkbox" id="messageAutomation" @bind="model.MessageAutomation" />
                         <label class="form-check-label" for="messageAutomation">@L["setup.messageAutomation"]</label>
@@ -464,6 +486,7 @@
     }
 
     private SystemConfiguration model = new() { Id = "system", DefaultCurrency = "EUR", DefaultYear = DateTime.UtcNow.Year };
+    private ComponentCatalogModel? componentCatalog;
     private AskSettings ask = new();
     private string askKey = "";
     private string? askMessage;
@@ -512,6 +535,7 @@
             storageInfo = await Http.GetFromJsonAsync<StorageInfoResponse>("/api/system/storage");
             securePath = await Http.GetFromJsonAsync<SecurePathReport>("/api/system/secure-path");
             storageKey = await Http.GetFromJsonAsync<StorageKeyResponse>("/api/system/export-key");
+            componentCatalog = await Http.GetFromJsonAsync<ComponentCatalogModel>("/api/channels/components");
 
             var existing = await Http.GetFromJsonAsync<SystemConfiguration>("/api/system/configuration");
             if (existing is not null)
@@ -760,6 +784,37 @@
         }
 
         message = L["Setup.Message.SaveSuccess"];
+        componentCatalog = await Http.GetFromJsonAsync<ComponentCatalogModel>("/api/channels/components");
+    }
+
+    private async Task AddRecipeAsync(string recipe)
+    {
+        error = null;
+        message = null;
+        var response = await Http.PostAsync($"/api/channels/recipes/{recipe}", null);
+        if (!response.IsSuccessStatusCode)
+        {
+            error = await response.Content.ReadAsStringAsync();
+            return;
+        }
+
+        componentCatalog = await Http.GetFromJsonAsync<ComponentCatalogModel>("/api/channels/components");
+        var existing = await Http.GetFromJsonAsync<SystemConfiguration>("/api/system/configuration");
+        if (existing is not null)
+            model = existing;
+        message = L["setup.componentAdded", "The channel components are added. A component that was already present was left as it is."];
+    }
+
+    private sealed class ComponentCatalogModel
+    {
+        public List<ComponentModel> Components { get; set; } = [];
+    }
+
+    private sealed class ComponentModel
+    {
+        public string Name { get; set; } = "";
+        public bool Installed { get; set; }
+        public bool Tested { get; set; } = true;
     }
 
     private string StandardLabel(AccountStandard standard)

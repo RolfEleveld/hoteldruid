@@ -164,9 +164,17 @@ try {
     $restoreProjects = @(
         'src/HotelDruid.Client/HotelDruid.Client.csproj',
         'src/HotelDruid.Pat/HotelDruid.Pat.csproj',
-        'src/HotelDruid.Channels/HotelDruid.Channels.csproj',
-        'src/HotelDruid.Channels.Agent/HotelDruid.Channels.Agent.csproj',
-        'src/HotelDruid.Channels.Host/HotelDruid.Channels.Host.csproj',
+        'components/channels/HotelDruid.Channels/HotelDruid.Channels.csproj',
+        'components/channels/HotelDruid.Channels.Agent/HotelDruid.Channels.Agent.csproj',
+        'components/channels/HotelDruid.Channels.Host.Core/HotelDruid.Channels.Host.Core.csproj',
+        'components/channels/HotelDruid.Channels.OtaXml/HotelDruid.Channels.OtaXml.csproj',
+        'components/channels/HotelDruid.Channels.BookingCom/HotelDruid.Channels.BookingCom.csproj',
+        'components/channels/HotelDruid.Channels.Google/HotelDruid.Channels.Google.csproj',
+        'components/channels/HotelDruid.Channels.Expedia/HotelDruid.Channels.Expedia.csproj',
+        'components/channels/HotelDruid.Channels.Airbnb/HotelDruid.Channels.Airbnb.csproj',
+        'components/channels/HotelDruid.Channels.Host/HotelDruid.Channels.Host.csproj',
+        'components/extensions/HotelDruid.Extensions.SecureStorage/HotelDruid.Extensions.SecureStorage.csproj',
+        'components/extensions/HotelDruid.Extensions.Tls/HotelDruid.Extensions.Tls.csproj',
         'src/HotelDruid.Api/HotelDruid.Api.csproj'
     )
 
@@ -179,7 +187,7 @@ try {
 Write-Host "`nBuilding the hosted channel agent..." -ForegroundColor Cyan
 Push-Location $root
 try {
-    dotnet build src/HotelDruid.Channels.Host/HotelDruid.Channels.Host.csproj -c $Configuration --nologo @versionArguments
+    dotnet build components/channels/HotelDruid.Channels.Host/HotelDruid.Channels.Host.csproj -c $Configuration --nologo @versionArguments
     if ($LASTEXITCODE -ne 0) { throw "dotnet build channels host failed (exit $LASTEXITCODE)" }
 } finally { Pop-Location }
 
@@ -298,7 +306,7 @@ Ensure-Dir $patOut
 Copy-Item -Path (Join-Path $apiOut 'HotelDruid.Pat.dll') -Destination $patOut -Force
 $channelsOut = Join-Path $apiOut 'channels'
 Ensure-Dir $channelsOut
-& dotnet publish (Join-Path $root 'src/HotelDruid.Channels.Agent/HotelDruid.Channels.Agent.csproj') -c $Configuration -o $channelsOut @versionArguments --nologo
+& dotnet publish (Join-Path $root 'components/channels/HotelDruid.Channels.Agent/HotelDruid.Channels.Agent.csproj') -c $Configuration -o $channelsOut @versionArguments --nologo
 if ($LASTEXITCODE -ne 0) { throw "Channel agent publish failed (exit $LASTEXITCODE)." }
 Copy-Item -Path (Join-Path $apiOut 'HotelDruid.Channels.dll') -Destination $channelsOut -Force
 Write-Host "  Copied the desktop launcher, the Manager, the PAT add-on, and the channel agent into the package." -ForegroundColor DarkGray

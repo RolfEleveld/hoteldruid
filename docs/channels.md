@@ -1,10 +1,12 @@
 # Channel management
 
-Channel management is an add-on beside the hotel API, in the same way as personal access tokens. The library is `src/HotelDruid.Channels`. The local agent is `src/HotelDruid.Channels.Agent`. The hosted agent is `src/HotelDruid.Channels.Host`. The API loads the library. Channel records stay in the hotel data folder as one JSON file each. There is no database.
+Channel management is an add-on beside the hotel API, in the same way as personal access tokens. The library is `components/channels/HotelDruid.Channels`. The local agent is `components/channels/HotelDruid.Channels.Agent`. The hosted agent is `components/channels/HotelDruid.Channels.Host`. Booking.com is `components/channels/HotelDruid.Channels.BookingCom`. Google Hotels is `components/channels/HotelDruid.Channels.Google`. Shared OTA XML is `components/channels/HotelDruid.Channels.OtaXml`. Secure storage and TLS are extensions in `components/extensions`. The API loads the library. Channel records stay in the hotel data folder as one JSON file each. There is no database.
+
+A plain hotel runs with no channel components added. Adding a channel adds the components it needs. The catalog is [components.md](components.md). The TLS extension can validate the local TLS setup. Browser certificate trust stays the hotel's responsibility.
 
 The feature is off until an administrator turns on **Allow channel management** on Setup. While it is off, channel writes are refused and the agent tick does nothing.
 
-**Assure secure path and storage** is a separate Setup switch. On, the hotel requires TLS 1.3, keeps a storage key outside the data folder, encrypts hotel files, and encrypts export packages. `GET /api/system/secure-path` reports TLS, disk encryption, folder encryption, and the storage key. The hosted agent uses the same rule when `HOTELDRUID_HOST_SECURE_PATH=true`. Booking.com depends on both switches. The hotel still completes its own Booking.com onboarding: property account, Connectivity agreement, and room and rate mapping. A hotel that is already deployed moves onto this path with the export and import steps in [Export and restore](export-and-restore.md).
+**Assure secure path and storage** is a separate Setup switch. On, the hotel requires TLS 1.3, keeps a storage key outside the data folder, encrypts hotel files, and encrypts export packages. The TLS extension can validate the local TLS setup. Browser certificate trust stays the hotel's responsibility. `GET /api/system/secure-path` reports TLS, disk encryption, folder encryption, and the storage key. The hosted agent uses the same rule when `HOTELDRUID_HOST_SECURE_PATH=true`. Booking.com depends on both switches. The hotel still completes its own Booking.com onboarding: property account, Connectivity agreement, and room and rate mapping. A hotel that is already deployed moves onto this path with the export and import steps in [Export and restore](export-and-restore.md).
 
 PAT is a requirement when the agent signs in with a token. The PAT feature stays a separate switch.
 
@@ -106,7 +108,7 @@ Known OTA channels use their own horizon. A `booking.com` or `google` channel pu
 
 ## Hosted agent
 
-`src/HotelDruid.Channels.Host` is a separate ASP.NET Core service. It keeps one JSON file per record under a data folder. There is no database. Cached availability, rate plans, token hashes, and delivery state stay until they expire or a later publish replaces them.
+`components/channels/HotelDruid.Channels.Host` is a separate ASP.NET Core service. It keeps one JSON file per record under a data folder. There is no database. Cached availability, rate plans, token hashes, and delivery state stay until they expire or a later publish replaces them.
 
 The hotel never accepts inbound channel traffic. `HotelDruid.Channels.Agent bridge` opens `wss://` to the hosted agent with the hotel token. Loopback `ws://` is allowed for tests. Local `tick` stays the default when no hosted URL is set.
 
@@ -310,4 +312,7 @@ GET    /api/channels/booking-status
 POST   /api/channels/booking-status
 GET    /api/channels/booking-reports
 POST   /api/channels/booking-reports/{id}/acked
+GET    /api/channels/components
+POST   /api/channels/components/{id}
+POST   /api/channels/recipes/{recipe}
 ```
