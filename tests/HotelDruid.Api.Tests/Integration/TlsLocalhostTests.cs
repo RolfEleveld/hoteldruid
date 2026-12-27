@@ -2,6 +2,7 @@ using System.Net;
 using HotelDruid.Extensions.Tls;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Server.Kestrel.Https;
 
 namespace HotelDruid.Api.Tests.Integration;
