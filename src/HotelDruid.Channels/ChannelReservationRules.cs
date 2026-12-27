@@ -38,6 +38,22 @@ public static class ChannelReservationRules
         return value == ChannelLimits.KindBooking ? ChannelLimits.KindBooking : ChannelLimits.KindReservation;
     }
 
+    public static string NormalizeEvent(string? eventName)
+    {
+        var value = (eventName ?? "").Trim().ToLowerInvariant();
+        if (value is ChannelLimits.EventCancelled or "cancel")
+            return ChannelLimits.EventCancelled;
+        if (value is ChannelLimits.EventModified or "modify")
+            return ChannelLimits.EventModified;
+        return ChannelLimits.EventNew;
+    }
+
+    public static bool IsChangeEvent(string? eventName)
+    {
+        var value = NormalizeEvent(eventName);
+        return value is ChannelLimits.EventModified or ChannelLimits.EventCancelled;
+    }
+
     public static bool InstantConfirm(string kind, bool needsApproval)
         => !needsApproval && string.Equals(kind, ChannelLimits.KindBooking, StringComparison.OrdinalIgnoreCase);
 

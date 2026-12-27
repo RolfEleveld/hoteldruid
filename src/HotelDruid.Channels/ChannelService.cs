@@ -296,8 +296,17 @@ public sealed class ChannelService
             return (null, "feature-off");
         await EnsureReadyAsync();
 
-        if (!ChannelReservationRules.TryStay(incoming.Arrival, incoming.Departure, out var arrival, out var departure, out var dateError))
-            return (null, dateError);
+        var eventName = ChannelReservationRules.NormalizeEvent(incoming.Event);
+        incoming.Event = eventName;
+        DateOnly arrival = default;
+        DateOnly departure = default;
+        if (eventName != ChannelLimits.EventCancelled
+            || !string.IsNullOrWhiteSpace(incoming.Arrival)
+            || !string.IsNullOrWhiteSpace(incoming.Departure))
+        {
+            if (!ChannelReservationRules.TryStay(incoming.Arrival, incoming.Departure, out arrival, out departure, out var dateError))
+                return (null, dateError);
+        }
 
         var channelId = string.IsNullOrWhiteSpace(incoming.ChannelId)
             ? ChannelLimits.StandInChannelId
@@ -315,48 +324,59 @@ public sealed class ChannelService
             ? (string.IsNullOrWhiteSpace(incoming.Id) ? Guid.NewGuid().ToString("N") : incoming.Id.Trim())
             : deliveryId.Trim();
 
-        var existingDelivery = await FindDeliveryByReferenceAsync(channel.Id, reference);
-        if (existingDelivery is not null && !string.Equals(existingDelivery.Id, id, StringComparison.OrdinalIgnoreCase))
-        {
-            return (new ChannelDelivery
-            {
-                Id = existingDelivery.Id,
-                ChannelId = existingDelivery.ChannelId,
-                BookingReference = existingDelivery.BookingReference,
-                Arrival = existingDelivery.Arrival,
-                Departure = existingDelivery.Departure,
-                Kind = existingDelivery.Kind,
-                Status = ChannelLimits.StatusDuplicate,
-                LastName = existingDelivery.LastName,
-                FirstName = existingDelivery.FirstName,
-                Email = existingDelivery.Email,
-                Guests = existingDelivery.Guests,
-                OfferId = existingDelivery.OfferId,
-                RoomTypeId = existingDelivery.RoomTypeId,
-                RoomId = existingDelivery.RoomId,
-                BookingId = existingDelivery.BookingId,
-                ConfirmationCode = existingDelivery.ConfirmationCode,
-                Duplicate = true,
-                Note = existingDelivery.Note,
-                ReceivedAt = existingDelivery.ReceivedAt
-            }, null);
-        }
-
         var stored = await _store.GetAsync<ChannelDelivery>(ChannelLimits.DeliveriesCollection, id);
-        if (stored is not null && !string.IsNullOrWhiteSpace(stored.BookingId))
+        if (stored is not null && (!string.IsNullOrWhiteSpace(stored.BookingId)
+            || string.Equals(stored.Status, ChannelLimits.StatusCancelled, StringComparison.OrdinalIgnoreCase)))
         {
             stored.Duplicate = true;
             return (stored, null);
         }
 
+        if (eventName == ChannelLimits.EventCancelled)
+            return await CancelIncomingAsync(id, channel, reference, incoming, arrival, departure, kind, guests);
+
         var existingBooking = await _bookings.FindExistingAsync(channel.Id, reference);
-        if (existingBooking?.BookingId is not null)
+        if (eventName == ChannelLimits.EventModified && existingBooking?.BookingId is not null)
+            return await ModifyIncomingAsync(id, channel, reference, incoming, arrival, departure, kind, guests, existingBooking);
+
+        if (eventName == ChannelLimits.EventNew)
         {
-            var duplicate = DeliveryFrom(id, channel.Id, reference, incoming, arrival, departure, kind, guests, existingBooking);
-            duplicate.Duplicate = true;
-            duplicate.Status = ChannelLimits.StatusDuplicate;
-            await _store.SaveAsync(ChannelLimits.DeliveriesCollection, duplicate.Id, duplicate);
-            return (duplicate, null);
+            var existingDelivery = await FindDeliveryByReferenceAsync(channel.Id, reference);
+            if (existingDelivery is not null && !string.Equals(existingDelivery.Id, id, StringComparison.OrdinalIgnoreCase))
+            {
+                return (new ChannelDelivery
+                {
+                    Id = existingDelivery.Id,
+                    ChannelId = existingDelivery.ChannelId,
+                    BookingReference = existingDelivery.BookingReference,
+                    Arrival = existingDelivery.Arrival,
+                    Departure = existingDelivery.Departure,
+                    Kind = existingDelivery.Kind,
+                    Event = existingDelivery.Event,
+                    Status = ChannelLimits.StatusDuplicate,
+                    LastName = existingDelivery.LastName,
+                    FirstName = existingDelivery.FirstName,
+                    Email = existingDelivery.Email,
+                    Guests = existingDelivery.Guests,
+                    OfferId = existingDelivery.OfferId,
+                    RoomTypeId = existingDelivery.RoomTypeId,
+                    RoomId = existingDelivery.RoomId,
+                    BookingId = existingDelivery.BookingId,
+                    ConfirmationCode = existingDelivery.ConfirmationCode,
+                    Duplicate = true,
+                    Note = existingDelivery.Note,
+                    ReceivedAt = existingDelivery.ReceivedAt
+                }, null);
+            }
+
+            if (existingBooking?.BookingId is not null)
+            {
+                var duplicate = DeliveryFrom(id, channel.Id, reference, incoming, arrival, departure, kind, guests, existingBooking);
+                duplicate.Duplicate = true;
+                duplicate.Status = ChannelLimits.StatusDuplicate;
+                await _store.SaveAsync(ChannelLimits.DeliveriesCollection, duplicate.Id, duplicate);
+                return (duplicate, null);
+            }
         }
 
         var assignment = await AssignRoomAsync(channel, incoming, arrival, departure, guests);
@@ -378,7 +398,8 @@ public sealed class ChannelService
             RoomId = assignment.RoomId,
             TariffId = assignment.TariffId,
             Confirm = confirm,
-            Note = GuestNote(incoming, assignment.Note)
+            Note = GuestNote(incoming, assignment.Note),
+            Event = eventName
         });
 
         var delivery = DeliveryFrom(id, channel.Id, reference, incoming, arrival, departure, kind, guests, accepted);
@@ -394,6 +415,86 @@ public sealed class ChannelService
                 : (confirm ? ChannelLimits.StatusConfirmed : ChannelLimits.StatusWaiting);
         if (assignment.Conflict is not null)
             delivery.Note = assignment.Note;
+        await _store.SaveAsync(ChannelLimits.DeliveriesCollection, delivery.Id, delivery);
+        await WriteAvailabilitySnapshotsAsync();
+        return (delivery, null);
+    }
+
+    private async Task<(ChannelDelivery? Delivery, string? Error)> ModifyIncomingAsync(
+        string id,
+        ChannelRecord channel,
+        string reference,
+        ChannelIncomingReservation incoming,
+        DateOnly arrival,
+        DateOnly departure,
+        string kind,
+        int guests,
+        ChannelBookingAcceptResult existing)
+    {
+        if (string.IsNullOrWhiteSpace(incoming.RoomId))
+            incoming.RoomId = existing.RoomId;
+
+        var assignment = await AssignRoomAsync(channel, incoming, arrival, departure, guests, existing.BookingId);
+        if (assignment.Conflict is not null)
+        {
+            var kept = DeliveryFrom(id, channel.Id, reference, incoming, arrival, departure, kind, guests, existing);
+            kept.Event = ChannelLimits.EventModified;
+            kept.Status = ChannelLimits.StatusConflict;
+            kept.Note = assignment.Note;
+            kept.RoomId = existing.RoomId;
+            kept.BookingId = existing.BookingId;
+            kept.ConfirmationCode = existing.ConfirmationCode;
+            kept.Duplicate = false;
+            await _store.SaveAsync(ChannelLimits.DeliveriesCollection, kept.Id, kept);
+            return (kept, null);
+        }
+
+        var confirm = ChannelReservationRules.InstantConfirm(kind, channel.NeedsApproval)
+            && !string.IsNullOrWhiteSpace(assignment.RoomId);
+        var updated = await _bookings.UpdateAsync(new ChannelBookingAcceptRequest
+        {
+            ChannelId = channel.Id,
+            ChannelName = channel.Name,
+            BookingReference = reference,
+            BookingId = existing.BookingId,
+            Arrival = arrival,
+            Departure = departure,
+            LastName = string.IsNullOrWhiteSpace(incoming.LastName) ? "Guest" : incoming.LastName.Trim(),
+            FirstName = string.IsNullOrWhiteSpace(incoming.FirstName) ? null : incoming.FirstName.Trim(),
+            Email = string.IsNullOrWhiteSpace(incoming.Email) ? null : incoming.Email.Trim(),
+            Guests = guests,
+            RoomId = assignment.RoomId,
+            TariffId = assignment.TariffId,
+            Confirm = confirm,
+            Note = GuestNote(incoming, assignment.Note),
+            Event = ChannelLimits.EventModified
+        });
+
+        var delivery = DeliveryFrom(id, channel.Id, reference, incoming, arrival, departure, kind, guests, updated);
+        delivery.Event = ChannelLimits.EventModified;
+        delivery.OfferId = assignment.OfferId ?? incoming.OfferId;
+        delivery.RoomTypeId = assignment.RoomTypeId ?? incoming.RoomTypeId;
+        if (updated.Status == ChannelLimits.StatusConflict)
+            delivery.Status = ChannelLimits.StatusConflict;
+        await _store.SaveAsync(ChannelLimits.DeliveriesCollection, delivery.Id, delivery);
+        await WriteAvailabilitySnapshotsAsync();
+        return (delivery, null);
+    }
+
+    private async Task<(ChannelDelivery? Delivery, string? Error)> CancelIncomingAsync(
+        string id,
+        ChannelRecord channel,
+        string reference,
+        ChannelIncomingReservation incoming,
+        DateOnly arrival,
+        DateOnly departure,
+        string kind,
+        int guests)
+    {
+        var cancelled = await _bookings.CancelAsync(channel.Id, reference, GuestNote(incoming, null));
+        var delivery = DeliveryFrom(id, channel.Id, reference, incoming, arrival, departure, kind, guests, cancelled);
+        delivery.Event = ChannelLimits.EventCancelled;
+        delivery.Status = ChannelLimits.StatusCancelled;
         await _store.SaveAsync(ChannelLimits.DeliveriesCollection, delivery.Id, delivery);
         await WriteAvailabilitySnapshotsAsync();
         return (delivery, null);
@@ -980,6 +1081,7 @@ public sealed class ChannelService
             Arrival = ChannelDay(arrival),
             Departure = ChannelDay(departure),
             Kind = kind,
+            Event = ChannelReservationRules.NormalizeEvent(incoming.Event),
             Status = string.IsNullOrWhiteSpace(accepted.Status) ? ChannelLimits.StatusWaiting : accepted.Status,
             LastName = incoming.LastName,
             FirstName = incoming.FirstName,
@@ -1000,7 +1102,8 @@ public sealed class ChannelService
         ChannelIncomingReservation incoming,
         DateOnly arrival,
         DateOnly departure,
-        int guests)
+        int guests,
+        string? exceptBookingId = null)
     {
         var assignment = new RoomAssignment();
         var sets = (await _store.ListAsync<ChannelSet>(ChannelLimits.SetsCollection))
@@ -1096,6 +1199,12 @@ public sealed class ChannelService
 
         var rooms = (await _catalog.ListRoomsAsync()).ToDictionary(row => row.Id, StringComparer.OrdinalIgnoreCase);
         var stays = await _catalog.ListOccupyingStaysAsync();
+        if (!string.IsNullOrWhiteSpace(exceptBookingId))
+        {
+            stays = stays
+                .Where(stay => !string.Equals(stay.BookingId, exceptBookingId, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+        }
         if (set.Allotment is > 0
             && ChannelReservationRules.OccupiedOnBusiestNight(roomType.RoomIds, stays, arrival, departure) >= set.Allotment)
         {

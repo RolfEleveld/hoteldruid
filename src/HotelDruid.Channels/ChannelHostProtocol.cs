@@ -26,6 +26,7 @@ public static class ChannelHostStatus
     public const string IncomingWaitingApproval = "incoming_waiting_approval";
     public const string ConflictWaitingList = "conflict_waiting_list";
     public const string Declined = "declined";
+    public const string Cancelled = "cancelled";
     public const string HotelOffline = "hotel_offline";
 }
 
@@ -52,6 +53,7 @@ public sealed class ChannelHostRequestPayload
     public string Arrival { get; set; } = "";
     public string Departure { get; set; } = "";
     public string RequestType { get; set; } = ChannelLimits.KindReservation;
+    public string Event { get; set; } = ChannelLimits.EventNew;
     public string? LastName { get; set; }
     public string? FirstName { get; set; }
     public string? Email { get; set; }

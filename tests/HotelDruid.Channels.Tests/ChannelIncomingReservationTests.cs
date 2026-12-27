@@ -204,6 +204,72 @@ public class ChannelIncomingReservationTests
     }
 
     [Fact]
+    public async Task Modification_updates_the_existing_stay_and_cancellation_releases_it()
+    {
+        var root = NewRoot();
+        try
+        {
+            var catalog = Catalog();
+            var sink = new MemorySink(catalog);
+            var service = await ReadyAsync(root, catalog, sink);
+            var offer = await SeedOfferAsync(service);
+
+            var created = await service.AcceptReservationAsync(new ChannelIncomingReservation
+            {
+                Id = "new-1",
+                BookingReference = "MOD-1",
+                LastName = "Gialli",
+                Arrival = "2027-09-01",
+                Departure = "2027-09-03",
+                OfferId = offer.Id
+            });
+            Assert.Null(created.Error);
+            Assert.Equal("b1", created.Delivery!.BookingId);
+            Assert.Equal("2027-09-01", created.Delivery.Arrival);
+
+            var modified = await service.AcceptReservationAsync(new ChannelIncomingReservation
+            {
+                Id = "mod-1",
+                BookingReference = "MOD-1",
+                LastName = "Gialli",
+                Arrival = "2027-09-02",
+                Departure = "2027-09-05",
+                OfferId = offer.Id,
+                Event = ChannelLimits.EventModified
+            });
+            Assert.Null(modified.Error);
+            Assert.Equal("b1", modified.Delivery!.BookingId);
+            Assert.Equal("2027-09-02", modified.Delivery.Arrival);
+            Assert.Equal("2027-09-05", modified.Delivery.Departure);
+            Assert.Equal(ChannelLimits.EventModified, modified.Delivery.Event);
+            Assert.Single(sink.Accepted);
+            Assert.Single(sink.Updated);
+            Assert.Equal(new DateOnly(2027, 9, 2), catalog.Stays[0].Arrival);
+            Assert.Equal(new DateOnly(2027, 9, 5), catalog.Stays[0].Departure);
+
+            var cancelled = await service.AcceptReservationAsync(new ChannelIncomingReservation
+            {
+                Id = "can-1",
+                BookingReference = "MOD-1",
+                LastName = "Gialli",
+                Arrival = "2027-09-02",
+                Departure = "2027-09-05",
+                OfferId = offer.Id,
+                Event = ChannelLimits.EventCancelled
+            });
+            Assert.Null(cancelled.Error);
+            Assert.Equal(ChannelLimits.StatusCancelled, cancelled.Delivery!.Status);
+            Assert.Equal("b1", cancelled.Delivery.BookingId);
+            Assert.Empty(catalog.Stays);
+            Assert.Single(sink.Cancelled);
+        }
+        finally
+        {
+            TryDelete(root);
+        }
+    }
+
+    [Fact]
     public async Task Closed_set_and_allotment_leave_the_reservation_waiting()
     {
         var root = NewRoot();
@@ -363,6 +429,8 @@ public class ChannelIncomingReservationTests
     private sealed class MemorySink(MemoryCatalog catalog) : IChannelBookingSink
     {
         public List<ChannelBookingAcceptRequest> Accepted { get; } = [];
+        public List<ChannelBookingAcceptRequest> Updated { get; } = [];
+        public List<string> Cancelled { get; } = [];
         private readonly Dictionary<string, ChannelBookingAcceptResult> _byReference = new(StringComparer.OrdinalIgnoreCase);
         private int _next = 1;
 
@@ -391,6 +459,7 @@ public class ChannelIncomingReservationTests
             {
                 catalog.Stays.Add(new ChannelStayInfo
                 {
+                    BookingId = result.BookingId,
                     RoomId = request.RoomId,
                     Arrival = request.Arrival,
                     Departure = request.Departure
@@ -398,6 +467,52 @@ public class ChannelIncomingReservationTests
             }
 
             return Task.FromResult(result);
+        }
+
+        public Task<ChannelBookingAcceptResult> UpdateAsync(ChannelBookingAcceptRequest request)
+        {
+            Updated.Add(request);
+            var key = request.ChannelId + "/" + request.BookingReference;
+            if (!_byReference.TryGetValue(key, out var existing) || string.IsNullOrWhiteSpace(existing.BookingId))
+                return AcceptAsync(request);
+
+            catalog.Stays.RemoveAll(stay => string.Equals(stay.BookingId, existing.BookingId, StringComparison.OrdinalIgnoreCase));
+            existing.RoomId = request.RoomId;
+            existing.Status = string.IsNullOrWhiteSpace(request.RoomId)
+                ? ChannelLimits.StatusConflict
+                : request.Confirm ? ChannelLimits.StatusConfirmed : ChannelLimits.StatusWaiting;
+            existing.Note = request.Note;
+            existing.Duplicate = false;
+            if (!string.IsNullOrWhiteSpace(request.RoomId))
+            {
+                catalog.Stays.Add(new ChannelStayInfo
+                {
+                    BookingId = existing.BookingId,
+                    RoomId = request.RoomId,
+                    Arrival = request.Arrival,
+                    Departure = request.Departure
+                });
+            }
+
+            return Task.FromResult(existing);
+        }
+
+        public Task<ChannelBookingAcceptResult> CancelAsync(string channelId, string bookingReference, string? note)
+        {
+            Cancelled.Add(bookingReference);
+            var key = channelId + "/" + bookingReference;
+            _byReference.TryGetValue(key, out var existing);
+            if (!string.IsNullOrWhiteSpace(existing?.BookingId))
+                catalog.Stays.RemoveAll(stay => string.Equals(stay.BookingId, existing.BookingId, StringComparison.OrdinalIgnoreCase));
+            _byReference.Remove(key);
+            return Task.FromResult(new ChannelBookingAcceptResult
+            {
+                BookingId = existing?.BookingId,
+                ConfirmationCode = existing?.ConfirmationCode,
+                RoomId = existing?.RoomId,
+                Status = ChannelLimits.StatusCancelled,
+                Note = note
+            });
         }
     }
 

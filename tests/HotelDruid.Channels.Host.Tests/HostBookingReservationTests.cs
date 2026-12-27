@@ -48,6 +48,7 @@ public class HostBookingReservationTests
         Assert.Equal("Rossi", payload.LastName);
         Assert.Equal("381239012", payload.BookingReference);
         Assert.Equal("offer-1", payload.OfferId);
+        Assert.Equal(ChannelLimits.EventNew, payload.Event);
         var response = await polled;
         Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
         Assert.NotEmpty(booking.AckRequests);
@@ -142,6 +143,53 @@ public class HostBookingReservationTests
         Assert.True(cancelled.IsSuccessStatusCode, await cancelled.Content.ReadAsStringAsync());
         Assert.Equal(2, booking.AckRequests.Count);
         Assert.DoesNotContain("Rossi", host.DiskText());
+    }
+
+    [Fact]
+    public async Task Online_modification_is_forwarded_with_the_modified_event()
+    {
+        await using var booking = await MockBooking.StartAsync();
+        booking.ModifyXml = LiveReservationXml("Modify", "OTA_HotelResModifyNotifRQ", "HotelResModify");
+        await using var host = await HostTestContext.StartAsync();
+        var hotel = await host.CreateTokenAsync(ChannelHostRoles.Hotel);
+        await host.PublishAvailabilityAsync(hotel.Token, "stand-in");
+        await host.PublishRatesAsync(hotel.Token, "stand-in");
+        await host.Admin.PutAsJsonAsync("/api/host/admin/booking/hotel", Target(booking.BaseUrl));
+
+        using var socket = await host.ConnectHotelAsync(hotel.Token);
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        var seen = new TaskCompletionSource<ChannelHostRequestPayload>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var hotelLoop = Task.Run(async () =>
+        {
+            while (socket.State == WebSocketState.Open && !stop.IsCancellationRequested)
+            {
+                var envelope = await HostSocket.ReceiveAsync(socket, stop.Token);
+                if (envelope.Type != ChannelHostEvents.ReservationRequested)
+                    continue;
+                var payload = ChannelHostJson.Payload<ChannelHostRequestPayload>(envelope)!;
+                seen.TrySetResult(payload);
+                await HostSocket.SendAsync(socket, ChannelHostEvents.ReservationProcessed, new ChannelHostActionResult
+                {
+                    RequestId = payload.RequestId,
+                    Status = ChannelHostStatus.IncomingWaitingApproval,
+                    ConfirmationCode = "ABC-DEF",
+                    BookingReference = payload.BookingReference,
+                    Arrival = payload.Arrival,
+                    Departure = payload.Departure
+                }, stop.Token);
+            }
+        }, stop.Token);
+
+        var polled = host.Admin.PostAsync("/api/host/admin/booking/hotel/poll", null);
+        var payload = await seen.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(ChannelLimits.EventModified, payload.Event);
+        Assert.Equal("381239012", payload.BookingReference);
+        Assert.Equal(ChannelLimits.KindReservation, payload.RequestType);
+        var response = await polled;
+        Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
+        Assert.NotEmpty(booking.AckRequests);
+        stop.Cancel();
+        try { await hotelLoop; } catch (OperationCanceledException) { } catch (WebSocketException) { }
     }
 
     [Fact]

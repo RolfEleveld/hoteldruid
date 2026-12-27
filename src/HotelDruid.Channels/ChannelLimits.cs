@@ -13,6 +13,9 @@ public static class ChannelLimits
     public const string AvailabilityCollection = "channel_availability";
     public const string KindReservation = "reservation";
     public const string KindBooking = "booking";
+    public const string EventNew = "new";
+    public const string EventModified = "modified";
+    public const string EventCancelled = "cancelled";
     public const string StatusQueued = "queued";
     public const string StatusDelivered = "delivered";
     public const string StatusReceived = "received";
@@ -20,6 +23,7 @@ public static class ChannelLimits
     public const string StatusConfirmed = "confirmed";
     public const string StatusConflict = "conflict";
     public const string StatusDuplicate = "duplicate";
+    public const string StatusCancelled = "cancelled";
     public const int AvailabilityHorizonDays = 90;
     public const int MaxAvailabilityHorizonDays = 730;
     public const int MaxAvailabilityNights = 730;

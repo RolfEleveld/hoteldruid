@@ -132,6 +132,7 @@ public sealed class ChannelHotelCatalog(IKeyValueStore store) : IChannelHotelCat
                 continue;
             stays.Add(new ChannelStayInfo
             {
+                BookingId = id,
                 RoomId = booking.RoomId,
                 Arrival = arrival.Value,
                 Departure = departure.Value

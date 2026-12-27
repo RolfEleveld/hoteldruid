@@ -115,6 +115,93 @@ public class ChannelIncomingApiTests
     }
 
     [Fact]
+    public async Task Modification_updates_the_existing_stay_and_cancellation_releases_the_room()
+    {
+        await using var host = await OpenHostAsync(channels: true);
+        var catalog = await SeedCatalogAsync(host.Client);
+
+        var created = await host.Client.PostAsJsonAsync("/api/channels/reservations", new
+        {
+            id = "new-si-304",
+            lastName = "Bianchi",
+            firstName = "Ada",
+            arrival = "2027-07-01",
+            departure = "2027-07-03",
+            bookingReference = "SI-304",
+            offerId = catalog.OfferId,
+            guests = 2,
+            kind = "reservation"
+        });
+        var createdBody = await created.Content.ReadAsStringAsync();
+        Assert.True(created.IsSuccessStatusCode, createdBody);
+        using var createdDoc = JsonDocument.Parse(createdBody);
+        var bookingId = Text(createdDoc.RootElement, "BookingId");
+        var roomId = Text(createdDoc.RootElement, "RoomId");
+        Assert.False(string.IsNullOrWhiteSpace(bookingId));
+
+        var modified = await host.Client.PostAsJsonAsync("/api/channels/reservations", new
+        {
+            id = "mod-si-304",
+            lastName = "Bianchi",
+            firstName = "Ada",
+            arrival = "2027-07-02",
+            departure = "2027-07-05",
+            bookingReference = "SI-304",
+            offerId = catalog.OfferId,
+            guests = 2,
+            kind = "reservation",
+            eventName = "modified",
+            @event = "modified"
+        });
+        var modifiedBody = await modified.Content.ReadAsStringAsync();
+        Assert.True(modified.IsSuccessStatusCode, modifiedBody);
+        using var modifiedDoc = JsonDocument.Parse(modifiedBody);
+        Assert.Equal(bookingId, Text(modifiedDoc.RootElement, "BookingId"));
+        Assert.Equal("2027-07-02", Text(modifiedDoc.RootElement, "Arrival"));
+        Assert.Equal("2027-07-05", Text(modifiedDoc.RootElement, "Departure"));
+        Assert.False(Flag(modifiedDoc.RootElement, "Duplicate"));
+
+        var afterModify = await host.Client.GetFromJsonAsync<JsonElement>("/api/bookings?year=2027");
+        var stays = afterModify.EnumerateArray().Where(item => Text(item, "ExternalReference") == "SI-304").ToList();
+        Assert.Single(stays);
+        Assert.Equal(bookingId, Text(stays[0], "Id"));
+        Assert.Equal("2027-07-02", Day(stays[0], "ArrivalDate"));
+        Assert.Equal("2027-07-05", Day(stays[0], "DepartureDate"));
+        Assert.Equal(roomId, Text(stays[0], "RoomId"));
+
+        var cancelled = await host.Client.PostAsJsonAsync("/api/channels/reservations", new
+        {
+            id = "can-si-304",
+            lastName = "Bianchi",
+            arrival = "2027-07-02",
+            departure = "2027-07-05",
+            bookingReference = "SI-304",
+            offerId = catalog.OfferId,
+            kind = "reservation",
+            @event = "cancelled"
+        });
+        var cancelledBody = await cancelled.Content.ReadAsStringAsync();
+        Assert.True(cancelled.IsSuccessStatusCode, cancelledBody);
+        using var cancelledDoc = JsonDocument.Parse(cancelledBody);
+        Assert.Equal("cancelled", Text(cancelledDoc.RootElement, "Status"));
+        Assert.Equal(bookingId, Text(cancelledDoc.RootElement, "BookingId"));
+
+        var afterCancel = await host.Client.GetFromJsonAsync<JsonElement>("/api/bookings?year=2027");
+        Assert.DoesNotContain(afterCancel.EnumerateArray(), item => Text(item, "Id") == bookingId);
+        var archived = await host.Client.GetFromJsonAsync<JsonElement>("/api/cancelled-bookings?year=2027");
+        Assert.Contains(archived.EnumerateArray(), item => Text(item, "BookingId") == bookingId);
+
+        var availability = await host.Client.GetAsync("/api/channels/availability?channelId=stand-in&from=2027-07-02&to=2027-07-05");
+        var availabilityBody = await availability.Content.ReadAsStringAsync();
+        Assert.True(availability.IsSuccessStatusCode, availabilityBody);
+        using var availabilityDoc = JsonDocument.Parse(availabilityBody);
+        var sets = availabilityDoc.RootElement.GetProperty(Name(availabilityDoc.RootElement, "Sets"));
+        var offers = sets[0].GetProperty(Name(sets[0], "Offers"));
+        var nights = offers[0].GetProperty(Name(offers[0], "Nights"));
+        Assert.Equal(2, Number(nights[0], "FreeRooms"));
+    }
+
+    [Fact]
     public async Task Taken_rooms_leave_the_reservation_on_received_without_a_room()
     {
         await using var host = await OpenHostAsync(channels: true);
@@ -324,6 +411,12 @@ public class ChannelIncomingApiTests
         if (!element.TryGetProperty(Name(element, pascal), out var value) || value.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
             return null;
         return value.GetString();
+    }
+
+    private static string? Day(JsonElement element, string pascal)
+    {
+        var text = Text(element, pascal);
+        return string.IsNullOrWhiteSpace(text) ? text : text[..Math.Min(10, text.Length)];
     }
 
     private sealed class OpenChannelHost(WebApplicationFactory<Program> factory, string root) : IAsyncDisposable

@@ -72,6 +72,7 @@ public sealed class ChannelDelivery
     public string Arrival { get; set; } = "";
     public string Departure { get; set; } = "";
     public string Kind { get; set; } = ChannelLimits.KindReservation;
+    public string Event { get; set; } = ChannelLimits.EventNew;
     public string Status { get; set; } = ChannelLimits.StatusReceived;
     public string? LastName { get; set; }
     public string? FirstName { get; set; }
@@ -107,6 +108,7 @@ public sealed class ChannelIncomingReservation
     public string? RoomTypeId { get; set; }
     public string? RoomId { get; set; }
     public string Kind { get; set; } = ChannelLimits.KindReservation;
+    public string Event { get; set; } = ChannelLimits.EventNew;
 }
 
 /// <summary>
@@ -127,6 +129,8 @@ public sealed class ChannelBookingAcceptRequest
     public string? TariffId { get; set; }
     public bool Confirm { get; set; }
     public string? Note { get; set; }
+    public string Event { get; set; } = ChannelLimits.EventNew;
+    public string? BookingId { get; set; }
 }
 
 public sealed class ChannelBookingAcceptResult
@@ -222,6 +226,7 @@ public sealed class ChannelRoomInfo
 /// </summary>
 public sealed class ChannelStayInfo
 {
+    public string? BookingId { get; set; }
     public string RoomId { get; set; } = "";
     public DateOnly Arrival { get; set; }
     public DateOnly Departure { get; set; }

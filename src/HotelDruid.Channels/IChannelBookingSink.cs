@@ -8,6 +8,8 @@ public interface IChannelBookingSink
 {
     Task<ChannelBookingAcceptResult?> FindExistingAsync(string channelId, string bookingReference);
     Task<ChannelBookingAcceptResult> AcceptAsync(ChannelBookingAcceptRequest request);
+    Task<ChannelBookingAcceptResult> UpdateAsync(ChannelBookingAcceptRequest request);
+    Task<ChannelBookingAcceptResult> CancelAsync(string channelId, string bookingReference, string? note);
 }
 
 /// <summary>
@@ -27,5 +29,15 @@ public sealed class NullChannelBookingSink : IChannelBookingSink
             RoomId = request.RoomId,
             Status = ChannelLimits.StatusReceived,
             Note = request.Note
+        });
+
+    public Task<ChannelBookingAcceptResult> UpdateAsync(ChannelBookingAcceptRequest request)
+        => AcceptAsync(request);
+
+    public Task<ChannelBookingAcceptResult> CancelAsync(string channelId, string bookingReference, string? note)
+        => Task.FromResult(new ChannelBookingAcceptResult
+        {
+            Status = ChannelLimits.StatusCancelled,
+            Note = note
         });
 }
