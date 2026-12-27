@@ -1682,6 +1682,17 @@
   <data name="channels.bookingMappingSaved" xml:space="preserve"><value>La corrispondenza Booking.com e salvata.</value></data>
   <data name="channels.bookingPaymentDetails" xml:space="preserve"><value>Scambiare i dati di pagamento con Booking.com</value></data>
   <data name="channels.bookingPaymentDetailsHelp" xml:space="preserve"><value>Resta spento. Il connettore e pronto per i dati di pagamento, e l'hotel non invia e non conserva i dati della carta.</value></data>
+  <data name="channels.bookingStatus" xml:space="preserve"><value>Consegna Booking.com</value></data>
+  <data name="channels.bookingStatusHelp" xml:space="preserve"><value>L'agente ospitato tiene l'ultimo invio, l'ultima interrogazione e l'ultimo rapporto di no-show di Booking.com. Gli altri canali non usano questo rapporto.</value></data>
+  <data name="channels.bookingStatusMissing" xml:space="preserve"><value>Lo stato di consegna Booking.com non e ancora arrivato.</value></data>
+  <data name="channels.bookingLastPush" xml:space="preserve"><value>Ultimo invio disponibilita</value></data>
+  <data name="channels.bookingLastPushDryRun" xml:space="preserve"><value>L'ultimo invio disponibilita e stato una prova.</value></data>
+  <data name="channels.bookingLastPushError" xml:space="preserve"><value>Ultimo errore di invio</value></data>
+  <data name="channels.bookingLastPoll" xml:space="preserve"><value>Ultima interrogazione prenotazioni</value></data>
+  <data name="channels.bookingLastPollError" xml:space="preserve"><value>Ultimo errore di interrogazione</value></data>
+  <data name="channels.bookingLastReport" xml:space="preserve"><value>Ultimo rapporto di no-show</value></data>
+  <data name="channels.bookingLastReportError" xml:space="preserve"><value>Ultimo errore di rapporto</value></data>
+  <data name="channels.bookingNoReports" xml:space="preserve"><value>Nessun rapporto di no-show Booking.com e in coda.</value></data>
   <data name="channels.availability" xml:space="preserve"><value>Disponibilita</value></data>
   <data name="channels.availabilityHelp" xml:space="preserve"><value>Le camere libere si contano dai soggiorni. La mattina di partenza e libera. Un insieme chiuso pubblica zero. Contano solo le offerte giornaliere.</value></data>
   <data name="channels.allChannels" xml:space="preserve"><value>Ogni canale</value></data>

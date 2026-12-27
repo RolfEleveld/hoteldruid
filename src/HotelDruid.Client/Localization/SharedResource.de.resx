@@ -1688,6 +1688,17 @@
   <data name="channels.bookingMappingSaved" xml:space="preserve"><value>Die Booking.com-Zuordnung ist gespeichert.</value></data>
   <data name="channels.bookingPaymentDetails" xml:space="preserve"><value>Zahlungsdaten mit Booking.com austauschen</value></data>
   <data name="channels.bookingPaymentDetailsHelp" xml:space="preserve"><value>Dies bleibt aus. Der Connector ist für Zahlungsdaten vorbereitet, und das Hotel sendet und speichert keine Kartendaten.</value></data>
+  <data name="channels.bookingStatus" xml:space="preserve"><value>Booking.com-Zustellung</value></data>
+  <data name="channels.bookingStatusHelp" xml:space="preserve"><value>Der gehostete Agent hält den letzten Booking.com-Push, die letzte Abfrage und den letzten No-Show-Bericht. Andere Kanäle verwenden diesen Bericht nicht.</value></data>
+  <data name="channels.bookingStatusMissing" xml:space="preserve"><value>Es ist noch kein Booking.com-Zustellstand angekommen.</value></data>
+  <data name="channels.bookingLastPush" xml:space="preserve"><value>Letzter Verfügbarkeits-Push</value></data>
+  <data name="channels.bookingLastPushDryRun" xml:space="preserve"><value>Der letzte Verfügbarkeits-Push war ein Probelauf.</value></data>
+  <data name="channels.bookingLastPushError" xml:space="preserve"><value>Letzter Push-Fehler</value></data>
+  <data name="channels.bookingLastPoll" xml:space="preserve"><value>Letzte Reservierungsabfrage</value></data>
+  <data name="channels.bookingLastPollError" xml:space="preserve"><value>Letzter Abfragefehler</value></data>
+  <data name="channels.bookingLastReport" xml:space="preserve"><value>Letzter No-Show-Bericht</value></data>
+  <data name="channels.bookingLastReportError" xml:space="preserve"><value>Letzter Berichtsfehler</value></data>
+  <data name="channels.bookingNoReports" xml:space="preserve"><value>Kein Booking.com-No-Show-Bericht ist vorgemerkt.</value></data>
   <data name="channels.availability" xml:space="preserve"><value>Verfügbarkeit</value></data>
   <data name="channels.availabilityHelp" xml:space="preserve"><value>Freie Zimmer werden aus den Aufenthalten gezählt. Der Abreisetag ist frei. Ein geschlossener Satz veröffentlicht null. Nur Tagesangebote zählen.</value></data>
   <data name="channels.allChannels" xml:space="preserve"><value>Jeder Kanal</value></data>

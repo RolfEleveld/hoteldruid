@@ -158,13 +158,32 @@ public sealed class HostRuntime
         catch (Exception)
         {
         }
+
+        foreach (var hotelId in _hotels.Keys)
+            await PublishBookingStateAsync(hotelId);
     }
 
-    public Task PollBookingEnabledAsync()
-        => _booking.PollEnabledAsync(HandoffBookingAsync);
+    public async Task PollBookingEnabledAsync()
+    {
+        await _booking.PollEnabledAsync(HandoffBookingAsync);
+        foreach (var hotelId in _hotels.Keys)
+            await PublishBookingStateAsync(hotelId);
+    }
 
-    public Task<(HostBookingPollResult? Result, int Status, string? Error)> PollBookingAsync(string hotelId)
-        => _booking.PollAsync(hotelId, HandoffBookingAsync);
+    public async Task<(HostBookingPollResult? Result, int Status, string? Error)> PollBookingAsync(string hotelId)
+    {
+        var result = await _booking.PollAsync(hotelId, HandoffBookingAsync);
+        await PublishBookingStateAsync(hotelId);
+        return result;
+    }
+
+    public async Task PublishBookingStateAsync(string hotelId)
+    {
+        var state = await _booking.DeliveryStateAsync(hotelId);
+        if (state is null)
+            return;
+        await SendToHotelAsync(hotelId, ChannelHostEvents.BookingStatePublished, state);
+    }
 
     private async Task PublishBookingMappingAsync(string hotelId, ChannelBookingMapping mapping)
     {
@@ -490,6 +509,7 @@ public sealed class HostRuntime
             await previous.CloseAsync();
         _hotels[hotelId] = session;
         await PushPendingAsync(hotelId, cancellationToken);
+        await PublishBookingStateAsync(hotelId);
 
         var buffer = new byte[64 * 1024];
         var pending = new MemoryStream();
@@ -546,7 +566,10 @@ public sealed class HostRuntime
         {
             var payload = ChannelHostJson.Payload<ChannelBookingMapping>(envelope);
             if (payload is not null)
+            {
                 await PublishBookingMappingAsync(hotelId, payload);
+                await PublishBookingStateAsync(hotelId);
+            }
             return;
         }
 
@@ -566,6 +589,7 @@ public sealed class HostRuntime
                         : ChannelLimits.ReportFailed,
                 Error = error ?? result?.Error
             });
+            await PublishBookingStateAsync(hotelId);
             return;
         }
 

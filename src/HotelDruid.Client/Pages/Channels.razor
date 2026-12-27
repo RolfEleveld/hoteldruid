@@ -334,6 +334,48 @@
                         </div>
                         <button class="btn btn-primary" @onclick="SaveBookingMappingAsync">@L["channels.saveBookingMapping", "Save Booking.com mapping"]</button>
 
+                        <h3 class="h6 mt-3">@L["channels.bookingStatus", "Booking.com delivery"]</h3>
+                        <p class="text-muted">@L["channels.bookingStatusHelp", "The hosted agent keeps the latest Booking.com push, poll, and no-show report. Other channels do not use this report."]</p>
+                        @if (bookingStatus is null)
+                        {
+                            <p class="text-muted">@L["channels.bookingStatusMissing", "No Booking.com delivery state has arrived yet."]</p>
+                        }
+                        else
+                        {
+                            <p>@L["channels.bookingLastPush", "Last availability push"]: @Stamp(bookingStatus.Delivery.LastSuccessUtc ?? bookingStatus.Delivery.LastAttemptUtc)</p>
+                            @if (bookingStatus.Delivery.LastDryRun)
+                            {
+                                <p>@L["channels.bookingLastPushDryRun", "The last availability push was a dry run."]</p>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(bookingStatus.Delivery.LastError))
+                            {
+                                <p class="text-danger">@L["channels.bookingLastPushError", "Last push error"]: @bookingStatus.Delivery.LastError</p>
+                            }
+                            <p>@L["channels.bookingLastPoll", "Last reservation poll"]: @Stamp(bookingStatus.Delivery.LastPollSuccessUtc ?? bookingStatus.Delivery.LastPollUtc) (@bookingStatus.Delivery.LastPollCount)</p>
+                            @if (!string.IsNullOrWhiteSpace(bookingStatus.Delivery.LastPollError))
+                            {
+                                <p class="text-danger">@L["channels.bookingLastPollError", "Last poll error"]: @bookingStatus.Delivery.LastPollError</p>
+                            }
+                            <p>@L["channels.bookingLastReport", "Last no-show report"]: @Stamp(bookingStatus.Delivery.LastReportSuccessUtc ?? bookingStatus.Delivery.LastReportUtc) @(bookingStatus.Delivery.LastReportStatus ?? "")</p>
+                            @if (!string.IsNullOrWhiteSpace(bookingStatus.Delivery.LastReportError))
+                            {
+                                <p class="text-danger">@L["channels.bookingLastReportError", "Last report error"]: @bookingStatus.Delivery.LastReportError</p>
+                            }
+                            @if (bookingStatus.Reports.Count == 0)
+                            {
+                                <p class="text-muted">@L["channels.bookingNoReports", "No Booking.com no-show report is queued."]</p>
+                            }
+                            else
+                            {
+                                <ul>
+                                    @foreach (var report in bookingStatus.Reports)
+                                    {
+                                        <li>@report.BookingReference — @report.Status</li>
+                                    }
+                                </ul>
+                            }
+                        }
+
                         <h2 class="h5 mt-4">@L["channels.availability", "Availability"]</h2>
                         <p class="text-muted">@L["channels.availabilityHelp", "Free rooms are counted from stays. Departure morning is free. A closed set publishes zero. Only Daily offers are counted."]</p>
                         <div class="row g-2">
@@ -515,6 +557,7 @@
             ratePlans = await Http.GetFromJsonAsync<List<ChannelRoomRatePlansModel>>("/api/channels/rate-plans") ?? [];
             rooms = await Http.GetFromJsonAsync<List<RoomOptionModel>>("/api/rooms") ?? [];
             tariffs = await Http.GetFromJsonAsync<List<TariffOptionModel>>("/api/tariffs") ?? [];
+            bookingStatus = await Http.GetFromJsonAsync<ChannelBookingStatusModel>("/api/channels/booking-status");
             var mapping = await Http.GetFromJsonAsync<ChannelBookingMappingModel>("/api/channels/booking-mapping");
             if (mapping is not null)
             {
@@ -884,6 +927,10 @@
     private string bookingCurrency = "EUR";
     private bool bookingEnabled;
     private bool bookingDryRun = true;
+    private ChannelBookingStatusModel? bookingStatus;
+
+    private string Stamp(DateTimeOffset? value)
+        => value?.ToString("u") ?? L["channels.never", "Never"];
     private Dictionary<string, string> bookingRoomTypeMap = new(StringComparer.OrdinalIgnoreCase);
     private Dictionary<string, string> bookingRatePlanMap = new(StringComparer.OrdinalIgnoreCase);
 
@@ -902,6 +949,34 @@
         public Dictionary<string, string>? RatePlanMap { get; set; }
         public bool Enabled { get; set; }
         public bool DryRun { get; set; } = true;
+    }
+
+    private sealed class ChannelBookingStatusModel
+    {
+        public ChannelBookingDeliveryModel Delivery { get; set; } = new();
+        public List<ChannelBookingReportModel> Reports { get; set; } = [];
+    }
+
+    private sealed class ChannelBookingDeliveryModel
+    {
+        public DateTimeOffset? LastSuccessUtc { get; set; }
+        public DateTimeOffset? LastAttemptUtc { get; set; }
+        public string? LastError { get; set; }
+        public bool LastDryRun { get; set; }
+        public DateTimeOffset? LastPollUtc { get; set; }
+        public DateTimeOffset? LastPollSuccessUtc { get; set; }
+        public string? LastPollError { get; set; }
+        public int LastPollCount { get; set; }
+        public DateTimeOffset? LastReportUtc { get; set; }
+        public DateTimeOffset? LastReportSuccessUtc { get; set; }
+        public string? LastReportError { get; set; }
+        public string? LastReportStatus { get; set; }
+    }
+
+    private sealed class ChannelBookingReportModel
+    {
+        public string BookingReference { get; set; } = "";
+        public string Status { get; set; } = "";
     }
 
     private sealed class ChannelStatusModel

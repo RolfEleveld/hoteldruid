@@ -61,7 +61,7 @@ The hotel key file holds the private key. Export of the public key is `GET /api/
 
 ## Desk
 
-Setup has the allowed-feature switch. **Channels** shows the agent sign-in, the last tick, the stand-in channel, incoming reservations, room types, rate plans per room, offers, channel sets, Booking.com mapping, and availability. An administrator can queue a stand-in request and run a tick from that page when the browser is on the hotel computer.
+Setup has the allowed-feature switch. **Channels** shows the agent sign-in, the last tick, the stand-in channel, incoming reservations, room types, rate plans per room, offers, channel sets, Booking.com mapping, Booking.com delivery state, and availability. An administrator can queue a stand-in request and run a tick from that page when the browser is on the hotel computer.
 
 Home shows a **Channel bookings** widget while channel management is on. Each activated channel lists its last bookings, three by default. The widget menu sets how many bookings to show. Inactive channels stay off the widget. The same widget shows the Incoming waiting-list count and opens Received, where those stays are confirmed or declined. When channel management is off, the widget is hidden.
 
@@ -110,7 +110,7 @@ Known OTA channels use their own horizon. A `booking.com` or `google` channel pu
 
 The hotel never accepts inbound channel traffic. `HotelDruid.Channels.Agent bridge` opens `wss://` to the hosted agent with the hotel token. Loopback `ws://` is allowed for tests. Local `tick` stays the default when no hosted URL is set.
 
-Communication is event envelopes on that socket: `availability.published`, `rates.published`, `booking.mapping.published`, `booking.report.requested`, `booking.report.processed`, `reservation.requested`, `reservation.processed`, `pending.pickup`, `pending.acked`, and `heartbeat`. Delivery state changes only after the hotel reports the action.
+Communication is event envelopes on that socket: `availability.published`, `rates.published`, `booking.mapping.published`, `booking.state.published`, `booking.report.requested`, `booking.report.processed`, `reservation.requested`, `reservation.processed`, `pending.pickup`, `pending.acked`, and `heartbeat`. Delivery state changes only after the hotel reports the action.
 
 ### Tokens
 
@@ -247,6 +247,8 @@ Payment-detail exchange with Booking.com is a locked setting and stays off. The 
 
 When the desk marks a Booking.com stay as a no-show, the hotel queues a report. The hosted bridge sends `booking.report.requested`. The hosted agent posts Booking.com B.XML to `/hotels/xml/reporting` with `is_no_show`, including the room reservation id when the stay has one. Dry run builds that XML and does not post it. Booking.com does not put the room back on sale by itself, so the hotel also rewrites availability. The same stay is reported once.
 
+Each channel does not keep its own latest-state report. The stand-in channel already shows the last local agent tick. Booking.com delivery happens on the hosted agent, so that agent publishes `booking.state.published` with the last availability push, reservation poll, and no-show report. The hotel stores that copy, and Channels shows it. Google Hotels keeps its own hosted delivery state and does not use this Booking.com report.
+
 `PUT` stores `bookingHotelId`, `channelId`, `username` (optional override), `baseUrl` (default `https://supply-xml.booking.com`), `secureBaseUrl` (default `https://secure-supply-xml.booking.com`), `currencyCode`, `horizonDays` (default 370, minimum 365, up to 730), `roomTypeMap`, `ratePlanMap`, `enabled`, and `dryRun`. A cached snapshot shorter than 365 nights is refused. Files:
 
 ```
@@ -304,6 +306,8 @@ GET    /api/channels/availability
 GET    /api/channels/availability/snapshots
 GET    /api/channels/reservations
 POST   /api/channels/reservations
+GET    /api/channels/booking-status
+POST   /api/channels/booking-status
 GET    /api/channels/booking-reports
 POST   /api/channels/booking-reports/{id}/acked
 ```

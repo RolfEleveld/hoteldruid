@@ -146,6 +146,37 @@ public class ChannelBookingMappingApiTests
         Assert.Contains("381239012", report);
         Assert.Contains("no_show", report);
         Assert.DoesNotContain(deskId, report);
+
+        var status = await host.Client.GetFromJsonAsync<JsonElement>("/api/channels/booking-status");
+        Assert.Equal("stand-in", Text(status.GetProperty(Name(status, "Mapping")), "ChannelId"));
+        Assert.Equal(1, status.GetProperty(Name(status, "Reports")).GetArrayLength());
+    }
+
+    [Fact]
+    public async Task Agent_can_store_booking_delivery_state_for_the_desk()
+    {
+        await using var host = await OpenHostAsync(channels: true);
+        var posted = new HttpRequestMessage(HttpMethod.Post, "/api/channels/booking-status")
+        {
+            Content = JsonContent.Create(new
+            {
+                channelId = "stand-in",
+                lastError = "booking-rejected",
+                lastPollCount = 2,
+                lastReportStatus = "sent"
+            })
+        };
+        posted.Headers.TryAddWithoutValidation("X-HotelDruid-Channel-Agent", "local");
+        var saved = await host.Client.SendAsync(posted);
+        Assert.True(saved.IsSuccessStatusCode, await saved.Content.ReadAsStringAsync());
+
+        var status = await host.Client.GetFromJsonAsync<JsonElement>("/api/channels/booking-status");
+        var delivery = status.GetProperty(Name(status, "Delivery"));
+        Assert.Equal("stand-in", Text(delivery, "ChannelId"));
+        Assert.Equal("booking-rejected", Text(delivery, "LastError"));
+        Assert.Equal(2, delivery.GetProperty(Name(delivery, "LastPollCount")).GetInt32());
+        Assert.Equal("sent", Text(delivery, "LastReportStatus"));
+        Assert.True(File.Exists(Path.Combine(host.Root, "collections", "channel_booking_state", "booking.json")));
     }
 
     private static async Task<string> CreateRoomAsync(HttpClient client, string name, int capacity)

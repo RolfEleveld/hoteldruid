@@ -98,6 +98,21 @@ public static class ChannelEndpoints
             return error is null ? Results.Ok(saved) : Error(error);
         });
 
+        app.MapGet("/api/channels/booking-status", async (ChannelService channels) =>
+        {
+            var status = await channels.BookingStatusAsync();
+            return status is null ? Results.Conflict(new { error = "feature-off" }) : Results.Ok(status);
+        });
+
+        app.MapPost("/api/channels/booking-status", async (HttpContext context, ChannelBookingDeliveryState state, ChannelService channels) =>
+        {
+            var gate = AgentGate(context, channels, isLoopback, usedPat);
+            if (gate is not null)
+                return gate;
+            var (saved, error) = await channels.SaveBookingDeliveryStateAsync(state);
+            return error is null ? Results.Ok(saved) : Error(error);
+        });
+
         app.MapGet("/api/channels/booking-reports", async (HttpContext context, ChannelService channels) =>
         {
             var gate = AgentGate(context, channels, isLoopback, usedPat);
