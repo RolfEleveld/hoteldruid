@@ -6,6 +6,8 @@ using HotelDruid.Channels;
 using HotelDruid.Channels.Host;
 using HotelDruid.Channels.Website;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace HotelDruid.Channels.Host.Tests;
 
