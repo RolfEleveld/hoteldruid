@@ -591,7 +591,7 @@ public static class HostBookingXml
                         continue;
                     var count = set.Closed ? 0 : Math.Max(0, night.Published);
                     var open = count > 0;
-                    var arrivalClosed = rate?.ArrivalDaysMask is int mask && mask != 0 && (mask & HostGoogleAriXml.WeekdayBit(day)) == 0;
+                    var arrivalClosed = rate?.ArrivalDaysMask is int mask && mask != 0 && (mask & OtaXmlCodec.WeekdayBit(day)) == 0;
                     var row = new AvailNight(open, arrivalClosed, false, count, rate?.MinNights, rate?.MaxNights);
                     meta[day] = row;
                     nights[day] = $"{open}|{arrivalClosed}|{count}|{row.MinNights}|{row.MaxNights}";

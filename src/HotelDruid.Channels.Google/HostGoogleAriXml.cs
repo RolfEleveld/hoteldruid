@@ -644,17 +644,7 @@ public static class HostGoogleAriXml
     private static string Esc(string? value)
         => OtaXmlCodec.Escape(value);
 
-    public static int WeekdayBit(DateOnly date) => date.DayOfWeek switch
-    {
-        DayOfWeek.Monday => 1,
-        DayOfWeek.Tuesday => 2,
-        DayOfWeek.Wednesday => 4,
-        DayOfWeek.Thursday => 8,
-        DayOfWeek.Friday => 16,
-        DayOfWeek.Saturday => 32,
-        DayOfWeek.Sunday => 64,
-        _ => 0
-    };
+    public static int WeekdayBit(DateOnly date) => OtaXmlCodec.WeekdayBit(date);
 
     private sealed record InvRange(string RoomTypeId, string Start, string End, int Count);
     private sealed record GuestAmount(int Guests, double Amount);

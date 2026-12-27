@@ -24,4 +24,16 @@ public static class OtaXmlCodec
 
     public static string Hash(string canonical)
         => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonical))).ToLowerInvariant();
+
+    public static int WeekdayBit(DateOnly date) => date.DayOfWeek switch
+    {
+        DayOfWeek.Monday => 1,
+        DayOfWeek.Tuesday => 2,
+        DayOfWeek.Wednesday => 4,
+        DayOfWeek.Thursday => 8,
+        DayOfWeek.Friday => 16,
+        DayOfWeek.Saturday => 32,
+        DayOfWeek.Sunday => 64,
+        _ => 0
+    };
 }
