@@ -109,6 +109,21 @@ public sealed class ChannelIncomingReservation
     public string? RoomId { get; set; }
     public string Kind { get; set; } = ChannelLimits.KindReservation;
     public string Event { get; set; } = ChannelLimits.EventNew;
+    public string? GroupCode { get; set; }
+    public string? GroupName { get; set; }
+    public List<ChannelIncomingRoomStay> Rooms { get; set; } = [];
+}
+
+public sealed class ChannelIncomingRoomStay
+{
+    public int Index { get; set; } = 1;
+    public string? BookingReference { get; set; }
+    public string Arrival { get; set; } = "";
+    public string Departure { get; set; } = "";
+    public int Guests { get; set; } = 1;
+    public string? OfferId { get; set; }
+    public string? RoomTypeId { get; set; }
+    public string? RoomId { get; set; }
 }
 
 /// <summary>
@@ -131,6 +146,10 @@ public sealed class ChannelBookingAcceptRequest
     public string? Note { get; set; }
     public string Event { get; set; } = ChannelLimits.EventNew;
     public string? BookingId { get; set; }
+    public string? GroupCode { get; set; }
+    public string? GroupName { get; set; }
+    public int? RoomIndex { get; set; }
+    public string? ClientId { get; set; }
 }
 
 public sealed class ChannelBookingAcceptResult
@@ -141,6 +160,9 @@ public sealed class ChannelBookingAcceptResult
     public string Status { get; set; } = ChannelLimits.StatusWaiting;
     public bool Duplicate { get; set; }
     public string? Note { get; set; }
+    public string? GroupCode { get; set; }
+    public string? ClientId { get; set; }
+    public int? RoomIndex { get; set; }
 }
 
 public sealed class ChannelStatus

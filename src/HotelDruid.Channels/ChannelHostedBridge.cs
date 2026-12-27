@@ -189,7 +189,10 @@ public sealed class ChannelHostedBridge
             RoomTypeId = payload.RoomTypeId,
             RoomId = payload.RoomId,
             Kind = payload.RequestType,
-            Event = payload.Event
+            Event = payload.Event,
+            GroupCode = payload.GroupCode,
+            GroupName = payload.GroupName,
+            Rooms = payload.Rooms ?? []
         }, cancellationToken);
 
         if (delivery is null)

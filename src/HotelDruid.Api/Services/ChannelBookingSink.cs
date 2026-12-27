@@ -29,7 +29,7 @@ public sealed class ChannelBookingSink(
                 continue;
             if (!string.Equals(booking.Source, channelId, StringComparison.OrdinalIgnoreCase))
                 continue;
-            if (!string.Equals(booking.ExternalReference, bookingReference, StringComparison.OrdinalIgnoreCase))
+            if (!ReferenceMatches(booking, bookingReference))
                 continue;
             return ToResult(id, booking, duplicate: true);
         }
@@ -37,23 +37,77 @@ public sealed class ChannelBookingSink(
         return null;
     }
 
+    public async Task<IReadOnlyList<ChannelBookingAcceptResult>> ListExistingAsync(string channelId, string bookingReference)
+    {
+        var rows = new List<ChannelBookingAcceptResult>();
+        if (string.IsNullOrWhiteSpace(channelId) || string.IsNullOrWhiteSpace(bookingReference))
+            return rows;
+
+        foreach (var id in (await store.GetIndexAsync("bookings")).Values.Distinct(StringComparer.Ordinal))
+        {
+            var booking = await store.GetAsync<BookingStorageModel>("bookings", id);
+            if (booking is null || booking.DeletedAt.HasValue)
+                continue;
+            if (!string.Equals(booking.Source, channelId, StringComparison.OrdinalIgnoreCase))
+                continue;
+            if (!ReferenceMatches(booking, bookingReference))
+                continue;
+            rows.Add(ToResult(id, booking, duplicate: true));
+        }
+
+        return rows
+            .OrderBy(row => row.RoomIndex ?? 0)
+            .ThenBy(row => row.BookingId, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
+    public async Task EnsureGroupAsync(string groupCode, string groupName)
+    {
+        if (string.IsNullOrWhiteSpace(groupCode))
+            return;
+        var id = groupCode.Trim();
+        var existing = await store.GetAsync<StayGroupStorageModel>("stay_groups", id);
+        var name = string.IsNullOrWhiteSpace(groupName) ? id : groupName.Trim();
+        if (existing is null)
+            await store.PutAsync("stay_groups", id, new StayGroupStorageModel { Name = name }, id);
+        else if (!string.Equals(existing.Name, name, StringComparison.Ordinal))
+        {
+            existing.Name = name;
+            await store.UpdateAsync("stay_groups", id, existing);
+        }
+
+        queryCache.InvalidateTag("bookings");
+    }
+
     public async Task<ChannelBookingAcceptResult> AcceptAsync(ChannelBookingAcceptRequest request)
     {
-        var existing = await FindExistingAsync(request.ChannelId, request.BookingReference);
+        var existing = request.RoomIndex is int roomIndex
+            ? (await ListExistingAsync(request.ChannelId, request.BookingReference))
+                .FirstOrDefault(row => row.RoomIndex == roomIndex)
+            : await FindExistingAsync(request.ChannelId, request.BookingReference);
         if (existing is not null)
             return existing;
 
-        var lastName = string.IsNullOrWhiteSpace(request.LastName) ? "Guest" : request.LastName.Trim();
-        var client = new ClientStorageModel
+        string clientId;
+        if (!string.IsNullOrWhiteSpace(request.ClientId)
+            && await store.GetAsync<ClientStorageModel>("clients", request.ClientId) is not null)
         {
-            LastName = lastName,
-            FirstName = request.FirstName?.Trim(),
-            Email = request.Email,
-            CreatedAt = DateTime.UtcNow
-        };
-        var clientId = await store.CreateAsync("clients", $"{client.LastName}_{Guid.NewGuid():N}", client);
-        queryCache.InvalidateTag("clients");
-        payloads.InvalidateTag("clients");
+            clientId = request.ClientId;
+        }
+        else
+        {
+            var lastName = string.IsNullOrWhiteSpace(request.LastName) ? "Guest" : request.LastName.Trim();
+            var client = new ClientStorageModel
+            {
+                LastName = lastName,
+                FirstName = request.FirstName?.Trim(),
+                Email = request.Email,
+                CreatedAt = DateTime.UtcNow
+            };
+            clientId = await store.CreateAsync("clients", $"{client.LastName}_{Guid.NewGuid():N}", client);
+            queryCache.InvalidateTag("clients");
+            payloads.InvalidateTag("clients");
+        }
 
         var year = request.Arrival.Year;
         var booking = new BookingStorageModel
@@ -68,6 +122,9 @@ public sealed class ChannelBookingSink(
             ActualGuestCount = request.Guests < 1 ? 1 : request.Guests,
             Source = request.ChannelId,
             ExternalReference = request.BookingReference,
+            GroupCode = string.IsNullOrWhiteSpace(request.GroupCode) ? null : request.GroupCode.Trim(),
+            GroupName = string.IsNullOrWhiteSpace(request.GroupName) ? null : request.GroupName.Trim(),
+            ChannelRoomIndex = request.RoomIndex,
             Notes = string.IsNullOrWhiteSpace(request.Note)
                 ? "Channel reservation waiting on Received."
                 : request.Note.Trim(),
@@ -153,6 +210,12 @@ public sealed class ChannelBookingSink(
             booking.Notes = request.Note.Trim();
         if (!string.IsNullOrWhiteSpace(request.TariffId))
             booking.TariffId = request.TariffId;
+        if (!string.IsNullOrWhiteSpace(request.GroupCode))
+            booking.GroupCode = request.GroupCode.Trim();
+        if (!string.IsNullOrWhiteSpace(request.GroupName))
+            booking.GroupName = request.GroupName.Trim();
+        if (request.RoomIndex is > 0)
+            booking.ChannelRoomIndex = request.RoomIndex;
         await ResolveTariffAsync(booking);
 
         try
@@ -198,6 +261,7 @@ public sealed class ChannelBookingSink(
 
     public async Task<ChannelBookingAcceptResult> CancelAsync(string channelId, string bookingReference, string? note)
     {
+        ChannelBookingAcceptResult? last = null;
         foreach (var id in (await store.GetIndexAsync("bookings")).Values.Distinct(StringComparer.Ordinal))
         {
             var booking = await store.GetAsync<BookingStorageModel>("bookings", id);
@@ -205,65 +269,105 @@ public sealed class ChannelBookingSink(
                 continue;
             if (!string.Equals(booking.Source, channelId, StringComparison.OrdinalIgnoreCase))
                 continue;
-            if (!string.Equals(booking.ExternalReference, bookingReference, StringComparison.OrdinalIgnoreCase))
+            if (!ReferenceMatches(booking, bookingReference))
                 continue;
-            if (booking.DeletedAt.HasValue || BookingService.Closed(booking.Status))
-            {
-                return new ChannelBookingAcceptResult
-                {
-                    BookingId = id,
-                    ConfirmationCode = ConfirmationCode.Format(booking.ConfirmationNumber),
-                    RoomId = booking.RoomId,
-                    Status = ChannelLimits.StatusCancelled,
-                    Note = note ?? booking.Notes
-                };
-            }
-
-            var year = booking.Year;
-            var cancelled = new CancelledBookingStorageModel
-            {
-                Year = year,
-                ClientId = booking.ClientId,
-                RoomId = booking.RoomId,
-                ArrivalDate = booking.ArrivalDate,
-                DepartureDate = booking.DepartureDate,
-                Status = booking.Status,
-                CancelledAt = DateTime.UtcNow,
-                Notes = string.IsNullOrWhiteSpace(note) ? booking.Notes : note.Trim(),
-                BookingId = id
-            };
-            await store.CreateAsync("cancelled_bookings", $"{year}_{Guid.NewGuid():N}", cancelled);
-            var cited = await ledger.AnyMatchingAsync(line => string.Equals(line.BookingId, id, StringComparison.OrdinalIgnoreCase));
-            if (cited)
-            {
-                booking.Status = "Cancelled";
-                booking.DeletedAt = DateTime.UtcNow;
-                if (!string.IsNullOrWhiteSpace(note))
-                    booking.Notes = note.Trim();
-                await bookings.SaveAsync(id, booking, refuseOverlap: false);
-            }
-            else
-            {
-                await bookings.DeleteAsync(id);
-            }
-
-            InvalidateBookings();
-            queryCache.InvalidateTag("cancelled_bookings");
-            payloads.InvalidateTag("cancelled_bookings");
-            return new ChannelBookingAcceptResult
-            {
-                BookingId = id,
-                ConfirmationCode = ConfirmationCode.Format(booking.ConfirmationNumber),
-                RoomId = booking.RoomId,
-                Status = ChannelLimits.StatusCancelled,
-                Note = cancelled.Notes
-            };
+            last = await CancelStayAsync(id, note);
         }
 
-        return new ChannelBookingAcceptResult
+        return last ?? new ChannelBookingAcceptResult
         {
             Status = ChannelLimits.StatusCancelled,
             Note = note
+        };
+    }
+
+    public async Task<ChannelBookingAcceptResult> CancelStayAsync(string bookingId, string? note)
+    {
+        var booking = await store.GetAsync<BookingStorageModel>("bookings", bookingId);
+        if (booking is null)
+        {
+            return new ChannelBookingAcceptResult
+            {
+                BookingId = bookingId,
+                Status = ChannelLimits.StatusCancelled,
+                Note = note
+            };
+        }
+
+        if (booking.DeletedAt.HasValue || BookingService.Closed(booking.Status))
+        {
+            return new ChannelBookingAcceptResult
+            {
+                BookingId = bookingId,
+                ConfirmationCode = ConfirmationCode.Format(booking.ConfirmationNumber),
+                RoomId = booking.RoomId,
+                Status = ChannelLimits.StatusCancelled,
+                GroupCode = booking.GroupCode,
+                Note = note ?? booking.Notes
+            };
+        }
+
+        var year = booking.Year;
+        var cancelled = new CancelledBookingStorageModel
+        {
+            Year = year,
+            ClientId = booking.ClientId,
+            RoomId = booking.RoomId,
+            ArrivalDate = booking.ArrivalDate,
+            DepartureDate = booking.DepartureDate,
+            Status = booking.Status,
+            CancelledAt = DateTime.UtcNow,
+            Notes = string.IsNullOrWhiteSpace(note) ? booking.Notes : note.Trim(),
+            BookingId = bookingId
+        };
+        await store.CreateAsync("cancelled_bookings", $"{year}_{Guid.NewGuid():N}", cancelled);
+        var cited = await ledger.AnyMatchingAsync(line => string.Equals(line.BookingId, bookingId, StringComparison.OrdinalIgnoreCase));
+        if (cited)
+        {
+            booking.Status = "Cancelled";
+            booking.DeletedAt = DateTime.UtcNow;
+            if (!string.IsNullOrWhiteSpace(note))
+                booking.Notes = note.Trim();
+            await bookings.SaveAsync(bookingId, booking, refuseOverlap: false);
+        }
+        else
+        {
+            await bookings.DeleteAsync(bookingId);
+        }
+
+        InvalidateBookings();
+        queryCache.InvalidateTag("cancelled_bookings");
+        payloads.InvalidateTag("cancelled_bookings");
+        return new ChannelBookingAcceptResult
+        {
+            BookingId = bookingId,
+            ConfirmationCode = ConfirmationCode.Format(booking.ConfirmationNumber),
+            RoomId = booking.RoomId,
+            Status = ChannelLimits.StatusCancelled,
+            GroupCode = booking.GroupCode,
+            Note = cancelled.Notes
+        };
+    }
+
+    public async Task<ChannelBookingAcceptResult> ConfirmGroupAsync(string groupCode)
+    {
+        var (confirmed, error, status) = await bookings.ConfirmGroupAsync(groupCode);
+        if (status != 200)
+        {
+            return new ChannelBookingAcceptResult
+            {
+                GroupCode = groupCode,
+                Status = ChannelLimits.StatusConflict,
+                Note = error
+            };
+        }
+
+        InvalidateBookings();
+        return new ChannelBookingAcceptResult
+        {
+            GroupCode = groupCode,
+            Status = ChannelLimits.StatusConfirmed,
+            Note = confirmed + " rooms confirmed"
         };
     }
 
@@ -319,7 +423,14 @@ public sealed class ChannelBookingSink(
                 ? ChannelLimits.StatusDuplicate
                 : incoming ? ChannelLimits.StatusWaiting : ChannelLimits.StatusConfirmed),
             Duplicate = duplicate,
-            Note = booking.Notes
+            Note = booking.Notes,
+            GroupCode = booking.GroupCode,
+            ClientId = booking.ClientId,
+            RoomIndex = booking.ChannelRoomIndex
         };
     }
+
+    private static bool ReferenceMatches(BookingStorageModel booking, string bookingReference)
+        => string.Equals(booking.ExternalReference, bookingReference, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(booking.GroupCode, bookingReference, StringComparison.OrdinalIgnoreCase);
 }

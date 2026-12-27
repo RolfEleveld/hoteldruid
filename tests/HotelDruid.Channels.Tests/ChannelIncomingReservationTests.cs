@@ -270,6 +270,57 @@ public class ChannelIncomingReservationTests
     }
 
     [Fact]
+    public async Task Multi_room_reservation_stores_one_stay_group_and_cancels_every_room()
+    {
+        var root = NewRoot();
+        try
+        {
+            var catalog = Catalog();
+            var sink = new MemorySink(catalog);
+            var service = await ReadyAsync(root, catalog, sink);
+            var offer = await SeedOfferAsync(service);
+
+            var created = await service.AcceptReservationAsync(new ChannelIncomingReservation
+            {
+                Id = "group-1",
+                BookingReference = "BDC-900",
+                LastName = "Rossi",
+                Arrival = "2027-09-01",
+                Departure = "2027-09-03",
+                OfferId = offer.Id,
+                Rooms =
+                [
+                    new ChannelIncomingRoomStay { Index = 1, BookingReference = "room-a", Arrival = "2027-09-01", Departure = "2027-09-03", Guests = 2, OfferId = offer.Id },
+                    new ChannelIncomingRoomStay { Index = 2, BookingReference = "room-b", Arrival = "2027-09-01", Departure = "2027-09-03", Guests = 1, OfferId = offer.Id }
+                ]
+            });
+            Assert.Null(created.Error);
+            Assert.Equal(2, sink.Accepted.Count);
+            Assert.All(sink.Accepted, row => Assert.Equal("BDC-900", row.GroupCode));
+            Assert.Equal(2, catalog.Stays.Count);
+            Assert.NotEqual(sink.Accepted[0].RoomId, sink.Accepted[1].RoomId);
+
+            var cancelled = await service.AcceptReservationAsync(new ChannelIncomingReservation
+            {
+                Id = "group-1-cancel",
+                BookingReference = "BDC-900",
+                LastName = "Rossi",
+                Arrival = "2027-09-01",
+                Departure = "2027-09-03",
+                OfferId = offer.Id,
+                Event = ChannelLimits.EventCancelled
+            });
+            Assert.Null(cancelled.Error);
+            Assert.Equal(ChannelLimits.StatusCancelled, cancelled.Delivery!.Status);
+            Assert.Empty(catalog.Stays);
+        }
+        finally
+        {
+            TryDelete(root);
+        }
+    }
+
+    [Fact]
     public async Task Closed_set_and_allotment_leave_the_reservation_waiting()
     {
         var root = NewRoot();
@@ -431,14 +482,22 @@ public class ChannelIncomingReservationTests
         public List<ChannelBookingAcceptRequest> Accepted { get; } = [];
         public List<ChannelBookingAcceptRequest> Updated { get; } = [];
         public List<string> Cancelled { get; } = [];
-        private readonly Dictionary<string, ChannelBookingAcceptResult> _byReference = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, List<ChannelBookingAcceptResult>> _byReference = new(StringComparer.OrdinalIgnoreCase);
         private int _next = 1;
 
         public Task<ChannelBookingAcceptResult?> FindExistingAsync(string channelId, string bookingReference)
         {
             _byReference.TryGetValue(channelId + "/" + bookingReference, out var found);
-            return Task.FromResult(found);
+            return Task.FromResult(found?.FirstOrDefault());
         }
+
+        public Task<IReadOnlyList<ChannelBookingAcceptResult>> ListExistingAsync(string channelId, string bookingReference)
+        {
+            _byReference.TryGetValue(channelId + "/" + bookingReference, out var found);
+            return Task.FromResult<IReadOnlyList<ChannelBookingAcceptResult>>(found ?? []);
+        }
+
+        public Task EnsureGroupAsync(string groupCode, string groupName) => Task.CompletedTask;
 
         public Task<ChannelBookingAcceptResult> AcceptAsync(ChannelBookingAcceptRequest request)
         {
@@ -451,10 +510,19 @@ public class ChannelIncomingReservationTests
                 Status = request.Confirm
                     ? ChannelLimits.StatusConfirmed
                     : string.IsNullOrWhiteSpace(request.RoomId) ? ChannelLimits.StatusConflict : ChannelLimits.StatusWaiting,
-                Note = request.Note
+                Note = request.Note,
+                GroupCode = request.GroupCode,
+                ClientId = request.ClientId ?? "c1",
+                RoomIndex = request.RoomIndex
             };
             _next++;
-            _byReference[request.ChannelId + "/" + request.BookingReference] = result;
+            var key = request.ChannelId + "/" + request.BookingReference;
+            if (!_byReference.TryGetValue(key, out var rows))
+            {
+                rows = [];
+                _byReference[key] = rows;
+            }
+            rows.Add(result);
             if (!string.IsNullOrWhiteSpace(request.RoomId))
             {
                 catalog.Stays.Add(new ChannelStayInfo
@@ -473,7 +541,13 @@ public class ChannelIncomingReservationTests
         {
             Updated.Add(request);
             var key = request.ChannelId + "/" + request.BookingReference;
-            if (!_byReference.TryGetValue(key, out var existing) || string.IsNullOrWhiteSpace(existing.BookingId))
+            if (!_byReference.TryGetValue(key, out var rows))
+                return AcceptAsync(request);
+            var existing = rows.FirstOrDefault(row =>
+                string.Equals(row.BookingId, request.BookingId, StringComparison.OrdinalIgnoreCase)
+                || request.RoomIndex is int index && row.RoomIndex == index)
+                ?? rows.FirstOrDefault();
+            if (existing is null || string.IsNullOrWhiteSpace(existing.BookingId))
                 return AcceptAsync(request);
 
             catalog.Stays.RemoveAll(stay => string.Equals(stay.BookingId, existing.BookingId, StringComparison.OrdinalIgnoreCase));
@@ -483,6 +557,8 @@ public class ChannelIncomingReservationTests
                 : request.Confirm ? ChannelLimits.StatusConfirmed : ChannelLimits.StatusWaiting;
             existing.Note = request.Note;
             existing.Duplicate = false;
+            existing.GroupCode = request.GroupCode ?? existing.GroupCode;
+            existing.RoomIndex = request.RoomIndex ?? existing.RoomIndex;
             if (!string.IsNullOrWhiteSpace(request.RoomId))
             {
                 catalog.Stays.Add(new ChannelStayInfo
@@ -501,9 +577,16 @@ public class ChannelIncomingReservationTests
         {
             Cancelled.Add(bookingReference);
             var key = channelId + "/" + bookingReference;
-            _byReference.TryGetValue(key, out var existing);
-            if (!string.IsNullOrWhiteSpace(existing?.BookingId))
-                catalog.Stays.RemoveAll(stay => string.Equals(stay.BookingId, existing.BookingId, StringComparison.OrdinalIgnoreCase));
+            _byReference.TryGetValue(key, out var rows);
+            ChannelBookingAcceptResult? existing = rows?.FirstOrDefault();
+            if (rows is not null)
+            {
+                foreach (var row in rows)
+                {
+                    if (!string.IsNullOrWhiteSpace(row.BookingId))
+                        catalog.Stays.RemoveAll(stay => string.Equals(stay.BookingId, row.BookingId, StringComparison.OrdinalIgnoreCase));
+                }
+            }
             _byReference.Remove(key);
             return Task.FromResult(new ChannelBookingAcceptResult
             {
@@ -511,7 +594,50 @@ public class ChannelIncomingReservationTests
                 ConfirmationCode = existing?.ConfirmationCode,
                 RoomId = existing?.RoomId,
                 Status = ChannelLimits.StatusCancelled,
+                GroupCode = existing?.GroupCode,
                 Note = note
+            });
+        }
+
+        public Task<ChannelBookingAcceptResult> CancelStayAsync(string bookingId, string? note)
+        {
+            foreach (var pair in _byReference.ToList())
+            {
+                var row = pair.Value.FirstOrDefault(item => string.Equals(item.BookingId, bookingId, StringComparison.OrdinalIgnoreCase));
+                if (row is null)
+                    continue;
+                pair.Value.Remove(row);
+                catalog.Stays.RemoveAll(stay => string.Equals(stay.BookingId, bookingId, StringComparison.OrdinalIgnoreCase));
+                if (pair.Value.Count == 0)
+                    _byReference.Remove(pair.Key);
+                return Task.FromResult(new ChannelBookingAcceptResult
+                {
+                    BookingId = bookingId,
+                    Status = ChannelLimits.StatusCancelled,
+                    Note = note
+                });
+            }
+
+            return Task.FromResult(new ChannelBookingAcceptResult
+            {
+                BookingId = bookingId,
+                Status = ChannelLimits.StatusCancelled,
+                Note = note
+            });
+        }
+
+        public Task<ChannelBookingAcceptResult> ConfirmGroupAsync(string groupCode)
+        {
+            foreach (var rows in _byReference.Values)
+            {
+                foreach (var row in rows.Where(item => string.Equals(item.GroupCode, groupCode, StringComparison.OrdinalIgnoreCase)))
+                    row.Status = ChannelLimits.StatusConfirmed;
+            }
+
+            return Task.FromResult(new ChannelBookingAcceptResult
+            {
+                GroupCode = groupCode,
+                Status = ChannelLimits.StatusConfirmed
             });
         }
     }

@@ -240,20 +240,26 @@ public static class HostBookingXml
 
     private static HostBookingReservation? ParseOne(XElement node, HostBookingTarget target)
     {
-        var reference = FirstValue(node, "HotelReservationID", "ResID_Value")
-            ?? FirstValue(node, "UniqueID", "ID")
-            ?? Attr(node, "ResID")
-            ?? "";
+        var rooms = ParseRooms(node, target);
+        var reservationReference = ReservationReference(node);
+        var firstRoomReference = rooms.Select(room => room.BookingReference).FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
+        var reference = ChannelReservationRules.GroupKey(reservationReference, firstRoomReference);
+        if (string.IsNullOrWhiteSpace(reference))
+            reference = FirstValue(node, "HotelReservationID", "ResID_Value")
+                ?? FirstValue(node, "UniqueID", "ID")
+                ?? Attr(node, "ResID")
+                ?? "";
         if (string.IsNullOrWhiteSpace(reference))
             return null;
 
         var status = Attr(node, "ResStatus") ?? ChildValue(node, "ResStatus") ?? "";
         var ev = EventOf(node, status);
-        var start = FirstValue(node, "TimeSpan", "Start") ?? FirstValue(node, "TimeSpan", "StartDate") ?? "";
-        var end = FirstValue(node, "TimeSpan", "End") ?? FirstValue(node, "TimeSpan", "EndDate") ?? "";
-        var bookingRoom = FirstValue(node, "RoomType", "RoomTypeCode") ?? FirstValue(node, "RoomType", "InvTypeCode");
-        var bookingRate = FirstValue(node, "RatePlan", "RatePlanCode");
-        var guests = GuestCount(node);
+        var first = rooms.FirstOrDefault();
+        var start = first?.Arrival ?? FirstValue(node, "TimeSpan", "Start") ?? FirstValue(node, "TimeSpan", "StartDate") ?? "";
+        var end = first?.Departure ?? FirstValue(node, "TimeSpan", "End") ?? FirstValue(node, "TimeSpan", "EndDate") ?? "";
+        var bookingRoom = first?.BookingRoomTypeId ?? FirstValue(node, "RoomType", "RoomTypeCode") ?? FirstValue(node, "RoomType", "InvTypeCode");
+        var bookingRate = first?.BookingRatePlanId ?? FirstValue(node, "RatePlan", "RatePlanCode");
+        var guests = first?.Guests ?? GuestCount(node);
         var amountText = FirstValue(node, "Total", "AmountAfterTax") ?? FirstValue(node, "Total", "AmountBeforeTax");
         double? amount = double.TryParse(amountText, NumberStyles.Number, CultureInfo.InvariantCulture, out var parsedAmount)
             ? parsedAmount
@@ -262,6 +268,8 @@ public static class HostBookingXml
             .Select(item => item.Value.Trim())
             .Where(value => !string.IsNullOrWhiteSpace(value))
             .Take(4));
+        var lastName = FirstDescendantValue(node, "Surname") ?? FirstDescendantValue(node, "LastName");
+        var group = rooms.Count > 1;
 
         return new HostBookingReservation
         {
@@ -269,7 +277,7 @@ public static class HostBookingXml
             Event = ev,
             Arrival = DateOnly.TryParse(start, out var arrival) ? arrival.ToString("yyyy-MM-dd") : start,
             Departure = DateOnly.TryParse(end, out var departure) ? departure.ToString("yyyy-MM-dd") : end,
-            LastName = FirstDescendantValue(node, "Surname") ?? FirstDescendantValue(node, "LastName"),
+            LastName = lastName,
             FirstName = FirstDescendantValue(node, "GivenName") ?? FirstDescendantValue(node, "FirstName"),
             Email = FirstDescendantValue(node, "Email"),
             Phone = FirstValue(node, "Telephone", "PhoneNumber") ?? FirstDescendantValue(node, "Telephone"),
@@ -277,12 +285,66 @@ public static class HostBookingXml
             Guests = guests,
             BookingRoomTypeId = bookingRoom,
             BookingRatePlanId = bookingRate,
-            RoomTypeId = ReverseRoomType(target, bookingRoom),
-            OfferId = ReverseRatePlan(target, bookingRate),
+            RoomTypeId = first?.RoomTypeId ?? ReverseRoomType(target, bookingRoom),
+            OfferId = first?.OfferId ?? ReverseRatePlan(target, bookingRate),
             Amount = amount,
             Currency = FirstValue(node, "Total", "CurrencyCode"),
-            Status = status
+            Status = status,
+            GroupCode = group ? reference.Trim() : null,
+            GroupName = group ? (string.IsNullOrWhiteSpace(lastName) ? reference.Trim() : lastName.Trim()) : null,
+            Rooms = rooms
         };
+    }
+
+    private static string? ReservationReference(XElement node)
+    {
+        var global = node.Descendants().FirstOrDefault(item => item.Name.LocalName == "ResGlobalInfo");
+        if (global is not null)
+        {
+            var value = FirstValue(global, "HotelReservationID", "ResID_Value")
+                ?? FirstValue(global, "UniqueID", "ID");
+            if (!string.IsNullOrWhiteSpace(value))
+                return value.Trim();
+        }
+
+        return Attr(node, "ResID");
+    }
+
+    private static List<HostBookingRoomStay> ParseRooms(XElement node, HostBookingTarget target)
+    {
+        var rooms = new List<HostBookingRoomStay>();
+        var index = 1;
+        foreach (var stay in node.Descendants().Where(item => item.Name.LocalName == "RoomStay"))
+        {
+            var units = 1;
+            if (int.TryParse(Attr(stay, "NumberOfUnits"), out var parsedUnits) && parsedUnits > 1)
+                units = parsedUnits;
+            var start = FirstValue(stay, "TimeSpan", "Start") ?? FirstValue(stay, "TimeSpan", "StartDate") ?? "";
+            var end = FirstValue(stay, "TimeSpan", "End") ?? FirstValue(stay, "TimeSpan", "EndDate") ?? "";
+            var bookingRoom = FirstValue(stay, "RoomType", "RoomTypeCode") ?? FirstValue(stay, "RoomType", "InvTypeCode");
+            var bookingRate = FirstValue(stay, "RatePlan", "RatePlanCode");
+            var roomReference = FirstValue(stay, "HotelReservationID", "ResID_Value")
+                ?? FirstValue(stay, "UniqueID", "ID")
+                ?? Attr(stay, "IndexNumber");
+            var guests = GuestCount(stay);
+            for (var unit = 0; unit < units; unit++)
+            {
+                rooms.Add(new HostBookingRoomStay
+                {
+                    Index = index++,
+                    BookingReference = string.IsNullOrWhiteSpace(roomReference) ? null : roomReference.Trim(),
+                    Arrival = DateOnly.TryParse(start, out var arrival) ? arrival.ToString("yyyy-MM-dd") : start,
+                    Departure = DateOnly.TryParse(end, out var departure) ? departure.ToString("yyyy-MM-dd") : end,
+                    Guests = guests,
+                    BookingRoomTypeId = bookingRoom,
+                    BookingRatePlanId = bookingRate,
+                    RoomTypeId = ReverseRoomType(target, bookingRoom),
+                    OfferId = ReverseRatePlan(target, bookingRate)
+                });
+            }
+        }
+
+        return rooms;
     }
 
     private static string EventOf(XElement node, string status)

@@ -197,7 +197,19 @@ public sealed class HostRuntime
             Notes = notes,
             Guests = reservation.Guests,
             OfferId = reservation.OfferId,
-            RoomTypeId = reservation.RoomTypeId
+            RoomTypeId = reservation.RoomTypeId,
+            GroupCode = reservation.GroupCode,
+            GroupName = reservation.GroupName,
+            Rooms = reservation.Rooms.Select(room => new ChannelIncomingRoomStay
+            {
+                Index = room.Index,
+                BookingReference = room.BookingReference,
+                Arrival = room.Arrival,
+                Departure = room.Departure,
+                Guests = room.Guests,
+                OfferId = room.OfferId,
+                RoomTypeId = room.RoomTypeId
+            }).ToList()
         });
     }
 

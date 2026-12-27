@@ -335,7 +335,28 @@ public sealed class ChannelService
         if (eventName == ChannelLimits.EventCancelled)
             return await CancelIncomingAsync(id, channel, reference, incoming, arrival, departure, kind, guests);
 
-        var existingBooking = await _bookings.FindExistingAsync(channel.Id, reference);
+        var rooms = RoomsOf(incoming);
+        var existingStays = await _bookings.ListExistingAsync(channel.Id, reference);
+        if (rooms.Count > 1 || existingStays.Count > 1)
+        {
+            if (eventName == ChannelLimits.EventModified || existingStays.Count > 0 && eventName == ChannelLimits.EventNew)
+            {
+                if (eventName == ChannelLimits.EventNew && existingStays.Count > 0)
+                {
+                    var duplicate = DeliveryFrom(id, channel.Id, reference, incoming, arrival, departure, kind, guests, existingStays[0]);
+                    duplicate.Duplicate = true;
+                    duplicate.Status = ChannelLimits.StatusDuplicate;
+                    await _store.SaveAsync(ChannelLimits.DeliveriesCollection, duplicate.Id, duplicate);
+                    return (duplicate, null);
+                }
+
+                return await SaveGroupAsync(id, channel, reference, incoming, rooms, kind, existingStays, modify: true);
+            }
+
+            return await SaveGroupAsync(id, channel, reference, incoming, rooms, kind, existingStays, modify: false);
+        }
+
+        var existingBooking = existingStays.FirstOrDefault() ?? await _bookings.FindExistingAsync(channel.Id, reference);
         if (eventName == ChannelLimits.EventModified && existingBooking?.BookingId is not null)
             return await ModifyIncomingAsync(id, channel, reference, incoming, arrival, departure, kind, guests, existingBooking);
 
@@ -491,13 +512,170 @@ public sealed class ChannelService
         string kind,
         int guests)
     {
-        var cancelled = await _bookings.CancelAsync(channel.Id, reference, GuestNote(incoming, null));
+        var groupKey = ChannelReservationRules.GroupKey(incoming.BookingReference, RoomsOf(incoming).FirstOrDefault()?.BookingReference);
+        if (string.IsNullOrWhiteSpace(groupKey))
+            groupKey = reference;
+        var cancelled = await _bookings.CancelAsync(channel.Id, groupKey, GuestNote(incoming, null));
         var delivery = DeliveryFrom(id, channel.Id, reference, incoming, arrival, departure, kind, guests, cancelled);
         delivery.Event = ChannelLimits.EventCancelled;
         delivery.Status = ChannelLimits.StatusCancelled;
         await _store.SaveAsync(ChannelLimits.DeliveriesCollection, delivery.Id, delivery);
         await WriteAvailabilitySnapshotsAsync();
         return (delivery, null);
+    }
+
+    private async Task<(ChannelDelivery? Delivery, string? Error)> SaveGroupAsync(
+        string id,
+        ChannelRecord channel,
+        string reference,
+        ChannelIncomingReservation incoming,
+        IReadOnlyList<ChannelIncomingRoomStay> rooms,
+        string kind,
+        IReadOnlyList<ChannelBookingAcceptResult> existingStays,
+        bool modify)
+    {
+        var groupKey = ChannelReservationRules.GroupKey(
+            string.IsNullOrWhiteSpace(incoming.GroupCode) ? incoming.BookingReference : incoming.GroupCode,
+            rooms.FirstOrDefault()?.BookingReference);
+        if (string.IsNullOrWhiteSpace(groupKey))
+            groupKey = reference;
+        var groupName = string.IsNullOrWhiteSpace(incoming.GroupName)
+            ? (string.IsNullOrWhiteSpace(incoming.LastName) ? groupKey : incoming.LastName.Trim())
+            : incoming.GroupName.Trim();
+        await _bookings.EnsureGroupAsync(groupKey, groupName);
+
+        var byIndex = existingStays
+            .GroupBy(stay => stay.RoomIndex ?? 1)
+            .ToDictionary(group => group.Key, group => group.First());
+        string? clientId = existingStays.Select(stay => stay.ClientId).FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
+        ChannelBookingAcceptResult? first = existingStays.FirstOrDefault();
+        var conflict = false;
+        var keptIndexes = new HashSet<int>();
+
+        foreach (var room in rooms)
+        {
+            if (!ChannelReservationRules.TryStay(room.Arrival, room.Departure, out var arrival, out var departure, out var dateError))
+                return (null, dateError);
+
+            keptIndexes.Add(room.Index);
+            byIndex.TryGetValue(room.Index, out var existing);
+            var roomIncoming = new ChannelIncomingReservation
+            {
+                ChannelId = incoming.ChannelId,
+                BookingReference = groupKey,
+                Arrival = room.Arrival,
+                Departure = room.Departure,
+                LastName = incoming.LastName,
+                FirstName = incoming.FirstName,
+                Email = incoming.Email,
+                Phone = incoming.Phone,
+                Note = incoming.Note,
+                Guests = room.Guests < 1 ? 1 : room.Guests,
+                OfferId = room.OfferId ?? incoming.OfferId,
+                RoomTypeId = room.RoomTypeId ?? incoming.RoomTypeId,
+                RoomId = string.IsNullOrWhiteSpace(room.RoomId) ? existing?.RoomId : room.RoomId,
+                Kind = kind,
+                Event = incoming.Event
+            };
+            var assignment = await AssignRoomAsync(
+                channel,
+                roomIncoming,
+                arrival,
+                departure,
+                roomIncoming.Guests,
+                existing?.BookingId);
+            if (assignment.Conflict is not null)
+            {
+                conflict = true;
+                if (existing?.BookingId is not null)
+                {
+                    first ??= existing;
+                    continue;
+                }
+            }
+
+            var request = new ChannelBookingAcceptRequest
+            {
+                ChannelId = channel.Id,
+                ChannelName = channel.Name,
+                BookingReference = groupKey,
+                BookingId = existing?.BookingId,
+                Arrival = arrival,
+                Departure = departure,
+                LastName = string.IsNullOrWhiteSpace(incoming.LastName) ? "Guest" : incoming.LastName.Trim(),
+                FirstName = string.IsNullOrWhiteSpace(incoming.FirstName) ? null : incoming.FirstName.Trim(),
+                Email = string.IsNullOrWhiteSpace(incoming.Email) ? null : incoming.Email.Trim(),
+                Guests = roomIncoming.Guests,
+                RoomId = assignment.Conflict is null ? assignment.RoomId : existing?.RoomId,
+                TariffId = assignment.TariffId,
+                Confirm = false,
+                Note = GuestNote(incoming, assignment.Note),
+                Event = incoming.Event,
+                GroupCode = groupKey,
+                GroupName = groupName,
+                RoomIndex = room.Index,
+                ClientId = clientId
+            };
+
+            var saved = existing?.BookingId is not null
+                ? await _bookings.UpdateAsync(request)
+                : await _bookings.AcceptAsync(request);
+            clientId ??= saved.ClientId;
+            first ??= saved;
+            if (saved.Status == ChannelLimits.StatusConflict || string.IsNullOrWhiteSpace(saved.RoomId))
+                conflict = true;
+        }
+
+        if (modify)
+        {
+            foreach (var leftover in existingStays.Where(stay => !keptIndexes.Contains(stay.RoomIndex ?? 1)))
+            {
+                if (!string.IsNullOrWhiteSpace(leftover.BookingId))
+                    await _bookings.CancelStayAsync(leftover.BookingId, GuestNote(incoming, "modified"));
+            }
+        }
+
+        var confirm = ChannelReservationRules.InstantConfirm(kind, channel.NeedsApproval) && !conflict;
+        if (confirm)
+        {
+            var grouped = await _bookings.ConfirmGroupAsync(groupKey);
+            if (grouped.Status != ChannelLimits.StatusConfirmed)
+                conflict = true;
+        }
+
+        first ??= new ChannelBookingAcceptResult { Status = ChannelLimits.StatusConflict, GroupCode = groupKey };
+        var arrivalText = rooms[0].Arrival;
+        var departureText = rooms[0].Departure;
+        ChannelReservationRules.TryStay(arrivalText, departureText, out var groupArrival, out var groupDeparture, out _);
+        var delivery = DeliveryFrom(id, channel.Id, groupKey, incoming, groupArrival, groupDeparture, kind, rooms.Sum(room => room.Guests < 1 ? 1 : room.Guests), first);
+        delivery.Event = modify ? ChannelLimits.EventModified : ChannelLimits.EventNew;
+        delivery.Status = conflict
+            ? ChannelLimits.StatusConflict
+            : confirm ? ChannelLimits.StatusConfirmed : ChannelLimits.StatusWaiting;
+        delivery.Note = conflict ? "One or more rooms in the group could not be assigned." : first.Note;
+        await _store.SaveAsync(ChannelLimits.DeliveriesCollection, delivery.Id, delivery);
+        await WriteAvailabilitySnapshotsAsync();
+        return (delivery, null);
+    }
+
+    private static List<ChannelIncomingRoomStay> RoomsOf(ChannelIncomingReservation incoming)
+    {
+        if (incoming.Rooms is { Count: > 0 })
+            return incoming.Rooms.OrderBy(room => room.Index).ToList();
+        return
+        [
+            new ChannelIncomingRoomStay
+            {
+                Index = 1,
+                BookingReference = incoming.BookingReference,
+                Arrival = incoming.Arrival,
+                Departure = incoming.Departure,
+                Guests = incoming.Guests,
+                OfferId = incoming.OfferId,
+                RoomTypeId = incoming.RoomTypeId,
+                RoomId = incoming.RoomId
+            }
+        ];
     }
 
     public async Task<ChannelPublicKey?> PublicKeyAsync()

@@ -202,6 +202,58 @@ public class ChannelIncomingApiTests
     }
 
     [Fact]
+    public async Task Multi_room_reservation_creates_one_stay_group_and_cancel_releases_every_room()
+    {
+        await using var host = await OpenHostAsync(channels: true);
+        var catalog = await SeedCatalogAsync(host.Client);
+
+        var created = await host.Client.PostAsJsonAsync("/api/channels/reservations", new
+        {
+            id = "group-si-305",
+            lastName = "Rossi",
+            firstName = "Ada",
+            arrival = "2027-07-10",
+            departure = "2027-07-12",
+            bookingReference = "SI-305",
+            offerId = catalog.OfferId,
+            guests = 2,
+            kind = "reservation",
+            rooms = new[]
+            {
+                new { index = 1, bookingReference = "room-a", arrival = "2027-07-10", departure = "2027-07-12", guests = 2, offerId = catalog.OfferId },
+                new { index = 2, bookingReference = "room-b", arrival = "2027-07-10", departure = "2027-07-12", guests = 1, offerId = catalog.OfferId }
+            }
+        });
+        var createdBody = await created.Content.ReadAsStringAsync();
+        Assert.True(created.IsSuccessStatusCode, createdBody);
+
+        var bookings = await host.Client.GetFromJsonAsync<JsonElement>("/api/bookings?year=2027");
+        var stays = bookings.EnumerateArray().Where(item => Text(item, "ExternalReference") == "SI-305").ToList();
+        Assert.Equal(2, stays.Count);
+        Assert.All(stays, stay => Assert.Equal("SI-305", Text(stay, "GroupCode")));
+        Assert.Equal(2, stays.Select(stay => Text(stay, "RoomId")).Distinct(StringComparer.OrdinalIgnoreCase).Count());
+
+        var cancelled = await host.Client.PostAsJsonAsync("/api/channels/reservations", new
+        {
+            id = "group-si-305-cancel",
+            lastName = "Rossi",
+            arrival = "2027-07-10",
+            departure = "2027-07-12",
+            bookingReference = "SI-305",
+            offerId = catalog.OfferId,
+            kind = "reservation",
+            @event = "cancelled"
+        });
+        var cancelledBody = await cancelled.Content.ReadAsStringAsync();
+        Assert.True(cancelled.IsSuccessStatusCode, cancelledBody);
+
+        var afterCancel = await host.Client.GetFromJsonAsync<JsonElement>("/api/bookings?year=2027");
+        Assert.DoesNotContain(afterCancel.EnumerateArray(), item => Text(item, "ExternalReference") == "SI-305");
+        var archived = await host.Client.GetFromJsonAsync<JsonElement>("/api/cancelled-bookings?year=2027");
+        Assert.Equal(2, archived.EnumerateArray().Count(item => stays.Any(stay => Text(stay, "Id") == Text(item, "BookingId"))));
+    }
+
+    [Fact]
     public async Task Taken_rooms_leave_the_reservation_on_received_without_a_room()
     {
         await using var host = await OpenHostAsync(channels: true);

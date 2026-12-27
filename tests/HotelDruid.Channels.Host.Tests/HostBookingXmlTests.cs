@@ -109,6 +109,32 @@ public class HostBookingXmlTests
         Assert.Equal(HostBookingEvents.Cancelled, cancelled[0].Event);
     }
 
+    [Fact]
+    public void Multi_room_reservation_keeps_every_room_and_uses_the_booking_reference_as_the_group()
+    {
+        var (target, _, _) = Sample();
+        var parsed = HostBookingXml.ParseReservations(MultiRoomXml("381239012", "room-a"), target);
+        Assert.Single(parsed);
+        Assert.Equal("381239012", parsed[0].BookingReference);
+        Assert.Equal("381239012", parsed[0].GroupCode);
+        Assert.Equal("Rossi", parsed[0].GroupName);
+        Assert.Equal(2, parsed[0].Rooms.Count);
+        Assert.Equal(1, parsed[0].Rooms[0].Index);
+        Assert.Equal(2, parsed[0].Rooms[1].Index);
+        Assert.Equal("type-1", parsed[0].Rooms[0].RoomTypeId);
+        Assert.Equal("type-1", parsed[0].Rooms[1].RoomTypeId);
+    }
+
+    [Fact]
+    public void Multi_room_reservation_without_a_booking_reference_uses_the_first_room_reference()
+    {
+        var (target, _, _) = Sample();
+        var parsed = HostBookingXml.ParseReservations(MultiRoomXml(null, "room-a"), target);
+        Assert.Equal("room-a", parsed[0].BookingReference);
+        Assert.Equal("room-a", parsed[0].GroupCode);
+        Assert.Equal(2, parsed[0].Rooms.Count);
+    }
+
     private static void AssertWellFormed(string xml)
     {
         Assert.StartsWith("<?xml version=\"1.0\" encoding=\"UTF-8\"?>", xml);
@@ -212,6 +238,65 @@ public class HostBookingXmlTests
                 }
             ]
         };
+
+    internal static string MultiRoomXml(string? reservationReference, string firstRoomReference)
+    {
+        var reservationId = string.IsNullOrWhiteSpace(reservationReference)
+            ? ""
+            : $"""
+                    <HotelReservationIDs>
+                      <HotelReservationID ResID_Type="14" ResID_Value="{reservationReference}"/>
+                    </HotelReservationIDs>
+              """;
+        return $"""
+            <?xml version="1.0" encoding="UTF-8"?>
+            <OTA_HotelResNotifRQ xmlns="http://www.opentravel.org/OTA/2003/05" Version="1.0">
+              <HotelReservations>
+                <HotelReservation ResStatus="Commit">
+                  <RoomStays>
+                    <RoomStay>
+                      <RoomTypes><RoomType RoomTypeCode="room-101"/></RoomTypes>
+                      <RatePlans><RatePlan RatePlanCode="rate-202"/></RatePlans>
+                      <GuestCounts><GuestCount AgeQualifyingCode="10" Count="2"/></GuestCounts>
+                      <TimeSpan Start="2026-07-01" End="2026-07-04"/>
+                      <HotelReservationIDs>
+                        <HotelReservationID ResID_Type="14" ResID_Value="{firstRoomReference}"/>
+                      </HotelReservationIDs>
+                    </RoomStay>
+                    <RoomStay>
+                      <RoomTypes><RoomType RoomTypeCode="room-101"/></RoomTypes>
+                      <RatePlans><RatePlan RatePlanCode="rate-202"/></RatePlans>
+                      <GuestCounts><GuestCount AgeQualifyingCode="10" Count="1"/></GuestCounts>
+                      <TimeSpan Start="2026-07-01" End="2026-07-04"/>
+                      <HotelReservationIDs>
+                        <HotelReservationID ResID_Type="14" ResID_Value="room-b"/>
+                      </HotelReservationIDs>
+                    </RoomStay>
+                  </RoomStays>
+                  <ResGuests>
+                    <ResGuest>
+                      <Profiles>
+                        <ProfileInfo>
+                          <Profile>
+                            <Customer>
+                              <PersonName>
+                                <GivenName>Ada</GivenName>
+                                <Surname>Rossi</Surname>
+                              </PersonName>
+                            </Customer>
+                          </Profile>
+                        </ProfileInfo>
+                      </Profiles>
+                    </ResGuest>
+                  </ResGuests>
+                  <ResGlobalInfo>
+                    {reservationId}
+                  </ResGlobalInfo>
+                </HotelReservation>
+              </HotelReservations>
+            </OTA_HotelResNotifRQ>
+            """;
+    }
 
     internal static string ReservationXml(string status, string root, string reservationElement)
         => $"""

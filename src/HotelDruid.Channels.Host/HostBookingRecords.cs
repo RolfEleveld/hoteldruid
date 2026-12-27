@@ -135,6 +135,22 @@ public sealed class HostBookingReservation
     public double? Amount { get; set; }
     public string? Currency { get; set; }
     public string Status { get; set; } = "";
+    public string? GroupCode { get; set; }
+    public string? GroupName { get; set; }
+    public List<HostBookingRoomStay> Rooms { get; set; } = [];
+}
+
+public sealed class HostBookingRoomStay
+{
+    public int Index { get; set; } = 1;
+    public string? BookingReference { get; set; }
+    public string Arrival { get; set; } = "";
+    public string Departure { get; set; } = "";
+    public int Guests { get; set; } = 1;
+    public string? RoomTypeId { get; set; }
+    public string? OfferId { get; set; }
+    public string? BookingRoomTypeId { get; set; }
+    public string? BookingRatePlanId { get; set; }
 }
 
 public sealed class HostIncomingHandoff
