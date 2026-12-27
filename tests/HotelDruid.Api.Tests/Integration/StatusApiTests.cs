@@ -42,8 +42,8 @@ public class StatusApiTests : IAsyncLifetime
         var status = await _client.GetFromJsonAsync<StatusDto>("/api/status");
 
         Assert.NotNull(status);
-        Assert.Equal("HotelDruid 4.10.11", status!.Version);
-        Assert.Equal("HotelDruid 4.10.11. Blazor", status.VersionLabel);
+        Assert.Equal("HotelDruid 4.10.12", status!.Version);
+        Assert.Equal("HotelDruid 4.10.12. Blazor", status.VersionLabel);
         Assert.False(string.IsNullOrWhiteSpace(status.ActiveYear));
         Assert.False(string.IsNullOrWhiteSpace(status.User));
     }
@@ -59,7 +59,7 @@ public class StatusApiTests : IAsyncLifetime
         var status = await _client.GetFromJsonAsync<StatusDto>("/api/status");
 
         Assert.NotNull(status);
-        Assert.Equal("4.10.11.local", status!.BuildNumber);
+        Assert.Equal("4.10.12.local", status!.BuildNumber);
     }
 
     [Fact]
@@ -74,8 +74,8 @@ public class StatusApiTests : IAsyncLifetime
             var status = await _client.GetFromJsonAsync<StatusDto>("/api/status");
 
             Assert.NotNull(status);
-            Assert.Equal("HotelDruid 4.10.11", status!.Version);
-            Assert.Equal("4.10.11.128", status.BuildNumber);
+            Assert.Equal("HotelDruid 4.10.12", status!.Version);
+            Assert.Equal("4.10.12.128", status.BuildNumber);
         }
         finally
         {

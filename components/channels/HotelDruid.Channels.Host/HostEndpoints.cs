@@ -171,8 +171,9 @@ public static class HostEndpoints
             return error is null ? Results.Ok(preview) : Results.Json(new { error }, statusCode: 409);
         });
 
-        MapSample<HostExpedia>(app, "expedia");
-        MapSample<HostAirbnb>(app, "airbnb");
+        MapConnector(app, "expedia");
+        MapConnector(app, "airbnb");
+        MapWebsite(app);
         MapSample<HostCustomApi>(app, "custom");
 
         app.MapPut("/api/host/admin/hotels/{hotelId}/public-key", async (HttpContext context, string hotelId, HostPublicKeyWrite body, HostRuntime runtime, HostOptions options) =>
@@ -500,6 +501,121 @@ public static class HostEndpoints
                 return value.Trim();
         }
         return "";
+    }
+
+    private static void MapConnector(WebApplication app, string name)
+    {
+        if (string.Equals(name, "expedia", StringComparison.OrdinalIgnoreCase))
+        {
+            app.MapPut("/api/host/admin/expedia/{hotelId}", async (HttpContext context, string hotelId, HostExpediaTarget body, HostExpedia expedia, HostOptions options) =>
+            {
+                if (!IsAdmin(context, options))
+                    return AdminDenied(options);
+                var (view, error) = await expedia.SaveAsync(hotelId, body);
+                return error is null ? Results.Ok(view) : Results.BadRequest(new { error });
+            });
+            app.MapGet("/api/host/admin/expedia/{hotelId}", async (HttpContext context, string hotelId, HostExpedia expedia, HostOptions options) =>
+            {
+                if (!IsAdmin(context, options))
+                    return AdminDenied(options);
+                var view = await expedia.ReadAsync(hotelId);
+                return view is null ? Results.NotFound(new { error = "expedia-target-missing" }) : Results.Ok(view);
+            });
+            app.MapDelete("/api/host/admin/expedia/{hotelId}", async (HttpContext context, string hotelId, HostExpedia expedia, HostOptions options) =>
+            {
+                if (!IsAdmin(context, options))
+                    return AdminDenied(options);
+                return await expedia.DeleteAsync(hotelId) ? Results.NoContent() : Results.NotFound(new { error = "expedia-target-missing" });
+            });
+            app.MapPost("/api/host/admin/expedia/{hotelId}/push", async (HttpContext context, string hotelId, HostExpedia expedia, HostOptions options) =>
+            {
+                if (!IsAdmin(context, options))
+                    return AdminDenied(options);
+                var (result, status, error) = await expedia.PushAsync(hotelId, force: true);
+                if (status == 404)
+                    return Results.NotFound(new { error });
+                if (status >= 400)
+                    return Results.Json(new { error, result }, statusCode: status);
+                return Results.Ok(result);
+            });
+            app.MapPost("/api/host/admin/expedia/{hotelId}/reservations", async (HttpContext context, string hotelId, HostExpediaReservation body, HostExpedia expedia, HostRuntime runtime, HostOptions options) =>
+            {
+                if (!IsAdmin(context, options))
+                    return AdminDenied(options);
+                var view = await expedia.ReadAsync(hotelId);
+                if (view is null)
+                    return Results.NotFound(new { error = "expedia-target-missing" });
+                var handoff = await runtime.SubmitIncomingAsync(hotelId, expedia.ToIncoming(view.Target, body));
+                return Results.Json(handoff, statusCode: handoff.Status == 0 ? 200 : handoff.Status);
+            });
+            return;
+        }
+
+        app.MapPut("/api/host/admin/airbnb/{hotelId}", async (HttpContext context, string hotelId, HostAirbnbTarget body, HostAirbnb airbnb, HostOptions options) =>
+        {
+            if (!IsAdmin(context, options))
+                return AdminDenied(options);
+            var (view, error) = await airbnb.SaveAsync(hotelId, body);
+            return error is null ? Results.Ok(view) : Results.BadRequest(new { error });
+        });
+        app.MapGet("/api/host/admin/airbnb/{hotelId}", async (HttpContext context, string hotelId, HostAirbnb airbnb, HostOptions options) =>
+        {
+            if (!IsAdmin(context, options))
+                return AdminDenied(options);
+            var view = await airbnb.ReadAsync(hotelId);
+            return view is null ? Results.NotFound(new { error = "airbnb-target-missing" }) : Results.Ok(view);
+        });
+        app.MapDelete("/api/host/admin/airbnb/{hotelId}", async (HttpContext context, string hotelId, HostAirbnb airbnb, HostOptions options) =>
+        {
+            if (!IsAdmin(context, options))
+                return AdminDenied(options);
+            return await airbnb.DeleteAsync(hotelId) ? Results.NoContent() : Results.NotFound(new { error = "airbnb-target-missing" });
+        });
+        app.MapPost("/api/host/admin/airbnb/{hotelId}/push", async (HttpContext context, string hotelId, HostAirbnb airbnb, HostOptions options) =>
+        {
+            if (!IsAdmin(context, options))
+                return AdminDenied(options);
+            var (result, status, error) = await airbnb.PushAsync(hotelId, force: true);
+            if (status == 404)
+                return Results.NotFound(new { error });
+            if (status >= 400)
+                return Results.Json(new { error, result }, statusCode: status);
+            return Results.Ok(result);
+        });
+        app.MapPost("/api/host/admin/airbnb/{hotelId}/reservations", async (HttpContext context, string hotelId, HostAirbnbReservation body, HostAirbnb airbnb, HostRuntime runtime, HostOptions options) =>
+        {
+            if (!IsAdmin(context, options))
+                return AdminDenied(options);
+            var view = await airbnb.ReadAsync(hotelId);
+            if (view is null)
+                return Results.NotFound(new { error = "airbnb-target-missing" });
+            var handoff = await runtime.SubmitIncomingAsync(hotelId, airbnb.ToIncoming(view.Target, body));
+            return Results.Json(handoff, statusCode: handoff.Status == 0 ? 200 : handoff.Status);
+        });
+    }
+
+    private static void MapWebsite(WebApplication app)
+    {
+        app.MapPut("/api/host/admin/website/{hotelId}", async (HttpContext context, string hotelId, HostWebsiteTarget body, HostWebsite website, HostOptions options) =>
+        {
+            if (!IsAdmin(context, options))
+                return AdminDenied(options);
+            var (view, error) = await website.SaveAsync(hotelId, body);
+            return error is null ? Results.Ok(view) : Results.BadRequest(new { error });
+        });
+        app.MapGet("/api/host/admin/website/{hotelId}", async (HttpContext context, string hotelId, HostWebsite website, HostOptions options) =>
+        {
+            if (!IsAdmin(context, options))
+                return AdminDenied(options);
+            var view = await website.ReadAsync(hotelId);
+            return view is null ? Results.NotFound(new { error = "website-target-missing" }) : Results.Ok(view);
+        });
+        app.MapDelete("/api/host/admin/website/{hotelId}", async (HttpContext context, string hotelId, HostWebsite website, HostOptions options) =>
+        {
+            if (!IsAdmin(context, options))
+                return AdminDenied(options);
+            return await website.DeleteAsync(hotelId) ? Results.NoContent() : Results.NotFound(new { error = "website-target-missing" });
+        });
     }
 
     private static void MapSample<TConnector>(WebApplication app, string name)

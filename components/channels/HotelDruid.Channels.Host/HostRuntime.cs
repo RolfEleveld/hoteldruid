@@ -11,16 +11,29 @@ public sealed class HostRuntime
     private readonly HostOptions _options;
     private readonly HostGoogleAri _google;
     private readonly HostBookingCom _booking;
+    private readonly HostExpedia _expedia;
+    private readonly HostAirbnb _airbnb;
+    private readonly HostWebsite _website;
     private readonly ConcurrentDictionary<string, HotelSocket> _hotels = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, TaskCompletionSource<ChannelHostActionResult>> _waiters = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, RateWindow> _rates = new(StringComparer.OrdinalIgnoreCase);
 
-    public HostRuntime(HostFileStore store, HostOptions options, HostGoogleAri google, HostBookingCom booking)
+    public HostRuntime(
+        HostFileStore store,
+        HostOptions options,
+        HostGoogleAri google,
+        HostBookingCom booking,
+        HostExpedia expedia,
+        HostAirbnb airbnb,
+        HostWebsite website)
     {
         _store = store;
         _options = options;
         _google = google;
         _booking = booking;
+        _expedia = expedia;
+        _airbnb = airbnb;
+        _website = website;
     }
 
     public HostFileStore Store => _store;
@@ -159,6 +172,22 @@ public sealed class HostRuntime
         {
         }
 
+        try
+        {
+            await _expedia.OnChannelPublishedAsync(channelId);
+        }
+        catch (Exception)
+        {
+        }
+
+        try
+        {
+            await _airbnb.OnChannelPublishedAsync(channelId);
+        }
+        catch (Exception)
+        {
+        }
+
         foreach (var hotelId in _hotels.Keys)
             await PublishBookingStateAsync(hotelId);
     }
@@ -273,13 +302,16 @@ public sealed class HostRuntime
         if (string.IsNullOrWhiteSpace(channelId))
             return (null, "channel-required");
         var hotelId = string.IsNullOrWhiteSpace(token.HotelId) ? "hotel" : token.HotelId;
-        return HostQuote.Build(
+        var built = HostQuote.Build(
             channelId,
             query,
             await ReadAvailabilityAsync(channelId),
             await ReadRatesAsync(channelId),
             HotelOnline(hotelId),
             DateTimeOffset.UtcNow);
+        if (built.Error is not null || built.Result is null)
+            return built;
+        return await _website.FilterQuoteAsync(token, built.Result);
     }
 
     public bool AllowWebForm(string tokenId, string ip)

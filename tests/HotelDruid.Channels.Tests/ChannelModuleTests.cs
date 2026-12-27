@@ -215,6 +215,14 @@ public class ChannelModuleTests
             });
             Assert.Null(expedia.Error);
             Assert.Equal(ChannelLimits.ExpediaConnector, expedia.Channel!.Connector);
+            var website = await service.SaveChannelAsync(new ChannelRecord
+            {
+                Name = "Hotel website",
+                Connector = "website",
+                Enabled = true
+            });
+            Assert.Null(website.Error);
+            Assert.Equal(ChannelLimits.WebsiteConnector, website.Channel!.Connector);
             var unknown = await service.SaveChannelAsync(new ChannelRecord
             {
                 Name = "Other",

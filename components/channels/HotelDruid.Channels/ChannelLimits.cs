@@ -54,6 +54,8 @@ public static class ChannelLimits
     public const string GoogleConnector = "google";
     public const string ExpediaConnector = "expedia";
     public const string AirbnbConnector = "airbnb";
+    public const string WebsiteConnector = "website";
+    public const string WebsiteChannelId = "website";
     public const string CustomConnector = "custom";
     public const string AuthServiceAccount = "service-account";
     public const string AuthPat = "pat";

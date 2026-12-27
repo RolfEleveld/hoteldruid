@@ -1,6 +1,6 @@
 # Components
 
-HotelDruid 4.10.11 splits optional work into two folders. Channel components live in [components/channels](../components/channels/README.md). Extensions live in [components/extensions](../components/extensions/README.md). A channel can depend on an extension. A plain on-site hotel runs with none of them added. Adding a channel adds the channel components and the extensions that channel needs. A piece that is already present is left as it is.
+HotelDruid 4.10.12 splits optional work into two folders. Channel components live in [components/channels](../components/channels/README.md). Extensions live in [components/extensions](../components/extensions/README.md). A channel can depend on an extension. A plain on-site hotel runs with none of them added. Adding a channel adds the channel components and the extensions that channel needs. A piece that is already present is left as it is.
 
 The catalog is `GET /api/channels/components`. An administrator adds one piece with `POST /api/channels/components/{id}`, or adds a channel recipe with `POST /api/channels/recipes/{recipe}`. Setup and Channels show the same list.
 
@@ -18,8 +18,9 @@ A desk with no added components keeps the current hotel: rooms, stays, guests, l
 | `ota-xml` | [components/channels/HotelDruid.Channels.OtaXml](../components/channels/HotelDruid.Channels.OtaXml/README.md) | Shared OTA 2003/05 helpers |
 | `booking-com` | [components/channels/HotelDruid.Channels.BookingCom](../components/channels/HotelDruid.Channels.BookingCom/README.md) | Booking.com Connectivity connector |
 | `google` | [components/channels/HotelDruid.Channels.Google](../components/channels/HotelDruid.Channels.Google/README.md) | Google Hotels ARI connector |
-| `expedia` | [components/channels/HotelDruid.Channels.Expedia](../components/channels/HotelDruid.Channels.Expedia/README.md) | Sample Expedia connector |
-| `airbnb` | [components/channels/HotelDruid.Channels.Airbnb](../components/channels/HotelDruid.Channels.Airbnb/README.md) | Sample Airbnb connector |
+| `expedia` | [components/channels/HotelDruid.Channels.Expedia](../components/channels/HotelDruid.Channels.Expedia/README.md) | Expedia ARI connector |
+| `airbnb` | [components/channels/HotelDruid.Channels.Airbnb](../components/channels/HotelDruid.Channels.Airbnb/README.md) | Airbnb calendar connector |
+| `website` | [components/channels/HotelDruid.Channels.Website](../components/channels/HotelDruid.Channels.Website/README.md) | Hotel website sales channel and booking widget |
 | `custom-api` | [components/channels/HotelDruid.Channels.Host](../components/channels/HotelDruid.Channels.Host/README.md) | Sample custom API connector |
 
 ## Extensions
@@ -40,11 +41,12 @@ TLS depends on secure storage. Booking.com needs the channel set and both of tho
 | `google` | channels, local-agent, hosted-connectivity, ota-xml, secure-storage, tls, google |
 | `expedia` | channels, local-agent, hosted-connectivity, ota-xml, secure-storage, tls, expedia |
 | `airbnb` | channels, local-agent, hosted-connectivity, secure-storage, tls, airbnb |
+| `website` | channels, local-agent, hosted-connectivity, secure-storage, tls, website |
 | `custom` | channels, local-agent, hosted-connectivity, custom-api |
 
-Expedia and Airbnb use the same hosted admin token and the same `/api/host/admin/{name}/{hotelId}` routes. Live Expedia and Airbnb traffic is not implemented. A custom API copies that sample.
+Expedia, Airbnb, and the hotel website use the same hosted admin token and `/api/host/admin/{name}/{hotelId}` routes. A custom API copies the sample connector. The hotel still enables which Daily offers and rate plans each channel sells with a channel set on Channels.
 
-Adding a recipe turns on channel management and creates the channel record when it is missing. It does not turn on **Assure secure path and storage**. Live Booking.com and Google still need that switch, and the hosted agent still needs `HOTELDRUID_HOST_SECURE_PATH=true`.
+Adding a recipe turns on channel management and creates the channel record when it is missing. It does not turn on **Assure secure path and storage**. Live Booking.com, Google, Expedia, Airbnb, and the hotel website still need that switch, and the hosted agent still needs `HOTELDRUID_HOST_SECURE_PATH=true`.
 
 ## TLS
 

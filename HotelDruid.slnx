@@ -15,6 +15,7 @@
     <Project Path="components/channels/HotelDruid.Channels.Google/HotelDruid.Channels.Google.csproj" />
     <Project Path="components/channels/HotelDruid.Channels.Expedia/HotelDruid.Channels.Expedia.csproj" />
     <Project Path="components/channels/HotelDruid.Channels.Airbnb/HotelDruid.Channels.Airbnb.csproj" />
+    <Project Path="components/channels/HotelDruid.Channels.Website/HotelDruid.Channels.Website.csproj" />
     <Project Path="components/channels/HotelDruid.Channels.Host/HotelDruid.Channels.Host.csproj" />
   </Folder>
   <Folder Name="/components/extensions/">

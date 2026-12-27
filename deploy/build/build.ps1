@@ -172,6 +172,7 @@ try {
         'components/channels/HotelDruid.Channels.Google/HotelDruid.Channels.Google.csproj',
         'components/channels/HotelDruid.Channels.Expedia/HotelDruid.Channels.Expedia.csproj',
         'components/channels/HotelDruid.Channels.Airbnb/HotelDruid.Channels.Airbnb.csproj',
+        'components/channels/HotelDruid.Channels.Website/HotelDruid.Channels.Website.csproj',
         'components/channels/HotelDruid.Channels.Host/HotelDruid.Channels.Host.csproj',
         'components/extensions/HotelDruid.Extensions.SecureStorage/HotelDruid.Extensions.SecureStorage.csproj',
         'components/extensions/HotelDruid.Extensions.Tls/HotelDruid.Extensions.Tls.csproj',

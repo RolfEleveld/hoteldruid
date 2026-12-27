@@ -16,7 +16,7 @@ This document defines the architectural decisions for migrating HotelDruid from 
 - Self-healing indexes
 - Simple, robust concurrency via in-memory mutexes
 - Scalable naming scheme using GUID-base32
-- Optional add-ons beside the hotel API: personal access tokens, and channel components. A plain hotel runs without those components. Booking.com, Google Hotels, Expedia, Airbnb, and a custom API each add the components they need.
+- Optional add-ons beside the hotel API: personal access tokens, and channel components. A plain hotel runs without those components. Booking.com, Google Hotels, Expedia, Airbnb, the hotel website, and a custom API each add the components they need.
 
 ---
 
@@ -372,6 +372,24 @@ graph TD
     B[HotelDruid.Api]
     C[HotelDruid.Client]
     D[HotelDruid.Shared]
+    M[HotelDruid.Manager]
+    P[HotelDruid.Pat]
+  end
+  subgraph channels [components/channels]
+    CH[HotelDruid.Channels]
+    AG[HotelDruid.Channels.Agent]
+    HC[HotelDruid.Channels.Host.Core]
+    OX[HotelDruid.Channels.OtaXml]
+    BC[HotelDruid.Channels.BookingCom]
+    GO[HotelDruid.Channels.Google]
+    EX[HotelDruid.Channels.Expedia]
+    AB[HotelDruid.Channels.Airbnb]
+    WS[HotelDruid.Channels.Website]
+    HO[HotelDruid.Channels.Host]
+  end
+  subgraph extensions [components/extensions]
+    SS[HotelDruid.Extensions.SecureStorage]
+    TL[HotelDruid.Extensions.Tls]
   end
   subgraph tools
     E[HotelDruid.Migration]
@@ -384,18 +402,44 @@ graph TD
   A --> B
   A --> C
   A --> D
+  A --> M
+  A --> P
+  A --> CH
+  A --> AG
+  A --> HC
+  A --> OX
+  A --> BC
+  A --> GO
+  A --> EX
+  A --> AB
+  A --> WS
+  A --> HO
+  A --> SS
+  A --> TL
   A --> E
   A --> F
   A --> G
   A --> H
   B --> D
+  B --> CH
+  B --> SS
+  B --> TL
   C --> D
+  CH --> AG
+  HO --> HC
+  HO --> OX
+  HO --> BC
+  HO --> GO
+  HO --> EX
+  HO --> AB
+  HO --> WS
+  TL --> SS
   F --> B
   G --> C
   H --> E
 ```
 
-The project map above is the solution layout. The component and connectivity map, including optional add-ons and TLS, is in [17.1 Component and connectivity map](#171-component-and-connectivity-map).
+The project map above is the solution layout. Channel connectors live in `components/channels`. Secure storage and TLS live in `components/extensions`. The component and connectivity map, including optional add-ons and TLS, is in [17.1 Component and connectivity map](#171-component-and-connectivity-map).
 
 ---
 
@@ -1089,6 +1133,9 @@ flowchart LR
     McpClient[MCP client]
     BookingCom[Booking.com]
     Google[Google Hotels]
+    Expedia[Expedia]
+    Airbnb[Airbnb]
+    HotelSite[Hotel website]
     IdP[Identity provider]
     Siem[SIEM]
   end
@@ -1126,6 +1173,9 @@ flowchart LR
   Api -->|TLS WSS hotel token| Host
   Host -->|TLS OTA XML| BookingCom
   Host -->|TLS ARI XML| Google
+  Host -->|TLS ARI XML| Expedia
+  Host -->|TLS calendar JSON| Airbnb
+  HotelSite -->|TLS widget quote and booking| Widget
   Subscriber -->|TLS gzip JSON feed| Publisher
   Api -->|TLS log lines| Siem
   Manager -->|local health and update| Api
@@ -1136,7 +1186,7 @@ flowchart LR
   classDef store fill:#1e6b45,stroke:#0f3d27,color:#ffffff
   class Api,Store core
   class Proxy,Key,Agent,Manager,Host,Widget,Publisher,Subscriber optional
-  class DeskUser,Guest,McpClient,BookingCom,Google,IdP,Siem external
+  class DeskUser,Guest,McpClient,BookingCom,Google,Expedia,Airbnb,HotelSite,IdP,Siem external
   class Store store
 ```
 
@@ -1144,7 +1194,7 @@ flowchart LR
 | --- | --- |
 | Blue | Always-on hotel API, Blazor desk, and data folder |
 | Amber | Optional: proxy, Manager, storage key, channel agents, widget, hotel link |
-| Dark | Outside the hotel: browsers, MCP, identity provider, Booking.com, Google, SIEM |
+| Dark | Outside the hotel: browsers, MCP, identity provider, Booking.com, Google, Expedia, Airbnb, the hotel website, SIEM |
 | Green | Data folder. The storage key stays outside that folder |
 
 | Connection | TLS | Traffic |
@@ -1158,6 +1208,9 @@ flowchart LR
 | Hotel API to hosted agent | Yes, outbound WSS | Availability, rates, reservations |
 | Hosted agent to Booking.com | Yes | OTA 2003B XML |
 | Hosted agent to Google | Yes | Hotel Center ARI XML |
+| Hosted agent to Expedia | Yes | Expedia ARI XML |
+| Hosted agent to Airbnb | Yes | Calendar JSON |
+| Hotel website to booking widget | Yes | Quote and booking form for hotel-enabled offers |
 | Subscriber to publisher | Yes | Gzip JSON hotel-link feed |
 | API to SIEM | Yes | Log lines |
 | API to data folder | Local disk | Hotel JSON, encrypted when the switch is on |
@@ -1315,7 +1368,7 @@ For this project, **CycloneDX JSON** is a practical format to embed in documenta
     "component": {
       "type": "application",
       "name": "HotelDruid",
-      "version": "4.10.11",
+      "version": "4.10.12",
       "description": "Blazor WebAssembly frontend with ASP.NET Core API backend for hotel management.",
       "components": [
         {
@@ -1342,10 +1395,10 @@ For this project, **CycloneDX JSON** is a practical format to embed in documenta
   "components": [
     {
       "type": "application",
-      "bom-ref": "pkg:generic/hoteldruid.api@4.10.11",
+      "bom-ref": "pkg:generic/hoteldruid.api@4.10.12",
       "name": "HotelDruid.Api",
-      "version": "4.10.11",
-      "purl": "pkg:generic/hoteldruid.api@4.10.11",
+      "version": "4.10.12",
+      "purl": "pkg:generic/hoteldruid.api@4.10.12",
       "properties": [
         {
           "name": "targetFramework",
@@ -1355,10 +1408,10 @@ For this project, **CycloneDX JSON** is a practical format to embed in documenta
     },
     {
       "type": "application",
-      "bom-ref": "pkg:generic/hoteldruid.client@4.10.11",
+      "bom-ref": "pkg:generic/hoteldruid.client@4.10.12",
       "name": "HotelDruid.Client",
-      "version": "4.10.11",
-      "purl": "pkg:generic/hoteldruid.client@4.10.11",
+      "version": "4.10.12",
+      "purl": "pkg:generic/hoteldruid.client@4.10.12",
       "properties": [
         {
           "name": "targetFramework",
@@ -1368,10 +1421,10 @@ For this project, **CycloneDX JSON** is a practical format to embed in documenta
     },
     {
       "type": "library",
-      "bom-ref": "pkg:generic/hoteldruid.shared@4.10.11",
+      "bom-ref": "pkg:generic/hoteldruid.shared@4.10.12",
       "name": "HotelDruid.Shared",
-      "version": "4.10.11",
-      "purl": "pkg:generic/hoteldruid.shared@4.10.11",
+      "version": "4.10.12",
+      "purl": "pkg:generic/hoteldruid.shared@4.10.12",
       "properties": [
         {
           "name": "targetFramework",
@@ -1410,23 +1463,23 @@ For this project, **CycloneDX JSON** is a practical format to embed in documenta
   ],
   "dependencies": [
     {
-      "ref": "pkg:generic/hoteldruid.api@4.10.11",
+      "ref": "pkg:generic/hoteldruid.api@4.10.12",
       "dependsOn": [
-        "pkg:generic/hoteldruid.shared@4.10.11",
+        "pkg:generic/hoteldruid.shared@4.10.12",
         "pkg:nuget/Microsoft.AspNetCore.OpenApi@10.0.16"
       ]
     },
     {
-      "ref": "pkg:generic/hoteldruid.client@4.10.11",
+      "ref": "pkg:generic/hoteldruid.client@4.10.12",
       "dependsOn": [
-        "pkg:generic/hoteldruid.shared@4.10.11",
+        "pkg:generic/hoteldruid.shared@4.10.12",
         "pkg:nuget/Microsoft.AspNetCore.Components.WebAssembly@10.0.16",
         "pkg:nuget/Microsoft.AspNetCore.Components.WebAssembly.DevServer@10.0.16",
         "pkg:nuget/Microsoft.Extensions.Localization@10.0.16"
       ]
     },
     {
-      "ref": "pkg:generic/hoteldruid.shared@4.10.11",
+      "ref": "pkg:generic/hoteldruid.shared@4.10.12",
       "dependsOn": []
     }
   ]
@@ -1658,8 +1711,11 @@ The desk sells rooms to a clerk. Channels sell the same rooms to a guest site an
 ```mermaid
 flowchart TB
   Guest[Guest browser] -->|TLS quote and booking| Host[Hosted agent]
+  Site[Hotel website] -->|TLS widget| Host
   Host -->|TLS ARI XML| Google[Google Hotels]
   Host -->|TLS OTA XML| Booking[Booking.com]
+  Host -->|TLS ARI XML| Expedia[Expedia]
+  Host -->|TLS calendar JSON| Airbnb[Airbnb]
   Booking -->|TLS reservation poll| Host
   Api[Hotel API] -->|outbound TLS WSS| Host
   Local[Local agent] -->|loopback tick| Api
@@ -1672,15 +1728,15 @@ flowchart TB
   classDef store fill:#1e6b45,stroke:#0f3d27,color:#ffffff
   class Api,Book core
   class Host,Local optional
-  class Guest,Google,Booking external
+  class Guest,Site,Google,Booking,Expedia,Airbnb external
   class Store store
 ```
 
 The hotel keeps room types, Daily offers, channel sets, and availability counted from stays. Weekly and Monthly tariffs stay on the desk. The local agent ticks on the hotel computer and calls loopback, with a service account or a PAT. The hosted agent holds cached availability and rates. The hotel opens the WebSocket outward. Instant bookings are refused while the hotel is offline. A reservation then waits encrypted with the hotel public key. Guest details are not stored in readable form on the hosted agent.
 
-The booking widget quotes from that cache and submits on the same hosted path. Google Hotels and Booking.com receive availability and rates only when a snapshot changes, and only after the partner accepts the payload. Both publish 370 nights and never less than 365. The hotel default horizon stays 90 nights. Booking.com reservations are polled and acknowledged only after the hotel acts or the encrypted queue has stored them. The same channel and booking reference is stored once. A desk no-show on a Booking.com stay is reported back through the hosted agent. The hosted agent publishes the latest Booking.com push, poll, and report state to the hotel, and Channels shows that Booking.com delivery report. Other channels do not use that report. Payment-detail exchange with the OTA stays locked off: the connector is prepared for those fields and does not store or send card data. Every incoming stay uses `BookingService` and Received. MCP tools and the Home channel widget read that same path.
+The hotel website is its own sales channel. The booking widget quotes from the website channel cache and submits on the same hosted path. A channel set on Channels names the Daily offers that channel sells. An offer is one room type and one Daily tariff. The hotel therefore enables which rate plans each channel, including the website, may sell. Google Hotels, Booking.com, Expedia, and Airbnb receive availability and rates only when a snapshot changes, and only for those enabled offers. A connector rate-plan map, when it has rows, keeps only the mapped offers. Known OTAs publish 370 nights and never less than 365. The hotel default horizon stays 90 nights. Booking.com reservations are polled and acknowledged only after the hotel acts or the encrypted queue has stored them. The same channel and booking reference is stored once. A desk no-show on a Booking.com stay is reported back through the hosted agent. The hosted agent publishes the latest Booking.com push, poll, and report state to the hotel, and Channels shows that Booking.com delivery report. Other channels do not use that report. Payment-detail exchange with the OTA stays locked off: the connector is prepared for those fields and does not store or send card data. Every incoming stay uses `BookingService` and Received. MCP tools and the Home channel widget read that same path.
 
-**Assure secure path and storage** is the Setup switch for this public path. On, the hotel requires TLS 1.3 and encrypts hotel files. Booking.com and Google stay closed until that switch is on and the hosted agent has `HOTELDRUID_HOST_SECURE_PATH=true`. The hotel still completes its own Booking.com onboarding. Operator notes: [docs/channels.md](docs/channels.md). Further OTA connectors stay later work.
+**Assure secure path and storage** is the Setup switch for this public path. On, the hotel requires TLS 1.3 and encrypts hotel files. Booking.com, Google, Expedia, Airbnb, and the hotel website stay closed until that switch is on and the hosted agent has `HOTELDRUID_HOST_SECURE_PATH=true`. The hotel still completes its own Booking.com onboarding. Operator notes: [docs/channels.md](docs/channels.md). Channel components live in `components/channels`. Secure storage and TLS live in `components/extensions`.
 
 ### Storage keys and the export key
 
