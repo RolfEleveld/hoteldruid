@@ -121,12 +121,7 @@ public class RollbackTests
         try
         {
             var store = new ManagerStore(root);
-            var versionDir = Path.Combine(root, "versions", "4.10.9.300");
-            Directory.CreateDirectory(versionDir);
-            var exe = Path.Combine(versionDir, OperatingSystem.IsWindows() ? "HotelDruid.Api.exe" : "HotelDruid.Api");
-            await File.WriteAllTextAsync(exe, OperatingSystem.IsWindows() ? "" : "#!/bin/sh\nexit 0\n");
-            if (!OperatingSystem.IsWindows())
-                File.SetUnixFileMode(exe, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            await WritePlaceholderHouseAsync(Path.Combine(root, "versions", "4.10.9.300"));
             store.Save(new ManagerDocument
             {
                 VersionUrl = $"http://127.0.0.1:{port}/version.json",
@@ -208,13 +203,8 @@ public class RollbackTests
         try
         {
             var store = new ManagerStore(root);
-            var versionDir = Path.Combine(root, "versions", "4.10.9.200");
-            Directory.CreateDirectory(versionDir);
             Directory.CreateDirectory(Path.Combine(root, "desk"));
-            var exe = Path.Combine(versionDir, OperatingSystem.IsWindows() ? "HotelDruid.Api.exe" : "HotelDruid.Api");
-            await File.WriteAllTextAsync(exe, OperatingSystem.IsWindows() ? "" : "#!/bin/sh\nexit 0\n");
-            if (!OperatingSystem.IsWindows())
-                File.SetUnixFileMode(exe, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            await WritePlaceholderHouseAsync(Path.Combine(root, "versions", "4.10.9.200"));
 
             store.Save(new ManagerDocument
             {
@@ -375,6 +365,22 @@ public class RollbackTests
             if (Directory.Exists(root))
                 Directory.Delete(root, recursive: true);
         }
+    }
+
+    private static async Task WritePlaceholderHouseAsync(string versionDir)
+    {
+        Directory.CreateDirectory(versionDir);
+        if (OperatingSystem.IsWindows())
+        {
+            // An empty .exe is not a Windows program. where.exe starts and exits.
+            var source = Path.Combine(Environment.SystemDirectory, "where.exe");
+            File.Copy(source, Path.Combine(versionDir, "HotelDruid.Api.exe"), overwrite: true);
+            return;
+        }
+
+        var exe = Path.Combine(versionDir, "HotelDruid.Api");
+        await File.WriteAllTextAsync(exe, "#!/bin/sh\nexit 0\n");
+        File.SetUnixFileMode(exe, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
     }
 
     private static string NewRoot()

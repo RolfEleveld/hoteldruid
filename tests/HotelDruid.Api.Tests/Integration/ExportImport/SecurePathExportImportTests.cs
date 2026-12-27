@@ -119,7 +119,9 @@ public sealed class SecurePathExportImportTests
         var validation = await import.ValidatePackageAsync(new FormFileWrapper(new MemoryStream(packed), "hotel.zip.hdenc"));
         Assert.False(validation.Valid);
         Assert.True(validation.NeedsKey);
-        Assert.Empty(await target.Store.ListAsync<RoomStorageModel>("rooms"));
+        var roomsBeforeKey = await target.Store.ListAsync<RoomStorageModel>("rooms");
+        Assert.Contains(roomsBeforeKey, room => room.Name == "202");
+        Assert.DoesNotContain(roomsBeforeKey, room => room.Name == "101");
 
         var sourceKey = Convert.ToBase64String(await File.ReadAllBytesAsync(Path.Combine(source.KeyDirectory, "export.key")));
         var opened = await import.ApplyImportKeyAsync(validation.PackageId, sourceKey);

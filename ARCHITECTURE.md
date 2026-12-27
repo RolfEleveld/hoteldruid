@@ -1692,6 +1692,8 @@ The export key is created when an administrator sets up export on Setup. `GET /a
 
 A new hotel already has its own storage keys. Import opens the package with the stored export key, or with the key or QR supplied after the package is uploaded. The rows are then written with the new hotel’s storage keys.
 
+Import onto a hotel that already has data updates the matching row and keeps its id. A room is the same room when the name and building match. A client is the same client when the name matches. A booking is the same stay when the client, room, and dates match. A later backup placed over an earlier restore therefore updates those rows. A room or a guest booked before the backup arrives stays, and a stay in the backup attaches to that room. A row the package does not contain stays. A ledger day in the package replaces that day. A day the package does not contain stays.
+
 An export writes one ledger line, `export_snapshot`. The line’s reference is the SHA-256 hash of the package, and its notes are the salt. A restore writes `restore_snapshot` as the first ledger line after the restored data. That line carries the same hash and the same salt. The two lines match when the restored package is the package that was exported.
 
 ```mermaid
