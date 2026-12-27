@@ -12,6 +12,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Using Include="Microsoft.Extensions.Configuration" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\HotelDruid.Channels\HotelDruid.Channels.csproj" />
   </ItemGroup>
 

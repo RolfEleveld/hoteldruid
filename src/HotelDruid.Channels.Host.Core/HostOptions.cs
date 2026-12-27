@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Configuration;
+
 namespace HotelDruid.Channels.Host;
 
 public sealed class HostOptions

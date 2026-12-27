@@ -12,6 +12,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Using Include="Microsoft.Extensions.DependencyInjection" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\HotelDruid.Channels\HotelDruid.Channels.csproj" />
     <ProjectReference Include="..\HotelDruid.Channels.Host.Core\HotelDruid.Channels.Host.Core.csproj" />
     <ProjectReference Include="..\HotelDruid.Channels.OtaXml\HotelDruid.Channels.OtaXml.csproj" />
