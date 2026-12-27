@@ -130,6 +130,45 @@ public sealed class ChannelGoogleStatus
     public ChannelGoogleDeliveryState Delivery { get; set; } = new();
 }
 
+/// <summary>
+/// Expedia property, room-type, and offer mapping kept on the hotel.
+/// The hosted agent receives this over the outbound socket. The partner
+/// password stays on the hosted agent.
+/// </summary>
+public sealed class ChannelExpediaMapping
+{
+    public string HotelId { get; set; } = "hotel";
+    public string ChannelId { get; set; } = "";
+    public string PropertyId { get; set; } = "";
+    public string Username { get; set; } = "";
+    public string CurrencyCode { get; set; } = "EUR";
+    public int HorizonDays { get; set; } = ChannelHorizonStandards.DefaultDays;
+    public Dictionary<string, string> RoomTypeMap { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, string> RatePlanMap { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public bool Enabled { get; set; }
+    public bool DryRun { get; set; } = true;
+}
+
+public sealed class ChannelExpediaDeliveryState
+{
+    public string ChannelId { get; set; } = "";
+    public DateTimeOffset? LastSuccessUtc { get; set; }
+    public DateTimeOffset? LastAttemptUtc { get; set; }
+    public DateTimeOffset? LastFailureUtc { get; set; }
+    public string? LastError { get; set; }
+    public bool LastDryRun { get; set; }
+    public DateTimeOffset? LastPollUtc { get; set; }
+    public DateTimeOffset? LastPollSuccessUtc { get; set; }
+    public string? LastPollError { get; set; }
+    public int LastPollCount { get; set; }
+}
+
+public sealed class ChannelExpediaStatus
+{
+    public ChannelExpediaMapping Mapping { get; set; } = new();
+    public ChannelExpediaDeliveryState Delivery { get; set; } = new();
+}
+
 public sealed class ChannelAgentSettings
 {
     public string AuthMode { get; set; } = ChannelLimits.AuthServiceAccount;

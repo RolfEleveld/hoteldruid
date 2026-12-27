@@ -174,10 +174,3 @@ public sealed class HostBookingRoomStay
     public string? BookingRatePlanId { get; set; }
 }
 
-public sealed class HostIncomingHandoff
-{
-    public bool ActionTaken { get; set; }
-    public int Status { get; set; }
-    public string? Error { get; set; }
-    public HostDeliveryRecord? Delivery { get; set; }
-}

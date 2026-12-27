@@ -20,6 +20,10 @@ public static class ChannelLimits
     public const string GoogleMappingKey = "google";
     public const string GoogleStateCollection = "channel_google_state";
     public const string GoogleStateKey = "google";
+    public const string ExpediaMappingCollection = "channel_expedia_mapping";
+    public const string ExpediaMappingKey = "expedia";
+    public const string ExpediaStateCollection = "channel_expedia_state";
+    public const string ExpediaStateKey = "expedia";
     public const string ReportNoShow = "no_show";
     public const string ReportInvalidCard = "invalid_card";
     public const string ReportPending = "pending";

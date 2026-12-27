@@ -41,6 +41,9 @@ internal sealed class HostTestContext : IAsyncDisposable
             ["HostBookingUsername"] = "machine-account",
             ["HostBookingPassword"] = "machine-secret",
             ["HostBookingPollSeconds"] = "0",
+            ["HostExpediaUsername"] = "expedia-account",
+            ["HostExpediaPassword"] = "expedia-secret",
+            ["HostExpediaPollSeconds"] = "0",
             ["HostSecurePath"] = "true"
         };
         configure?.Invoke(settings);

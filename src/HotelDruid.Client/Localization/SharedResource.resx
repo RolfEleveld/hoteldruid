@@ -1742,6 +1742,18 @@
   <data name="channels.googleStatus" xml:space="preserve"><value>Google Hotels delivery</value></data>
   <data name="channels.googleStatusHelp" xml:space="preserve"><value>The hosted agent keeps the latest Google Hotels push.</value></data>
   <data name="channels.googleStatusMissing" xml:space="preserve"><value>No Google Hotels delivery state has arrived yet.</value></data>
+  <data name="channels.expediaMapping" xml:space="preserve"><value>Expedia mapping</value></data>
+  <data name="channels.expediaMappingHelp" xml:space="preserve"><value>Map the Expedia property, room types, and offers. The partner password stays on the hosted agent. The hotel sends this mapping out on the hosted connection.</value></data>
+  <data name="channels.expediaPropertyId" xml:space="preserve"><value>Expedia property id</value></data>
+  <data name="channels.expediaUsername" xml:space="preserve"><value>Partner username</value></data>
+  <data name="channels.expediaRoomTypeCode" xml:space="preserve"><value>Expedia room type code</value></data>
+  <data name="channels.expediaRatePlanCode" xml:space="preserve"><value>Expedia rate plan code</value></data>
+  <data name="channels.expediaEnabled" xml:space="preserve"><value>Send this mapping to Expedia</value></data>
+  <data name="channels.saveExpediaMapping" xml:space="preserve"><value>Save Expedia mapping</value></data>
+  <data name="channels.expediaMappingSaved" xml:space="preserve"><value>Expedia mapping saved.</value></data>
+  <data name="channels.expediaStatus" xml:space="preserve"><value>Expedia delivery</value></data>
+  <data name="channels.expediaStatusHelp" xml:space="preserve"><value>The hosted agent keeps the latest Expedia push and reservation poll.</value></data>
+  <data name="channels.expediaStatusMissing" xml:space="preserve"><value>No Expedia delivery state has arrived yet.</value></data>
   <data name="channels.availability" xml:space="preserve"><value>Availability</value></data>
   <data name="channels.availabilityHelp" xml:space="preserve"><value>Free rooms are counted from stays. Departure morning is free. A closed set publishes zero. Only Daily offers are counted.</value></data>
   <data name="channels.allChannels" xml:space="preserve"><value>Every channel</value></data>

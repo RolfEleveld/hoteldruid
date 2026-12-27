@@ -161,6 +161,35 @@ public static class ChannelEndpoints
             return error is null ? Results.Ok(saved) : Error(error);
         });
 
+        app.MapGet("/api/channels/expedia-mapping", async (ChannelService channels) =>
+        {
+            var mapping = await channels.ExpediaMappingAsync();
+            return mapping is null ? Results.Conflict(new { error = "feature-off" }) : Results.Ok(mapping);
+        });
+
+        app.MapPut("/api/channels/expedia-mapping", async (HttpContext context, ChannelExpediaMapping mapping, ChannelService channels) =>
+        {
+            if (!isAdministrator(context))
+                return Results.Forbid();
+            var (saved, error) = await channels.SaveExpediaMappingAsync(mapping);
+            return error is null ? Results.Ok(saved) : Error(error);
+        });
+
+        app.MapGet("/api/channels/expedia-status", async (ChannelService channels) =>
+        {
+            var status = await channels.ExpediaStatusAsync();
+            return status is null ? Results.Conflict(new { error = "feature-off" }) : Results.Ok(status);
+        });
+
+        app.MapPost("/api/channels/expedia-status", async (HttpContext context, ChannelExpediaDeliveryState state, ChannelService channels) =>
+        {
+            var gate = AgentGate(context, channels, isLoopback, usedPat);
+            if (gate is not null)
+                return gate;
+            var (saved, error) = await channels.SaveExpediaDeliveryStateAsync(state);
+            return error is null ? Results.Ok(saved) : Error(error);
+        });
+
         app.MapGet("/api/channels/booking-reports", async (HttpContext context, ChannelService channels) =>
         {
             var gate = AgentGate(context, channels, isLoopback, usedPat);

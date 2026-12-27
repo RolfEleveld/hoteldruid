@@ -189,6 +189,10 @@ public sealed class ChannelHostedBridge
         var google = await _client.GetAsync<ChannelGoogleMapping>(_settings, "/api/channels/google-mapping", cancellationToken);
         if (google is not null && !string.IsNullOrWhiteSpace(google.ChannelId))
             await SendAsync(socket, ChannelHostEvents.GoogleMappingPublished, google, cancellationToken);
+
+        var expedia = await _client.GetAsync<ChannelExpediaMapping>(_settings, "/api/channels/expedia-mapping", cancellationToken);
+        if (expedia is not null && !string.IsNullOrWhiteSpace(expedia.ChannelId))
+            await SendAsync(socket, ChannelHostEvents.ExpediaMappingPublished, expedia, cancellationToken);
     }
 
     private async Task HandleAsync(ClientWebSocket socket, ChannelHostEnvelope envelope, CancellationToken cancellationToken)
@@ -222,6 +226,14 @@ public sealed class ChannelHostedBridge
             var state = ChannelHostJson.Payload<ChannelGoogleDeliveryState>(envelope);
             if (state is not null)
                 await _client.PostAsync(_settings, "/api/channels/google-status", state, cancellationToken);
+            return;
+        }
+
+        if (string.Equals(envelope.Type, ChannelHostEvents.ExpediaStatePublished, StringComparison.OrdinalIgnoreCase))
+        {
+            var state = ChannelHostJson.Payload<ChannelExpediaDeliveryState>(envelope);
+            if (state is not null)
+                await _client.PostAsync(_settings, "/api/channels/expedia-status", state, cancellationToken);
             return;
         }
 

@@ -1736,6 +1736,18 @@
   <data name="channels.googleStatus" xml:space="preserve"><value>Entrega de Google Hotels</value></data>
   <data name="channels.googleStatusHelp" xml:space="preserve"><value>El agente alojado guarda el ultimo envio de Google Hotels.</value></data>
   <data name="channels.googleStatusMissing" xml:space="preserve"><value>Todavia no ha llegado el estado de entrega de Google Hotels.</value></data>
+  <data name="channels.expediaMapping" xml:space="preserve"><value>Correspondencia de Expedia</value></data>
+  <data name="channels.expediaMappingHelp" xml:space="preserve"><value>Asocie el establecimiento de Expedia, los tipos de habitacion y las ofertas. La contrasena del socio queda en el agente alojado. El hotel envia esta correspondencia por la conexion alojada.</value></data>
+  <data name="channels.expediaPropertyId" xml:space="preserve"><value>Identificador de establecimiento de Expedia</value></data>
+  <data name="channels.expediaUsername" xml:space="preserve"><value>Usuario del socio</value></data>
+  <data name="channels.expediaRoomTypeCode" xml:space="preserve"><value>Codigo de tipo de habitacion de Expedia</value></data>
+  <data name="channels.expediaRatePlanCode" xml:space="preserve"><value>Codigo de plan de tarifa de Expedia</value></data>
+  <data name="channels.expediaEnabled" xml:space="preserve"><value>Enviar esta correspondencia a Expedia</value></data>
+  <data name="channels.saveExpediaMapping" xml:space="preserve"><value>Guardar la correspondencia de Expedia</value></data>
+  <data name="channels.expediaMappingSaved" xml:space="preserve"><value>La correspondencia de Expedia esta guardada.</value></data>
+  <data name="channels.expediaStatus" xml:space="preserve"><value>Entrega de Expedia</value></data>
+  <data name="channels.expediaStatusHelp" xml:space="preserve"><value>El agente alojado guarda el ultimo envio de Expedia y la ultima consulta de reservas.</value></data>
+  <data name="channels.expediaStatusMissing" xml:space="preserve"><value>Todavia no ha llegado el estado de entrega de Expedia.</value></data>
   <data name="channels.availability" xml:space="preserve"><value>Disponibilidad</value></data>
   <data name="channels.availabilityHelp" xml:space="preserve"><value>Las habitaciones libres se cuentan desde las estancias. La manana de salida esta libre. Un conjunto cerrado publica cero. Solo cuentan las ofertas diarias.</value></data>
   <data name="channels.allChannels" xml:space="preserve"><value>Todos los canales</value></data>

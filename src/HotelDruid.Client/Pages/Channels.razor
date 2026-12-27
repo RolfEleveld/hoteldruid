@@ -498,6 +498,87 @@
                             }
                         }
 
+                        <h2 class="h5 mt-4">@L["channels.expediaMapping", "Expedia mapping"]</h2>
+                        <p class="text-muted">@L["channels.expediaMappingHelp", "Map the Expedia property, room types, and offers. The partner password stays on the hosted agent. The hotel sends this mapping out on the hosted connection."]</p>
+                        <div class="mb-2">
+                            <label class="form-label">@L["channels.bookingChannel", "Channel"]</label>
+                            <select class="form-select" @bind="expediaChannelId">
+                                <option value="">@L["channels.chooseChannel", "Choose a channel"]</option>
+                                @foreach (var channel in status.Channels)
+                                {
+                                    <option value="@channel.Id">@channel.Name</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label">@L["channels.expediaPropertyId", "Expedia property id"]</label>
+                            <input class="form-control" @bind="expediaPropertyId" />
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label">@L["channels.expediaUsername", "Partner username"]</label>
+                            <input class="form-control" @bind="expediaUsername" />
+                            <div class="form-text">@L["channels.bookingUsernameHelp", "Optional override. Leave empty to use the hosted-agent username."]</div>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label">@L["channels.bookingCurrency", "Currency"]</label>
+                            <input class="form-control" @bind="expediaCurrency" />
+                        </div>
+                        @if (roomTypes.Count > 0)
+                        {
+                            <div class="form-label">@L["channels.bookingRoomTypes", "Room types"]</div>
+                            @foreach (var roomType in roomTypes)
+                            {
+                                <div class="mb-2">
+                                    <label class="form-label">@roomType.Name</label>
+                                    <input class="form-control" value="@BookingMapValue(expediaRoomTypeMap, roomType.Id)" @onchange="args => SetBookingMap(expediaRoomTypeMap, roomType.Id, args)" placeholder="@L["channels.expediaRoomTypeCode", "Expedia room type code"]" />
+                                </div>
+                            }
+                        }
+                        @if (offers.Count > 0)
+                        {
+                            <div class="form-label">@L["channels.bookingOffers", "Offers"]</div>
+                            @foreach (var offer in offers)
+                            {
+                                <div class="mb-2">
+                                    <label class="form-label">@offer.Name</label>
+                                    <input class="form-control" value="@BookingMapValue(expediaRatePlanMap, offer.Id)" @onchange="args => SetBookingMap(expediaRatePlanMap, offer.Id, args)" placeholder="@L["channels.expediaRatePlanCode", "Expedia rate plan code"]" />
+                                </div>
+                            }
+                        }
+                        <div class="mb-2 form-check">
+                            <input class="form-check-input" type="checkbox" id="expediaEnabled" @bind="expediaEnabled" />
+                            <label class="form-check-label" for="expediaEnabled">@L["channels.expediaEnabled", "Send this mapping to Expedia"]</label>
+                        </div>
+                        <div class="mb-2 form-check">
+                            <input class="form-check-input" type="checkbox" id="expediaDryRun" @bind="expediaDryRun" />
+                            <label class="form-check-label" for="expediaDryRun">@L["channels.bookingDryRun", "Dry run: build the XML and do not send it"]</label>
+                        </div>
+                        <button class="btn btn-primary" @onclick="SaveExpediaMappingAsync">@L["channels.saveExpediaMapping", "Save Expedia mapping"]</button>
+
+                        <h3 class="h6 mt-3">@L["channels.expediaStatus", "Expedia delivery"]</h3>
+                        <p class="text-muted">@L["channels.expediaStatusHelp", "The hosted agent keeps the latest Expedia push and reservation poll."]</p>
+                        @if (expediaStatus is null)
+                        {
+                            <p class="text-muted">@L["channels.expediaStatusMissing", "No Expedia delivery state has arrived yet."]</p>
+                        }
+                        else
+                        {
+                            <p>@L["channels.bookingLastPush", "Last availability push"]: @Stamp(expediaStatus.Delivery.LastSuccessUtc ?? expediaStatus.Delivery.LastAttemptUtc)</p>
+                            @if (expediaStatus.Delivery.LastDryRun)
+                            {
+                                <p>@L["channels.bookingLastPushDryRun", "The last availability push was a dry run."]</p>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(expediaStatus.Delivery.LastError))
+                            {
+                                <p class="text-danger">@L["channels.bookingLastPushError", "Last push error"]: @expediaStatus.Delivery.LastError</p>
+                            }
+                            <p>@L["channels.bookingLastPoll", "Last reservation poll"]: @Stamp(expediaStatus.Delivery.LastPollSuccessUtc ?? expediaStatus.Delivery.LastPollUtc) (@expediaStatus.Delivery.LastPollCount)</p>
+                            @if (!string.IsNullOrWhiteSpace(expediaStatus.Delivery.LastPollError))
+                            {
+                                <p class="text-danger">@L["channels.bookingLastPollError", "Last poll error"]: @expediaStatus.Delivery.LastPollError</p>
+                            }
+                        }
+
                         <h2 class="h5 mt-4">@L["channels.availability", "Availability"]</h2>
                         <p class="text-muted">@L["channels.availabilityHelp", "Free rooms are counted from stays. Departure morning is free. A closed set publishes zero. Only Daily offers are counted."]</p>
                         <div class="row g-2">
@@ -681,6 +762,19 @@
             tariffs = await Http.GetFromJsonAsync<List<TariffOptionModel>>("/api/tariffs") ?? [];
             bookingStatus = await Http.GetFromJsonAsync<ChannelBookingStatusModel>("/api/channels/booking-status");
             googleStatus = await Http.GetFromJsonAsync<ChannelGoogleStatusModel>("/api/channels/google-status");
+            expediaStatus = await Http.GetFromJsonAsync<ChannelExpediaStatusModel>("/api/channels/expedia-status");
+            var expediaMapping = await Http.GetFromJsonAsync<ChannelExpediaMappingModel>("/api/channels/expedia-mapping");
+            if (expediaMapping is not null)
+            {
+                expediaChannelId = expediaMapping.ChannelId ?? "";
+                expediaPropertyId = expediaMapping.PropertyId ?? "";
+                expediaUsername = expediaMapping.Username ?? "";
+                expediaCurrency = string.IsNullOrWhiteSpace(expediaMapping.CurrencyCode) ? "EUR" : expediaMapping.CurrencyCode;
+                expediaEnabled = expediaMapping.Enabled;
+                expediaDryRun = expediaMapping.DryRun;
+                expediaRoomTypeMap = new Dictionary<string, string>(expediaMapping.RoomTypeMap ?? [], StringComparer.OrdinalIgnoreCase);
+                expediaRatePlanMap = new Dictionary<string, string>(expediaMapping.RatePlanMap ?? [], StringComparer.OrdinalIgnoreCase);
+            }
             var googleMapping = await Http.GetFromJsonAsync<ChannelGoogleMappingModel>("/api/channels/google-mapping");
             if (googleMapping is not null)
             {
@@ -785,6 +879,30 @@
             return;
         }
         message = L["channels.googleMappingSaved", "Google Hotels mapping saved."];
+        await LoadAsync();
+    }
+
+    private async Task SaveExpediaMappingAsync()
+    {
+        message = null;
+        error = null;
+        var response = await Http.PutAsJsonAsync("/api/channels/expedia-mapping", new
+        {
+            ChannelId = expediaChannelId,
+            PropertyId = expediaPropertyId,
+            Username = expediaUsername,
+            CurrencyCode = expediaCurrency,
+            RoomTypeMap = expediaRoomTypeMap,
+            RatePlanMap = expediaRatePlanMap,
+            Enabled = expediaEnabled,
+            DryRun = expediaDryRun
+        });
+        if (!response.IsSuccessStatusCode)
+        {
+            error = await response.Content.ReadAsStringAsync();
+            return;
+        }
+        message = L["channels.expediaMappingSaved", "Expedia mapping saved."];
         await LoadAsync();
     }
 
@@ -1142,6 +1260,15 @@
     private ChannelGoogleStatusModel? googleStatus;
     private Dictionary<string, string> googleRoomTypeMap = new(StringComparer.OrdinalIgnoreCase);
     private Dictionary<string, string> googleRatePlanMap = new(StringComparer.OrdinalIgnoreCase);
+    private string? expediaChannelId;
+    private string? expediaPropertyId;
+    private string? expediaUsername;
+    private string expediaCurrency = "EUR";
+    private bool expediaEnabled;
+    private bool expediaDryRun = true;
+    private ChannelExpediaStatusModel? expediaStatus;
+    private Dictionary<string, string> expediaRoomTypeMap = new(StringComparer.OrdinalIgnoreCase);
+    private Dictionary<string, string> expediaRatePlanMap = new(StringComparer.OrdinalIgnoreCase);
 
     private string Stamp(DateTimeOffset? value)
         => value?.ToString("u") ?? L["channels.never", "Never"];
@@ -1225,6 +1352,35 @@
         public DateTimeOffset? LastAttemptUtc { get; set; }
         public string? LastError { get; set; }
         public bool LastDryRun { get; set; }
+    }
+
+    private sealed class ChannelExpediaMappingModel
+    {
+        public string? ChannelId { get; set; }
+        public string? PropertyId { get; set; }
+        public string? Username { get; set; }
+        public string? CurrencyCode { get; set; }
+        public Dictionary<string, string>? RoomTypeMap { get; set; }
+        public Dictionary<string, string>? RatePlanMap { get; set; }
+        public bool Enabled { get; set; }
+        public bool DryRun { get; set; } = true;
+    }
+
+    private sealed class ChannelExpediaStatusModel
+    {
+        public ChannelExpediaDeliveryModel Delivery { get; set; } = new();
+    }
+
+    private sealed class ChannelExpediaDeliveryModel
+    {
+        public DateTimeOffset? LastSuccessUtc { get; set; }
+        public DateTimeOffset? LastAttemptUtc { get; set; }
+        public string? LastError { get; set; }
+        public bool LastDryRun { get; set; }
+        public DateTimeOffset? LastPollUtc { get; set; }
+        public DateTimeOffset? LastPollSuccessUtc { get; set; }
+        public string? LastPollError { get; set; }
+        public int LastPollCount { get; set; }
     }
 
     private sealed class ChannelStatusModel

@@ -192,6 +192,7 @@ public sealed class HostRuntime
         {
             await PublishBookingStateAsync(hotelId);
             await PublishGoogleStateAsync(hotelId);
+            await PublishExpediaStateAsync(hotelId);
         }
     }
 
@@ -200,6 +201,20 @@ public sealed class HostRuntime
         await _booking.PollEnabledAsync(HandoffBookingAsync);
         foreach (var hotelId in _hotels.Keys)
             await PublishBookingStateAsync(hotelId);
+    }
+
+    public async Task PollExpediaEnabledAsync()
+    {
+        await _expedia.PollEnabledAsync(HandoffExpediaAsync);
+        foreach (var hotelId in _hotels.Keys)
+            await PublishExpediaStateAsync(hotelId);
+    }
+
+    public async Task<(HostExpediaPollResult? Result, int Status, string? Error)> PollExpediaAsync(string hotelId)
+    {
+        var result = await _expedia.PollAsync(hotelId, HandoffExpediaAsync);
+        await PublishExpediaStateAsync(hotelId);
+        return result;
     }
 
     public async Task<(HostBookingPollResult? Result, int Status, string? Error)> PollBookingAsync(string hotelId)
@@ -223,6 +238,14 @@ public sealed class HostRuntime
         if (state is null)
             return;
         await SendToHotelAsync(hotelId, ChannelHostEvents.GoogleStatePublished, state);
+    }
+
+    public async Task PublishExpediaStateAsync(string hotelId)
+    {
+        var state = await _expedia.DeliveryStateAsync(hotelId);
+        if (state is null)
+            return;
+        await SendToHotelAsync(hotelId, ChannelHostEvents.ExpediaStatePublished, state);
     }
 
     private async Task PublishBookingMappingAsync(string hotelId, ChannelBookingMapping mapping)
@@ -277,6 +300,26 @@ public sealed class HostRuntime
         });
     }
 
+    private async Task PublishExpediaMappingAsync(string hotelId, ChannelExpediaMapping mapping)
+    {
+        var id = string.IsNullOrWhiteSpace(mapping.HotelId) ? hotelId : mapping.HotelId.Trim();
+        var existing = await _expedia.ReadAsync(id);
+        await _expedia.SaveAsync(id, new HostExpediaTarget
+        {
+            HotelId = id,
+            ChannelId = mapping.ChannelId,
+            PropertyId = mapping.PropertyId,
+            Username = mapping.Username,
+            BaseUrl = existing?.Target.BaseUrl ?? HostExpedia.DefaultBaseUrl,
+            CurrencyCode = mapping.CurrencyCode,
+            HorizonDays = mapping.HorizonDays,
+            RoomTypeMap = mapping.RoomTypeMap,
+            RatePlanMap = mapping.RatePlanMap,
+            Enabled = mapping.Enabled,
+            DryRun = mapping.DryRun
+        });
+    }
+
     private async Task<HostIncomingHandoff> HandoffBookingAsync(HostBookingTarget target, HostBookingReservation reservation)
     {
         var rates = await ReadRatesAsync(target.ChannelId);
@@ -322,6 +365,20 @@ public sealed class HostRuntime
                 RoomTypeId = room.RoomTypeId
             }).ToList()
         });
+    }
+
+    private async Task<HostIncomingHandoff> HandoffExpediaAsync(HostExpediaTarget target, HostExpediaReservation reservation)
+    {
+        var notes = reservation.Notes;
+        if (string.Equals(reservation.Event, HostExpediaEvents.Cancelled, StringComparison.OrdinalIgnoreCase))
+            notes = string.IsNullOrWhiteSpace(notes) ? "cancelled" : "cancelled " + notes;
+        else if (string.Equals(reservation.Event, HostExpediaEvents.Modified, StringComparison.OrdinalIgnoreCase))
+            notes = string.IsNullOrWhiteSpace(notes) ? "modified" : "modified " + notes;
+
+        var payload = _expedia.ToIncoming(target, reservation);
+        payload.Notes = notes;
+        payload.RequestType = ChannelLimits.KindReservation;
+        return await SubmitIncomingAsync(target.HotelId, payload);
     }
 
     public async Task<HostCachedAvailability?> ReadAvailabilityAsync(string channelId)
@@ -653,6 +710,17 @@ public sealed class HostRuntime
             {
                 await PublishGoogleMappingAsync(hotelId, payload);
                 await PublishGoogleStateAsync(hotelId);
+            }
+            return;
+        }
+
+        if (string.Equals(envelope.Type, ChannelHostEvents.ExpediaMappingPublished, StringComparison.OrdinalIgnoreCase))
+        {
+            var payload = ChannelHostJson.Payload<ChannelExpediaMapping>(envelope);
+            if (payload is not null)
+            {
+                await PublishExpediaMappingAsync(hotelId, payload);
+                await PublishExpediaStateAsync(hotelId);
             }
             return;
         }

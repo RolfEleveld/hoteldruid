@@ -17,14 +17,17 @@ public sealed class HostBookingWorker : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        if (_options.BookingPollSeconds <= 0)
+        if (_options.BookingPollSeconds <= 0 && _options.ExpediaPollSeconds <= 0)
             return;
 
         while (!stoppingToken.IsCancellationRequested)
         {
             try
             {
-                await _runtime.PollBookingEnabledAsync();
+                if (_options.BookingPollSeconds > 0)
+                    await _runtime.PollBookingEnabledAsync();
+                if (_options.ExpediaPollSeconds > 0)
+                    await _runtime.PollExpediaEnabledAsync();
             }
             catch (Exception)
             {
@@ -32,7 +35,10 @@ public sealed class HostBookingWorker : BackgroundService
 
             try
             {
-                await Task.Delay(TimeSpan.FromSeconds(_options.BookingPollSeconds), stoppingToken);
+                var delay = _options.BookingPollSeconds > 0 ? _options.BookingPollSeconds : _options.ExpediaPollSeconds;
+                if (_options.BookingPollSeconds > 0 && _options.ExpediaPollSeconds > 0)
+                    delay = Math.Min(_options.BookingPollSeconds, _options.ExpediaPollSeconds);
+                await Task.Delay(TimeSpan.FromSeconds(delay), stoppingToken);
             }
             catch (OperationCanceledException)
             {

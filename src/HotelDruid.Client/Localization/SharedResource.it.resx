@@ -1736,6 +1736,18 @@
   <data name="channels.googleStatus" xml:space="preserve"><value>Consegna Google Hotels</value></data>
   <data name="channels.googleStatusHelp" xml:space="preserve"><value>L'agente ospitato tiene l'ultimo invio Google Hotels.</value></data>
   <data name="channels.googleStatusMissing" xml:space="preserve"><value>Lo stato di consegna Google Hotels non e ancora arrivato.</value></data>
+  <data name="channels.expediaMapping" xml:space="preserve"><value>Corrispondenza Expedia</value></data>
+  <data name="channels.expediaMappingHelp" xml:space="preserve"><value>Abbina la struttura Expedia, i tipi di camera e le offerte. La password del partner resta sull'agente ospitato. L'hotel invia questa corrispondenza sulla connessione ospitata.</value></data>
+  <data name="channels.expediaPropertyId" xml:space="preserve"><value>Identificativo struttura Expedia</value></data>
+  <data name="channels.expediaUsername" xml:space="preserve"><value>Nome utente del partner</value></data>
+  <data name="channels.expediaRoomTypeCode" xml:space="preserve"><value>Codice tipo camera Expedia</value></data>
+  <data name="channels.expediaRatePlanCode" xml:space="preserve"><value>Codice piano tariffario Expedia</value></data>
+  <data name="channels.expediaEnabled" xml:space="preserve"><value>Invia questa corrispondenza a Expedia</value></data>
+  <data name="channels.saveExpediaMapping" xml:space="preserve"><value>Salva la corrispondenza Expedia</value></data>
+  <data name="channels.expediaMappingSaved" xml:space="preserve"><value>La corrispondenza Expedia e salvata.</value></data>
+  <data name="channels.expediaStatus" xml:space="preserve"><value>Consegna Expedia</value></data>
+  <data name="channels.expediaStatusHelp" xml:space="preserve"><value>L'agente ospitato tiene l'ultimo invio Expedia e l'ultima lettura delle prenotazioni.</value></data>
+  <data name="channels.expediaStatusMissing" xml:space="preserve"><value>Lo stato di consegna Expedia non e ancora arrivato.</value></data>
   <data name="channels.availability" xml:space="preserve"><value>Disponibilita</value></data>
   <data name="channels.availabilityHelp" xml:space="preserve"><value>Le camere libere si contano dai soggiorni. La mattina di partenza e libera. Un insieme chiuso pubblica zero. Contano solo le offerte giornaliere.</value></data>
   <data name="channels.allChannels" xml:space="preserve"><value>Ogni canale</value></data>

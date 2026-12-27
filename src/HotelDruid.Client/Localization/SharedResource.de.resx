@@ -1742,6 +1742,18 @@
   <data name="channels.googleStatus" xml:space="preserve"><value>Google-Hotels-Zustellung</value></data>
   <data name="channels.googleStatusHelp" xml:space="preserve"><value>Der gehostete Agent hält den letzten Google-Hotels-Push.</value></data>
   <data name="channels.googleStatusMissing" xml:space="preserve"><value>Es ist noch kein Google-Hotels-Zustellstand angekommen.</value></data>
+  <data name="channels.expediaMapping" xml:space="preserve"><value>Expedia-Zuordnung</value></data>
+  <data name="channels.expediaMappingHelp" xml:space="preserve"><value>Ordnen Sie die Expedia-Unterkunft, die Zimmertypen und die Angebote zu. Das Partnerkennwort bleibt auf dem gehosteten Agenten. Das Hotel sendet diese Zuordnung über die gehostete Verbindung.</value></data>
+  <data name="channels.expediaPropertyId" xml:space="preserve"><value>Expedia-Unterkunftsnummer</value></data>
+  <data name="channels.expediaUsername" xml:space="preserve"><value>Partnerbenutzername</value></data>
+  <data name="channels.expediaRoomTypeCode" xml:space="preserve"><value>Expedia-Zimmertypcode</value></data>
+  <data name="channels.expediaRatePlanCode" xml:space="preserve"><value>Expedia-Ratenplancode</value></data>
+  <data name="channels.expediaEnabled" xml:space="preserve"><value>Diese Zuordnung an Expedia senden</value></data>
+  <data name="channels.saveExpediaMapping" xml:space="preserve"><value>Expedia-Zuordnung speichern</value></data>
+  <data name="channels.expediaMappingSaved" xml:space="preserve"><value>Die Expedia-Zuordnung ist gespeichert.</value></data>
+  <data name="channels.expediaStatus" xml:space="preserve"><value>Expedia-Zustellung</value></data>
+  <data name="channels.expediaStatusHelp" xml:space="preserve"><value>Der gehostete Agent hält den letzten Expedia-Push und die letzte Reservierungsabfrage.</value></data>
+  <data name="channels.expediaStatusMissing" xml:space="preserve"><value>Es ist noch kein Expedia-Zustellstand angekommen.</value></data>
   <data name="channels.availability" xml:space="preserve"><value>Verfügbarkeit</value></data>
   <data name="channels.availabilityHelp" xml:space="preserve"><value>Freie Zimmer werden aus den Aufenthalten gezählt. Der Abreisetag ist frei. Ein geschlossener Satz veröffentlicht null. Nur Tagesangebote zählen.</value></data>
   <data name="channels.allChannels" xml:space="preserve"><value>Jeder Kanal</value></data>

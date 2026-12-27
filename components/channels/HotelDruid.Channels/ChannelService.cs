@@ -392,6 +392,93 @@ public sealed class ChannelService
         return (state, null);
     }
 
+    public async Task<ChannelExpediaMapping?> ExpediaMappingAsync()
+    {
+        if (!await _feature.AllowedAsync())
+            return null;
+        await EnsureReadyAsync();
+        return await _store.GetAsync<ChannelExpediaMapping>(ChannelLimits.ExpediaMappingCollection, ChannelLimits.ExpediaMappingKey)
+            ?? new ChannelExpediaMapping();
+    }
+
+    public async Task<(ChannelExpediaMapping? Mapping, string? Error)> SaveExpediaMappingAsync(ChannelExpediaMapping incoming)
+    {
+        if (!await _feature.AllowedAsync())
+            return (null, "feature-off");
+        await EnsureReadyAsync();
+
+        var channelId = (incoming.ChannelId ?? "").Trim();
+        if (string.IsNullOrWhiteSpace(channelId))
+            return (null, "channel-required");
+        var channel = await _store.GetAsync<ChannelRecord>(ChannelLimits.ChannelsCollection, channelId);
+        if (channel is null)
+            return (null, "channel-missing");
+        if (incoming.Enabled && string.IsNullOrWhiteSpace(incoming.PropertyId))
+            return (null, "property-required");
+
+        var roomTypes = (await _store.ListAsync<ChannelRoomType>(ChannelLimits.RoomTypesCollection))
+            .Select(row => row.Id)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var offers = (await _store.ListAsync<ChannelOffer>(ChannelLimits.OffersCollection))
+            .Select(row => row.Id)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var roomTypeMap = CleanMap(incoming.RoomTypeMap);
+        var ratePlanMap = CleanMap(incoming.RatePlanMap);
+        if (roomTypeMap.Keys.Any(id => !roomTypes.Contains(id)))
+            return (null, "room-type-missing");
+        if (ratePlanMap.Keys.Any(id => !offers.Contains(id)))
+            return (null, "offer-missing");
+
+        var mapping = new ChannelExpediaMapping
+        {
+            HotelId = string.IsNullOrWhiteSpace(incoming.HotelId) ? "hotel" : incoming.HotelId.Trim(),
+            ChannelId = channelId,
+            PropertyId = (incoming.PropertyId ?? "").Trim(),
+            Username = (incoming.Username ?? "").Trim(),
+            CurrencyCode = string.IsNullOrWhiteSpace(incoming.CurrencyCode) ? "EUR" : incoming.CurrencyCode.Trim(),
+            HorizonDays = ChannelHorizonStandards.ClampKnown(incoming.HorizonDays),
+            RoomTypeMap = roomTypeMap,
+            RatePlanMap = ratePlanMap,
+            Enabled = incoming.Enabled,
+            DryRun = incoming.DryRun
+        };
+        await _store.SaveAsync(ChannelLimits.ExpediaMappingCollection, ChannelLimits.ExpediaMappingKey, mapping);
+        return (mapping, null);
+    }
+
+    public async Task<ChannelExpediaStatus?> ExpediaStatusAsync()
+    {
+        if (!await _feature.AllowedAsync())
+            return null;
+        await EnsureReadyAsync();
+        var mapping = await ExpediaMappingAsync() ?? new ChannelExpediaMapping();
+        var delivery = await _store.GetAsync<ChannelExpediaDeliveryState>(ChannelLimits.ExpediaStateCollection, ChannelLimits.ExpediaStateKey)
+            ?? new ChannelExpediaDeliveryState { ChannelId = mapping.ChannelId };
+        return new ChannelExpediaStatus { Mapping = mapping, Delivery = delivery };
+    }
+
+    public async Task<(ChannelExpediaDeliveryState? State, string? Error)> SaveExpediaDeliveryStateAsync(ChannelExpediaDeliveryState incoming)
+    {
+        if (!await _feature.AllowedAsync())
+            return (null, "feature-off");
+        await EnsureReadyAsync();
+        var state = new ChannelExpediaDeliveryState
+        {
+            ChannelId = (incoming.ChannelId ?? "").Trim(),
+            LastSuccessUtc = incoming.LastSuccessUtc,
+            LastAttemptUtc = incoming.LastAttemptUtc,
+            LastFailureUtc = incoming.LastFailureUtc,
+            LastError = string.IsNullOrWhiteSpace(incoming.LastError) ? null : incoming.LastError.Trim(),
+            LastDryRun = incoming.LastDryRun,
+            LastPollUtc = incoming.LastPollUtc,
+            LastPollSuccessUtc = incoming.LastPollSuccessUtc,
+            LastPollError = string.IsNullOrWhiteSpace(incoming.LastPollError) ? null : incoming.LastPollError.Trim(),
+            LastPollCount = incoming.LastPollCount
+        };
+        await _store.SaveAsync(ChannelLimits.ExpediaStateCollection, ChannelLimits.ExpediaStateKey, state);
+        return (state, null);
+    }
+
     public async Task<IReadOnlyList<ChannelBookingReport>> ListBookingReportsAsync()
     {
         if (!await _feature.AllowedAsync())
