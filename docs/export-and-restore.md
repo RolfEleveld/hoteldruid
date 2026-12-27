@@ -92,9 +92,11 @@ On the second desk, `http://127.0.0.1:8081/` in this example:
 
 Validate and execute have to reach the same running desk. It holds the checked package in memory. A restart means validating the zip again.
 
-A repeat of the same zip writes the same rows again. The export names a room by its name, a client by name, a booking by client, room, and dates, and a charge or a guest by the booking it belongs to. Import updates the row with that name. It does not delete a row that the zip no longer contains. Changing the name, or the booking's client, room, or dates, inserts a new row and leaves the old one.
+A repeat of the same zip, or a later backup placed over an earlier restore, writes the same rows again. The export names a room by its name, a client by name, a booking by client, room, and dates, and a charge or a guest by the booking it belongs to. Import updates the row with that name and keeps the id already on this hotel. It does not delete a row that the zip no longer contains. Changing the name, or the booking's client, room, or dates, inserts a new row and leaves the old one.
 
-A ledger day that is in the zip replaces that whole day. A line added on the desk for that day after the export is not kept. Days absent from the zip stay. House settings are one record, and the zip replaces it.
+The hotel can already be in use when the backup arrives. A room captured so a guest can be booked keeps its id. The backup updates that room, and the stays in the backup attach to it. A guest booked before the restore stays. When that stay is the same client, room, and dates as a stay in the backup, the restore updates the stay already on the hotel. When the nights overlap a different stay, both stays stay and the restore finishes. The overlap is left for the desk.
+
+A ledger day that is in the zip replaces that whole day. A line added on the desk for that day after the export is not kept. Days absent from the zip stay, including a booking taken on a later day before the restore. House settings are one record, and the zip replaces it. After the rows are written, the restore adds the export line when it is not already last, then the restore line. Both lines carry the package hash and salt.
 
 ## Carry back only some tables
 

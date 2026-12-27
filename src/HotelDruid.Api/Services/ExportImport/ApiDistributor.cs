@@ -415,7 +415,7 @@ public class ApiDistributor : IApiDistributor
                     EntryTime = booking.EntryTime
                 };
 
-                var (newId, _) = await _bookings.ImportAsync(logicalKey, storage, indexByDocumentId: logicalKey is null);
+                var newId = await ImportBookingRowAsync(logicalKey, storage);
                 Remember(fileKey, newId);
                 imported++;
             }
@@ -503,6 +503,24 @@ public class ApiDistributor : IApiDistributor
             if (model is null)
                 continue;
             RemapReferences(model);
+
+            if (collection == "clients" && model is ClientStorageModel client)
+            {
+                var existingClientId = await FindClientByCanonicalLabelAsync(indexKey ?? fileId, client);
+                if (existingClientId is not null)
+                {
+                    await _store.UpdateAsync(collection, existingClientId, model);
+                    if (rememberId)
+                    {
+                        Remember(fileId, existingClientId);
+                        Remember(legacyId, existingClientId);
+                        Remember(indexName, existingClientId);
+                    }
+                    saved.Add((existingClientId, model));
+                    imported++;
+                    continue;
+                }
+            }
 
             try
             {
@@ -610,6 +628,101 @@ public class ApiDistributor : IApiDistributor
         }
 
         return new TableImportResult("ledger_entries", count, true);
+    }
+
+    /// <summary>
+    /// A booking already on this hotel is the same stay when the client, room, and dates match.
+    /// The desk stores that stay under its own key, so a restore updates that stay.
+    /// </summary>
+    private async Task<string> ImportBookingRowAsync(string? logicalKey, BookingStorageModel storage)
+    {
+        var index = await _store.GetIndexAsync("bookings");
+        if (logicalKey is not null && index.ContainsKey(logicalKey))
+        {
+            var (updatedId, _) = await _bookings.ImportAsync(logicalKey, storage);
+            return updatedId;
+        }
+
+        var stayId = await FindBookingByStayAsync(storage);
+        if (stayId is not null)
+        {
+            var stayKey = index.FirstOrDefault(pair => string.Equals(pair.Value, stayId, StringComparison.OrdinalIgnoreCase)).Key;
+            if (!string.IsNullOrWhiteSpace(stayKey))
+            {
+                var (updatedId, _) = await _bookings.ImportAsync(stayKey, storage);
+                return updatedId;
+            }
+        }
+
+        var (newId, _) = await _bookings.ImportAsync(logicalKey, storage, indexByDocumentId: logicalKey is null);
+        return newId;
+    }
+
+    private async Task<string?> FindBookingByStayAsync(BookingStorageModel incoming)
+    {
+        string? found = null;
+        foreach (var id in (await _store.GetIndexAsync("bookings")).Values.Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            var booking = await _store.GetAsync<BookingStorageModel>("bookings", id);
+            if (booking is null || booking.DeletedAt.HasValue)
+                continue;
+            if (!string.Equals(booking.ClientId, incoming.ClientId, StringComparison.OrdinalIgnoreCase))
+                continue;
+            if (!string.Equals(booking.RoomId, incoming.RoomId, StringComparison.OrdinalIgnoreCase))
+                continue;
+            if (booking.ArrivalDate != incoming.ArrivalDate || booking.DepartureDate != incoming.DepartureDate)
+                continue;
+            if (found is not null)
+                return null;
+            found = id;
+        }
+
+        return found;
+    }
+
+    private async Task<string?> FindClientByCanonicalLabelAsync(string? label, ClientStorageModel incoming)
+    {
+        var index = await _store.GetIndexAsync("clients");
+        if (!string.IsNullOrWhiteSpace(label) && index.TryGetValue(label, out var indexed))
+            return indexed;
+
+        string? found = null;
+        foreach (var id in index.Values.Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            var client = await _store.GetAsync<ClientStorageModel>("clients", id);
+            if (client is null || !ClientMatchesLabel(client, label, incoming))
+                continue;
+            if (found is not null)
+                return null;
+            found = id;
+        }
+
+        return found;
+    }
+
+    private static bool ClientMatchesLabel(ClientStorageModel stored, string? label, ClientStorageModel incoming)
+    {
+        var storedLabel = ClientLabel(stored);
+        if (storedLabel.Length == 0)
+            return false;
+        if (!string.IsNullOrWhiteSpace(label))
+        {
+            return string.Equals(storedLabel, label, StringComparison.OrdinalIgnoreCase)
+                || string.Equals($"{storedLabel} <{stored.Email}>", label, StringComparison.OrdinalIgnoreCase);
+        }
+
+        return string.Equals(storedLabel, ClientLabel(incoming), StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string ClientLabel(ClientStorageModel client)
+    {
+        var last = client.LastName?.Trim() ?? "";
+        var first = client.FirstName?.Trim() ?? "";
+        if (last.Length > 0 && first.Length > 0)
+            return $"{last}, {first}";
+        if (last.Length > 0)
+            return last;
+        return client.Email?.Trim() ?? "";
     }
 
     private async Task<string?> FindRoomByPlaceAsync(string name, string? house)
