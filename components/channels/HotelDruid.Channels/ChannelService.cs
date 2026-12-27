@@ -321,6 +321,8 @@ public sealed class ChannelService
             return (null, "partner-required");
         if (incoming.Enabled && string.IsNullOrWhiteSpace(incoming.LandingPageBaseUrl))
             return (null, "landing-page-required");
+        if (incoming.Enabled && string.IsNullOrWhiteSpace(incoming.PropertyName))
+            return (null, "property-name-required");
 
         var roomTypes = (await _store.ListAsync<ChannelRoomType>(ChannelLimits.RoomTypesCollection))
             .Select(row => row.Id)
@@ -348,6 +350,8 @@ public sealed class ChannelService
             City = (incoming.City ?? "").Trim(),
             CountryCode = (incoming.CountryCode ?? "").Trim(),
             CurrencyCode = string.IsNullOrWhiteSpace(incoming.CurrencyCode) ? "EUR" : incoming.CurrencyCode.Trim(),
+            Latitude = incoming.Latitude,
+            Longitude = incoming.Longitude,
             Phone = (incoming.Phone ?? "").Trim(),
             HorizonDays = ChannelHorizonStandards.ClampKnown(incoming.HorizonDays),
             RoomTypeMap = roomTypeMap,

@@ -388,7 +388,7 @@
                         }
 
                         <h2 class="h5 mt-4">@L["channels.googleMapping", "Google Hotels mapping"]</h2>
-                        <p class="text-muted">@L["channels.googleMappingHelp", "Map the Google hotel, partner, landing page, room types, and offers. The hotel sends this mapping out on the hosted connection."]</p>
+                        <p class="text-muted">@L["channels.googleMappingHelp", "Map the Google hotel, partner, property, landing page, room types, and offers. The hotel sends this mapping out on the hosted connection."]</p>
                         <div class="mb-2">
                             <label class="form-label">@L["channels.bookingChannel", "Channel"]</label>
                             <select class="form-select" @bind="googleChannelId">
@@ -414,6 +414,38 @@
                         <div class="mb-2">
                             <label class="form-label">@L["channels.googleLandingPage", "Landing page"]</label>
                             <input class="form-control" @bind="googleLandingPage" />
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label">@L["channels.googlePropertyName", "Property name"]</label>
+                            <input class="form-control" @bind="googlePropertyName" />
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label">@L["channels.googleAddress", "Address"]</label>
+                            <input class="form-control" @bind="googleAddress" />
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label">@L["channels.googleCity", "City"]</label>
+                            <input class="form-control" @bind="googleCity" />
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label">@L["channels.googleCountry", "Country"]</label>
+                            <input class="form-control" @bind="googleCountry" />
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label">@L["channels.bookingCurrency", "Currency"]</label>
+                            <input class="form-control" @bind="googleCurrency" />
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label">@L["channels.googlePhone", "Phone"]</label>
+                            <input class="form-control" @bind="googlePhone" />
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label">@L["channels.googleLatitude", "Latitude"]</label>
+                            <input class="form-control" @bind="googleLatitude" />
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label">@L["channels.googleLongitude", "Longitude"]</label>
+                            <input class="form-control" @bind="googleLongitude" />
                         </div>
                         @if (roomTypes.Count > 0)
                         {
@@ -657,6 +689,14 @@
                 googlePartnerId = googleMapping.PartnerId ?? "";
                 googleAccountId = googleMapping.AccountId ?? "";
                 googleLandingPage = googleMapping.LandingPageBaseUrl ?? "";
+                googlePropertyName = googleMapping.PropertyName ?? "";
+                googleAddress = googleMapping.Address ?? "";
+                googleCity = googleMapping.City ?? "";
+                googleCountry = googleMapping.CountryCode ?? "";
+                googleCurrency = string.IsNullOrWhiteSpace(googleMapping.CurrencyCode) ? "EUR" : googleMapping.CurrencyCode;
+                googlePhone = googleMapping.Phone ?? "";
+                googleLatitude = googleMapping.Latitude?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "";
+                googleLongitude = googleMapping.Longitude?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "";
                 googleEnabled = googleMapping.Enabled;
                 googleDryRun = googleMapping.DryRun;
                 googleRoomTypeMap = new Dictionary<string, string>(googleMapping.RoomTypeMap ?? [], StringComparer.OrdinalIgnoreCase);
@@ -726,6 +766,14 @@
             PartnerId = googlePartnerId,
             AccountId = googleAccountId,
             LandingPageBaseUrl = googleLandingPage,
+            PropertyName = googlePropertyName,
+            Address = googleAddress,
+            City = googleCity,
+            CountryCode = googleCountry,
+            CurrencyCode = googleCurrency,
+            Phone = googlePhone,
+            Latitude = ParseCoord(googleLatitude),
+            Longitude = ParseCoord(googleLongitude),
             RoomTypeMap = googleRoomTypeMap,
             RatePlanMap = googleRatePlanMap,
             Enabled = googleEnabled,
@@ -739,6 +787,11 @@
         message = L["channels.googleMappingSaved", "Google Hotels mapping saved."];
         await LoadAsync();
     }
+
+    private static double? ParseCoord(string? value)
+        => double.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var parsed)
+            ? parsed
+            : null;
 
     private static string BookingMapValue(Dictionary<string, string> map, string id)
         => map.TryGetValue(id, out var value) ? value : "";
@@ -1076,6 +1129,14 @@
     private string? googlePartnerId;
     private string? googleAccountId;
     private string? googleLandingPage;
+    private string? googlePropertyName;
+    private string? googleAddress;
+    private string? googleCity;
+    private string? googleCountry;
+    private string googleCurrency = "EUR";
+    private string? googlePhone;
+    private string? googleLatitude;
+    private string? googleLongitude;
     private bool googleEnabled;
     private bool googleDryRun = true;
     private ChannelGoogleStatusModel? googleStatus;
@@ -1139,6 +1200,14 @@
         public string? PartnerId { get; set; }
         public string? AccountId { get; set; }
         public string? LandingPageBaseUrl { get; set; }
+        public string? PropertyName { get; set; }
+        public string? Address { get; set; }
+        public string? City { get; set; }
+        public string? CountryCode { get; set; }
+        public string? CurrencyCode { get; set; }
+        public string? Phone { get; set; }
+        public double? Latitude { get; set; }
+        public double? Longitude { get; set; }
         public Dictionary<string, string>? RoomTypeMap { get; set; }
         public Dictionary<string, string>? RatePlanMap { get; set; }
         public bool Enabled { get; set; }

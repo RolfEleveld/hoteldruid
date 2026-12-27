@@ -82,9 +82,21 @@ public static class HostEndpoints
             if (!IsAdmin(context, options))
                 return AdminDenied(options);
             var (xml, error) = await google.HotelListAsync(hotelId);
+            if (error is "google-target-missing")
+                return Results.NotFound(new { error });
             return error is null
                 ? Results.Content(xml!, "application/xml; charset=utf-8")
-                : Results.NotFound(new { error });
+                : Results.Json(new { error }, statusCode: 409);
+        });
+
+        app.MapGet("/api/host/admin/google/{hotelId}/preview", async (HttpContext context, string hotelId, HostGoogleAri google, HostOptions options) =>
+        {
+            if (!IsAdmin(context, options))
+                return AdminDenied(options);
+            var (preview, error) = await google.PreviewAsync(hotelId);
+            if (error is "google-target-missing")
+                return Results.NotFound(new { error });
+            return error is null ? Results.Ok(preview) : Results.Json(new { error }, statusCode: 409);
         });
 
         app.MapGet("/api/host/google/landing-pages/{hotelId}", async (HttpContext context, string hotelId, HostGoogleAri google, HostOptions options) =>

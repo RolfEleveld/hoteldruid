@@ -266,6 +266,8 @@ public sealed class HostRuntime
             City = mapping.City,
             CountryCode = mapping.CountryCode,
             CurrencyCode = mapping.CurrencyCode,
+            Latitude = mapping.Latitude,
+            Longitude = mapping.Longitude,
             Phone = mapping.Phone,
             HorizonDays = mapping.HorizonDays,
             RoomTypeMap = mapping.RoomTypeMap,

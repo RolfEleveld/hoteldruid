@@ -104,6 +104,8 @@ public sealed class ChannelGoogleMapping
     public string City { get; set; } = "";
     public string CountryCode { get; set; } = "";
     public string CurrencyCode { get; set; } = "EUR";
+    public double? Latitude { get; set; }
+    public double? Longitude { get; set; }
     public string Phone { get; set; } = "";
     public int HorizonDays { get; set; } = ChannelHorizonStandards.DefaultDays;
     public Dictionary<string, string> RoomTypeMap { get; set; } = new(StringComparer.OrdinalIgnoreCase);

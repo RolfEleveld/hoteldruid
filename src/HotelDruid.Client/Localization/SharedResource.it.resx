@@ -1716,11 +1716,18 @@
   <data name="channels.bookingLastReportError" xml:space="preserve"><value>Ultimo errore di rapporto</value></data>
   <data name="channels.bookingNoReports" xml:space="preserve"><value>Nessun rapporto di no-show Booking.com e in coda.</value></data>
   <data name="channels.googleMapping" xml:space="preserve"><value>Corrispondenza Google Hotels</value></data>
-  <data name="channels.googleMappingHelp" xml:space="preserve"><value>Abbina l'hotel Google, il partner, la pagina di arrivo, i tipi di camera e le offerte. L'hotel invia questa corrispondenza sulla connessione ospitata.</value></data>
+  <data name="channels.googleMappingHelp" xml:space="preserve"><value>Abbina l'hotel Google, il partner, la struttura, la pagina di arrivo, i tipi di camera e le offerte. L'hotel invia questa corrispondenza sulla connessione ospitata.</value></data>
   <data name="channels.googleHotelId" xml:space="preserve"><value>Identificativo hotel Google</value></data>
   <data name="channels.googlePartnerId" xml:space="preserve"><value>Identificativo partner</value></data>
   <data name="channels.googleAccountId" xml:space="preserve"><value>Identificativo account</value></data>
   <data name="channels.googleLandingPage" xml:space="preserve"><value>Pagina di arrivo</value></data>
+  <data name="channels.googlePropertyName" xml:space="preserve"><value>Nome della struttura</value></data>
+  <data name="channels.googleAddress" xml:space="preserve"><value>Indirizzo</value></data>
+  <data name="channels.googleCity" xml:space="preserve"><value>Citta</value></data>
+  <data name="channels.googleCountry" xml:space="preserve"><value>Paese</value></data>
+  <data name="channels.googlePhone" xml:space="preserve"><value>Telefono</value></data>
+  <data name="channels.googleLatitude" xml:space="preserve"><value>Latitudine</value></data>
+  <data name="channels.googleLongitude" xml:space="preserve"><value>Longitudine</value></data>
   <data name="channels.googleRoomTypeCode" xml:space="preserve"><value>Codice tipo camera Google</value></data>
   <data name="channels.googleRatePlanCode" xml:space="preserve"><value>Codice piano tariffario Google</value></data>
   <data name="channels.googleEnabled" xml:space="preserve"><value>Invia questa corrispondenza a Google Hotels</value></data>

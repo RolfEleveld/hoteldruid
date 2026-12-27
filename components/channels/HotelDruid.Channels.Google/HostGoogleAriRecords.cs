@@ -69,3 +69,13 @@ public sealed class HostGoogleAriMessage
     public string Path { get; set; } = "";
     public string Xml { get; set; } = "";
 }
+
+public sealed class HostGoogleAriPreview
+{
+    public string HotelId { get; set; } = "";
+    public string ChannelId { get; set; } = "";
+    public string Hash { get; set; } = "";
+    public string HotelListXml { get; set; } = "";
+    public string LandingPagesXml { get; set; } = "";
+    public List<HostGoogleAriMessage> Messages { get; set; } = [];
+}

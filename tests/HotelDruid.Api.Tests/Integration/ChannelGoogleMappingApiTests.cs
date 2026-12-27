@@ -34,6 +34,12 @@ public class ChannelGoogleMappingApiTests
             googleHotelId = "g-hotel-1",
             partnerId = "partner-1",
             landingPageBaseUrl = "https://channels.example/book?token=hdweb_test",
+            propertyName = "Villa Annunziata",
+            address = "Via Roma 1",
+            city = "Positano",
+            countryCode = "IT",
+            latitude = 40.628,
+            longitude = 14.485,
             roomTypeMap = new Dictionary<string, string> { [typeId!] = "room-g1" },
             ratePlanMap = new Dictionary<string, string> { [offerId!] = "rate-g1" },
             enabled = false,
@@ -48,6 +54,8 @@ public class ChannelGoogleMappingApiTests
         Assert.Equal("g-hotel-1", Text(mapping, "GoogleHotelId"));
         Assert.Equal("room-g1", mapping.GetProperty(Name(mapping, "RoomTypeMap")).GetProperty(typeId!).GetString());
         Assert.Equal("rate-g1", mapping.GetProperty(Name(mapping, "RatePlanMap")).GetProperty(offerId!).GetString());
+        Assert.Equal("Villa Annunziata", Text(mapping, "PropertyName"));
+        Assert.Equal("Positano", Text(mapping, "City"));
         Assert.True(Flag(mapping, "DryRun"));
     }
 

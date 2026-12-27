@@ -17,7 +17,7 @@ A desk with no added components keeps the current hotel: rooms, stays, guests, l
 | `hosted-connectivity` | [components/channels/HotelDruid.Channels.Host](../components/channels/HotelDruid.Channels.Host/README.md) | External container. The hotel connects outbound |
 | `ota-xml` | [components/channels/HotelDruid.Channels.OtaXml](../components/channels/HotelDruid.Channels.OtaXml/README.md) | Shared OTA 2003/05 helpers |
 | `booking-com` | [components/channels/HotelDruid.Channels.BookingCom](../components/channels/HotelDruid.Channels.BookingCom/README.md) | Booking.com Connectivity connector. Certification is a later live-hotel request |
-| `google` | [components/channels/HotelDruid.Channels.Google](../components/channels/HotelDruid.Channels.Google/README.md) | Google Hotels ARI connector |
+| `google` | [components/channels/HotelDruid.Channels.Google](../components/channels/HotelDruid.Channels.Google/README.md) | Google Hotels ARI connector. Certification is a later live-hotel request |
 | `expedia` | [components/channels/HotelDruid.Channels.Expedia](../components/channels/HotelDruid.Channels.Expedia/README.md) | Expedia ARI connector |
 | `airbnb` | [components/channels/HotelDruid.Channels.Airbnb](../components/channels/HotelDruid.Channels.Airbnb/README.md) | Airbnb calendar connector |
 | `website` | [components/channels/HotelDruid.Channels.Website](../components/channels/HotelDruid.Channels.Website/README.md) | Hotel website sales channel and booking widget |

@@ -67,6 +67,8 @@ public sealed class HostGoogleAri
             return (null, "partner-required");
         if (incoming.Enabled && string.IsNullOrWhiteSpace(incoming.LandingPageBaseUrl))
             return (null, "landing-page-required");
+        if (incoming.Enabled && string.IsNullOrWhiteSpace(incoming.PropertyName))
+            return (null, "property-name-required");
         if (incoming.Enabled && !_options.SecurePath)
             return (null, "secure-path-required");
 
@@ -157,8 +159,33 @@ public sealed class HostGoogleAri
         var view = await ReadAsync(hotelId);
         if (view is null)
             return (null, "google-target-missing");
+        if (string.IsNullOrWhiteSpace(view.Target.PropertyName))
+            return (null, "property-name-required");
         var xml = HostGoogleAriXml.BuildHotelList(view.Target);
         return HostGoogleAriXml.TryValidate(xml, out var error) ? (xml, null) : (null, error);
+    }
+
+    public async Task<(HostGoogleAriPreview? Preview, string? Error)> PreviewAsync(string hotelId)
+    {
+        var id = NormalizeHotelId(hotelId);
+        var built = await BuildMessagesAsync(id);
+        if (built.Error is not null)
+            return (null, built.Error);
+        var (hotelList, hotelListError) = await HotelListAsync(id);
+        if (hotelListError is not null)
+            return (null, hotelListError);
+        var (landingPages, landingError) = await LandingPagesAsync(id);
+        if (landingError is not null)
+            return (null, landingError);
+        return (new HostGoogleAriPreview
+        {
+            HotelId = id,
+            ChannelId = built.Target!.ChannelId,
+            Hash = HostGoogleAriXml.PayloadHash(built.Messages!),
+            HotelListXml = hotelList!,
+            LandingPagesXml = landingPages!,
+            Messages = built.Messages!.ToList()
+        }, null);
     }
 
     private async Task<(HostGoogleAriPushResult? Result, int Status, string? Error)> PushCoreAsync(string hotelId, bool force)
@@ -169,35 +196,13 @@ public sealed class HostGoogleAri
         if (!target.Enabled && !force)
             return (null, 409, "google-disabled");
 
-        var now = DateTimeOffset.UtcNow;
-        var (availability, availabilityError) = await ReadLiveAvailabilityAsync(target.ChannelId, now);
-        if (availabilityError is not null)
-            return await FailAsync(target, 409, availabilityError);
-        var (rates, ratesError) = await ReadLiveRatesAsync(target.ChannelId, now);
-        if (ratesError is not null)
-            return await FailAsync(target, 409, ratesError);
-        if (availability is null || rates is null)
-            return await FailAsync(target, 409, "snapshot-missing");
-        if (!ChannelHorizonStandards.SnapshotCoversMinimum(availability.From, availability.To))
-            return await FailAsync(target, 409, "horizon-short");
+        var built = await BuildMessagesAsync(hotelId);
+        if (built.Error is not null)
+            return await FailAsync(target, built.Status, built.Error);
 
-        IReadOnlyList<HostGoogleAriMessage> messages;
-        try
-        {
-            messages = HostGoogleAriXml.BuildAll(target, availability, rates, now);
-        }
-        catch (Exception ex)
-        {
-            return await FailAsync(target, 500, "xml-build-failed:" + ex.Message);
-        }
-
-        foreach (var message in messages)
-        {
-            if (!HostGoogleAriXml.TryValidate(message.Xml, out var invalid))
-                return await FailAsync(target, 500, invalid ?? "xml-invalid");
-        }
-
+        var messages = built.Messages!;
         var hash = HostGoogleAriXml.PayloadHash(messages);
+        var now = DateTimeOffset.UtcNow;
         var state = await _store.GetAsync<HostGoogleAriState>(HostCollections.GoogleAriState, hotelId)
             ?? new HostGoogleAriState { HotelId = hotelId, ChannelId = target.ChannelId };
         state.LastAttemptUtc = now;
@@ -298,6 +303,43 @@ public sealed class HostGoogleAri
             Messages = messages,
             State = state
         }, status, error);
+    }
+
+    private async Task<(HostGoogleAriTarget? Target, IReadOnlyList<HostGoogleAriMessage>? Messages, int Status, string? Error)> BuildMessagesAsync(string hotelId)
+    {
+        var target = await _store.GetAsync<HostGoogleAriTarget>(HostCollections.GoogleAri, hotelId);
+        if (target is null)
+            return (null, null, 404, "google-target-missing");
+
+        var now = DateTimeOffset.UtcNow;
+        var (availability, availabilityError) = await ReadLiveAvailabilityAsync(target.ChannelId, now);
+        if (availabilityError is not null)
+            return (target, null, 409, availabilityError);
+        var (rates, ratesError) = await ReadLiveRatesAsync(target.ChannelId, now);
+        if (ratesError is not null)
+            return (target, null, 409, ratesError);
+        if (availability is null || rates is null)
+            return (target, null, 409, "snapshot-missing");
+        if (!ChannelHorizonStandards.SnapshotCoversMinimum(availability.From, availability.To))
+            return (target, null, 409, "horizon-short");
+
+        IReadOnlyList<HostGoogleAriMessage> messages;
+        try
+        {
+            messages = HostGoogleAriXml.BuildAll(target, availability, rates, now);
+        }
+        catch (Exception ex)
+        {
+            return (target, null, 500, "xml-build-failed:" + ex.Message);
+        }
+
+        foreach (var message in messages)
+        {
+            if (!HostGoogleAriXml.TryValidate(message.Xml, out var invalid))
+                return (target, null, 500, invalid ?? "xml-invalid");
+        }
+
+        return (target, messages, 200, null);
     }
 
     private async Task<(HostCachedAvailability? Cache, string? Error)> ReadLiveAvailabilityAsync(string channelId, DateTimeOffset now)

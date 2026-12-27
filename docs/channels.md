@@ -23,7 +23,7 @@ PAT is a requirement when the agent signs in with a token. The PAT feature stays
 - A local agent that runs on a schedule and calls the hotel API on the same machine
 - A hosted agent, `HotelDruid.Channels.Host`. The hotel connects outbound over HTTPS WebSockets. The hotel needs no inbound port.
 - A hotel website sales channel. Adding the `website` recipe creates that channel. A web-form token quotes from the cached website availability and daily rates, then submits a booking or a reservation. The hotel website can embed the widget or link the landing page. Only offers the hotel enabled on the website channel set are quoted. Optional enabled offer ids and tariff ids keep only those rate plans.
-- A Google Hotels ARI connector on the hosted agent. Cached availability and daily rates are pushed as Hotel Center XML when a snapshot changes. Delivery state advances only after Google accepts the payload.
+- A Google Hotels ARI connector on the hosted agent. Cached availability and daily rates are pushed as Hotel Center XML when a snapshot changes. Delivery state advances only after Google accepts the payload. The Channels page maps the Google hotel, property, landing page, room types, and offers. Channels also shows the latest Google Hotels delivery report.
 - A Booking.com Connectivity connector on the hosted agent. Cached availability and daily rates are pushed as OTA 2003B XML. Reservations are polled and acknowledged only after the hotel or the encrypted offline queue has acted. The Channels page maps the Booking.com hotel, room types, and offers. A desk no-show on a Booking.com stay is reported back to Booking.com. Payment-detail exchange with the OTA stays off.
 - An Expedia ARI connector. Cached availability and daily rates are pushed as OTA XML. Only hotel-enabled channel-set offers are published. A rate-plan map with rows keeps only those mapped offers.
 - An Airbnb calendar connector. Cached availability and daily rates are pushed as calendar JSON. The same hotel-enabled offer and rate-plan rules apply.
@@ -201,6 +201,7 @@ PUT    /api/host/admin/google/{hotelId}
 GET    /api/host/admin/google/{hotelId}
 DELETE /api/host/admin/google/{hotelId}
 POST   /api/host/admin/google/{hotelId}/push
+GET    /api/host/admin/google/{hotelId}/preview
 GET    /api/host/admin/google/{hotelId}/listings
 GET    /api/host/google/landing-pages/{hotelId}
 ```
@@ -223,11 +224,11 @@ Each message is UTF-8 `application/xml` and stays under 5 MB. Consecutive nights
 
 The payload hash is compared with `lastPushedHash`. An unchanged hash is not sent again. Google can answer HTTP 200 with `<Errors>` or `<Issues>` in the XML body. That counts as a failed delivery. `lastPushedHash` and `lastSuccessUtc` move only after HTTP 2xx and a clean XML body. A failure is stored with its time, and the next snapshot event or manual push retries the unacknowledged state.
 
-`DryRun` builds and validates the XML and does not POST it. Use that for Hotel Center certification before the first live push. Point `baseUrl` at a staging or mock host for the same checks.
+`DryRun` builds and validates the XML and does not POST it. `GET /api/host/admin/google/{hotelId}/preview` returns the same ARI messages, plus the hotel list and the landing-page feed. Use that for Hotel Center certification before the first live push. Point `baseUrl` at a staging or mock host for the same checks.
 
 The landing-page feed is Google `<PointsOfSale>` XML. The URL is the hotel `/book` page with the web-form token and Google variables `(CHECKINYEAR)-(CHECKINMONTH)-(CHECKINDAY)`, `(CHECKOUTYEAR)-(CHECKOUTMONTH)-(CHECKOUTDAY)`, `(NUM-ADULTS)`, `(ROOM-ID)`, `(RATE-PLAN-ID)`, and `(USER-LANGUAGE)`. Those names match the `/book` query parameters `checkin`, `checkout`, `adults`, `roomType`, `offer`, and `lang`. `GET /api/host/admin/google/{hotelId}/listings` returns the hotel-list XML built from the stored property metadata.
 
-Hotel Center onboarding still needs the partner account, the hotel list, and this landing-page feed. Google authenticates ARI uploads by IP allowlisting. Give Hotel Center the public addresses of the hosted agent. Keep the hosted agent on HTTPS. Do not open an inbound port on the hotel.
+Hotel Center onboarding still needs the partner account, the hotel list, and this landing-page feed. Google authenticates ARI uploads by IP allowlisting. Give Hotel Center the public addresses of the hosted agent. Keep the hosted agent on HTTPS. Do not open an inbound port on the hotel. Certification is a later request to Google, made when a live hotel asks for production traffic. The software component set is already in place, including preview and dry-run. The hosting service can run that validation as a later live-hotel job. The certification notes are in [components/channels/HotelDruid.Channels.Google/README.md](../components/channels/HotelDruid.Channels.Google/README.md).
 
 ## Booking.com Connectivity
 
