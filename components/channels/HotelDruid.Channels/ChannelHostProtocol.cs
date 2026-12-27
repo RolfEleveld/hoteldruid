@@ -19,6 +19,8 @@ public static class ChannelHostEvents
     public const string GoogleStatePublished = "google.state.published";
     public const string ExpediaMappingPublished = "expedia.mapping.published";
     public const string ExpediaStatePublished = "expedia.state.published";
+    public const string AirbnbMappingPublished = "airbnb.mapping.published";
+    public const string AirbnbStatePublished = "airbnb.state.published";
     public const string ReservationRequested = "reservation.requested";
     public const string ReservationProcessed = "reservation.processed";
     public const string PendingPickup = "pending.pickup";

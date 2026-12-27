@@ -44,6 +44,9 @@ internal sealed class HostTestContext : IAsyncDisposable
             ["HostExpediaUsername"] = "expedia-account",
             ["HostExpediaPassword"] = "expedia-secret",
             ["HostExpediaPollSeconds"] = "0",
+            ["HostAirbnbClientId"] = "airbnb-client",
+            ["HostAirbnbToken"] = "airbnb-secret",
+            ["HostAirbnbPollSeconds"] = "0",
             ["HostSecurePath"] = "true"
         };
         configure?.Invoke(settings);

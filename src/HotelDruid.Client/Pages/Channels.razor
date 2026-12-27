@@ -579,6 +579,87 @@
                             }
                         }
 
+                        <h2 class="h5 mt-4">@L["channels.airbnbMapping", "Airbnb mapping"]</h2>
+                        <p class="text-muted">@L["channels.airbnbMappingHelp", "Map the Airbnb listing, room types, and offers. The access token stays on the hosted agent. The hotel sends this mapping out on the hosted connection."]</p>
+                        <div class="mb-2">
+                            <label class="form-label">@L["channels.bookingChannel", "Channel"]</label>
+                            <select class="form-select" @bind="airbnbChannelId">
+                                <option value="">@L["channels.chooseChannel", "Choose a channel"]</option>
+                                @foreach (var channel in status.Channels)
+                                {
+                                    <option value="@channel.Id">@channel.Name</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label">@L["channels.airbnbListingId", "Airbnb listing id"]</label>
+                            <input class="form-control" @bind="airbnbListingId" />
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label">@L["channels.airbnbClientId", "Client id"]</label>
+                            <input class="form-control" @bind="airbnbClientId" />
+                            <div class="form-text">@L["channels.airbnbClientIdHelp", "Optional override. Leave empty to use the hosted-agent client id."]</div>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label">@L["channels.bookingCurrency", "Currency"]</label>
+                            <input class="form-control" @bind="airbnbCurrency" />
+                        </div>
+                        @if (roomTypes.Count > 0)
+                        {
+                            <div class="form-label">@L["channels.bookingRoomTypes", "Room types"]</div>
+                            @foreach (var roomType in roomTypes)
+                            {
+                                <div class="mb-2">
+                                    <label class="form-label">@roomType.Name</label>
+                                    <input class="form-control" value="@BookingMapValue(airbnbRoomTypeMap, roomType.Id)" @onchange="args => SetBookingMap(airbnbRoomTypeMap, roomType.Id, args)" placeholder="@L["channels.airbnbRoomTypeCode", "Airbnb listing code"]" />
+                                </div>
+                            }
+                        }
+                        @if (offers.Count > 0)
+                        {
+                            <div class="form-label">@L["channels.bookingOffers", "Offers"]</div>
+                            @foreach (var offer in offers)
+                            {
+                                <div class="mb-2">
+                                    <label class="form-label">@offer.Name</label>
+                                    <input class="form-control" value="@BookingMapValue(airbnbRatePlanMap, offer.Id)" @onchange="args => SetBookingMap(airbnbRatePlanMap, offer.Id, args)" placeholder="@L["channels.airbnbRatePlanCode", "Airbnb rate plan code"]" />
+                                </div>
+                            }
+                        }
+                        <div class="mb-2 form-check">
+                            <input class="form-check-input" type="checkbox" id="airbnbEnabled" @bind="airbnbEnabled" />
+                            <label class="form-check-label" for="airbnbEnabled">@L["channels.airbnbEnabled", "Send this mapping to Airbnb"]</label>
+                        </div>
+                        <div class="mb-2 form-check">
+                            <input class="form-check-input" type="checkbox" id="airbnbDryRun" @bind="airbnbDryRun" />
+                            <label class="form-check-label" for="airbnbDryRun">@L["channels.airbnbDryRun", "Dry run: build the calendar and do not send it"]</label>
+                        </div>
+                        <button class="btn btn-primary" @onclick="SaveAirbnbMappingAsync">@L["channels.saveAirbnbMapping", "Save Airbnb mapping"]</button>
+
+                        <h3 class="h6 mt-3">@L["channels.airbnbStatus", "Airbnb delivery"]</h3>
+                        <p class="text-muted">@L["channels.airbnbStatusHelp", "The hosted agent keeps the latest Airbnb push and reservation poll."]</p>
+                        @if (airbnbStatus is null)
+                        {
+                            <p class="text-muted">@L["channels.airbnbStatusMissing", "No Airbnb delivery state has arrived yet."]</p>
+                        }
+                        else
+                        {
+                            <p>@L["channels.bookingLastPush", "Last availability push"]: @Stamp(airbnbStatus.Delivery.LastSuccessUtc ?? airbnbStatus.Delivery.LastAttemptUtc)</p>
+                            @if (airbnbStatus.Delivery.LastDryRun)
+                            {
+                                <p>@L["channels.bookingLastPushDryRun", "The last availability push was a dry run."]</p>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(airbnbStatus.Delivery.LastError))
+                            {
+                                <p class="text-danger">@L["channels.bookingLastPushError", "Last push error"]: @airbnbStatus.Delivery.LastError</p>
+                            }
+                            <p>@L["channels.bookingLastPoll", "Last reservation poll"]: @Stamp(airbnbStatus.Delivery.LastPollSuccessUtc ?? airbnbStatus.Delivery.LastPollUtc) (@airbnbStatus.Delivery.LastPollCount)</p>
+                            @if (!string.IsNullOrWhiteSpace(airbnbStatus.Delivery.LastPollError))
+                            {
+                                <p class="text-danger">@L["channels.bookingLastPollError", "Last poll error"]: @airbnbStatus.Delivery.LastPollError</p>
+                            }
+                        }
+
                         <h2 class="h5 mt-4">@L["channels.availability", "Availability"]</h2>
                         <p class="text-muted">@L["channels.availabilityHelp", "Free rooms are counted from stays. Departure morning is free. A closed set publishes zero. Only Daily offers are counted."]</p>
                         <div class="row g-2">
@@ -775,6 +856,19 @@
                 expediaRoomTypeMap = new Dictionary<string, string>(expediaMapping.RoomTypeMap ?? [], StringComparer.OrdinalIgnoreCase);
                 expediaRatePlanMap = new Dictionary<string, string>(expediaMapping.RatePlanMap ?? [], StringComparer.OrdinalIgnoreCase);
             }
+            airbnbStatus = await Http.GetFromJsonAsync<ChannelAirbnbStatusModel>("/api/channels/airbnb-status");
+            var airbnbMapping = await Http.GetFromJsonAsync<ChannelAirbnbMappingModel>("/api/channels/airbnb-mapping");
+            if (airbnbMapping is not null)
+            {
+                airbnbChannelId = airbnbMapping.ChannelId ?? "";
+                airbnbListingId = airbnbMapping.ListingId ?? "";
+                airbnbClientId = airbnbMapping.ClientId ?? "";
+                airbnbCurrency = string.IsNullOrWhiteSpace(airbnbMapping.CurrencyCode) ? "EUR" : airbnbMapping.CurrencyCode;
+                airbnbEnabled = airbnbMapping.Enabled;
+                airbnbDryRun = airbnbMapping.DryRun;
+                airbnbRoomTypeMap = new Dictionary<string, string>(airbnbMapping.RoomTypeMap ?? [], StringComparer.OrdinalIgnoreCase);
+                airbnbRatePlanMap = new Dictionary<string, string>(airbnbMapping.RatePlanMap ?? [], StringComparer.OrdinalIgnoreCase);
+            }
             var googleMapping = await Http.GetFromJsonAsync<ChannelGoogleMappingModel>("/api/channels/google-mapping");
             if (googleMapping is not null)
             {
@@ -903,6 +997,30 @@
             return;
         }
         message = L["channels.expediaMappingSaved", "Expedia mapping saved."];
+        await LoadAsync();
+    }
+
+    private async Task SaveAirbnbMappingAsync()
+    {
+        message = null;
+        error = null;
+        var response = await Http.PutAsJsonAsync("/api/channels/airbnb-mapping", new
+        {
+            ChannelId = airbnbChannelId,
+            ListingId = airbnbListingId,
+            ClientId = airbnbClientId,
+            CurrencyCode = airbnbCurrency,
+            RoomTypeMap = airbnbRoomTypeMap,
+            RatePlanMap = airbnbRatePlanMap,
+            Enabled = airbnbEnabled,
+            DryRun = airbnbDryRun
+        });
+        if (!response.IsSuccessStatusCode)
+        {
+            error = await response.Content.ReadAsStringAsync();
+            return;
+        }
+        message = L["channels.airbnbMappingSaved", "Airbnb mapping saved."];
         await LoadAsync();
     }
 
@@ -1269,6 +1387,15 @@
     private ChannelExpediaStatusModel? expediaStatus;
     private Dictionary<string, string> expediaRoomTypeMap = new(StringComparer.OrdinalIgnoreCase);
     private Dictionary<string, string> expediaRatePlanMap = new(StringComparer.OrdinalIgnoreCase);
+    private string? airbnbChannelId;
+    private string? airbnbListingId;
+    private string? airbnbClientId;
+    private string airbnbCurrency = "EUR";
+    private bool airbnbEnabled;
+    private bool airbnbDryRun = true;
+    private ChannelAirbnbStatusModel? airbnbStatus;
+    private Dictionary<string, string> airbnbRoomTypeMap = new(StringComparer.OrdinalIgnoreCase);
+    private Dictionary<string, string> airbnbRatePlanMap = new(StringComparer.OrdinalIgnoreCase);
 
     private string Stamp(DateTimeOffset? value)
         => value?.ToString("u") ?? L["channels.never", "Never"];
@@ -1372,6 +1499,35 @@
     }
 
     private sealed class ChannelExpediaDeliveryModel
+    {
+        public DateTimeOffset? LastSuccessUtc { get; set; }
+        public DateTimeOffset? LastAttemptUtc { get; set; }
+        public string? LastError { get; set; }
+        public bool LastDryRun { get; set; }
+        public DateTimeOffset? LastPollUtc { get; set; }
+        public DateTimeOffset? LastPollSuccessUtc { get; set; }
+        public string? LastPollError { get; set; }
+        public int LastPollCount { get; set; }
+    }
+
+    private sealed class ChannelAirbnbMappingModel
+    {
+        public string? ChannelId { get; set; }
+        public string? ListingId { get; set; }
+        public string? ClientId { get; set; }
+        public string? CurrencyCode { get; set; }
+        public Dictionary<string, string>? RoomTypeMap { get; set; }
+        public Dictionary<string, string>? RatePlanMap { get; set; }
+        public bool Enabled { get; set; }
+        public bool DryRun { get; set; } = true;
+    }
+
+    private sealed class ChannelAirbnbStatusModel
+    {
+        public ChannelAirbnbDeliveryModel Delivery { get; set; } = new();
+    }
+
+    private sealed class ChannelAirbnbDeliveryModel
     {
         public DateTimeOffset? LastSuccessUtc { get; set; }
         public DateTimeOffset? LastAttemptUtc { get; set; }

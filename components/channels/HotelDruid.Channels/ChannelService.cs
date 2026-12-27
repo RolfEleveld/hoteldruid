@@ -479,6 +479,93 @@ public sealed class ChannelService
         return (state, null);
     }
 
+    public async Task<ChannelAirbnbMapping?> AirbnbMappingAsync()
+    {
+        if (!await _feature.AllowedAsync())
+            return null;
+        await EnsureReadyAsync();
+        return await _store.GetAsync<ChannelAirbnbMapping>(ChannelLimits.AirbnbMappingCollection, ChannelLimits.AirbnbMappingKey)
+            ?? new ChannelAirbnbMapping();
+    }
+
+    public async Task<(ChannelAirbnbMapping? Mapping, string? Error)> SaveAirbnbMappingAsync(ChannelAirbnbMapping incoming)
+    {
+        if (!await _feature.AllowedAsync())
+            return (null, "feature-off");
+        await EnsureReadyAsync();
+
+        var channelId = (incoming.ChannelId ?? "").Trim();
+        if (string.IsNullOrWhiteSpace(channelId))
+            return (null, "channel-required");
+        var channel = await _store.GetAsync<ChannelRecord>(ChannelLimits.ChannelsCollection, channelId);
+        if (channel is null)
+            return (null, "channel-missing");
+        if (incoming.Enabled && string.IsNullOrWhiteSpace(incoming.ListingId))
+            return (null, "listing-required");
+
+        var roomTypes = (await _store.ListAsync<ChannelRoomType>(ChannelLimits.RoomTypesCollection))
+            .Select(row => row.Id)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var offers = (await _store.ListAsync<ChannelOffer>(ChannelLimits.OffersCollection))
+            .Select(row => row.Id)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var roomTypeMap = CleanMap(incoming.RoomTypeMap);
+        var ratePlanMap = CleanMap(incoming.RatePlanMap);
+        if (roomTypeMap.Keys.Any(id => !roomTypes.Contains(id)))
+            return (null, "room-type-missing");
+        if (ratePlanMap.Keys.Any(id => !offers.Contains(id)))
+            return (null, "offer-missing");
+
+        var mapping = new ChannelAirbnbMapping
+        {
+            HotelId = string.IsNullOrWhiteSpace(incoming.HotelId) ? "hotel" : incoming.HotelId.Trim(),
+            ChannelId = channelId,
+            ListingId = (incoming.ListingId ?? "").Trim(),
+            ClientId = (incoming.ClientId ?? "").Trim(),
+            CurrencyCode = string.IsNullOrWhiteSpace(incoming.CurrencyCode) ? "EUR" : incoming.CurrencyCode.Trim(),
+            HorizonDays = ChannelHorizonStandards.ClampKnown(incoming.HorizonDays),
+            RoomTypeMap = roomTypeMap,
+            RatePlanMap = ratePlanMap,
+            Enabled = incoming.Enabled,
+            DryRun = incoming.DryRun
+        };
+        await _store.SaveAsync(ChannelLimits.AirbnbMappingCollection, ChannelLimits.AirbnbMappingKey, mapping);
+        return (mapping, null);
+    }
+
+    public async Task<ChannelAirbnbStatus?> AirbnbStatusAsync()
+    {
+        if (!await _feature.AllowedAsync())
+            return null;
+        await EnsureReadyAsync();
+        var mapping = await AirbnbMappingAsync() ?? new ChannelAirbnbMapping();
+        var delivery = await _store.GetAsync<ChannelAirbnbDeliveryState>(ChannelLimits.AirbnbStateCollection, ChannelLimits.AirbnbStateKey)
+            ?? new ChannelAirbnbDeliveryState { ChannelId = mapping.ChannelId };
+        return new ChannelAirbnbStatus { Mapping = mapping, Delivery = delivery };
+    }
+
+    public async Task<(ChannelAirbnbDeliveryState? State, string? Error)> SaveAirbnbDeliveryStateAsync(ChannelAirbnbDeliveryState incoming)
+    {
+        if (!await _feature.AllowedAsync())
+            return (null, "feature-off");
+        await EnsureReadyAsync();
+        var state = new ChannelAirbnbDeliveryState
+        {
+            ChannelId = (incoming.ChannelId ?? "").Trim(),
+            LastSuccessUtc = incoming.LastSuccessUtc,
+            LastAttemptUtc = incoming.LastAttemptUtc,
+            LastFailureUtc = incoming.LastFailureUtc,
+            LastError = string.IsNullOrWhiteSpace(incoming.LastError) ? null : incoming.LastError.Trim(),
+            LastDryRun = incoming.LastDryRun,
+            LastPollUtc = incoming.LastPollUtc,
+            LastPollSuccessUtc = incoming.LastPollSuccessUtc,
+            LastPollError = string.IsNullOrWhiteSpace(incoming.LastPollError) ? null : incoming.LastPollError.Trim(),
+            LastPollCount = incoming.LastPollCount
+        };
+        await _store.SaveAsync(ChannelLimits.AirbnbStateCollection, ChannelLimits.AirbnbStateKey, state);
+        return (state, null);
+    }
+
     public async Task<IReadOnlyList<ChannelBookingReport>> ListBookingReportsAsync()
     {
         if (!await _feature.AllowedAsync())

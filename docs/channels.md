@@ -26,7 +26,7 @@ PAT is a requirement when the agent signs in with a token. The PAT feature stays
 - A Google Hotels ARI connector on the hosted agent. Cached availability and daily rates are pushed as Hotel Center XML when a snapshot changes. Delivery state advances only after Google accepts the payload. The Channels page maps the Google hotel, property, landing page, room types, and offers. Channels also shows the latest Google Hotels delivery report.
 - A Booking.com Connectivity connector on the hosted agent. Cached availability and daily rates are pushed as OTA 2003B XML. Reservations are polled and acknowledged only after the hotel or the encrypted offline queue has acted. The Channels page maps the Booking.com hotel, room types, and offers. A desk no-show on a Booking.com stay is reported back to Booking.com. Payment-detail exchange with the OTA stays off.
 - An Expedia connector on the hosted agent. Cached availability and daily rates are pushed as OTA XML. Reservations are polled and acknowledged only after the hotel or the encrypted offline queue has acted. The Channels page maps the Expedia property, room types, and offers. Channels also shows the latest Expedia delivery report. Only hotel-enabled channel-set offers are published. A rate-plan map with rows keeps only those mapped offers.
-- An Airbnb calendar connector. Cached availability and daily rates are pushed as calendar JSON. The same hotel-enabled offer and rate-plan rules apply.
+- An Airbnb connector on the hosted agent. Cached availability and daily rates are pushed as calendar JSON. Reservations are polled and acknowledged only after the hotel or the encrypted offline queue has acted. The Channels page maps the Airbnb listing, room types, and offers. Channels also shows the latest Airbnb delivery report. The same hotel-enabled offer and rate-plan rules apply.
 
 ## Local agent sign-in
 
@@ -364,16 +364,53 @@ Reservation poll posts `OTA_ReadRQ` to `/eqc/br`. New bookings, modifications, a
 
 Expedia certification is a later request to Expedia, made when a live hotel asks for production traffic. The software component set is already in place, including preview and dry-run. The hosting service can run that validation as a later live-hotel job. Keep the hosted agent on HTTPS. Do not open an inbound port on the hotel. Do not commit partner passwords. The certification notes are in [components/channels/HotelDruid.Channels.Expedia/README.md](../components/channels/HotelDruid.Channels.Expedia/README.md).
 
-## Airbnb and the hotel website
+## Airbnb
 
-Airbnb uses the same hosted admin token as Booking.com, Google, and Expedia. The hotel still enables which Daily offers those channels sell with a channel set. A rate-plan map with rows publishes only those mapped offers.
+The hosted agent can push the calendar to Airbnb and poll reservations. The hotel still connects outbound over HTTPS WebSockets. Airbnb never calls the hotel. Configuration and delivery state are one JSON file each under the hosted-agent data folder. There is no database. The hosted agent still stores no readable guest name, email, phone, or notes.
+
+Admin routes use the same admin token as the other hosted-agent admin routes.
 
 ```
 PUT    /api/host/admin/airbnb/{hotelId}
 GET    /api/host/admin/airbnb/{hotelId}
 DELETE /api/host/admin/airbnb/{hotelId}
 POST   /api/host/admin/airbnb/{hotelId}/push
+POST   /api/host/admin/airbnb/{hotelId}/poll
+GET    /api/host/admin/airbnb/{hotelId}/preview
 POST   /api/host/admin/airbnb/{hotelId}/reservations
+```
+
+`PUT` stores `listingId`, `channelId`, `clientId` (optional override), `baseUrl` (default `https://api.airbnb.com`), `currencyCode`, `horizonDays` (default 370, minimum 365), `roomTypeMap`, `ratePlanMap`, `enabled`, and `dryRun`. A cached snapshot shorter than 365 nights is refused. The desk can store the same mapping at `PUT /api/channels/airbnb-mapping`. Files:
+
+```
+<data>/collections/host_airbnb/<hotelId>.json
+<data>/collections/host_airbnb_state/<hotelId>.json
+<data>/collections/host_airbnb_reservations/<id>.json
+```
+
+Partner credentials stay out of those files:
+
+```
+HOTELDRUID_HOST_AIRBNB_CLIENT_ID=...
+HOTELDRUID_HOST_AIRBNB_TOKEN=...
+HOTELDRUID_HOST_AIRBNB_POLL_SECONDS=60
+```
+
+The same values can be set as `HostAirbnbClientId`, `HostAirbnbToken`, and `HostAirbnbPollSeconds`. A poll interval of 0 turns the background poll off. Live posts use a Bearer token.
+
+When the hotel publishes a changed availability or rate snapshot, or when an administrator posts the push route, the hosted agent reads the cached snapshots for that channel. A missing or expired snapshot is refused and nothing is sent. The connector posts calendar JSON to `/v2/calendar`. Nightly amounts match the `/book` quote. Room type and offer ids are mapped through `roomTypeMap` and `ratePlanMap`.
+
+The payload hash is compared with `lastPushedHash`. An unchanged hash is not sent again. `lastPushedHash` and `lastSuccessUtc` move only after Airbnb accepts the payload. `DryRun` builds the calendar and does not POST it. `GET /api/host/admin/airbnb/{hotelId}/preview` returns the same calendar.
+
+Reservation poll reads `/v2/reservations`. New bookings, modifications, and cancellations use the shared booking path. Airbnb is acknowledged at `/v2/reservations/{code}/confirm` only after the hotel or the encrypted queue has acted. The same channel, booking reference, and event is stored once.
+
+Airbnb certification is a later request to Airbnb, made when a live hotel asks for production traffic. The software component set is already in place, including preview and dry-run. The hosting service can run that validation as a later live-hotel job. Keep the hosted agent on HTTPS. Do not open an inbound port on the hotel. Do not commit access tokens. The certification notes are in [components/channels/HotelDruid.Channels.Airbnb/README.md](../components/channels/HotelDruid.Channels.Airbnb/README.md).
+
+## Hotel website
+
+The hotel website uses the same hosted admin token as the other hosted channels. The hotel still enables which Daily offers that channel sells with a channel set.
+
+```
 PUT    /api/host/admin/website/{hotelId}
 GET    /api/host/admin/website/{hotelId}
 DELETE /api/host/admin/website/{hotelId}

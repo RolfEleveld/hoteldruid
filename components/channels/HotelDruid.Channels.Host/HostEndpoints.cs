@@ -610,11 +610,32 @@ public static class HostEndpoints
             if (!IsAdmin(context, options))
                 return AdminDenied(options);
             var (result, status, error) = await airbnb.PushAsync(hotelId, force: true);
+            await context.RequestServices.GetRequiredService<HostRuntime>().PublishAirbnbStateAsync(hotelId);
             if (status == 404)
                 return Results.NotFound(new { error });
             if (status >= 400)
                 return Results.Json(new { error, result }, statusCode: status);
             return Results.Ok(result);
+        });
+        app.MapPost("/api/host/admin/airbnb/{hotelId}/poll", async (HttpContext context, string hotelId, HostRuntime runtime, HostOptions options) =>
+        {
+            if (!IsAdmin(context, options))
+                return AdminDenied(options);
+            var (result, status, error) = await runtime.PollAirbnbAsync(hotelId);
+            if (status == 404)
+                return Results.NotFound(new { error });
+            if (status >= 400)
+                return Results.Json(new { error, result }, statusCode: status);
+            return Results.Ok(result);
+        });
+        app.MapGet("/api/host/admin/airbnb/{hotelId}/preview", async (HttpContext context, string hotelId, HostAirbnb airbnb, HostOptions options) =>
+        {
+            if (!IsAdmin(context, options))
+                return AdminDenied(options);
+            var (preview, error) = await airbnb.PreviewAsync(hotelId);
+            if (error is "airbnb-target-missing")
+                return Results.NotFound(new { error });
+            return error is null ? Results.Ok(preview) : Results.Json(new { error }, statusCode: 409);
         });
         app.MapPost("/api/host/admin/airbnb/{hotelId}/reservations", async (HttpContext context, string hotelId, HostAirbnbReservation body, HostAirbnb airbnb, HostRuntime runtime, HostOptions options) =>
         {

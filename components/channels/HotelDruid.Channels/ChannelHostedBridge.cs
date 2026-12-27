@@ -193,6 +193,10 @@ public sealed class ChannelHostedBridge
         var expedia = await _client.GetAsync<ChannelExpediaMapping>(_settings, "/api/channels/expedia-mapping", cancellationToken);
         if (expedia is not null && !string.IsNullOrWhiteSpace(expedia.ChannelId))
             await SendAsync(socket, ChannelHostEvents.ExpediaMappingPublished, expedia, cancellationToken);
+
+        var airbnb = await _client.GetAsync<ChannelAirbnbMapping>(_settings, "/api/channels/airbnb-mapping", cancellationToken);
+        if (airbnb is not null && !string.IsNullOrWhiteSpace(airbnb.ChannelId))
+            await SendAsync(socket, ChannelHostEvents.AirbnbMappingPublished, airbnb, cancellationToken);
     }
 
     private async Task HandleAsync(ClientWebSocket socket, ChannelHostEnvelope envelope, CancellationToken cancellationToken)
@@ -234,6 +238,14 @@ public sealed class ChannelHostedBridge
             var state = ChannelHostJson.Payload<ChannelExpediaDeliveryState>(envelope);
             if (state is not null)
                 await _client.PostAsync(_settings, "/api/channels/expedia-status", state, cancellationToken);
+            return;
+        }
+
+        if (string.Equals(envelope.Type, ChannelHostEvents.AirbnbStatePublished, StringComparison.OrdinalIgnoreCase))
+        {
+            var state = ChannelHostJson.Payload<ChannelAirbnbDeliveryState>(envelope);
+            if (state is not null)
+                await _client.PostAsync(_settings, "/api/channels/airbnb-status", state, cancellationToken);
             return;
         }
 

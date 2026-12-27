@@ -1754,6 +1754,20 @@
   <data name="channels.expediaStatus" xml:space="preserve"><value>Expedia-Zustellung</value></data>
   <data name="channels.expediaStatusHelp" xml:space="preserve"><value>Der gehostete Agent hält den letzten Expedia-Push und die letzte Reservierungsabfrage.</value></data>
   <data name="channels.expediaStatusMissing" xml:space="preserve"><value>Es ist noch kein Expedia-Zustellstand angekommen.</value></data>
+  <data name="channels.airbnbMapping" xml:space="preserve"><value>Airbnb-Zuordnung</value></data>
+  <data name="channels.airbnbMappingHelp" xml:space="preserve"><value>Ordnen Sie das Airbnb-Inserat, die Zimmertypen und die Angebote zu. Das Zugriffstoken bleibt auf dem gehosteten Agenten. Das Hotel sendet diese Zuordnung über die gehostete Verbindung.</value></data>
+  <data name="channels.airbnbListingId" xml:space="preserve"><value>Airbnb-Inseratsnummer</value></data>
+  <data name="channels.airbnbClientId" xml:space="preserve"><value>Client-Nummer</value></data>
+  <data name="channels.airbnbClientIdHelp" xml:space="preserve"><value>Optionale Überschreibung. Leer lassen, um die Client-Nummer des gehosteten Agenten zu verwenden.</value></data>
+  <data name="channels.airbnbRoomTypeCode" xml:space="preserve"><value>Airbnb-Inseratscode</value></data>
+  <data name="channels.airbnbRatePlanCode" xml:space="preserve"><value>Airbnb-Ratenplancode</value></data>
+  <data name="channels.airbnbEnabled" xml:space="preserve"><value>Diese Zuordnung an Airbnb senden</value></data>
+  <data name="channels.airbnbDryRun" xml:space="preserve"><value>Trockenlauf: den Kalender bauen und nicht senden</value></data>
+  <data name="channels.saveAirbnbMapping" xml:space="preserve"><value>Airbnb-Zuordnung speichern</value></data>
+  <data name="channels.airbnbMappingSaved" xml:space="preserve"><value>Die Airbnb-Zuordnung ist gespeichert.</value></data>
+  <data name="channels.airbnbStatus" xml:space="preserve"><value>Airbnb-Zustellung</value></data>
+  <data name="channels.airbnbStatusHelp" xml:space="preserve"><value>Der gehostete Agent hält den letzten Airbnb-Push und die letzte Reservierungsabfrage.</value></data>
+  <data name="channels.airbnbStatusMissing" xml:space="preserve"><value>Es ist noch kein Airbnb-Zustellstand angekommen.</value></data>
   <data name="channels.availability" xml:space="preserve"><value>Verfügbarkeit</value></data>
   <data name="channels.availabilityHelp" xml:space="preserve"><value>Freie Zimmer werden aus den Aufenthalten gezählt. Der Abreisetag ist frei. Ein geschlossener Satz veröffentlicht null. Nur Tagesangebote zählen.</value></data>
   <data name="channels.allChannels" xml:space="preserve"><value>Jeder Kanal</value></data>

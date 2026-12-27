@@ -193,6 +193,7 @@ public sealed class HostRuntime
             await PublishBookingStateAsync(hotelId);
             await PublishGoogleStateAsync(hotelId);
             await PublishExpediaStateAsync(hotelId);
+            await PublishAirbnbStateAsync(hotelId);
         }
     }
 
@@ -214,6 +215,20 @@ public sealed class HostRuntime
     {
         var result = await _expedia.PollAsync(hotelId, HandoffExpediaAsync);
         await PublishExpediaStateAsync(hotelId);
+        return result;
+    }
+
+    public async Task PollAirbnbEnabledAsync()
+    {
+        await _airbnb.PollEnabledAsync(HandoffAirbnbAsync);
+        foreach (var hotelId in _hotels.Keys)
+            await PublishAirbnbStateAsync(hotelId);
+    }
+
+    public async Task<(HostAirbnbPollResult? Result, int Status, string? Error)> PollAirbnbAsync(string hotelId)
+    {
+        var result = await _airbnb.PollAsync(hotelId, HandoffAirbnbAsync);
+        await PublishAirbnbStateAsync(hotelId);
         return result;
     }
 
@@ -246,6 +261,14 @@ public sealed class HostRuntime
         if (state is null)
             return;
         await SendToHotelAsync(hotelId, ChannelHostEvents.ExpediaStatePublished, state);
+    }
+
+    public async Task PublishAirbnbStateAsync(string hotelId)
+    {
+        var state = await _airbnb.DeliveryStateAsync(hotelId);
+        if (state is null)
+            return;
+        await SendToHotelAsync(hotelId, ChannelHostEvents.AirbnbStatePublished, state);
     }
 
     private async Task PublishBookingMappingAsync(string hotelId, ChannelBookingMapping mapping)
@@ -320,6 +343,26 @@ public sealed class HostRuntime
         });
     }
 
+    private async Task PublishAirbnbMappingAsync(string hotelId, ChannelAirbnbMapping mapping)
+    {
+        var id = string.IsNullOrWhiteSpace(mapping.HotelId) ? hotelId : mapping.HotelId.Trim();
+        var existing = await _airbnb.ReadAsync(id);
+        await _airbnb.SaveAsync(id, new HostAirbnbTarget
+        {
+            HotelId = id,
+            ChannelId = mapping.ChannelId,
+            ListingId = mapping.ListingId,
+            ClientId = mapping.ClientId,
+            BaseUrl = existing?.Target.BaseUrl ?? HostAirbnb.DefaultBaseUrl,
+            CurrencyCode = mapping.CurrencyCode,
+            HorizonDays = mapping.HorizonDays,
+            RoomTypeMap = mapping.RoomTypeMap,
+            RatePlanMap = mapping.RatePlanMap,
+            Enabled = mapping.Enabled,
+            DryRun = mapping.DryRun
+        });
+    }
+
     private async Task<HostIncomingHandoff> HandoffBookingAsync(HostBookingTarget target, HostBookingReservation reservation)
     {
         var rates = await ReadRatesAsync(target.ChannelId);
@@ -376,6 +419,20 @@ public sealed class HostRuntime
             notes = string.IsNullOrWhiteSpace(notes) ? "modified" : "modified " + notes;
 
         var payload = _expedia.ToIncoming(target, reservation);
+        payload.Notes = notes;
+        payload.RequestType = ChannelLimits.KindReservation;
+        return await SubmitIncomingAsync(target.HotelId, payload);
+    }
+
+    private async Task<HostIncomingHandoff> HandoffAirbnbAsync(HostAirbnbTarget target, HostAirbnbReservation reservation)
+    {
+        var notes = reservation.Notes;
+        if (string.Equals(reservation.Event, HostAirbnbEvents.Cancelled, StringComparison.OrdinalIgnoreCase))
+            notes = string.IsNullOrWhiteSpace(notes) ? "cancelled" : "cancelled " + notes;
+        else if (string.Equals(reservation.Event, HostAirbnbEvents.Modified, StringComparison.OrdinalIgnoreCase))
+            notes = string.IsNullOrWhiteSpace(notes) ? "modified" : "modified " + notes;
+
+        var payload = _airbnb.ToIncoming(target, reservation);
         payload.Notes = notes;
         payload.RequestType = ChannelLimits.KindReservation;
         return await SubmitIncomingAsync(target.HotelId, payload);
@@ -721,6 +778,17 @@ public sealed class HostRuntime
             {
                 await PublishExpediaMappingAsync(hotelId, payload);
                 await PublishExpediaStateAsync(hotelId);
+            }
+            return;
+        }
+
+        if (string.Equals(envelope.Type, ChannelHostEvents.AirbnbMappingPublished, StringComparison.OrdinalIgnoreCase))
+        {
+            var payload = ChannelHostJson.Payload<ChannelAirbnbMapping>(envelope);
+            if (payload is not null)
+            {
+                await PublishAirbnbMappingAsync(hotelId, payload);
+                await PublishAirbnbStateAsync(hotelId);
             }
             return;
         }

@@ -24,6 +24,10 @@ public static class ChannelLimits
     public const string ExpediaMappingKey = "expedia";
     public const string ExpediaStateCollection = "channel_expedia_state";
     public const string ExpediaStateKey = "expedia";
+    public const string AirbnbMappingCollection = "channel_airbnb_mapping";
+    public const string AirbnbMappingKey = "airbnb";
+    public const string AirbnbStateCollection = "channel_airbnb_state";
+    public const string AirbnbStateKey = "airbnb";
     public const string ReportNoShow = "no_show";
     public const string ReportInvalidCard = "invalid_card";
     public const string ReportPending = "pending";

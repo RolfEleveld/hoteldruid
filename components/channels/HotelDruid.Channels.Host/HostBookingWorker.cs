@@ -1,8 +1,8 @@
 namespace HotelDruid.Channels.Host;
 
 /// <summary>
-/// Polls Booking.com for reservations while any target is enabled.
-/// HostBookingPollSeconds of 0 turns the loop off.
+/// Polls Booking.com, Expedia, and Airbnb for reservations while any target is enabled.
+/// A poll interval of 0 turns that partner loop off.
 /// </summary>
 public sealed class HostBookingWorker : BackgroundService
 {
@@ -17,7 +17,7 @@ public sealed class HostBookingWorker : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        if (_options.BookingPollSeconds <= 0 && _options.ExpediaPollSeconds <= 0)
+        if (_options.BookingPollSeconds <= 0 && _options.ExpediaPollSeconds <= 0 && _options.AirbnbPollSeconds <= 0)
             return;
 
         while (!stoppingToken.IsCancellationRequested)
@@ -28,6 +28,8 @@ public sealed class HostBookingWorker : BackgroundService
                     await _runtime.PollBookingEnabledAsync();
                 if (_options.ExpediaPollSeconds > 0)
                     await _runtime.PollExpediaEnabledAsync();
+                if (_options.AirbnbPollSeconds > 0)
+                    await _runtime.PollAirbnbEnabledAsync();
             }
             catch (Exception)
             {
@@ -35,9 +37,10 @@ public sealed class HostBookingWorker : BackgroundService
 
             try
             {
-                var delay = _options.BookingPollSeconds > 0 ? _options.BookingPollSeconds : _options.ExpediaPollSeconds;
-                if (_options.BookingPollSeconds > 0 && _options.ExpediaPollSeconds > 0)
-                    delay = Math.Min(_options.BookingPollSeconds, _options.ExpediaPollSeconds);
+                var delays = new[] { _options.BookingPollSeconds, _options.ExpediaPollSeconds, _options.AirbnbPollSeconds }
+                    .Where(value => value > 0)
+                    .ToArray();
+                var delay = delays.Length == 0 ? 60 : delays.Min();
                 await Task.Delay(TimeSpan.FromSeconds(delay), stoppingToken);
             }
             catch (OperationCanceledException)

@@ -1754,6 +1754,20 @@
   <data name="channels.expediaStatus" xml:space="preserve"><value>Expedia delivery</value></data>
   <data name="channels.expediaStatusHelp" xml:space="preserve"><value>The hosted agent keeps the latest Expedia push and reservation poll.</value></data>
   <data name="channels.expediaStatusMissing" xml:space="preserve"><value>No Expedia delivery state has arrived yet.</value></data>
+  <data name="channels.airbnbMapping" xml:space="preserve"><value>Airbnb mapping</value></data>
+  <data name="channels.airbnbMappingHelp" xml:space="preserve"><value>Map the Airbnb listing, room types, and offers. The access token stays on the hosted agent. The hotel sends this mapping out on the hosted connection.</value></data>
+  <data name="channels.airbnbListingId" xml:space="preserve"><value>Airbnb listing id</value></data>
+  <data name="channels.airbnbClientId" xml:space="preserve"><value>Client id</value></data>
+  <data name="channels.airbnbClientIdHelp" xml:space="preserve"><value>Optional override. Leave empty to use the hosted-agent client id.</value></data>
+  <data name="channels.airbnbRoomTypeCode" xml:space="preserve"><value>Airbnb listing code</value></data>
+  <data name="channels.airbnbRatePlanCode" xml:space="preserve"><value>Airbnb rate plan code</value></data>
+  <data name="channels.airbnbEnabled" xml:space="preserve"><value>Send this mapping to Airbnb</value></data>
+  <data name="channels.airbnbDryRun" xml:space="preserve"><value>Dry run: build the calendar and do not send it</value></data>
+  <data name="channels.saveAirbnbMapping" xml:space="preserve"><value>Save Airbnb mapping</value></data>
+  <data name="channels.airbnbMappingSaved" xml:space="preserve"><value>Airbnb mapping saved.</value></data>
+  <data name="channels.airbnbStatus" xml:space="preserve"><value>Airbnb delivery</value></data>
+  <data name="channels.airbnbStatusHelp" xml:space="preserve"><value>The hosted agent keeps the latest Airbnb push and reservation poll.</value></data>
+  <data name="channels.airbnbStatusMissing" xml:space="preserve"><value>No Airbnb delivery state has arrived yet.</value></data>
   <data name="channels.availability" xml:space="preserve"><value>Availability</value></data>
   <data name="channels.availabilityHelp" xml:space="preserve"><value>Free rooms are counted from stays. Departure morning is free. A closed set publishes zero. Only Daily offers are counted.</value></data>
   <data name="channels.allChannels" xml:space="preserve"><value>Every channel</value></data>

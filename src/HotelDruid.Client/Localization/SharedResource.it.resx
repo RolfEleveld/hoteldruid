@@ -1748,6 +1748,20 @@
   <data name="channels.expediaStatus" xml:space="preserve"><value>Consegna Expedia</value></data>
   <data name="channels.expediaStatusHelp" xml:space="preserve"><value>L'agente ospitato tiene l'ultimo invio Expedia e l'ultima lettura delle prenotazioni.</value></data>
   <data name="channels.expediaStatusMissing" xml:space="preserve"><value>Lo stato di consegna Expedia non e ancora arrivato.</value></data>
+  <data name="channels.airbnbMapping" xml:space="preserve"><value>Corrispondenza Airbnb</value></data>
+  <data name="channels.airbnbMappingHelp" xml:space="preserve"><value>Abbina l'annuncio Airbnb, i tipi di camera e le offerte. Il token di accesso resta sull'agente ospitato. L'hotel invia questa corrispondenza sulla connessione ospitata.</value></data>
+  <data name="channels.airbnbListingId" xml:space="preserve"><value>Identificativo annuncio Airbnb</value></data>
+  <data name="channels.airbnbClientId" xml:space="preserve"><value>Identificativo client</value></data>
+  <data name="channels.airbnbClientIdHelp" xml:space="preserve"><value>Sostituzione facoltativa. Lascia vuoto per usare l'identificativo client dell'agente ospitato.</value></data>
+  <data name="channels.airbnbRoomTypeCode" xml:space="preserve"><value>Codice annuncio Airbnb</value></data>
+  <data name="channels.airbnbRatePlanCode" xml:space="preserve"><value>Codice piano tariffario Airbnb</value></data>
+  <data name="channels.airbnbEnabled" xml:space="preserve"><value>Invia questa corrispondenza a Airbnb</value></data>
+  <data name="channels.airbnbDryRun" xml:space="preserve"><value>Prova: costruire il calendario e non inviarlo</value></data>
+  <data name="channels.saveAirbnbMapping" xml:space="preserve"><value>Salva la corrispondenza Airbnb</value></data>
+  <data name="channels.airbnbMappingSaved" xml:space="preserve"><value>La corrispondenza Airbnb e salvata.</value></data>
+  <data name="channels.airbnbStatus" xml:space="preserve"><value>Consegna Airbnb</value></data>
+  <data name="channels.airbnbStatusHelp" xml:space="preserve"><value>L'agente ospitato tiene l'ultimo invio Airbnb e l'ultima lettura delle prenotazioni.</value></data>
+  <data name="channels.airbnbStatusMissing" xml:space="preserve"><value>Lo stato di consegna Airbnb non e ancora arrivato.</value></data>
   <data name="channels.availability" xml:space="preserve"><value>Disponibilita</value></data>
   <data name="channels.availabilityHelp" xml:space="preserve"><value>Le camere libere si contano dai soggiorni. La mattina di partenza e libera. Un insieme chiuso pubblica zero. Contano solo le offerte giornaliere.</value></data>
   <data name="channels.allChannels" xml:space="preserve"><value>Ogni canale</value></data>

@@ -19,7 +19,7 @@ A desk with no added components keeps the current hotel: rooms, stays, guests, l
 | `booking-com` | [components/channels/HotelDruid.Channels.BookingCom](../components/channels/HotelDruid.Channels.BookingCom/README.md) | Booking.com Connectivity connector. Certification is a later live-hotel request |
 | `google` | [components/channels/HotelDruid.Channels.Google](../components/channels/HotelDruid.Channels.Google/README.md) | Google Hotels ARI connector. Certification is a later live-hotel request |
 | `expedia` | [components/channels/HotelDruid.Channels.Expedia](../components/channels/HotelDruid.Channels.Expedia/README.md) | Expedia connector. Certification is a later live-hotel request |
-| `airbnb` | [components/channels/HotelDruid.Channels.Airbnb](../components/channels/HotelDruid.Channels.Airbnb/README.md) | Airbnb calendar connector |
+| `airbnb` | [components/channels/HotelDruid.Channels.Airbnb](../components/channels/HotelDruid.Channels.Airbnb/README.md) | Airbnb connector. Certification is a later live-hotel request |
 | `website` | [components/channels/HotelDruid.Channels.Website](../components/channels/HotelDruid.Channels.Website/README.md) | Hotel website sales channel and booking widget |
 | `custom-api` | [components/channels/HotelDruid.Channels.Host](../components/channels/HotelDruid.Channels.Host/README.md) | Sample custom API connector |
 

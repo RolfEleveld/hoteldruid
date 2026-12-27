@@ -190,6 +190,35 @@ public static class ChannelEndpoints
             return error is null ? Results.Ok(saved) : Error(error);
         });
 
+        app.MapGet("/api/channels/airbnb-mapping", async (ChannelService channels) =>
+        {
+            var mapping = await channels.AirbnbMappingAsync();
+            return mapping is null ? Results.Conflict(new { error = "feature-off" }) : Results.Ok(mapping);
+        });
+
+        app.MapPut("/api/channels/airbnb-mapping", async (HttpContext context, ChannelAirbnbMapping mapping, ChannelService channels) =>
+        {
+            if (!isAdministrator(context))
+                return Results.Forbid();
+            var (saved, error) = await channels.SaveAirbnbMappingAsync(mapping);
+            return error is null ? Results.Ok(saved) : Error(error);
+        });
+
+        app.MapGet("/api/channels/airbnb-status", async (ChannelService channels) =>
+        {
+            var status = await channels.AirbnbStatusAsync();
+            return status is null ? Results.Conflict(new { error = "feature-off" }) : Results.Ok(status);
+        });
+
+        app.MapPost("/api/channels/airbnb-status", async (HttpContext context, ChannelAirbnbDeliveryState state, ChannelService channels) =>
+        {
+            var gate = AgentGate(context, channels, isLoopback, usedPat);
+            if (gate is not null)
+                return gate;
+            var (saved, error) = await channels.SaveAirbnbDeliveryStateAsync(state);
+            return error is null ? Results.Ok(saved) : Error(error);
+        });
+
         app.MapGet("/api/channels/booking-reports", async (HttpContext context, ChannelService channels) =>
         {
             var gate = AgentGate(context, channels, isLoopback, usedPat);
