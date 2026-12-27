@@ -18,6 +18,20 @@ public sealed class HostBookingTarget
     public Dictionary<string, string> RatePlanMap { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public bool Enabled { get; set; }
     public bool DryRun { get; set; }
+    public bool ExchangePaymentDetails { get; set; }
+    public bool ExchangePaymentDetailsLocked { get; set; } = true;
+}
+
+public sealed class HostBookingReportResult
+{
+    public string HotelId { get; set; } = "";
+    public string ChannelId { get; set; } = "";
+    public string Id { get; set; } = "";
+    public string Kind { get; set; } = "";
+    public bool DryRun { get; set; }
+    public bool Accepted { get; set; }
+    public string? Error { get; set; }
+    public string? Xml { get; set; }
 }
 
 /// <summary>
@@ -134,6 +148,8 @@ public sealed class HostBookingReservation
     public string? BookingRatePlanId { get; set; }
     public double? Amount { get; set; }
     public string? Currency { get; set; }
+    /// <summary>True when the reservation XML carried a guarantee. Card numbers are never copied.</summary>
+    public bool HasPaymentGuarantee { get; set; }
     public string Status { get; set; } = "";
     public string? GroupCode { get; set; }
     public string? GroupName { get; set; }

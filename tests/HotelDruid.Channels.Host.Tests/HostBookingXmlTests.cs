@@ -110,6 +110,48 @@ public class HostBookingXmlTests
     }
 
     [Fact]
+    public void Payment_card_details_are_not_copied_from_the_reservation()
+    {
+        var (target, _, _) = Sample();
+        var xml = ReservationXml("Commit", "OTA_HotelResNotifRQ", "HotelReservation")
+            .Replace("</Customer>", """
+                              <Email>ada@example.test</Email>
+                            </Customer>
+                            <PaymentCard CardNumber="4111111111111111" SeriesCode="123" ExpireDate="1228">
+                              <CardHolderName>Ada Rossi</CardHolderName>
+                            </PaymentCard>
+                """);
+        var parsed = HostBookingXml.ParseReservations(xml, target);
+        Assert.Single(parsed);
+        Assert.True(parsed[0].HasPaymentGuarantee);
+        Assert.DoesNotContain("4111111111111111", parsed[0].Notes ?? "");
+        Assert.DoesNotContain("SeriesCode", parsed[0].Notes ?? "");
+        var roundTrip = System.Text.Json.JsonSerializer.Serialize(parsed[0]);
+        Assert.DoesNotContain("4111111111111111", roundTrip);
+        Assert.DoesNotContain("CardNumber", roundTrip);
+    }
+
+    [Fact]
+    public void No_show_report_names_the_reservation_and_the_room_when_needed()
+    {
+        var whole = HostBookingXml.BuildNoShowReport("381239012", null, waivedFees: false);
+        AssertWellFormed(whole);
+        Assert.Contains("<reservation_id>381239012</reservation_id>", whole);
+        Assert.Contains("is_no_show", whole);
+        Assert.DoesNotContain("4111111111111111", whole);
+
+        var room = HostBookingXml.BuildNoShowReport("381239012", "room-a", waivedFees: true);
+        AssertWellFormed(room);
+        Assert.Contains("roomreservation_id=\"room-a\"", room);
+        Assert.Contains("waived_fees=\"yes\"", room);
+
+        var card = HostBookingXml.BuildInvalidCardReport("381239012");
+        AssertWellFormed(card);
+        Assert.Contains("cc_is_invalid", card);
+        Assert.DoesNotContain("CardNumber", card);
+    }
+
+    [Fact]
     public void Multi_room_reservation_keeps_every_room_and_uses_the_booking_reference_as_the_group()
     {
         var (target, _, _) = Sample();

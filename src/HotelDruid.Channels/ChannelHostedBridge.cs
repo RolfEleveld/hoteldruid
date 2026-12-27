@@ -15,6 +15,7 @@ public sealed class ChannelHostedBridge
     private readonly ChannelAgentSettings _settings;
     private readonly string _hostedUrl;
     private readonly string _hotelToken;
+    private readonly SemaphoreSlim _send = new(1, 1);
 
     public ChannelHostedBridge(
         ChannelAgentClient client,
@@ -59,24 +60,77 @@ public sealed class ChannelHostedBridge
         var uri = BridgeUri(_hostedUrl);
         await socket.ConnectAsync(uri, cancellationToken);
         await PublishSnapshotsAsync(socket, cancellationToken);
+        await PublishReportsAsync(socket, cancellationToken);
+        var pump = PumpHotelAsync(socket, cancellationToken);
 
         var buffer = new byte[64 * 1024];
         var pending = new MemoryStream();
+        try
+        {
+            while (socket.State == WebSocketState.Open && !cancellationToken.IsCancellationRequested)
+            {
+                var result = await socket.ReceiveAsync(buffer, cancellationToken);
+                if (result.MessageType == WebSocketMessageType.Close)
+                    break;
+                pending.Write(buffer, 0, result.Count);
+                if (!result.EndOfMessage)
+                    continue;
+
+                var json = Encoding.UTF8.GetString(pending.ToArray());
+                pending.SetLength(0);
+                var envelope = ChannelHostJson.Deserialize(json);
+                if (envelope is null)
+                    continue;
+                await HandleAsync(socket, envelope, cancellationToken);
+            }
+        }
+        finally
+        {
+            try { await pump; } catch (OperationCanceledException) { } catch (WebSocketException) { }
+        }
+    }
+
+    private async Task PumpHotelAsync(ClientWebSocket socket, CancellationToken cancellationToken)
+    {
         while (socket.State == WebSocketState.Open && !cancellationToken.IsCancellationRequested)
         {
-            var result = await socket.ReceiveAsync(buffer, cancellationToken);
-            if (result.MessageType == WebSocketMessageType.Close)
-                break;
-            pending.Write(buffer, 0, result.Count);
-            if (!result.EndOfMessage)
-                continue;
+            try
+            {
+                await Task.Delay(TimeSpan.FromSeconds(5), cancellationToken);
+                if (socket.State != WebSocketState.Open)
+                    return;
+                await PublishSnapshotsAsync(socket, cancellationToken);
+                await PublishReportsAsync(socket, cancellationToken);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception)
+            {
+                // Keep the bridge alive. The next loop republishes snapshots and reports.
+            }
+        }
+    }
 
-            var json = Encoding.UTF8.GetString(pending.ToArray());
-            pending.SetLength(0);
-            var envelope = ChannelHostJson.Deserialize(json);
-            if (envelope is null)
+    private async Task PublishReportsAsync(ClientWebSocket socket, CancellationToken cancellationToken)
+    {
+        var reports = await _client.GetAsync<List<ChannelBookingReport>>(_settings, "/api/channels/booking-reports", cancellationToken) ?? [];
+        foreach (var report in reports)
+        {
+            if (!string.Equals(report.Status, ChannelLimits.ReportPending, StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(report.Status, ChannelLimits.ReportFailed, StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(report.Status, ChannelLimits.ReportDryRun, StringComparison.OrdinalIgnoreCase))
                 continue;
-            await HandleAsync(socket, envelope, cancellationToken);
+            await SendAsync(socket, ChannelHostEvents.BookingReportRequested, new ChannelHostBookingReport
+            {
+                Id = report.Id,
+                ChannelId = report.ChannelId,
+                BookingReference = report.BookingReference,
+                RoomReservationId = report.RoomReservationId,
+                Kind = report.Kind,
+                WaivedFees = report.WaivedFees
+            }, cancellationToken);
         }
     }
 
@@ -148,6 +202,15 @@ public sealed class ChannelHostedBridge
                 return;
             var result = await ProcessAsync(payload, cancellationToken);
             await SendAsync(socket, ChannelHostEvents.ReservationProcessed, result, cancellationToken);
+            return;
+        }
+
+        if (string.Equals(envelope.Type, ChannelHostEvents.BookingReportProcessed, StringComparison.OrdinalIgnoreCase))
+        {
+            var result = ChannelHostJson.Payload<ChannelHostBookingReportResult>(envelope);
+            if (result is null || string.IsNullOrWhiteSpace(result.Id))
+                return;
+            await _client.PostAsync(_settings, "/api/channels/booking-reports/" + Uri.EscapeDataString(result.Id) + "/acked", result, cancellationToken);
             return;
         }
 
@@ -253,10 +316,18 @@ public sealed class ChannelHostedBridge
         return new Uri(root + "/ws/hotel");
     }
 
-    private static async Task SendAsync(ClientWebSocket socket, string type, object payload, CancellationToken cancellationToken)
+    private async Task SendAsync(ClientWebSocket socket, string type, object payload, CancellationToken cancellationToken)
     {
         var json = ChannelHostJson.Serialize(ChannelHostJson.Envelope(type, payload));
         var bytes = Encoding.UTF8.GetBytes(json);
-        await socket.SendAsync(bytes, WebSocketMessageType.Text, true, cancellationToken);
+        await _send.WaitAsync(cancellationToken);
+        try
+        {
+            await socket.SendAsync(bytes, WebSocketMessageType.Text, true, cancellationToken);
+        }
+        finally
+        {
+            _send.Release();
+        }
     }
 }

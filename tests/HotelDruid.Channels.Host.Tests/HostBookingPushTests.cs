@@ -330,6 +330,7 @@ internal sealed class MockBooking : IAsyncDisposable
     public List<MockBookingRequest> Requests { get; } = [];
     public List<MockBookingRequest> AriRequests => Requests.Where(row => row.Path.Contains("InvCount") || row.Path.Contains("RateAmount") || row.Path.Contains("AvailNotif")).ToList();
     public List<MockBookingRequest> AckRequests => Requests.Where(row => row.Body.Contains("OTA_HotelResNotifRS") || row.Body.Contains("OTA_HotelResModifyNotifRS")).ToList();
+    public List<MockBookingRequest> ReportRequests => Requests.Where(row => row.Path.Contains("reporting")).ToList();
     public MockBookingMode Mode { get; set; } = MockBookingMode.Success;
     public string ReservationXml { get; set; } = "";
     public string ModifyXml { get; set; } = "";
@@ -347,6 +348,19 @@ internal sealed class MockBooking : IAsyncDisposable
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         var app = builder.Build();
         MockBooking? mock = null;
+        app.MapPost("/hotels/xml/reporting", async (HttpContext context) =>
+        {
+            using var reader = new StreamReader(context.Request.Body, Encoding.UTF8);
+            var body = await reader.ReadToEndAsync();
+            mock!.Requests.Add(new MockBookingRequest(context.Request.Path, context.Request.ContentType ?? "", context.Request.Headers.Authorization.ToString(), body));
+            if (mock.Mode == MockBookingMode.Http500)
+                return Results.Text("<fail/>", "application/xml", statusCode: 500);
+            if (mock.Mode == MockBookingMode.XmlErrors)
+                return Results.Content("<reporting><Errors><Error>rejected</Error></Errors></reporting>", "application/xml; charset=utf-8");
+            if (mock.Mode == MockBookingMode.Fault)
+                return Results.Content("<fault><faultstring>denied</faultstring></fault>", "application/xml; charset=utf-8");
+            return Results.Content("<reporting><status>enqueued</status></reporting>", "application/xml; charset=utf-8");
+        });
         app.MapPost("/hotels/ota/{**path}", async (HttpContext context) =>
         {
             using var reader = new StreamReader(context.Request.Body, Encoding.UTF8);

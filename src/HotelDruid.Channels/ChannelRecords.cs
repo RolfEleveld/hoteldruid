@@ -29,6 +29,29 @@ public sealed class ChannelBookingMapping
     public Dictionary<string, string> RatePlanMap { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public bool Enabled { get; set; }
     public bool DryRun { get; set; } = true;
+    /// <summary>Always false while <see cref="ChannelLimits.ExchangeOtaPaymentDetails"/> is off.</summary>
+    public bool ExchangePaymentDetails { get; set; }
+    /// <summary>The desk cannot change payment-detail exchange.</summary>
+    public bool ExchangePaymentDetailsLocked { get; set; } = true;
+}
+
+/// <summary>
+/// A desk action the hosted agent still has to report to Booking.com.
+/// Card numbers are never stored on this record.
+/// </summary>
+public sealed class ChannelBookingReport
+{
+    public string Id { get; set; } = "";
+    public string ChannelId { get; set; } = "";
+    public string BookingId { get; set; } = "";
+    public string BookingReference { get; set; } = "";
+    public string? RoomReservationId { get; set; }
+    public string Kind { get; set; } = ChannelLimits.ReportNoShow;
+    public bool WaivedFees { get; set; }
+    public string Status { get; set; } = ChannelLimits.ReportPending;
+    public string? Error { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset? CompletedAt { get; set; }
 }
 
 public sealed class ChannelAgentSettings
@@ -168,6 +191,7 @@ public sealed class ChannelBookingAcceptRequest
     public string? GroupCode { get; set; }
     public string? GroupName { get; set; }
     public int? RoomIndex { get; set; }
+    public string? RoomReference { get; set; }
     public string? ClientId { get; set; }
 }
 

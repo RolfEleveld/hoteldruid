@@ -183,7 +183,9 @@ public sealed class HostRuntime
             RoomTypeMap = mapping.RoomTypeMap,
             RatePlanMap = mapping.RatePlanMap,
             Enabled = mapping.Enabled,
-            DryRun = mapping.DryRun
+            DryRun = mapping.DryRun,
+            ExchangePaymentDetails = ChannelLimits.ExchangeOtaPaymentDetails,
+            ExchangePaymentDetailsLocked = true
         });
     }
 
@@ -545,6 +547,25 @@ public sealed class HostRuntime
             var payload = ChannelHostJson.Payload<ChannelBookingMapping>(envelope);
             if (payload is not null)
                 await PublishBookingMappingAsync(hotelId, payload);
+            return;
+        }
+
+        if (string.Equals(envelope.Type, ChannelHostEvents.BookingReportRequested, StringComparison.OrdinalIgnoreCase))
+        {
+            var payload = ChannelHostJson.Payload<ChannelHostBookingReport>(envelope);
+            if (payload is null)
+                return;
+            var (result, _, error) = await _booking.ReportAsync(hotelId, payload);
+            await SendToHotelAsync(hotelId, ChannelHostEvents.BookingReportProcessed, new ChannelHostBookingReportResult
+            {
+                Id = payload.Id,
+                Status = result is { DryRun: true }
+                    ? ChannelLimits.ReportDryRun
+                    : result is { Accepted: true }
+                        ? ChannelLimits.ReportSent
+                        : ChannelLimits.ReportFailed,
+                Error = error ?? result?.Error
+            });
             return;
         }
 

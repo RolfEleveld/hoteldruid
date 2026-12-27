@@ -3190,6 +3190,7 @@ app.MapPut("/api/bookings/{year:int}/{id}", async (int year, string id, BookingD
         GroupCode = BlankToNull(request.GroupCode),
         GroupName = BlankToNull(request.GroupName),
         ChannelRoomIndex = b.ChannelRoomIndex,
+        ChannelRoomReference = b.ChannelRoomReference,
         RoomFixed = request.RoomFixed,
         ContinuedFromId = b.ContinuedFromId,
         ContinuedToId = b.ContinuedToId,
@@ -3672,7 +3673,7 @@ app.MapPost("/api/bookings/{year:int}/{id}/check-out", async (int year, string i
     return Results.Ok(ToBookingDto(id, booking));
 }).WithName("CheckOutBooking");
 
-app.MapPost("/api/bookings/{year:int}/{id}/no-show", async (int year, string id, BookingNoShowRequest request, IKeyValueStore store, IEndpointQueryCache queryCache, BookingService bookings) =>
+app.MapPost("/api/bookings/{year:int}/{id}/no-show", async (int year, string id, BookingNoShowRequest request, IKeyValueStore store, IEndpointQueryCache queryCache, BookingService bookings, HotelDruid.Channels.ChannelService channels) =>
 {
     var booking = await store.GetAsync<BookingStorageModel>("bookings", id);
     if (booking is null || booking.Year != year)
@@ -3688,6 +3689,7 @@ app.MapPost("/api/bookings/{year:int}/{id}/no-show", async (int year, string id,
 
     await bookings.SaveAsync(id, booking, refuseOverlap: false);
     queryCache.InvalidateTag("bookings");
+    await channels.QueueNoShowReportAsync(id, booking.Source, booking.ExternalReference, booking.GroupCode, booking.ChannelRoomReference);
     return Results.Ok(ToBookingDto(id, booking));
 }).WithName("MarkBookingNoShow");
 

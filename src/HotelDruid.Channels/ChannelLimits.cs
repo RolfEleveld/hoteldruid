@@ -13,6 +13,18 @@ public static class ChannelLimits
     public const string AvailabilityCollection = "channel_availability";
     public const string BookingMappingCollection = "channel_booking_mapping";
     public const string BookingMappingKey = "booking";
+    public const string BookingReportsCollection = "channel_booking_reports";
+    public const string ReportNoShow = "no_show";
+    public const string ReportInvalidCard = "invalid_card";
+    public const string ReportPending = "pending";
+    public const string ReportSent = "sent";
+    public const string ReportDryRun = "dry_run";
+    public const string ReportFailed = "failed";
+    /// <summary>
+    /// Payment-detail exchange with an OTA stays off. The Booking.com connector
+    /// is prepared for those fields, and the desk cannot turn this on.
+    /// </summary>
+    public const bool ExchangeOtaPaymentDetails = false;
     public const string KindReservation = "reservation";
     public const string KindBooking = "booking";
     public const string EventNew = "new";

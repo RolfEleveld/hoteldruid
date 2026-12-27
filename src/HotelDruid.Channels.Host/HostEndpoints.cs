@@ -147,6 +147,18 @@ public static class HostEndpoints
             return Results.Ok(result);
         });
 
+        app.MapPost("/api/host/admin/booking/{hotelId}/report", async (HttpContext context, string hotelId, ChannelHostBookingReport body, HostBookingCom booking, HostOptions options) =>
+        {
+            if (!IsAdmin(context, options))
+                return AdminDenied(options);
+            var (result, status, error) = await booking.ReportAsync(hotelId, body);
+            if (status == 404)
+                return Results.NotFound(new { error });
+            if (status >= 400)
+                return Results.Json(new { error, result }, statusCode: status);
+            return Results.Ok(result);
+        });
+
         app.MapGet("/api/host/admin/booking/{hotelId}/preview", async (HttpContext context, string hotelId, HostBookingCom booking, HostOptions options) =>
         {
             if (!IsAdmin(context, options))
