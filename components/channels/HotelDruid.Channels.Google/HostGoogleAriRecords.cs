@@ -21,6 +21,8 @@ public sealed class HostGoogleAriTarget
     public double? Longitude { get; set; }
     public string Phone { get; set; } = "";
     public int HorizonDays { get; set; } = HostGoogleAri.DefaultHorizonDays;
+    public Dictionary<string, string> RoomTypeMap { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, string> RatePlanMap { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public bool Enabled { get; set; }
     public bool DryRun { get; set; }
 }

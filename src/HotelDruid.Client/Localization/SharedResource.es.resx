@@ -1715,6 +1715,20 @@
   <data name="channels.bookingLastReport" xml:space="preserve"><value>Ultimo informe de no-show</value></data>
   <data name="channels.bookingLastReportError" xml:space="preserve"><value>Ultimo error de informe</value></data>
   <data name="channels.bookingNoReports" xml:space="preserve"><value>No hay un informe de no-show de Booking.com en cola.</value></data>
+  <data name="channels.googleMapping" xml:space="preserve"><value>Correspondencia de Google Hotels</value></data>
+  <data name="channels.googleMappingHelp" xml:space="preserve"><value>Asocie el hotel de Google, el socio, la pagina de llegada, los tipos de habitacion y las ofertas. El hotel envia esta correspondencia por la conexion alojada.</value></data>
+  <data name="channels.googleHotelId" xml:space="preserve"><value>Identificador de hotel de Google</value></data>
+  <data name="channels.googlePartnerId" xml:space="preserve"><value>Identificador de socio</value></data>
+  <data name="channels.googleAccountId" xml:space="preserve"><value>Identificador de cuenta</value></data>
+  <data name="channels.googleLandingPage" xml:space="preserve"><value>Pagina de llegada</value></data>
+  <data name="channels.googleRoomTypeCode" xml:space="preserve"><value>Codigo de tipo de habitacion de Google</value></data>
+  <data name="channels.googleRatePlanCode" xml:space="preserve"><value>Codigo de plan de tarifa de Google</value></data>
+  <data name="channels.googleEnabled" xml:space="preserve"><value>Enviar esta correspondencia a Google Hotels</value></data>
+  <data name="channels.saveGoogleMapping" xml:space="preserve"><value>Guardar la correspondencia de Google Hotels</value></data>
+  <data name="channels.googleMappingSaved" xml:space="preserve"><value>La correspondencia de Google Hotels esta guardada.</value></data>
+  <data name="channels.googleStatus" xml:space="preserve"><value>Entrega de Google Hotels</value></data>
+  <data name="channels.googleStatusHelp" xml:space="preserve"><value>El agente alojado guarda el ultimo envio de Google Hotels.</value></data>
+  <data name="channels.googleStatusMissing" xml:space="preserve"><value>Todavia no ha llegado el estado de entrega de Google Hotels.</value></data>
   <data name="channels.availability" xml:space="preserve"><value>Disponibilidad</value></data>
   <data name="channels.availabilityHelp" xml:space="preserve"><value>Las habitaciones libres se cuentan desde las estancias. La manana de salida esta libre. Un conjunto cerrado publica cero. Solo cuentan las ofertas diarias.</value></data>
   <data name="channels.allChannels" xml:space="preserve"><value>Todos los canales</value></data>

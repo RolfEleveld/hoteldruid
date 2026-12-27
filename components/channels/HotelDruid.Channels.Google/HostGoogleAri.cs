@@ -29,6 +29,22 @@ public sealed class HostGoogleAri
         _options = options;
     }
 
+    public async Task<ChannelGoogleDeliveryState?> DeliveryStateAsync(string hotelId)
+    {
+        var view = await ReadAsync(hotelId);
+        if (view is null)
+            return null;
+        return new ChannelGoogleDeliveryState
+        {
+            ChannelId = view.Target.ChannelId,
+            LastSuccessUtc = view.State.LastSuccessUtc,
+            LastAttemptUtc = view.State.LastAttemptUtc,
+            LastFailureUtc = view.State.LastFailureUtc,
+            LastError = view.State.LastError,
+            LastDryRun = view.State.LastDryRun
+        };
+    }
+
     public async Task<HostGoogleAriView?> ReadAsync(string hotelId)
     {
         var id = NormalizeHotelId(hotelId);
@@ -72,6 +88,8 @@ public sealed class HostGoogleAri
             Longitude = incoming.Longitude,
             Phone = (incoming.Phone ?? "").Trim(),
             HorizonDays = ChannelHorizonStandards.ClampKnown(incoming.HorizonDays),
+            RoomTypeMap = HostChannelOffers.CopyMap(incoming.RoomTypeMap),
+            RatePlanMap = HostChannelOffers.CopyMap(incoming.RatePlanMap),
             Enabled = incoming.Enabled,
             DryRun = incoming.DryRun
         };

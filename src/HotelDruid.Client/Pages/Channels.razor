@@ -387,6 +387,85 @@
                             }
                         }
 
+                        <h2 class="h5 mt-4">@L["channels.googleMapping", "Google Hotels mapping"]</h2>
+                        <p class="text-muted">@L["channels.googleMappingHelp", "Map the Google hotel, partner, landing page, room types, and offers. The hotel sends this mapping out on the hosted connection."]</p>
+                        <div class="mb-2">
+                            <label class="form-label">@L["channels.bookingChannel", "Channel"]</label>
+                            <select class="form-select" @bind="googleChannelId">
+                                <option value="">@L["channels.chooseChannel", "Choose a channel"]</option>
+                                @foreach (var channel in status.Channels)
+                                {
+                                    <option value="@channel.Id">@channel.Name</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label">@L["channels.googleHotelId", "Google hotel id"]</label>
+                            <input class="form-control" @bind="googleHotelId" />
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label">@L["channels.googlePartnerId", "Partner id"]</label>
+                            <input class="form-control" @bind="googlePartnerId" />
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label">@L["channels.googleAccountId", "Account id"]</label>
+                            <input class="form-control" @bind="googleAccountId" />
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label">@L["channels.googleLandingPage", "Landing page"]</label>
+                            <input class="form-control" @bind="googleLandingPage" />
+                        </div>
+                        @if (roomTypes.Count > 0)
+                        {
+                            <div class="form-label">@L["channels.bookingRoomTypes", "Room types"]</div>
+                            @foreach (var roomType in roomTypes)
+                            {
+                                <div class="mb-2">
+                                    <label class="form-label">@roomType.Name</label>
+                                    <input class="form-control" value="@BookingMapValue(googleRoomTypeMap, roomType.Id)" @onchange="args => SetBookingMap(googleRoomTypeMap, roomType.Id, args)" placeholder="@L["channels.googleRoomTypeCode", "Google room type code"]" />
+                                </div>
+                            }
+                        }
+                        @if (offers.Count > 0)
+                        {
+                            <div class="form-label">@L["channels.bookingOffers", "Offers"]</div>
+                            @foreach (var offer in offers)
+                            {
+                                <div class="mb-2">
+                                    <label class="form-label">@offer.Name</label>
+                                    <input class="form-control" value="@BookingMapValue(googleRatePlanMap, offer.Id)" @onchange="args => SetBookingMap(googleRatePlanMap, offer.Id, args)" placeholder="@L["channels.googleRatePlanCode", "Google rate plan code"]" />
+                                </div>
+                            }
+                        }
+                        <div class="mb-2 form-check">
+                            <input class="form-check-input" type="checkbox" id="googleEnabled" @bind="googleEnabled" />
+                            <label class="form-check-label" for="googleEnabled">@L["channels.googleEnabled", "Send this mapping to Google Hotels"]</label>
+                        </div>
+                        <div class="mb-2 form-check">
+                            <input class="form-check-input" type="checkbox" id="googleDryRun" @bind="googleDryRun" />
+                            <label class="form-check-label" for="googleDryRun">@L["channels.bookingDryRun", "Dry run: build the XML and do not send it"]</label>
+                        </div>
+                        <button class="btn btn-primary" @onclick="SaveGoogleMappingAsync">@L["channels.saveGoogleMapping", "Save Google Hotels mapping"]</button>
+
+                        <h3 class="h6 mt-3">@L["channels.googleStatus", "Google Hotels delivery"]</h3>
+                        <p class="text-muted">@L["channels.googleStatusHelp", "The hosted agent keeps the latest Google Hotels push."]</p>
+                        @if (googleStatus is null)
+                        {
+                            <p class="text-muted">@L["channels.googleStatusMissing", "No Google Hotels delivery state has arrived yet."]</p>
+                        }
+                        else
+                        {
+                            <p>@L["channels.bookingLastPush", "Last availability push"]: @Stamp(googleStatus.Delivery.LastSuccessUtc ?? googleStatus.Delivery.LastAttemptUtc)</p>
+                            @if (googleStatus.Delivery.LastDryRun)
+                            {
+                                <p>@L["channels.bookingLastPushDryRun", "The last availability push was a dry run."]</p>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(googleStatus.Delivery.LastError))
+                            {
+                                <p class="text-danger">@L["channels.bookingLastPushError", "Last push error"]: @googleStatus.Delivery.LastError</p>
+                            }
+                        }
+
                         <h2 class="h5 mt-4">@L["channels.availability", "Availability"]</h2>
                         <p class="text-muted">@L["channels.availabilityHelp", "Free rooms are counted from stays. Departure morning is free. A closed set publishes zero. Only Daily offers are counted."]</p>
                         <div class="row g-2">
@@ -569,6 +648,20 @@
             rooms = await Http.GetFromJsonAsync<List<RoomOptionModel>>("/api/rooms") ?? [];
             tariffs = await Http.GetFromJsonAsync<List<TariffOptionModel>>("/api/tariffs") ?? [];
             bookingStatus = await Http.GetFromJsonAsync<ChannelBookingStatusModel>("/api/channels/booking-status");
+            googleStatus = await Http.GetFromJsonAsync<ChannelGoogleStatusModel>("/api/channels/google-status");
+            var googleMapping = await Http.GetFromJsonAsync<ChannelGoogleMappingModel>("/api/channels/google-mapping");
+            if (googleMapping is not null)
+            {
+                googleChannelId = googleMapping.ChannelId ?? "";
+                googleHotelId = googleMapping.GoogleHotelId ?? "";
+                googlePartnerId = googleMapping.PartnerId ?? "";
+                googleAccountId = googleMapping.AccountId ?? "";
+                googleLandingPage = googleMapping.LandingPageBaseUrl ?? "";
+                googleEnabled = googleMapping.Enabled;
+                googleDryRun = googleMapping.DryRun;
+                googleRoomTypeMap = new Dictionary<string, string>(googleMapping.RoomTypeMap ?? [], StringComparer.OrdinalIgnoreCase);
+                googleRatePlanMap = new Dictionary<string, string>(googleMapping.RatePlanMap ?? [], StringComparer.OrdinalIgnoreCase);
+            }
             var mapping = await Http.GetFromJsonAsync<ChannelBookingMappingModel>("/api/channels/booking-mapping");
             if (mapping is not null)
             {
@@ -619,6 +712,31 @@
             return;
         }
         message = L["channels.bookingMappingSaved", "Booking.com mapping saved."];
+        await LoadAsync();
+    }
+
+    private async Task SaveGoogleMappingAsync()
+    {
+        message = null;
+        error = null;
+        var response = await Http.PutAsJsonAsync("/api/channels/google-mapping", new
+        {
+            ChannelId = googleChannelId,
+            GoogleHotelId = googleHotelId,
+            PartnerId = googlePartnerId,
+            AccountId = googleAccountId,
+            LandingPageBaseUrl = googleLandingPage,
+            RoomTypeMap = googleRoomTypeMap,
+            RatePlanMap = googleRatePlanMap,
+            Enabled = googleEnabled,
+            DryRun = googleDryRun
+        });
+        if (!response.IsSuccessStatusCode)
+        {
+            error = await response.Content.ReadAsStringAsync();
+            return;
+        }
+        message = L["channels.googleMappingSaved", "Google Hotels mapping saved."];
         await LoadAsync();
     }
 
@@ -953,6 +1071,16 @@
     private bool bookingEnabled;
     private bool bookingDryRun = true;
     private ChannelBookingStatusModel? bookingStatus;
+    private string? googleChannelId;
+    private string? googleHotelId;
+    private string? googlePartnerId;
+    private string? googleAccountId;
+    private string? googleLandingPage;
+    private bool googleEnabled;
+    private bool googleDryRun = true;
+    private ChannelGoogleStatusModel? googleStatus;
+    private Dictionary<string, string> googleRoomTypeMap = new(StringComparer.OrdinalIgnoreCase);
+    private Dictionary<string, string> googleRatePlanMap = new(StringComparer.OrdinalIgnoreCase);
 
     private string Stamp(DateTimeOffset? value)
         => value?.ToString("u") ?? L["channels.never", "Never"];
@@ -1002,6 +1130,32 @@
     {
         public string BookingReference { get; set; } = "";
         public string Status { get; set; } = "";
+    }
+
+    private sealed class ChannelGoogleMappingModel
+    {
+        public string? ChannelId { get; set; }
+        public string? GoogleHotelId { get; set; }
+        public string? PartnerId { get; set; }
+        public string? AccountId { get; set; }
+        public string? LandingPageBaseUrl { get; set; }
+        public Dictionary<string, string>? RoomTypeMap { get; set; }
+        public Dictionary<string, string>? RatePlanMap { get; set; }
+        public bool Enabled { get; set; }
+        public bool DryRun { get; set; } = true;
+    }
+
+    private sealed class ChannelGoogleStatusModel
+    {
+        public ChannelGoogleDeliveryModel Delivery { get; set; } = new();
+    }
+
+    private sealed class ChannelGoogleDeliveryModel
+    {
+        public DateTimeOffset? LastSuccessUtc { get; set; }
+        public DateTimeOffset? LastAttemptUtc { get; set; }
+        public string? LastError { get; set; }
+        public bool LastDryRun { get; set; }
     }
 
     private sealed class ChannelStatusModel

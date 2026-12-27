@@ -67,6 +67,7 @@ public static class HostEndpoints
             if (!IsAdmin(context, options))
                 return AdminDenied(options);
             var (result, status, error) = await google.PushAsync(hotelId, force: true);
+            await context.RequestServices.GetRequiredService<HostRuntime>().PublishGoogleStateAsync(hotelId);
             if (status == 404)
                 return Results.NotFound(new { error });
             if (status == 409)

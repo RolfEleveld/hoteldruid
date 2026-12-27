@@ -205,7 +205,7 @@ GET    /api/host/admin/google/{hotelId}/listings
 GET    /api/host/google/landing-pages/{hotelId}
 ```
 
-`PUT` stores `partnerId` or `accountId`, `googleHotelId`, `channelId`, `baseUrl` (default `https://www.google.com`), `landingPageBaseUrl`, property name, address, city, country, currency, latitude, longitude, phone, `horizonDays` (default 370, minimum 365), `enabled`, and `dryRun`. A cached snapshot shorter than 365 nights is refused. Files:
+`PUT` stores `partnerId` or `accountId`, `googleHotelId`, `channelId`, `baseUrl` (default `https://www.google.com`), `landingPageBaseUrl`, property name, address, city, country, currency, latitude, longitude, phone, `horizonDays` (default 370, minimum 365), `roomTypeMap`, `ratePlanMap`, `enabled`, and `dryRun`. A cached snapshot shorter than 365 nights is refused. The desk can store the same mapping at `PUT /api/channels/google-mapping`. Files:
 
 ```
 <data>/collections/host_google_ari/<hotelId>.json
@@ -244,6 +244,8 @@ POST   /api/host/admin/booking/{hotelId}/poll
 POST   /api/host/admin/booking/{hotelId}/report
 GET    /api/host/admin/booking/{hotelId}/preview
 ```
+
+The Channels page stores the Google Hotels mapping on the hotel: Google hotel id, partner or account, landing page, room-type map, offer map, enabled, and dry run. The hosted agent publishes the latest Google push state back to the hotel, and Channels shows that delivery report.
 
 The Channels page stores the same mapping on the hotel: Booking.com hotel id, channel, optional machine-account username, currency, room-type map, offer map, enabled, and dry run. The machine-account password stays on the hosted agent. When the hotel bridge connects, it publishes that mapping as `booking.mapping.published`, and the hosted agent stores it as the Booking.com target.
 

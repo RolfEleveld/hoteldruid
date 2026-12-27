@@ -294,6 +294,100 @@ public sealed class ChannelService
         return (state, null);
     }
 
+    public async Task<ChannelGoogleMapping?> GoogleMappingAsync()
+    {
+        if (!await _feature.AllowedAsync())
+            return null;
+        await EnsureReadyAsync();
+        return await _store.GetAsync<ChannelGoogleMapping>(ChannelLimits.GoogleMappingCollection, ChannelLimits.GoogleMappingKey)
+            ?? new ChannelGoogleMapping();
+    }
+
+    public async Task<(ChannelGoogleMapping? Mapping, string? Error)> SaveGoogleMappingAsync(ChannelGoogleMapping incoming)
+    {
+        if (!await _feature.AllowedAsync())
+            return (null, "feature-off");
+        await EnsureReadyAsync();
+
+        var channelId = (incoming.ChannelId ?? "").Trim();
+        if (string.IsNullOrWhiteSpace(channelId))
+            return (null, "channel-required");
+        var channel = await _store.GetAsync<ChannelRecord>(ChannelLimits.ChannelsCollection, channelId);
+        if (channel is null)
+            return (null, "channel-missing");
+        if (incoming.Enabled && string.IsNullOrWhiteSpace(incoming.GoogleHotelId))
+            return (null, "google-hotel-required");
+        if (incoming.Enabled && string.IsNullOrWhiteSpace(incoming.PartnerId) && string.IsNullOrWhiteSpace(incoming.AccountId))
+            return (null, "partner-required");
+        if (incoming.Enabled && string.IsNullOrWhiteSpace(incoming.LandingPageBaseUrl))
+            return (null, "landing-page-required");
+
+        var roomTypes = (await _store.ListAsync<ChannelRoomType>(ChannelLimits.RoomTypesCollection))
+            .Select(row => row.Id)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var offers = (await _store.ListAsync<ChannelOffer>(ChannelLimits.OffersCollection))
+            .Select(row => row.Id)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var roomTypeMap = CleanMap(incoming.RoomTypeMap);
+        var ratePlanMap = CleanMap(incoming.RatePlanMap);
+        if (roomTypeMap.Keys.Any(id => !roomTypes.Contains(id)))
+            return (null, "room-type-missing");
+        if (ratePlanMap.Keys.Any(id => !offers.Contains(id)))
+            return (null, "offer-missing");
+
+        var mapping = new ChannelGoogleMapping
+        {
+            HotelId = string.IsNullOrWhiteSpace(incoming.HotelId) ? "hotel" : incoming.HotelId.Trim(),
+            ChannelId = channelId,
+            PartnerId = (incoming.PartnerId ?? "").Trim(),
+            AccountId = (incoming.AccountId ?? "").Trim(),
+            GoogleHotelId = (incoming.GoogleHotelId ?? "").Trim(),
+            LandingPageBaseUrl = (incoming.LandingPageBaseUrl ?? "").Trim(),
+            PropertyName = (incoming.PropertyName ?? "").Trim(),
+            Address = (incoming.Address ?? "").Trim(),
+            City = (incoming.City ?? "").Trim(),
+            CountryCode = (incoming.CountryCode ?? "").Trim(),
+            CurrencyCode = string.IsNullOrWhiteSpace(incoming.CurrencyCode) ? "EUR" : incoming.CurrencyCode.Trim(),
+            Phone = (incoming.Phone ?? "").Trim(),
+            HorizonDays = ChannelHorizonStandards.ClampKnown(incoming.HorizonDays),
+            RoomTypeMap = roomTypeMap,
+            RatePlanMap = ratePlanMap,
+            Enabled = incoming.Enabled,
+            DryRun = incoming.DryRun
+        };
+        await _store.SaveAsync(ChannelLimits.GoogleMappingCollection, ChannelLimits.GoogleMappingKey, mapping);
+        return (mapping, null);
+    }
+
+    public async Task<ChannelGoogleStatus?> GoogleStatusAsync()
+    {
+        if (!await _feature.AllowedAsync())
+            return null;
+        await EnsureReadyAsync();
+        var mapping = await GoogleMappingAsync() ?? new ChannelGoogleMapping();
+        var delivery = await _store.GetAsync<ChannelGoogleDeliveryState>(ChannelLimits.GoogleStateCollection, ChannelLimits.GoogleStateKey)
+            ?? new ChannelGoogleDeliveryState { ChannelId = mapping.ChannelId };
+        return new ChannelGoogleStatus { Mapping = mapping, Delivery = delivery };
+    }
+
+    public async Task<(ChannelGoogleDeliveryState? State, string? Error)> SaveGoogleDeliveryStateAsync(ChannelGoogleDeliveryState incoming)
+    {
+        if (!await _feature.AllowedAsync())
+            return (null, "feature-off");
+        await EnsureReadyAsync();
+        var state = new ChannelGoogleDeliveryState
+        {
+            ChannelId = (incoming.ChannelId ?? "").Trim(),
+            LastSuccessUtc = incoming.LastSuccessUtc,
+            LastAttemptUtc = incoming.LastAttemptUtc,
+            LastFailureUtc = incoming.LastFailureUtc,
+            LastError = string.IsNullOrWhiteSpace(incoming.LastError) ? null : incoming.LastError.Trim(),
+            LastDryRun = incoming.LastDryRun
+        };
+        await _store.SaveAsync(ChannelLimits.GoogleStateCollection, ChannelLimits.GoogleStateKey, state);
+        return (state, null);
+    }
+
     public async Task<IReadOnlyList<ChannelBookingReport>> ListBookingReportsAsync()
     {
         if (!await _feature.AllowedAsync())

@@ -1721,6 +1721,20 @@
   <data name="channels.bookingLastReport" xml:space="preserve"><value>Letzter No-Show-Bericht</value></data>
   <data name="channels.bookingLastReportError" xml:space="preserve"><value>Letzter Berichtsfehler</value></data>
   <data name="channels.bookingNoReports" xml:space="preserve"><value>Kein Booking.com-No-Show-Bericht ist vorgemerkt.</value></data>
+  <data name="channels.googleMapping" xml:space="preserve"><value>Google-Hotels-Zuordnung</value></data>
+  <data name="channels.googleMappingHelp" xml:space="preserve"><value>Ordnen Sie das Google-Hotel, den Partner, die Zielseite, die Zimmertypen und die Angebote zu. Das Hotel sendet diese Zuordnung über die gehostete Verbindung.</value></data>
+  <data name="channels.googleHotelId" xml:space="preserve"><value>Google-Hotelnummer</value></data>
+  <data name="channels.googlePartnerId" xml:space="preserve"><value>Partnernummer</value></data>
+  <data name="channels.googleAccountId" xml:space="preserve"><value>Kontonummer</value></data>
+  <data name="channels.googleLandingPage" xml:space="preserve"><value>Zielseite</value></data>
+  <data name="channels.googleRoomTypeCode" xml:space="preserve"><value>Google-Zimmertypcode</value></data>
+  <data name="channels.googleRatePlanCode" xml:space="preserve"><value>Google-Ratenplancode</value></data>
+  <data name="channels.googleEnabled" xml:space="preserve"><value>Diese Zuordnung an Google Hotels senden</value></data>
+  <data name="channels.saveGoogleMapping" xml:space="preserve"><value>Google-Hotels-Zuordnung speichern</value></data>
+  <data name="channels.googleMappingSaved" xml:space="preserve"><value>Die Google-Hotels-Zuordnung ist gespeichert.</value></data>
+  <data name="channels.googleStatus" xml:space="preserve"><value>Google-Hotels-Zustellung</value></data>
+  <data name="channels.googleStatusHelp" xml:space="preserve"><value>Der gehostete Agent hält den letzten Google-Hotels-Push.</value></data>
+  <data name="channels.googleStatusMissing" xml:space="preserve"><value>Es ist noch kein Google-Hotels-Zustellstand angekommen.</value></data>
   <data name="channels.availability" xml:space="preserve"><value>Verfügbarkeit</value></data>
   <data name="channels.availabilityHelp" xml:space="preserve"><value>Freie Zimmer werden aus den Aufenthalten gezählt. Der Abreisetag ist frei. Ein geschlossener Satz veröffentlicht null. Nur Tagesangebote zählen.</value></data>
   <data name="channels.allChannels" xml:space="preserve"><value>Jeder Kanal</value></data>

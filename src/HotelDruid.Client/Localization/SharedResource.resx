@@ -1721,6 +1721,20 @@
   <data name="channels.bookingLastReport" xml:space="preserve"><value>Last no-show report</value></data>
   <data name="channels.bookingLastReportError" xml:space="preserve"><value>Last report error</value></data>
   <data name="channels.bookingNoReports" xml:space="preserve"><value>No Booking.com no-show report is queued.</value></data>
+  <data name="channels.googleMapping" xml:space="preserve"><value>Google Hotels mapping</value></data>
+  <data name="channels.googleMappingHelp" xml:space="preserve"><value>Map the Google hotel, partner, landing page, room types, and offers. The hotel sends this mapping out on the hosted connection.</value></data>
+  <data name="channels.googleHotelId" xml:space="preserve"><value>Google hotel id</value></data>
+  <data name="channels.googlePartnerId" xml:space="preserve"><value>Partner id</value></data>
+  <data name="channels.googleAccountId" xml:space="preserve"><value>Account id</value></data>
+  <data name="channels.googleLandingPage" xml:space="preserve"><value>Landing page</value></data>
+  <data name="channels.googleRoomTypeCode" xml:space="preserve"><value>Google room type code</value></data>
+  <data name="channels.googleRatePlanCode" xml:space="preserve"><value>Google rate plan code</value></data>
+  <data name="channels.googleEnabled" xml:space="preserve"><value>Send this mapping to Google Hotels</value></data>
+  <data name="channels.saveGoogleMapping" xml:space="preserve"><value>Save Google Hotels mapping</value></data>
+  <data name="channels.googleMappingSaved" xml:space="preserve"><value>Google Hotels mapping saved.</value></data>
+  <data name="channels.googleStatus" xml:space="preserve"><value>Google Hotels delivery</value></data>
+  <data name="channels.googleStatusHelp" xml:space="preserve"><value>The hosted agent keeps the latest Google Hotels push.</value></data>
+  <data name="channels.googleStatusMissing" xml:space="preserve"><value>No Google Hotels delivery state has arrived yet.</value></data>
   <data name="channels.availability" xml:space="preserve"><value>Availability</value></data>
   <data name="channels.availabilityHelp" xml:space="preserve"><value>Free rooms are counted from stays. Departure morning is free. A closed set publishes zero. Only Daily offers are counted.</value></data>
   <data name="channels.allChannels" xml:space="preserve"><value>Every channel</value></data>

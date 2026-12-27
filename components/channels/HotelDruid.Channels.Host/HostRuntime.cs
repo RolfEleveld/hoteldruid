@@ -189,7 +189,10 @@ public sealed class HostRuntime
         }
 
         foreach (var hotelId in _hotels.Keys)
+        {
             await PublishBookingStateAsync(hotelId);
+            await PublishGoogleStateAsync(hotelId);
+        }
     }
 
     public async Task PollBookingEnabledAsync()
@@ -214,6 +217,14 @@ public sealed class HostRuntime
         await SendToHotelAsync(hotelId, ChannelHostEvents.BookingStatePublished, state);
     }
 
+    public async Task PublishGoogleStateAsync(string hotelId)
+    {
+        var state = await _google.DeliveryStateAsync(hotelId);
+        if (state is null)
+            return;
+        await SendToHotelAsync(hotelId, ChannelHostEvents.GoogleStatePublished, state);
+    }
+
     private async Task PublishBookingMappingAsync(string hotelId, ChannelBookingMapping mapping)
     {
         var id = string.IsNullOrWhiteSpace(mapping.HotelId) ? hotelId : mapping.HotelId.Trim();
@@ -234,6 +245,33 @@ public sealed class HostRuntime
             DryRun = mapping.DryRun,
             ExchangePaymentDetails = ChannelLimits.ExchangeOtaPaymentDetails,
             ExchangePaymentDetailsLocked = true
+        });
+    }
+
+    private async Task PublishGoogleMappingAsync(string hotelId, ChannelGoogleMapping mapping)
+    {
+        var id = string.IsNullOrWhiteSpace(mapping.HotelId) ? hotelId : mapping.HotelId.Trim();
+        var existing = await _google.ReadAsync(id);
+        await _google.SaveAsync(id, new HostGoogleAriTarget
+        {
+            HotelId = id,
+            ChannelId = mapping.ChannelId,
+            PartnerId = mapping.PartnerId,
+            AccountId = mapping.AccountId,
+            GoogleHotelId = mapping.GoogleHotelId,
+            BaseUrl = existing?.Target.BaseUrl ?? HostGoogleAri.DefaultBaseUrl,
+            LandingPageBaseUrl = mapping.LandingPageBaseUrl,
+            PropertyName = mapping.PropertyName,
+            Address = mapping.Address,
+            City = mapping.City,
+            CountryCode = mapping.CountryCode,
+            CurrencyCode = mapping.CurrencyCode,
+            Phone = mapping.Phone,
+            HorizonDays = mapping.HorizonDays,
+            RoomTypeMap = mapping.RoomTypeMap,
+            RatePlanMap = mapping.RatePlanMap,
+            Enabled = mapping.Enabled,
+            DryRun = mapping.DryRun
         });
     }
 
@@ -542,6 +580,7 @@ public sealed class HostRuntime
         _hotels[hotelId] = session;
         await PushPendingAsync(hotelId, cancellationToken);
         await PublishBookingStateAsync(hotelId);
+        await PublishGoogleStateAsync(hotelId);
 
         var buffer = new byte[64 * 1024];
         var pending = new MemoryStream();
@@ -601,6 +640,17 @@ public sealed class HostRuntime
             {
                 await PublishBookingMappingAsync(hotelId, payload);
                 await PublishBookingStateAsync(hotelId);
+            }
+            return;
+        }
+
+        if (string.Equals(envelope.Type, ChannelHostEvents.GoogleMappingPublished, StringComparison.OrdinalIgnoreCase))
+        {
+            var payload = ChannelHostJson.Payload<ChannelGoogleMapping>(envelope);
+            if (payload is not null)
+            {
+                await PublishGoogleMappingAsync(hotelId, payload);
+                await PublishGoogleStateAsync(hotelId);
             }
             return;
         }

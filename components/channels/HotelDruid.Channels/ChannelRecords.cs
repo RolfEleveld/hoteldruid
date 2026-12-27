@@ -87,6 +87,47 @@ public sealed class ChannelBookingStatus
     public List<ChannelBookingReport> Reports { get; set; } = [];
 }
 
+/// <summary>
+/// Google Hotels mapping kept on the hotel. The hosted agent receives this
+/// over the outbound socket. Google authenticates ARI uploads by IP allowlisting.
+/// </summary>
+public sealed class ChannelGoogleMapping
+{
+    public string HotelId { get; set; } = "hotel";
+    public string ChannelId { get; set; } = "";
+    public string PartnerId { get; set; } = "";
+    public string AccountId { get; set; } = "";
+    public string GoogleHotelId { get; set; } = "";
+    public string LandingPageBaseUrl { get; set; } = "";
+    public string PropertyName { get; set; } = "";
+    public string Address { get; set; } = "";
+    public string City { get; set; } = "";
+    public string CountryCode { get; set; } = "";
+    public string CurrencyCode { get; set; } = "EUR";
+    public string Phone { get; set; } = "";
+    public int HorizonDays { get; set; } = ChannelHorizonStandards.DefaultDays;
+    public Dictionary<string, string> RoomTypeMap { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, string> RatePlanMap { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public bool Enabled { get; set; }
+    public bool DryRun { get; set; } = true;
+}
+
+public sealed class ChannelGoogleDeliveryState
+{
+    public string ChannelId { get; set; } = "";
+    public DateTimeOffset? LastSuccessUtc { get; set; }
+    public DateTimeOffset? LastAttemptUtc { get; set; }
+    public DateTimeOffset? LastFailureUtc { get; set; }
+    public string? LastError { get; set; }
+    public bool LastDryRun { get; set; }
+}
+
+public sealed class ChannelGoogleStatus
+{
+    public ChannelGoogleMapping Mapping { get; set; } = new();
+    public ChannelGoogleDeliveryState Delivery { get; set; } = new();
+}
+
 public sealed class ChannelAgentSettings
 {
     public string AuthMode { get; set; } = ChannelLimits.AuthServiceAccount;

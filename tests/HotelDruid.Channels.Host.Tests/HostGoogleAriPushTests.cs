@@ -13,6 +13,45 @@ namespace HotelDruid.Channels.Host.Tests;
 public class HostGoogleAriPushTests
 {
     [Fact]
+    public async Task Hotel_socket_publishes_google_mapping_to_the_hosted_target()
+    {
+        await using var host = await HostTestContext.StartAsync();
+        var hotel = await host.CreateTokenAsync(ChannelHostRoles.Hotel);
+        using var socket = await host.ConnectHotelAsync(hotel.Token);
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        await HostSocket.SendAsync(socket, ChannelHostEvents.GoogleMappingPublished, new ChannelGoogleMapping
+        {
+            HotelId = "hotel",
+            ChannelId = "google",
+            GoogleHotelId = "g-hotel-1",
+            PartnerId = "partner-1",
+            LandingPageBaseUrl = "https://channels.example/book?token=hdweb_test",
+            RoomTypeMap = new Dictionary<string, string> { ["type-1"] = "room-g1" },
+            RatePlanMap = new Dictionary<string, string> { ["offer-1"] = "rate-g1" },
+            Enabled = false,
+            DryRun = true
+        }, stop.Token);
+
+        HostGoogleAriView? view = null;
+        for (var i = 0; i < 40 && view is null; i++)
+        {
+            var response = await host.Admin.GetAsync("/api/host/admin/google/hotel");
+            if (response.IsSuccessStatusCode)
+                view = await response.Content.ReadFromJsonAsync<HostGoogleAriView>(ChannelHostJson.Options);
+            else
+                await Task.Delay(50);
+        }
+
+        Assert.NotNull(view);
+        Assert.Equal("google", view!.Target.ChannelId);
+        Assert.Equal("g-hotel-1", view.Target.GoogleHotelId);
+        Assert.Equal("room-g1", view.Target.RoomTypeMap["type-1"]);
+        Assert.Equal("rate-g1", view.Target.RatePlanMap["offer-1"]);
+        Assert.True(view.Target.DryRun);
+        _ = socket;
+    }
+
+    [Fact]
     public async Task Admin_can_configure_read_and_delete_a_google_target()
     {
         await using var host = await HostTestContext.StartAsync();
