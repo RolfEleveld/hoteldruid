@@ -287,7 +287,7 @@ public sealed class ChannelTools(HotelClient hotel)
         var seenTypes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var offer in allowed)
         {
-            var typeId = offer["roomTypeId"]?.GetValue<string>();
+            var typeId = offer?["roomTypeId"]?.GetValue<string>();
             if (string.IsNullOrWhiteSpace(typeId) || !seenTypes.Add(typeId))
                 continue;
             foreach (var roomType in roomTypes)

@@ -163,7 +163,8 @@ public class Layer2ApiTests : IAsyncLifetime
 
         Assert.Equal(HttpStatusCode.OK, r.StatusCode);
         var list = await ReadAs<List<ClientDto>>(r);
-        Assert.Single(list!);
+        Assert.NotNull(list);
+        Assert.Single(list);
         Assert.Equal("Rossi", list[0].LastName);
     }
 

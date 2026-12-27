@@ -306,11 +306,18 @@ public class PatApiTests
         }
     }
 
-    private sealed class EnforcedPatHost(WebApplicationFactory<Program> factory, string root) : IAsyncDisposable
+    private sealed class EnforcedPatHost : IAsyncDisposable
     {
-        public WebApplicationFactory<Program> Factory { get; } = factory;
-        public string Root { get; } = root;
-        public HttpClient Client { get; } = factory.CreateClient();
+        public EnforcedPatHost(WebApplicationFactory<Program> factory, string root)
+        {
+            Factory = factory;
+            Root = root;
+            Client = factory.CreateClient();
+        }
+
+        public WebApplicationFactory<Program> Factory { get; }
+        public string Root { get; }
+        public HttpClient Client { get; }
         public HttpClient Anonymous() => Factory.CreateClient();
         public HttpClient AdminClient() => ClientFor("hotel-admin");
 
@@ -336,7 +343,7 @@ public class PatApiTests
         {
             Client.Dispose();
             Factory.Dispose();
-            try { Directory.Delete(root, recursive: true); } catch { }
+            try { Directory.Delete(Root, recursive: true); } catch { }
             return ValueTask.CompletedTask;
         }
     }
