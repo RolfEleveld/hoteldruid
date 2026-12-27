@@ -15,6 +15,8 @@ public class ImportService : IImportService
     private readonly IApiDistributor _apiDistributor;
     private readonly ILogger<ImportService> _logger;
     private readonly HotelDruid.Api.Services.SecurePath.SecurePathService? _secure;
+    private readonly ILedgerRepository? _ledger;
+    private static readonly ConcurrentDictionary<string, ExportAudit> ImportAudits = new();
 
     // JSON options matching PackageBuilder for consistency
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -36,13 +38,15 @@ public class ImportService : IImportService
         ICanonicalMapper canonicalMapper,
         IApiDistributor apiDistributor,
         ILogger<ImportService> logger,
-        HotelDruid.Api.Services.SecurePath.SecurePathService? secure = null)
+        HotelDruid.Api.Services.SecurePath.SecurePathService? secure = null,
+        ILedgerRepository? ledger = null)
     {
         _zipBuilder = zipBuilder;
         _canonicalMapper = canonicalMapper;
         _apiDistributor = apiDistributor;
         _logger = logger;
         _secure = secure;
+        _ledger = ledger;
     }
 
     public async Task<ImportValidationResponse> ValidatePackageAsync(IFormFile zipFile, string? key = null)
@@ -76,7 +80,7 @@ public class ImportService : IImportService
             {
                 plain = OpenBytes(bytes, key);
             }
-            catch (Exception ex) when (HotelDruid.Api.Services.SecurePath.SecurePathCipher.IsEnvelope(bytes))
+            catch (Exception ex) when (IsEncryptedPackage(bytes))
             {
                 PendingEncrypted[packageId] = new PendingImport(fileName, bytes);
                 _logger.LogInformation(ex, "Package {PackageId} needs its storage key", packageId);
@@ -88,6 +92,17 @@ public class ImportService : IImportService
                     NameMapping: new(),
                     Errors: new() { "storage-key-required" },
                     NeedsKey: true);
+            }
+
+            if (IsEncryptedPackage(bytes))
+            {
+                ImportAudits[packageId] = new ExportAudit(
+                    HotelDruid.Api.Services.SecurePath.ExportPackageCipher.IsEnvelope(bytes)
+                        ? HotelDruid.Api.Services.SecurePath.ExportPackageCipher.Hash(bytes)
+                        : Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)).ToLowerInvariant(),
+                    HotelDruid.Api.Services.SecurePath.ExportPackageCipher.IsEnvelope(bytes)
+                        ? HotelDruid.Api.Services.SecurePath.ExportPackageCipher.SaltText(HotelDruid.Api.Services.SecurePath.ExportPackageCipher.ReadSalt(bytes))
+                        : "");
             }
 
             var opened = new FormFile(new MemoryStream(plain), 0, plain.Length, "file", fileName);
@@ -361,6 +376,33 @@ public class ImportService : IImportService
             tracker.ProgressPercent = 100;
             tracker.Status = "completed";
             tracker.CompletedAt = DateTime.UtcNow;
+            if (!request.DryRun && _ledger is not null && ImportAudits.TryRemove(pkgInfo.PackageId, out var audit))
+            {
+                var restored = await _ledger.ReadAllAsync();
+                if (restored.LastOrDefault()?.EntryType != "export_snapshot"
+                    || restored.LastOrDefault()?.Reference != audit.Hash)
+                {
+                    await _ledger.AppendEntryAsync(DateTime.UtcNow.Date, new LedgerEntry
+                    {
+                        EntryType = "export_snapshot",
+                        SourceType = "export",
+                        Reference = audit.Hash,
+                        Notes = audit.Salt,
+                        Status = "completed",
+                        CreatedBy = "import"
+                    });
+                }
+                await _ledger.AppendEntryAsync(DateTime.UtcNow.Date, new LedgerEntry
+                {
+                    EntryType = "restore_snapshot",
+                    SourceType = "import",
+                    SourceId = importId,
+                    Reference = audit.Hash,
+                    Notes = audit.Salt,
+                    Status = "completed",
+                    CreatedBy = "import"
+                });
+            }
             if (ExtractedDirectories.TryGetValue(pkgInfo.PackageId, out var extracted))
             {
                 ExtractedDirectories.TryRemove(pkgInfo.PackageId, out _);
@@ -386,7 +428,7 @@ public class ImportService : IImportService
 
     private byte[] OpenBytes(byte[] bytes, string? key)
     {
-        if (!HotelDruid.Api.Services.SecurePath.SecurePathCipher.IsEnvelope(bytes))
+        if (!IsEncryptedPackage(bytes))
             return bytes;
         if (_secure is null)
             throw new System.Security.Cryptography.CryptographicException("The storage key is missing.");
@@ -401,7 +443,12 @@ public class ImportService : IImportService
         return _secure.OpenExport(bytes, supplied);
     }
 
+    private static bool IsEncryptedPackage(byte[] bytes)
+        => HotelDruid.Api.Services.SecurePath.ExportPackageCipher.IsEnvelope(bytes)
+            || HotelDruid.Api.Services.SecurePath.SecurePathCipher.IsEnvelope(bytes);
+
     private sealed record PendingImport(string FileName, byte[] Bytes);
+    private sealed record ExportAudit(string Hash, string Salt);
 
     private class ImportStatusTracker
     {

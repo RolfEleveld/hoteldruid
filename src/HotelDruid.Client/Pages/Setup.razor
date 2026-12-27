@@ -131,8 +131,9 @@
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label">@L["setup.storageKey", "Storage key"]</label>
-                        <div class="form-text">@L["setup.storageKeyHelp", "Keep this key in a safe place. A new hotel needs the same key to open an encrypted export. The QR image can be stored and carried to that hotel."]</div>
+                        <label class="form-label">@L["setup.exportKey", "Export key"]</label>
+                        <div class="form-text">@L["setup.exportKeyHelp", "This key opens encrypted backups. Storage keys stay on the operating system and are not shown. Save the QR image when export is set up."]</div>
+                        <button class="btn btn-outline-primary btn-sm mb-2" type="button" @onclick="SetupExportKeyAsync">@L["setup.exportKeySetup", "Set up export key"]</button>
                         @if (storageKey?.Present == true)
                         {
                             <div class="mb-2">
@@ -154,13 +155,17 @@
                         }
                         else
                         {
-                            <div class="form-text">@L["setup.storageKeyMissing", "No storage key is stored on this hotel yet."]</div>
+                            <div class="form-text">@L["setup.exportKeyMissing", "No export key is set up on this hotel yet."]</div>
                         }
                     </div>
 
                     <div class="mb-3">
                         <label class="form-label">@L["setup.secureExport", "Encrypted export and import"]</label>
-                        <div class="form-text">@L["setup.secureExportHelp", "Download the package first. If it is encrypted, give the storage key in the next step. A new hotel stores that key for local storage."]</div>
+                        <div class="form-text">@L["setup.secureExportHelp", "Download the package first. If it is encrypted, give the export key in the next step. Local storage keeps its own folder keys."]</div>
+                        <div class="form-check mb-2">
+                            <input class="form-check-input" type="checkbox" id="exportSalt" @bind="model.ExportSaltPerBackup" />
+                            <label class="form-check-label" for="exportSalt">@L["setup.exportSalt", "Use a new salt for each backup"]</label>
+                        </div>
                         <div class="d-flex gap-2 mb-2">
                             <button class="btn btn-outline-primary btn-sm" type="button" @onclick="ExportHotelAsync" disabled="@transferBusy">@L["setup.exportDownload", "Export and download"]</button>
                         </div>
@@ -170,7 +175,7 @@
                         </div>
                         @if (importNeedsKey)
                         {
-                            <label class="form-label mt-2">@L["setup.importKey", "Storage key for this package"]</label>
+                            <label class="form-label mt-2">@L["setup.importKey", "Export key for this package"]</label>
                             <input class="form-control" @bind="importKey" />
                             <div class="form-text">@L["setup.importKeyHelp", "Paste the key, or the text from the stored QR code."]</div>
                             <button class="btn btn-outline-primary btn-sm mt-2" type="button" @onclick="ApplyImportKeyAsync" disabled="@transferBusy">@L["setup.importApplyKey", "Apply key"]</button>
@@ -506,7 +511,7 @@
         {
             storageInfo = await Http.GetFromJsonAsync<StorageInfoResponse>("/api/system/storage");
             securePath = await Http.GetFromJsonAsync<SecurePathReport>("/api/system/secure-path");
-            storageKey = await Http.GetFromJsonAsync<StorageKeyResponse>("/api/system/storage-key");
+            storageKey = await Http.GetFromJsonAsync<StorageKeyResponse>("/api/system/export-key");
 
             var existing = await Http.GetFromJsonAsync<SystemConfiguration>("/api/system/configuration");
             if (existing is not null)
@@ -861,6 +866,14 @@
         transferMessage = null;
     }
 
+    private async Task SetupExportKeyAsync()
+    {
+        var response = await Http.PostAsync("/api/system/export-key", null);
+        response.EnsureSuccessStatusCode();
+        storageKey = await response.Content.ReadFromJsonAsync<StorageKeyResponse>();
+        showStorageKey = true;
+    }
+
     private async Task ExportHotelAsync()
     {
         transferBusy = true;
@@ -922,7 +935,7 @@
             var check = await response.Content.ReadFromJsonAsync<ImportCheck>();
             ApplyImportCheck(check);
             if (check?.Valid == true)
-                storageKey = await Http.GetFromJsonAsync<StorageKeyResponse>("/api/system/storage-key");
+                storageKey = await Http.GetFromJsonAsync<StorageKeyResponse>("/api/system/export-key");
         }
         catch
         {

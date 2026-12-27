@@ -44,6 +44,21 @@ function Invoke-Curl {
     }
 }
 
+function Test-EncryptedExport([string]$Path) {
+    if (-not (Test-Path $Path)) { return $false }
+    $stream = [System.IO.File]::OpenRead($Path)
+    try {
+        if ($stream.Length -lt 6) { return $false }
+        $magic = New-Object byte[] 6
+        [void]$stream.Read($magic, 0, 6)
+        $text = [System.Text.Encoding]::ASCII.GetString($magic)
+        return $text -eq 'HDENC2' -or $text -eq 'HDENC1'
+    }
+    finally {
+        $stream.Close()
+    }
+}
+
 function Test-ZipFile([string]$Path) {
     if (-not (Test-Path $Path)) { return $false }
     $stream = [System.IO.File]::OpenRead($Path)
@@ -105,15 +120,21 @@ try {
         throw "Export status was '$status'."
     }
 
-    $zip = Join-Path $Destination "hoteldruid-$stamp.zip"
-    Invoke-Curl -ArgumentList @('-k', '-s', '-S', '-m', '300', '-o', $zip, ($BaseUrl.TrimEnd('/') + "/api/export/$exportId/download")) | Out-Null
-    if (-not (Test-ZipFile $zip)) {
-        if (Test-Path $zip) { Remove-Item -Force $zip }
+    $download = Join-Path $work 'download.bin'
+    Invoke-Curl -ArgumentList @('-k', '-s', '-S', '-m', '300', '-o', $download, ($BaseUrl.TrimEnd('/') + "/api/export/$exportId/download")) | Out-Null
+    $encrypted = Test-EncryptedExport $download
+    $zip = Join-Path $Destination $(if ($encrypted) { "hoteldruid-$stamp.zip.hdenc" } else { "hoteldruid-$stamp.zip" })
+    if (-not $encrypted -and -not (Test-ZipFile $download)) {
         throw 'The export download was not a zip file.'
     }
+    if ($encrypted -and -not (Test-Path $download)) {
+        throw 'The export download was empty.'
+    }
+    Copy-Item -Force $download $zip
 
     $cutoff = (Get-Date).AddDays(-1 * [Math]::Abs($KeepDays))
     Remove-OlderThan -Folder $Destination -Filter 'hoteldruid-*.zip' -Cutoff $cutoff
+    Remove-OlderThan -Folder $Destination -Filter 'hoteldruid-*.hdenc' -Cutoff $cutoff
     Remove-OlderThan -Folder $LogDir -Filter 'api-*.log' -Cutoff $cutoff
     Write-BackupLog "Export: $zip"
     Remove-Item -Recurse -Force $work -ErrorAction SilentlyContinue

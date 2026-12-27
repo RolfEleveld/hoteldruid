@@ -30,10 +30,13 @@ public class LedgerRepository : ILedgerRepository, IDisposable
     private readonly object _lockDictionaryLock = new();
     private bool _disposed;
 
-    public LedgerRepository(string dataRoot, ILogger<LedgerRepository> logger)
+    private readonly HotelDruid.Api.Services.SecurePath.SecurePathService? _secure;
+
+    public LedgerRepository(string dataRoot, ILogger<LedgerRepository> logger, HotelDruid.Api.Services.SecurePath.SecurePathService? secure = null)
     {
         _dataRoot = dataRoot ?? throw new ArgumentNullException(nameof(dataRoot));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _secure = secure;
 
         _jsonOptions = new JsonSerializerOptions
         {
@@ -52,6 +55,8 @@ public class LedgerRepository : ILedgerRepository, IDisposable
             return null;
 
         var json = await File.ReadAllTextAsync(path);
+        if (_secure is not null)
+            json = _secure.ReadStoredText("ledger", json);
         return JsonSerializer.Deserialize<LedgerSnapshot>(json, _jsonOptions);
     }
 
@@ -530,6 +535,8 @@ public class LedgerRepository : ILedgerRepository, IDisposable
     {
         var tempPath = targetPath + ".tmp";
         var json = JsonSerializer.Serialize(value, _jsonOptions);
+        if (_secure is not null)
+            json = _secure.WriteStoredText("ledger", json);
         await File.WriteAllTextAsync(tempPath, json);
         File.Move(tempPath, targetPath, overwrite: true);
     }
@@ -539,6 +546,8 @@ public class LedgerRepository : ILedgerRepository, IDisposable
         try
         {
             var json = await File.ReadAllTextAsync(filePath);
+            if (_secure is not null)
+                json = _secure.ReadStoredText("ledger", json);
             return JsonSerializer.Deserialize<LedgerEntry>(json, _jsonOptions);
         }
         catch (Exception ex)

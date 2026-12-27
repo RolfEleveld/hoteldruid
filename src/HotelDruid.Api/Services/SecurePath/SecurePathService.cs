@@ -4,6 +4,8 @@ using HotelDruid.Shared.Configuration;
 
 namespace HotelDruid.Api.Services.SecurePath;
 
+public sealed record ExportSeal(byte[] Bytes, string Hash, string Salt);
+
 public sealed record SecurePathReport(
     bool Allowed,
     bool Ready,
@@ -28,6 +30,9 @@ public sealed class SecurePathService : HotelDruid.Channels.ISecurePathSwitch
     private readonly IServiceProvider _services;
     private readonly ILogger<SecurePathService> _logger;
     private SecurePathCipher? _cipher;
+    private readonly Dictionary<string, SecurePathCipher> _folderCiphers = new(StringComparer.OrdinalIgnoreCase);
+    private byte[]? _exportKey;
+    private bool _encryptWrites;
 
     public SecurePathService(string dataRoot, IServiceProvider services, ILogger<SecurePathService> logger)
     {
@@ -85,8 +90,7 @@ public sealed class SecurePathService : HotelDruid.Channels.ISecurePathSwitch
         if (!enable)
         {
             await RewriteStoreAsync(encrypt: false);
-            if (_cipher is not null)
-                _cipher.EncryptWrites = false;
+            SetEncryptWrites(false);
             return (true, null);
         }
 
@@ -96,9 +100,9 @@ public sealed class SecurePathService : HotelDruid.Channels.ISecurePathSwitch
         if (!tls.Tls13 && !tls.Proxy)
             return (false, "tls13-required");
 
-        EnsureKey();
+        EnsureStorageKeys();
         TryEnableFolderEncryption(_dataRoot);
-        _cipher!.EncryptWrites = true;
+        SetEncryptWrites(true);
         await RewriteStoreAsync(encrypt: true);
         return (true, null);
     }
@@ -108,12 +112,12 @@ public sealed class SecurePathService : HotelDruid.Channels.ISecurePathSwitch
         var config = await Store().GetAsync();
         if (config?.AssureSecurePathAndStorage == true)
         {
-            EnsureKey();
-            _cipher!.EncryptWrites = true;
+            EnsureStorageKeys();
+            SetEncryptWrites(true);
         }
-        else if (_cipher is not null)
+        else
         {
-            _cipher.EncryptWrites = false;
+            SetEncryptWrites(false);
         }
     }
 
@@ -125,13 +129,117 @@ public sealed class SecurePathService : HotelDruid.Channels.ISecurePathSwitch
         return (true, null);
     }
 
-    public async Task<byte[]> ProtectExportAsync(byte[] zip)
+    public async Task<ExportSeal> ProtectExportAsync(byte[] zip)
     {
         var config = await Store().GetAsync();
         if (config?.AssureSecurePathAndStorage != true)
-            return zip;
-        EnsureKey();
-        return _cipher!.Protect(zip);
+            return new ExportSeal(zip, "", "");
+        EnsureExportKey();
+        var salt = config.ExportSaltPerBackup
+            ? RandomNumberGenerator.GetBytes(ExportPackageCipher.SaltLength)
+            : new byte[ExportPackageCipher.SaltLength];
+        var packed = ExportPackageCipher.Protect(_exportKey!, zip, salt);
+        return new ExportSeal(packed, ExportPackageCipher.Hash(packed), ExportPackageCipher.SaltText(salt));
+    }
+
+    public void EnsureExportKey()
+    {
+        if (_exportKey is not null)
+            return;
+        var path = ExportKeyPath();
+        if (File.Exists(path))
+        {
+            var stored = File.ReadAllBytes(path);
+            if (stored.Length == 32)
+            {
+                _exportKey = stored;
+                return;
+            }
+        }
+
+        Directory.CreateDirectory(_keyDirectory);
+        Restrict(_keyDirectory);
+        _exportKey = RandomNumberGenerator.GetBytes(32);
+        File.WriteAllBytes(path, _exportKey);
+        Restrict(path);
+        _logger.LogInformation("Export key created at {KeyPath}", path);
+    }
+
+    public string? ExportRecoveryText()
+    {
+        EnsureExportKeyLoaded();
+        return _exportKey is null ? null : Convert.ToBase64String(_exportKey);
+    }
+
+    public string? ExportQrPayload()
+    {
+        var text = ExportRecoveryText();
+        return text is null ? null : KeyPrefix + text;
+    }
+
+    public bool AcceptImportKey(byte[] key)
+    {
+        if (key.Length != 32)
+            throw new CryptographicException("The export key must be 32 bytes.");
+        EnsureExportKeyLoaded();
+        if (_exportKey is not null)
+            return _exportKey.AsSpan().SequenceEqual(key);
+
+        Directory.CreateDirectory(_keyDirectory);
+        Restrict(_keyDirectory);
+        File.WriteAllBytes(ExportKeyPath(), key);
+        Restrict(ExportKeyPath());
+        _exportKey = key;
+        return true;
+    }
+
+    public byte[] OpenExport(byte[] stored, byte[]? key = null)
+    {
+        if (ExportPackageCipher.IsEnvelope(stored))
+        {
+            var use = key ?? LoadedExportKey() ?? throw new CryptographicException("The export key is missing.");
+            return ExportPackageCipher.Unprotect(use, stored);
+        }
+
+        if (!SecurePathCipher.IsEnvelope(stored))
+            return stored;
+        if (key is not null)
+            return new SecurePathCipher(key).Unprotect(stored);
+        if (_cipher is null)
+            throw new CryptographicException("The storage key is missing.");
+        return _cipher.Unprotect(stored);
+    }
+
+    public SecurePathCipher? CipherFor(string folder)
+    {
+        if (!_encryptWrites && _folderCiphers.Count == 0)
+            return _cipher;
+        if (_folderCiphers.TryGetValue(folder, out var cipher))
+            return cipher;
+        return LoadFolderCipher(folder, create: _encryptWrites) ?? _cipher;
+    }
+
+    public string ReadStoredText(string folder, string stored)
+    {
+        var cipher = CipherFor(folder);
+        if (cipher is null)
+            return stored;
+        try
+        {
+            return cipher.ReadStoredText(stored);
+        }
+        catch (CryptographicException) when (_cipher is not null && !ReferenceEquals(cipher, _cipher))
+        {
+            return _cipher.ReadStoredText(stored);
+        }
+    }
+
+    public string WriteStoredText(string folder, string plain)
+    {
+        var cipher = CipherFor(folder);
+        if (cipher is null || !cipher.EncryptWrites)
+            return plain;
+        return cipher.ProtectText(plain);
     }
 
     public const string KeyPrefix = "HDKEY1:";
@@ -156,17 +264,9 @@ public sealed class SecurePathService : HotelDruid.Channels.ISecurePathSwitch
         }
     }
 
-    public string? ExportKeyText()
-    {
-        var key = TryReadKey();
-        return key is null ? null : Convert.ToBase64String(key);
-    }
+    public string? ExportKeyText() => ExportRecoveryText();
 
-    public string? QrPayload()
-    {
-        var text = ExportKeyText();
-        return text is null ? null : KeyPrefix + text;
-    }
+    public string? QrPayload() => ExportQrPayload();
 
     public static byte[] ParseKey(string text)
     {
@@ -183,34 +283,6 @@ public sealed class SecurePathService : HotelDruid.Channels.ISecurePathSwitch
     /// Keep a supplied key as this hotel's storage key when none is stored yet.
     /// An existing key is left in place.
     /// </summary>
-    public bool AcceptImportKey(byte[] key)
-    {
-        if (key.Length != 32)
-            throw new CryptographicException("The storage key must be 32 bytes.");
-        var existing = TryReadKey();
-        if (existing is not null)
-            return existing.AsSpan().SequenceEqual(key);
-
-        Directory.CreateDirectory(_keyDirectory);
-        Restrict(_keyDirectory);
-        var path = KeyPath();
-        File.WriteAllBytes(path, key);
-        Restrict(path);
-        _cipher = new SecurePathCipher(key);
-        _logger.LogInformation("Secure path storage key stored at {KeyPath}", path);
-        return true;
-    }
-
-    public byte[] OpenExport(byte[] stored, byte[]? key = null)
-    {
-        if (!SecurePathCipher.IsEnvelope(stored))
-            return stored;
-        if (key is not null)
-            return new SecurePathCipher(key).Unprotect(stored);
-        if (_cipher is null)
-            throw new CryptographicException("The storage key is missing.");
-        return _cipher.Unprotect(stored);
-    }
 
     private ISystemConfigurationStore Store()
         => _services.GetRequiredService<ISystemConfigurationStore>();
@@ -252,17 +324,103 @@ public sealed class SecurePathService : HotelDruid.Channels.ISecurePathSwitch
 
     private async Task RewriteStoreAsync(bool encrypt)
     {
-        if (_cipher is null || !Directory.Exists(_dataRoot))
+        if (!Directory.Exists(_dataRoot))
             return;
+        if (encrypt)
+            EnsureStorageKeys();
         foreach (var file in Directory.EnumerateFiles(_dataRoot, "*.json", SearchOption.AllDirectories))
         {
+            var folder = FolderOf(file);
             var stored = await File.ReadAllTextAsync(file);
-            var plain = _cipher.ReadStoredText(stored);
-            var next = encrypt ? _cipher.ProtectText(plain) : plain;
+            var plain = ReadStoredText(folder, stored);
+            var cipher = CipherFor(folder);
+            var next = encrypt && cipher is not null ? cipher.ProtectText(plain) : plain;
             if (!string.Equals(stored, next, StringComparison.Ordinal))
                 await File.WriteAllTextAsync(file, next);
         }
     }
+
+    private void EnsureStorageKeys()
+    {
+        Directory.CreateDirectory(_keyDirectory);
+        Restrict(_keyDirectory);
+        var storageDir = Path.Combine(_keyDirectory, "storage");
+        Directory.CreateDirectory(storageDir);
+        Restrict(storageDir);
+        foreach (var folder in StorageFolders())
+            LoadFolderCipher(folder, create: true);
+    }
+
+    private IEnumerable<string> StorageFolders()
+    {
+        yield return "ledger";
+        var collections = Path.Combine(_dataRoot, "collections");
+        if (!Directory.Exists(collections))
+            yield break;
+        foreach (var dir in Directory.GetDirectories(collections))
+            yield return Path.GetFileName(dir);
+    }
+
+    private SecurePathCipher? LoadFolderCipher(string folder, bool create = false)
+    {
+        if (_folderCiphers.TryGetValue(folder, out var existing))
+            return existing;
+        var path = Path.Combine(_keyDirectory, "storage", folder + ".key");
+        if (!File.Exists(path))
+        {
+            if (!create)
+                return null;
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            var key = RandomNumberGenerator.GetBytes(32);
+            File.WriteAllBytes(path, key);
+            Restrict(path);
+        }
+
+        var stored = File.ReadAllBytes(path);
+        if (stored.Length != 32)
+            return null;
+        var cipher = new SecurePathCipher(stored) { EncryptWrites = _encryptWrites };
+        _folderCiphers[folder] = cipher;
+        return cipher;
+    }
+
+    private void SetEncryptWrites(bool encrypt)
+    {
+        _encryptWrites = encrypt;
+        if (_cipher is not null)
+            _cipher.EncryptWrites = encrypt;
+        foreach (var cipher in _folderCiphers.Values)
+            cipher.EncryptWrites = encrypt;
+    }
+
+    private string FolderOf(string file)
+    {
+        var relative = Path.GetRelativePath(_dataRoot, file);
+        var parts = relative.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        if (parts.Length >= 2 && parts[0].Equals("collections", StringComparison.OrdinalIgnoreCase))
+            return parts[1];
+        return parts.Length > 0 ? parts[0] : "ledger";
+    }
+
+    private void EnsureExportKeyLoaded()
+    {
+        if (_exportKey is not null)
+            return;
+        var path = ExportKeyPath();
+        if (!File.Exists(path))
+            return;
+        var stored = File.ReadAllBytes(path);
+        if (stored.Length == 32)
+            _exportKey = stored;
+    }
+
+    private byte[]? LoadedExportKey()
+    {
+        EnsureExportKeyLoaded();
+        return _exportKey;
+    }
+
+    private string ExportKeyPath() => Path.Combine(_keyDirectory, "export.key");
 
     private static (bool Https, bool Tls13, bool Proxy) TlsState(HttpContext? context)
     {

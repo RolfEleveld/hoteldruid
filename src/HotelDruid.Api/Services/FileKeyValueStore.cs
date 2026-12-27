@@ -73,7 +73,7 @@ public class FileKeyValueStore : IKeyValueStore, IDisposable
 
         try
         {
-            var json = ReadStored(await File.ReadAllTextAsync(filePath));
+            var json = ReadStored(collectionName, await File.ReadAllTextAsync(filePath));
             var document = JsonSerializer.Deserialize<T>(json, _jsonOptions);
             return document;
         }
@@ -122,7 +122,7 @@ public class FileKeyValueStore : IKeyValueStore, IDisposable
         {
             try
             {
-                var json = ReadStored(await File.ReadAllTextAsync(file));
+                var json = ReadStored(collectionName, await File.ReadAllTextAsync(file));
                 var document = JsonSerializer.Deserialize<T>(json, _jsonOptions);
                 if (document != null)
                     documents.Add(document);
@@ -377,7 +377,7 @@ public class FileKeyValueStore : IKeyValueStore, IDisposable
             {
                 try
                 {
-                    var json = ReadStored(await File.ReadAllTextAsync(file));
+                    var json = ReadStored(collectionName, await File.ReadAllTextAsync(file));
                     
                     // Try to extract 'name' field from JSON for index mapping
                     using (var doc = JsonDocument.Parse(json))
@@ -434,7 +434,7 @@ public class FileKeyValueStore : IKeyValueStore, IDisposable
 
         try
         {
-            var json = ReadStored(await File.ReadAllTextAsync(indexPath));
+            var json = ReadStored(collectionName, await File.ReadAllTextAsync(indexPath));
             var index = JsonSerializer.Deserialize<Dictionary<string, string>>(json, _jsonOptions) 
                 ?? new Dictionary<string, string>();
             
@@ -486,7 +486,7 @@ public class FileKeyValueStore : IKeyValueStore, IDisposable
         try
         {
             // Write to temp file
-            await File.WriteAllTextAsync(tempPath, WriteStored(content));
+            await File.WriteAllTextAsync(tempPath, WriteStored(filePath, content));
             
             // Atomic rename (OS guarantees atomicity)
             File.Move(tempPath, filePath, overwrite: true);
@@ -507,11 +507,20 @@ public class FileKeyValueStore : IKeyValueStore, IDisposable
     /// Get or create a SemaphoreSlim for a collection.
     /// Serializes writes to a collection.
     /// </summary>
-    private string ReadStored(string stored)
-        => _secure?.Cipher is null ? stored : _secure.Cipher.ReadStoredText(stored);
+    private string ReadStored(string collectionName, string stored)
+        => _secure is null ? stored : _secure.ReadStoredText(collectionName, stored);
 
-    private string WriteStored(string plain)
-        => _secure?.Cipher is null ? plain : _secure.Cipher.WriteStoredText(plain);
+    private string WriteStored(string filePath, string plain)
+    {
+        if (_secure is null)
+            return plain;
+        var relative = Path.GetRelativePath(_dataRoot, filePath);
+        var parts = relative.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var folder = parts.Length >= 2 && parts[0].Equals("collections", StringComparison.OrdinalIgnoreCase)
+            ? parts[1]
+            : parts[0];
+        return _secure.WriteStoredText(folder, plain);
+    }
 
     private SemaphoreSlim GetCollectionLock(string collectionName)
     {
