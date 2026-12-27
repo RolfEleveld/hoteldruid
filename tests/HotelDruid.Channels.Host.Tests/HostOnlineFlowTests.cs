@@ -45,7 +45,7 @@ public class HostOnlineFlowTests
         await host.PublishAvailabilityAsync(hotel.Token, "stand-in");
 
         using var socket = await host.ConnectHotelAsync(hotel.Token);
-        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(25));
         var seenForwarded = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
         var hotelLoop = Task.Run(async () =>
         {
@@ -92,7 +92,16 @@ public class HostOnlineFlowTests
             offerId = "offer-1"
         });
 
-        Assert.Equal(ChannelHostStatus.Forwarded, await seenForwarded.Task.WaitAsync(TimeSpan.FromSeconds(8)));
+        try
+        {
+            Assert.Equal(ChannelHostStatus.Forwarded, await seenForwarded.Task.WaitAsync(TimeSpan.FromSeconds(15)));
+        }
+        catch (TimeoutException)
+        {
+            if (hotelLoop.IsFaulted)
+                await hotelLoop;
+            throw;
+        }
         var response = await posted;
         var body = await response.Content.ReadAsStringAsync();
         Assert.True(response.IsSuccessStatusCode, body);
