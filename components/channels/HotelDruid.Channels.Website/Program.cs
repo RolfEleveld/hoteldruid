@@ -7,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HotelDruid.Channels.Website;
 
-public static class WebsiteProgram
+public partial class WebsiteProgram
 {
     public static async Task<int> Main(string[] args)
     {
