@@ -1671,6 +1671,21 @@
   <data name="channels.setEnabled" xml:space="preserve"><value>Dieser Satz ist ein</value></data>
   <data name="channels.setClosedLabel" xml:space="preserve"><value>Dieser Satz ist geschlossen</value></data>
   <data name="channels.saveSet" xml:space="preserve"><value>Kanalsatz speichern</value></data>
+  <data name="channels.bookingMapping" xml:space="preserve"><value>Booking.com-Zuordnung</value></data>
+  <data name="channels.bookingMappingHelp" xml:space="preserve"><value>Ordnen Sie das Booking.com-Hotel, die Zimmertypen und die Angebote zu. Das Passwort des Maschinenkontos bleibt auf dem gehosteten Agenten. Das Hotel sendet diese Zuordnung über die gehostete Verbindung.</value></data>
+  <data name="channels.bookingChannel" xml:space="preserve"><value>Kanal</value></data>
+  <data name="channels.bookingHotelId" xml:space="preserve"><value>Booking.com-Hotelnummer</value></data>
+  <data name="channels.bookingUsername" xml:space="preserve"><value>Benutzername des Maschinenkontos</value></data>
+  <data name="channels.bookingUsernameHelp" xml:space="preserve"><value>Optionale Abweichung. Leer lassen, um den Benutzernamen des gehosteten Agenten zu verwenden.</value></data>
+  <data name="channels.bookingCurrency" xml:space="preserve"><value>Währung</value></data>
+  <data name="channels.bookingRoomTypes" xml:space="preserve"><value>Zimmertypen</value></data>
+  <data name="channels.bookingRoomTypeCode" xml:space="preserve"><value>Booking.com-Zimmertypcode</value></data>
+  <data name="channels.bookingOffers" xml:space="preserve"><value>Angebote</value></data>
+  <data name="channels.bookingRatePlanCode" xml:space="preserve"><value>Booking.com-Ratenplancode</value></data>
+  <data name="channels.bookingEnabled" xml:space="preserve"><value>Diese Zuordnung an Booking.com senden</value></data>
+  <data name="channels.bookingDryRun" xml:space="preserve"><value>Probelauf: XML erzeugen und nicht senden</value></data>
+  <data name="channels.saveBookingMapping" xml:space="preserve"><value>Booking.com-Zuordnung speichern</value></data>
+  <data name="channels.bookingMappingSaved" xml:space="preserve"><value>Die Booking.com-Zuordnung ist gespeichert.</value></data>
   <data name="channels.availability" xml:space="preserve"><value>Verfügbarkeit</value></data>
   <data name="channels.availabilityHelp" xml:space="preserve"><value>Freie Zimmer werden aus den Aufenthalten gezählt. Der Abreisetag ist frei. Ein geschlossener Satz veröffentlicht null. Nur Tagesangebote zählen.</value></data>
   <data name="channels.allChannels" xml:space="preserve"><value>Jeder Kanal</value></data>

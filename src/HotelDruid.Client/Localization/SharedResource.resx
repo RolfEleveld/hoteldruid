@@ -1671,6 +1671,21 @@
   <data name="channels.setEnabled" xml:space="preserve"><value>This set is on</value></data>
   <data name="channels.setClosedLabel" xml:space="preserve"><value>This set is closed</value></data>
   <data name="channels.saveSet" xml:space="preserve"><value>Save channel set</value></data>
+  <data name="channels.bookingMapping" xml:space="preserve"><value>Booking.com mapping</value></data>
+  <data name="channels.bookingMappingHelp" xml:space="preserve"><value>Map the Booking.com hotel, room types, and offers. The machine-account password stays on the hosted agent. The hotel sends this mapping out on the hosted connection.</value></data>
+  <data name="channels.bookingChannel" xml:space="preserve"><value>Channel</value></data>
+  <data name="channels.bookingHotelId" xml:space="preserve"><value>Booking.com hotel id</value></data>
+  <data name="channels.bookingUsername" xml:space="preserve"><value>Machine-account username</value></data>
+  <data name="channels.bookingUsernameHelp" xml:space="preserve"><value>Optional override. Leave empty to use the hosted-agent username.</value></data>
+  <data name="channels.bookingCurrency" xml:space="preserve"><value>Currency</value></data>
+  <data name="channels.bookingRoomTypes" xml:space="preserve"><value>Room types</value></data>
+  <data name="channels.bookingRoomTypeCode" xml:space="preserve"><value>Booking.com room type code</value></data>
+  <data name="channels.bookingOffers" xml:space="preserve"><value>Offers</value></data>
+  <data name="channels.bookingRatePlanCode" xml:space="preserve"><value>Booking.com rate plan code</value></data>
+  <data name="channels.bookingEnabled" xml:space="preserve"><value>Send this mapping to Booking.com</value></data>
+  <data name="channels.bookingDryRun" xml:space="preserve"><value>Dry run: build the XML and do not send it</value></data>
+  <data name="channels.saveBookingMapping" xml:space="preserve"><value>Save Booking.com mapping</value></data>
+  <data name="channels.bookingMappingSaved" xml:space="preserve"><value>Booking.com mapping saved.</value></data>
   <data name="channels.availability" xml:space="preserve"><value>Availability</value></data>
   <data name="channels.availabilityHelp" xml:space="preserve"><value>Free rooms are counted from stays. Departure morning is free. A closed set publishes zero. Only Daily offers are counted.</value></data>
   <data name="channels.allChannels" xml:space="preserve"><value>Every channel</value></data>

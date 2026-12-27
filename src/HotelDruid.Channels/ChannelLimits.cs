@@ -11,6 +11,8 @@ public static class ChannelLimits
     public const string OffersCollection = "channel_offers";
     public const string SetsCollection = "channel_sets";
     public const string AvailabilityCollection = "channel_availability";
+    public const string BookingMappingCollection = "channel_booking_mapping";
+    public const string BookingMappingKey = "booking";
     public const string KindReservation = "reservation";
     public const string KindBooking = "booking";
     public const string EventNew = "new";

@@ -11,6 +11,7 @@ public static class ChannelHostEvents
 {
     public const string AvailabilityPublished = "availability.published";
     public const string RatesPublished = "rates.published";
+    public const string BookingMappingPublished = "booking.mapping.published";
     public const string ReservationRequested = "reservation.requested";
     public const string ReservationProcessed = "reservation.processed";
     public const string PendingPickup = "pending.pickup";

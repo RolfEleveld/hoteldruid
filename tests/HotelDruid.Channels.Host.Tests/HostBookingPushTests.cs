@@ -39,6 +39,44 @@ public class HostBookingPushTests
     }
 
     [Fact]
+    public async Task Hotel_socket_publishes_booking_mapping_to_the_hosted_target()
+    {
+        await using var host = await HostTestContext.StartAsync();
+        var hotel = await host.CreateTokenAsync(ChannelHostRoles.Hotel);
+        using var socket = await host.ConnectHotelAsync(hotel.Token);
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        await HostSocket.SendAsync(socket, ChannelHostEvents.BookingMappingPublished, new ChannelBookingMapping
+        {
+            HotelId = "hotel",
+            ChannelId = "stand-in",
+            BookingHotelId = "bdc-hotel-1",
+            CurrencyCode = "EUR",
+            RoomTypeMap = new Dictionary<string, string> { ["type-1"] = "room-101" },
+            RatePlanMap = new Dictionary<string, string> { ["offer-1"] = "rate-202" },
+            Enabled = false,
+            DryRun = true
+        }, stop.Token);
+
+        HostBookingView? view = null;
+        for (var i = 0; i < 40 && view is null; i++)
+        {
+            var response = await host.Admin.GetAsync("/api/host/admin/booking/hotel");
+            if (response.IsSuccessStatusCode)
+                view = await response.Content.ReadFromJsonAsync<HostBookingView>(ChannelHostJson.Options);
+            else
+                await Task.Delay(50);
+        }
+
+        Assert.NotNull(view);
+        Assert.Equal("stand-in", view!.Target.ChannelId);
+        Assert.Equal("bdc-hotel-1", view.Target.BookingHotelId);
+        Assert.Equal("room-101", view.Target.RoomTypeMap["type-1"]);
+        Assert.Equal("rate-202", view.Target.RatePlanMap["offer-1"]);
+        Assert.True(view.Target.DryRun);
+        _ = socket;
+    }
+
+    [Fact]
     public async Task Changed_snapshot_pushes_and_identical_payload_is_skipped()
     {
         await using var booking = await MockBooking.StartAsync();

@@ -84,6 +84,20 @@ public static class ChannelEndpoints
             return key is null ? Results.Conflict(new { error = "feature-off" }) : Results.Ok(key);
         });
 
+        app.MapGet("/api/channels/booking-mapping", async (ChannelService channels) =>
+        {
+            var mapping = await channels.BookingMappingAsync();
+            return mapping is null ? Results.Conflict(new { error = "feature-off" }) : Results.Ok(mapping);
+        });
+
+        app.MapPut("/api/channels/booking-mapping", async (HttpContext context, ChannelBookingMapping mapping, ChannelService channels) =>
+        {
+            if (!isAdministrator(context))
+                return Results.Forbid();
+            var (saved, error) = await channels.SaveBookingMappingAsync(mapping);
+            return error is null ? Results.Ok(saved) : Error(error);
+        });
+
         app.MapGet("/api/channels/room-types", async (ChannelService channels) =>
         {
             if (!await channels.FeatureAllowedAsync())

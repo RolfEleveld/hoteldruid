@@ -1665,6 +1665,21 @@
   <data name="channels.setEnabled" xml:space="preserve"><value>Este conjunto esta encendido</value></data>
   <data name="channels.setClosedLabel" xml:space="preserve"><value>Este conjunto esta cerrado</value></data>
   <data name="channels.saveSet" xml:space="preserve"><value>Guardar conjunto de canal</value></data>
+  <data name="channels.bookingMapping" xml:space="preserve"><value>Correspondencia de Booking.com</value></data>
+  <data name="channels.bookingMappingHelp" xml:space="preserve"><value>Asocie el hotel, los tipos de habitacion y las ofertas de Booking.com. La contrasena de la cuenta de maquina permanece en el agente alojado. El hotel envia esta correspondencia por la conexion alojada.</value></data>
+  <data name="channels.bookingChannel" xml:space="preserve"><value>Canal</value></data>
+  <data name="channels.bookingHotelId" xml:space="preserve"><value>Identificador de hotel de Booking.com</value></data>
+  <data name="channels.bookingUsername" xml:space="preserve"><value>Usuario de la cuenta de maquina</value></data>
+  <data name="channels.bookingUsernameHelp" xml:space="preserve"><value>Sustitucion opcional. Dejelo vacio para usar el usuario del agente alojado.</value></data>
+  <data name="channels.bookingCurrency" xml:space="preserve"><value>Moneda</value></data>
+  <data name="channels.bookingRoomTypes" xml:space="preserve"><value>Tipos de habitacion</value></data>
+  <data name="channels.bookingRoomTypeCode" xml:space="preserve"><value>Codigo de tipo de habitacion de Booking.com</value></data>
+  <data name="channels.bookingOffers" xml:space="preserve"><value>Ofertas</value></data>
+  <data name="channels.bookingRatePlanCode" xml:space="preserve"><value>Codigo de plan de tarifa de Booking.com</value></data>
+  <data name="channels.bookingEnabled" xml:space="preserve"><value>Enviar esta correspondencia a Booking.com</value></data>
+  <data name="channels.bookingDryRun" xml:space="preserve"><value>Prueba: generar el XML y no enviarlo</value></data>
+  <data name="channels.saveBookingMapping" xml:space="preserve"><value>Guardar la correspondencia de Booking.com</value></data>
+  <data name="channels.bookingMappingSaved" xml:space="preserve"><value>La correspondencia de Booking.com esta guardada.</value></data>
   <data name="channels.availability" xml:space="preserve"><value>Disponibilidad</value></data>
   <data name="channels.availabilityHelp" xml:space="preserve"><value>Las habitaciones libres se cuentan desde las estancias. La manana de salida esta libre. Un conjunto cerrado publica cero. Solo cuentan las ofertas diarias.</value></data>
   <data name="channels.allChannels" xml:space="preserve"><value>Todos los canales</value></data>
