@@ -74,7 +74,8 @@ A hotel that is already deployed moves onto the secured path like this. Leave th
 4. Import the plain zip if the secured hotel is a new desk. Skip the import if the same desk stays in place.
 5. Turn on **Assure secure path and storage** and save. The hotel writes `storage.key` beside the data folder and encrypts the files.
 6. Check `GET /api/system/secure-path` again before enabling Booking.com or Google.
-7. Keep the key folder with the data folder. Later exports are `.zip.hdenc` and import only with that same key.
+7. On Setup, show the storage key and download the QR image. Keep that image in a safe place.
+8. On a new hotel, upload the `.zip.hdenc` package first, then give that same key. The new hotel stores the key for local storage.
 
 The longer restore notes are in [Export and restore](docs/export-and-restore.md). The deploy dependency is in [Deployment and updates](docs/deployment-updates.md).
 

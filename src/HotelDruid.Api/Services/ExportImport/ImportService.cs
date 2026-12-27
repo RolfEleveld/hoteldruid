@@ -29,6 +29,7 @@ public class ImportService : IImportService
     private static readonly ConcurrentDictionary<string, ImportStatusTracker> ImportStatus = new();
     private static readonly ConcurrentDictionary<string, ImportPackageInfo> ValidatedPackages = new();
     private static readonly ConcurrentDictionary<string, string> ExtractedDirectories = new();
+    private static readonly ConcurrentDictionary<string, PendingImport> PendingEncrypted = new();
 
     public ImportService(
         IZipBuilder zipBuilder,
@@ -44,16 +45,53 @@ public class ImportService : IImportService
         _secure = secure;
     }
 
-    public async Task<ImportValidationResponse> ValidatePackageAsync(IFormFile zipFile)
+    public async Task<ImportValidationResponse> ValidatePackageAsync(IFormFile zipFile, string? key = null)
     {
         var packageId = Guid.NewGuid().ToString();
+        await using var input = zipFile.OpenReadStream();
+        using var memory = new MemoryStream();
+        await input.CopyToAsync(memory);
+        return await ValidateBytesAsync(packageId, zipFile.FileName, memory.ToArray(), key);
+    }
 
+    public async Task<ImportValidationResponse> ApplyImportKeyAsync(string packageId, string key)
+    {
+        if (!PendingEncrypted.TryGetValue(packageId, out var pending))
+            throw new KeyNotFoundException($"Package {packageId} not found");
+
+        var result = await ValidateBytesAsync(packageId, pending.FileName, pending.Bytes, key);
+        if (!result.NeedsKey)
+            PendingEncrypted.TryRemove(packageId, out _);
+        return result;
+    }
+
+    private async Task<ImportValidationResponse> ValidateBytesAsync(string packageId, string fileName, byte[] bytes, string? key)
+    {
         try
         {
             _logger.LogInformation("Validating package {PackageId}", packageId);
 
-            // Extract ZIP
-            var tempDir = await _zipBuilder.ExtractZipAsync(await OpenImportAsync(zipFile));
+            byte[] plain;
+            try
+            {
+                plain = OpenBytes(bytes, key);
+            }
+            catch (Exception ex) when (HotelDruid.Api.Services.SecurePath.SecurePathCipher.IsEnvelope(bytes))
+            {
+                PendingEncrypted[packageId] = new PendingImport(fileName, bytes);
+                _logger.LogInformation(ex, "Package {PackageId} needs its storage key", packageId);
+                return new ImportValidationResponse(
+                    Valid: false,
+                    PackageId: packageId,
+                    Manifest: null,
+                    Tables: new(),
+                    NameMapping: new(),
+                    Errors: new() { "storage-key-required" },
+                    NeedsKey: true);
+            }
+
+            var opened = new FormFile(new MemoryStream(plain), 0, plain.Length, "file", fileName);
+            var tempDir = await _zipBuilder.ExtractZipAsync(opened);
 
             // Read and validate manifest
             var manifestPath = Path.Combine(tempDir, "manifest.json");
@@ -120,8 +158,8 @@ public class ImportService : IImportService
             // Store validated package info
             ValidatedPackages[packageId] = new ImportPackageInfo(
                 PackageId: packageId,
-                FileName: zipFile.FileName,
-                FileSizeBytes: zipFile.Length,
+                FileName: fileName,
+                FileSizeBytes: bytes.Length,
                 Manifest: manifest,
                 Tables: tables,
                 UploadedAt: DateTime.UtcNow
@@ -346,19 +384,24 @@ public class ImportService : IImportService
         }
     }
 
-    private async Task<IFormFile> OpenImportAsync(IFormFile file)
+    private byte[] OpenBytes(byte[] bytes, string? key)
     {
+        if (!HotelDruid.Api.Services.SecurePath.SecurePathCipher.IsEnvelope(bytes))
+            return bytes;
         if (_secure is null)
-            return file;
-        await using var input = file.OpenReadStream();
-        using var memory = new MemoryStream();
-        await input.CopyToAsync(memory);
-        var bytes = memory.ToArray();
-        var plain = _secure.OpenExport(bytes);
-        if (plain.AsSpan().SequenceEqual(bytes))
-            return file;
-        return new FormFile(new MemoryStream(plain), 0, plain.Length, file.Name, file.FileName);
+            throw new System.Security.Cryptography.CryptographicException("The storage key is missing.");
+
+        byte[]? supplied = null;
+        if (!string.IsNullOrWhiteSpace(key))
+        {
+            supplied = HotelDruid.Api.Services.SecurePath.SecurePathService.ParseKey(key);
+            _secure.AcceptImportKey(supplied);
+        }
+
+        return _secure.OpenExport(bytes, supplied);
     }
+
+    private sealed record PendingImport(string FileName, byte[] Bytes);
 
     private class ImportStatusTracker
     {

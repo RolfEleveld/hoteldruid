@@ -83,8 +83,16 @@ public sealed class SecurePathExportImportTests
         var import = CreateImport(target, Path.Combine(target.DataRoot, "imports"));
         var validation = await import.ValidatePackageAsync(new FormFileWrapper(new MemoryStream(packed), "hotel.zip.hdenc"));
         Assert.False(validation.Valid);
-        Assert.Contains(validation.Errors, error => error.Contains("storage key", StringComparison.OrdinalIgnoreCase)
-            || error.Contains("Validation error", StringComparison.OrdinalIgnoreCase));
+        Assert.True(validation.NeedsKey);
+        Assert.Contains("storage-key-required", validation.Errors);
+
+        var key = Convert.ToBase64String(await File.ReadAllBytesAsync(Path.Combine(source.KeyDirectory, "storage.key")));
+        var opened = await import.ApplyImportKeyAsync(validation.PackageId, "HDKEY1:" + key);
+        Assert.True(opened.Valid, string.Join(", ", opened.Errors));
+        Assert.True(File.Exists(Path.Combine(target.KeyDirectory, "storage.key")));
+        Assert.Equal(
+            await File.ReadAllBytesAsync(Path.Combine(source.KeyDirectory, "storage.key")),
+            await File.ReadAllBytesAsync(Path.Combine(target.KeyDirectory, "storage.key")));
     }
 
     [Fact]
@@ -109,7 +117,18 @@ public sealed class SecurePathExportImportTests
         var import = CreateImport(target, Path.Combine(target.DataRoot, "imports"));
         var validation = await import.ValidatePackageAsync(new FormFileWrapper(new MemoryStream(packed), "hotel.zip.hdenc"));
         Assert.False(validation.Valid);
+        Assert.True(validation.NeedsKey);
         Assert.Empty(await target.Store.ListAsync<RoomStorageModel>("rooms"));
+
+        var sourceKey = Convert.ToBase64String(await File.ReadAllBytesAsync(Path.Combine(source.KeyDirectory, "storage.key")));
+        var opened = await import.ApplyImportKeyAsync(validation.PackageId, sourceKey);
+        Assert.True(opened.Valid, string.Join(", ", opened.Errors));
+        Assert.Equal(
+            await File.ReadAllBytesAsync(Path.Combine(target.KeyDirectory, "storage.key")),
+            await File.ReadAllBytesAsync(Path.Combine(target.KeyDirectory, "storage.key")));
+        Assert.NotEqual(
+            await File.ReadAllBytesAsync(Path.Combine(source.KeyDirectory, "storage.key")),
+            await File.ReadAllBytesAsync(Path.Combine(target.KeyDirectory, "storage.key")));
     }
 
     [Fact]

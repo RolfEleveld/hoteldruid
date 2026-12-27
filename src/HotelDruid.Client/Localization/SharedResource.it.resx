@@ -1505,6 +1505,28 @@
   <data name="setup.patAllowedHelp" xml:space="preserve"><value>Spento, l'hotel rifiuta ogni token di accesso personale. Acceso, una persona autenticata può creare token in Profilo. Un token non concede mai più accesso di quanto abbia quella persona.</value></data>
   <data name="setup.securePath" xml:space="preserve"><value>Garantire percorso e archiviazione sicuri</value></data>
   <data name="setup.securePathHelp" xml:space="preserve"><value>Spento: l'hotel mantiene i file e l'esportazione attuali. Acceso: archiviazione, esportazione e percorso pubblico sono cifrati. È richiesto TLS 1.3. Booking.com e Google restano chiusi finché questo interruttore è acceso e il controllo riesce.</value></data>
+  <data name="setup.storageKey" xml:space="preserve"><value>Chiave di archiviazione</value></data>
+  <data name="setup.storageKeyHelp" xml:space="preserve"><value>Conservi questa chiave in un luogo sicuro. Un hotel nuovo ha bisogno della stessa chiave per aprire un'esportazione cifrata. L'immagine QR si può conservare e portare in quell'hotel.</value></data>
+  <data name="setup.storageKeyShow" xml:space="preserve"><value>Mostra chiave</value></data>
+  <data name="setup.storageKeyHide" xml:space="preserve"><value>Nascondi chiave</value></data>
+  <data name="setup.storageKeyQr" xml:space="preserve"><value>Codice QR della chiave di archiviazione</value></data>
+  <data name="setup.storageKeyDownload" xml:space="preserve"><value>Scarica immagine QR</value></data>
+  <data name="setup.storageKeyMissing" xml:space="preserve"><value>Questo hotel non ha ancora una chiave di archiviazione.</value></data>
+  <data name="setup.secureExport" xml:space="preserve"><value>Esportazione e importazione cifrate</value></data>
+  <data name="setup.secureExportHelp" xml:space="preserve"><value>Scarichi prima il pacchetto. Se è cifrato, indichi la chiave di archiviazione nel passo successivo. Un hotel nuovo conserva quella chiave per l'archiviazione locale.</value></data>
+  <data name="setup.exportDownload" xml:space="preserve"><value>Esporta e scarica</value></data>
+  <data name="setup.exportReady" xml:space="preserve"><value>L'esportazione è pronta. Il download parte ora.</value></data>
+  <data name="setup.exportFailed" xml:space="preserve"><value>Non è stato possibile creare l'esportazione.</value></data>
+  <data name="setup.importCheck" xml:space="preserve"><value>Controlla pacchetto</value></data>
+  <data name="setup.importKey" xml:space="preserve"><value>Chiave di archiviazione di questo pacchetto</value></data>
+  <data name="setup.importKeyHelp" xml:space="preserve"><value>Incolli la chiave o il testo del codice QR conservato.</value></data>
+  <data name="setup.importApplyKey" xml:space="preserve"><value>Applica chiave</value></data>
+  <data name="setup.importExecute" xml:space="preserve"><value>Importa pacchetto</value></data>
+  <data name="setup.importNeedsKey" xml:space="preserve"><value>Questo pacchetto è cifrato. Indichi la chiave di archiviazione per aprirlo.</value></data>
+  <data name="setup.importReady" xml:space="preserve"><value>Il pacchetto è aperto. Lo importi in questo hotel.</value></data>
+  <data name="setup.importDone" xml:space="preserve"><value>Il pacchetto è stato importato.</value></data>
+  <data name="setup.importFailed" xml:space="preserve"><value>Non è stato possibile controllare il pacchetto.</value></data>
+  <data name="setup.importKeyFailed" xml:space="preserve"><value>La chiave di archiviazione non ha potuto aprire questo pacchetto.</value></data>
   <data name="profile.patTitle" xml:space="preserve"><value>Token di accesso personali</value></data>
   <data name="profile.patLead" xml:space="preserve"><value>Un token consente a uno strumento o a un agente di chiamare l'API dell'hotel come lei, limitato dagli ambiti scelti. Il token viene mostrato una sola volta.</value></data>
   <data name="profile.patShownOnce" xml:space="preserve"><value>Copi questo token ora. Non verrà mostrato di nuovo.</value></data>

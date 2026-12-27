@@ -134,10 +134,79 @@ public sealed class SecurePathService : HotelDruid.Channels.ISecurePathSwitch
         return _cipher!.Protect(zip);
     }
 
-    public byte[] OpenExport(byte[] stored)
+    public const string KeyPrefix = "HDKEY1:";
+
+    public byte[]? TryReadKey()
+    {
+        var path = KeyPath();
+        if (!File.Exists(path))
+            return null;
+        try
+        {
+            var stored = File.ReadAllBytes(path);
+            if (stored.Length != 32)
+                return null;
+            _cipher ??= new SecurePathCipher(stored);
+            return stored;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Secure path storage key could not be read.");
+            return null;
+        }
+    }
+
+    public string? ExportKeyText()
+    {
+        var key = TryReadKey();
+        return key is null ? null : Convert.ToBase64String(key);
+    }
+
+    public string? QrPayload()
+    {
+        var text = ExportKeyText();
+        return text is null ? null : KeyPrefix + text;
+    }
+
+    public static byte[] ParseKey(string text)
+    {
+        var value = (text ?? "").Trim();
+        if (value.StartsWith(KeyPrefix, StringComparison.OrdinalIgnoreCase))
+            value = value[KeyPrefix.Length..].Trim();
+        var key = Convert.FromBase64String(value);
+        if (key.Length != 32)
+            throw new CryptographicException("The storage key must be 32 bytes.");
+        return key;
+    }
+
+    /// <summary>
+    /// Keep a supplied key as this hotel's storage key when none is stored yet.
+    /// An existing key is left in place.
+    /// </summary>
+    public bool AcceptImportKey(byte[] key)
+    {
+        if (key.Length != 32)
+            throw new CryptographicException("The storage key must be 32 bytes.");
+        var existing = TryReadKey();
+        if (existing is not null)
+            return existing.AsSpan().SequenceEqual(key);
+
+        Directory.CreateDirectory(_keyDirectory);
+        Restrict(_keyDirectory);
+        var path = KeyPath();
+        File.WriteAllBytes(path, key);
+        Restrict(path);
+        _cipher = new SecurePathCipher(key);
+        _logger.LogInformation("Secure path storage key stored at {KeyPath}", path);
+        return true;
+    }
+
+    public byte[] OpenExport(byte[] stored, byte[]? key = null)
     {
         if (!SecurePathCipher.IsEnvelope(stored))
             return stored;
+        if (key is not null)
+            return new SecurePathCipher(key).Unprotect(stored);
         if (_cipher is null)
             throw new CryptographicException("The storage key is missing.");
         return _cipher.Unprotect(stored);
