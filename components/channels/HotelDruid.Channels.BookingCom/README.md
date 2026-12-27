@@ -4,6 +4,10 @@ Booking.com Connectivity connector. Availability, rates, reservation poll, modif
 
 Adding the `booking.com` recipe adds this component and the shared components it needs. See [docs/components.md](../../../docs/components.md) and [docs/channels.md](../../../docs/channels.md).
 
+## Usage hierarchy
+
+The hotel desk maps the Booking.com hotel. The local agent or website-style tick publishes availability. The hosted agent pushes ARI and polls reservations. Incoming stays use the shared booking path.
+
 ## Component set
 
 A live Booking.com hotel uses this set. The recipe adds every missing piece and leaves a piece that is already present as it is.

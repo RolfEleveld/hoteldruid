@@ -4,6 +4,10 @@ Airbnb connector. Calendar push, reservation poll, modify, and cancel live here.
 
 Adding the `airbnb` recipe adds this component and the shared components it needs. See [docs/components.md](../../../docs/components.md) and [docs/channels.md](../../../docs/channels.md).
 
+## Usage hierarchy
+
+The hotel desk maps the Airbnb listing. The hosted agent pushes the calendar and polls reservations. Incoming stays use the shared booking path.
+
 ## Component set
 
 A live Airbnb hotel uses this set. The recipe adds every missing piece and leaves a piece that is already present as it is.

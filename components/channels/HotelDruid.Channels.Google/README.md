@@ -4,6 +4,10 @@ Google Hotels ARI connector. Availability, rates, inventory, the hotel list, and
 
 Adding the `google` recipe adds this component and the shared components it needs. See [docs/components.md](../../../docs/components.md) and [docs/channels.md](../../../docs/channels.md).
 
+## Usage hierarchy
+
+The hotel desk maps the Google hotel and property. The hosted agent pushes ARI, serves the hotel list and landing-page feed, and uses the booking widget for `/book`. Incoming stays use the shared booking path.
+
 ## Component set
 
 A live Google Hotels hotel uses this set. The recipe adds every missing piece and leaves a piece that is already present as it is.

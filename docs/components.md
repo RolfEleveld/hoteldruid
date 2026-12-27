@@ -8,6 +8,25 @@ The catalog is `GET /api/channels/components`. An administrator adds one piece w
 
 A desk with no added components keeps the current hotel: rooms, stays, guests, ledger, export, and the rest of the desk. Channel writes stay refused while **Allow channel management** is off.
 
+## Usage hierarchy
+
+```
+plain hotel
+  PAT add-on
+  channels
+    local-agent
+    hosted-connectivity
+      Host.Core
+      ota-xml
+      booking-com / google / expedia / airbnb
+      website widget
+      custom-api sample
+    secure-storage
+      tls
+```
+
+A recipe walks this list and adds every missing piece. The website widget ticks like the local agent and posts to the hosted agent. It does not follow the Booking.com connector set.
+
 ## Channel components
 
 | Component | Project | Role |
