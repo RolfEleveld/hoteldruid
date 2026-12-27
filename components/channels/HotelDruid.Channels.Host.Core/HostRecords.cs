@@ -129,4 +129,10 @@ public static class HostCollections
     public const string Booking = "host_booking";
     public const string BookingState = "host_booking_state";
     public const string BookingReservations = "host_booking_reservations";
+    public const string Expedia = "host_expedia";
+    public const string ExpediaState = "host_expedia_state";
+    public const string Airbnb = "host_airbnb";
+    public const string AirbnbState = "host_airbnb_state";
+    public const string Website = "host_website";
+    public const string WebsiteState = "host_website_state";
 }

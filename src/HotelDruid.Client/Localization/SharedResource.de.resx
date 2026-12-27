@@ -1604,8 +1604,9 @@
   <data name="setup.addStandIn" xml:space="preserve"><value>Stand-in hinzufügen</value></data>
   <data name="setup.addBooking" xml:space="preserve"><value>Booking.com hinzufügen</value></data>
   <data name="setup.addGoogle" xml:space="preserve"><value>Google Hotels hinzufügen</value></data>
-  <data name="setup.addExpedia" xml:space="preserve"><value>Expedia-Beispiel hinzufügen</value></data>
-  <data name="setup.addAirbnb" xml:space="preserve"><value>Airbnb-Beispiel hinzufügen</value></data>
+  <data name="setup.addExpedia" xml:space="preserve"><value>Expedia hinzufügen</value></data>
+  <data name="setup.addAirbnb" xml:space="preserve"><value>Airbnb hinzufügen</value></data>
+  <data name="setup.addWebsite" xml:space="preserve"><value>Hotelwebsite hinzufügen</value></data>
   <data name="setup.addCustom" xml:space="preserve"><value>Eigenes API-Beispiel hinzufügen</value></data>
   <data name="setup.componentAdded" xml:space="preserve"><value>Die Kanalkomponenten sind hinzugefügt. Eine vorhandene Komponente blieb unverändert.</value></data>
   <data name="Nav.Channels" xml:space="preserve"><value>Kanäle</value></data>
@@ -1616,8 +1617,9 @@
   <data name="channels.componentsHelp" xml:space="preserve"><value>Ein Kanal fügt die Komponenten hinzu, die er braucht. Eine vorhandene Komponente bleibt.</value></data>
   <data name="channels.addBooking" xml:space="preserve"><value>Booking.com hinzufügen</value></data>
   <data name="channels.addGoogle" xml:space="preserve"><value>Google Hotels hinzufügen</value></data>
-  <data name="channels.addExpedia" xml:space="preserve"><value>Expedia-Beispiel hinzufügen</value></data>
-  <data name="channels.addAirbnb" xml:space="preserve"><value>Airbnb-Beispiel hinzufügen</value></data>
+  <data name="channels.addExpedia" xml:space="preserve"><value>Expedia hinzufügen</value></data>
+  <data name="channels.addAirbnb" xml:space="preserve"><value>Airbnb hinzufügen</value></data>
+  <data name="channels.addWebsite" xml:space="preserve"><value>Hotelwebsite hinzufügen</value></data>
   <data name="channels.addCustom" xml:space="preserve"><value>Eigenes API-Beispiel hinzufügen</value></data>
   <data name="channels.componentAdded" xml:space="preserve"><value>Die Kanalkomponenten sind hinzugefügt.</value></data>
   <data name="channels.featureOff" xml:space="preserve"><value>Die Kanalverwaltung ist aus. Schalten Sie sie unter Einrichtung ein.</value></data>

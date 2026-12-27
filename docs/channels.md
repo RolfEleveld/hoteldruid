@@ -1,6 +1,6 @@
 # Channel management
 
-Channel management is an add-on beside the hotel API, in the same way as personal access tokens. The library is `components/channels/HotelDruid.Channels`. The local agent is `components/channels/HotelDruid.Channels.Agent`. The hosted agent is `components/channels/HotelDruid.Channels.Host`. Booking.com is `components/channels/HotelDruid.Channels.BookingCom`. Google Hotels is `components/channels/HotelDruid.Channels.Google`. Shared OTA XML is `components/channels/HotelDruid.Channels.OtaXml`. Secure storage and TLS are extensions in `components/extensions`. The API loads the library. Channel records stay in the hotel data folder as one JSON file each. There is no database.
+Channel management is an add-on beside the hotel API, in the same way as personal access tokens. The library is `components/channels/HotelDruid.Channels`. The local agent is `components/channels/HotelDruid.Channels.Agent`. The hosted agent is `components/channels/HotelDruid.Channels.Host`. Booking.com is `components/channels/HotelDruid.Channels.BookingCom`. Google Hotels is `components/channels/HotelDruid.Channels.Google`. Expedia is `components/channels/HotelDruid.Channels.Expedia`. Airbnb is `components/channels/HotelDruid.Channels.Airbnb`. The hotel website is `components/channels/HotelDruid.Channels.Website`. Shared OTA XML is `components/channels/HotelDruid.Channels.OtaXml`. Secure storage and TLS are extensions in `components/extensions`. The API loads the library. Channel records stay in the hotel data folder as one JSON file each. There is no database.
 
 A plain hotel runs with no channel components added. Adding a channel adds the components it needs. The catalog is [components.md](components.md). The TLS extension can validate the local TLS setup. Browser certificate trust stays the hotel's responsibility.
 
@@ -16,15 +16,17 @@ PAT is a requirement when the agent signs in with a token. The PAT feature stays
 - A hotel key pair, created when channel management is turned on. The public key can later be given to a hosted agent. The private key stays in the hotel data folder.
 - A stand-in connector. It queues reservation-style requests in the hotel files. The agent tick stores each one as a delivery and saves it through the shared booking path.
 - Room types and offers. A room type groups hotel rooms. Rate plans stay assigned per room. An offer is a room type sold with one Daily tariff that is assigned to every room of that type. Weekly and Monthly tariffs stay on the desk.
-- Channel sets and availability. A set names the Daily offers one channel sells. Availability is counted from hotel stays. An agent tick writes a snapshot per channel.
+- Channel sets and availability. A set names the Daily offers one channel sells. An offer is one room type and one Daily tariff, so the set is how the hotel enables rate plans on that channel, including the hotel website. Availability is counted from hotel stays. An agent tick writes a snapshot per channel.
 - Incoming reservations. A tick assigns a free room of the offer, stores the stay as Incoming or confirmed, and puts a conflict on Received. The same channel and booking reference is stored once. A reservation with more than one room becomes one stay per room in a single stay group. The group id is the Booking.com reservation reference, or the first room booking reference when that reservation reference is missing. Confirm, modify, and cancel act on the whole group. A later modification of that reference updates the existing stay. A cancellation writes the cancelled-booking archive and releases the room.
 - MCP tools for channels, Received, and confirmation lookup. Channel tools say so when channel management is off. Inbox tools use the shared booking path.
 - A landing widget on Home. It appears only while channel management is on. Each activated channel shows its last bookings. The count defaults to 3 and is set on the widget menu. The widget also shows how many Incoming bookings wait on Received.
 - A local agent that runs on a schedule and calls the hotel API on the same machine
 - A hosted agent, `HotelDruid.Channels.Host`. The hotel connects outbound over HTTPS WebSockets. The hotel needs no inbound port.
-- A self-hosted booking widget on the hosted agent. A web-form token quotes from the cached availability and daily rates, then submits a booking or a reservation. The hotel website can embed the widget or link the landing page.
+- A hotel website sales channel. Adding the `website` recipe creates that channel. A web-form token quotes from the cached website availability and daily rates, then submits a booking or a reservation. The hotel website can embed the widget or link the landing page. Only offers the hotel enabled on the website channel set are quoted. Optional enabled offer ids and tariff ids keep only those rate plans.
 - A Google Hotels ARI connector on the hosted agent. Cached availability and daily rates are pushed as Hotel Center XML when a snapshot changes. Delivery state advances only after Google accepts the payload.
 - A Booking.com Connectivity connector on the hosted agent. Cached availability and daily rates are pushed as OTA 2003B XML. Reservations are polled and acknowledged only after the hotel or the encrypted offline queue has acted. The Channels page maps the Booking.com hotel, room types, and offers. A desk no-show on a Booking.com stay is reported back to Booking.com. Payment-detail exchange with the OTA stays off.
+- An Expedia ARI connector. Cached availability and daily rates are pushed as OTA XML. Only hotel-enabled channel-set offers are published. A rate-plan map with rows keeps only those mapped offers.
+- An Airbnb calendar connector. Cached availability and daily rates are pushed as calendar JSON. The same hotel-enabled offer and rate-plan rules apply.
 
 ## Local agent sign-in
 
@@ -156,7 +158,7 @@ Issue a web-form token:
 ```
 POST /api/host/admin/tokens
 Authorization: Bearer <admin>
-{ "role": "web-form", "channelId": "stand-in", "name": "website" }
+{ "role": "web-form", "channelId": "website", "name": "website" }
 ```
 
 Allow the hotel website to call the hosted agent from the browser:
@@ -316,3 +318,25 @@ GET    /api/channels/components
 POST   /api/channels/components/{id}
 POST   /api/channels/recipes/{recipe}
 ```
+
+## Expedia, Airbnb, and the hotel website
+
+Expedia and Airbnb use the same hosted admin token as Booking.com and Google. The hotel still enables which Daily offers those channels sell with a channel set. A rate-plan map with rows publishes only those mapped offers.
+
+```
+PUT    /api/host/admin/expedia/{hotelId}
+GET    /api/host/admin/expedia/{hotelId}
+DELETE /api/host/admin/expedia/{hotelId}
+POST   /api/host/admin/expedia/{hotelId}/push
+POST   /api/host/admin/expedia/{hotelId}/reservations
+PUT    /api/host/admin/airbnb/{hotelId}
+GET    /api/host/admin/airbnb/{hotelId}
+DELETE /api/host/admin/airbnb/{hotelId}
+POST   /api/host/admin/airbnb/{hotelId}/push
+POST   /api/host/admin/airbnb/{hotelId}/reservations
+PUT    /api/host/admin/website/{hotelId}
+GET    /api/host/admin/website/{hotelId}
+DELETE /api/host/admin/website/{hotelId}
+```
+
+The website target can list `enabledOfferIds` and `enabledTariffIds`. When those lists have rows, the widget quotes only those offers and tariffs. An empty list leaves the website channel set in charge.

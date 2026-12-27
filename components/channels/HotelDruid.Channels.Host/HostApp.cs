@@ -20,10 +20,19 @@ public static class HostApp
         {
             client.Timeout = TimeSpan.FromSeconds(30);
         });
+        builder.Services.AddHttpClient(HostExpedia.ClientName, client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(30);
+        });
+        builder.Services.AddHttpClient(HostAirbnb.ClientName, client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(30);
+        });
         builder.Services.AddSingleton<HostGoogleAri>();
         builder.Services.AddSingleton<HostBookingCom>();
         builder.Services.AddSingleton<HostExpedia>();
         builder.Services.AddSingleton<HostAirbnb>();
+        builder.Services.AddSingleton<HostWebsite>();
         builder.Services.AddSingleton<HostCustomApi>();
         builder.Services.AddSingleton<HostRuntime>();
         builder.Services.AddHostedService<HostBookingWorker>();

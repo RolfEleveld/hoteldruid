@@ -106,7 +106,9 @@ public sealed class ChannelComponentService
             : ChannelHorizonStandards.NormalizeConnector(recipe);
         var id = connector.Equals(ChannelLimits.StandInConnector, StringComparison.OrdinalIgnoreCase)
             ? ChannelLimits.StandInChannelId
-            : connector;
+            : connector.Equals(ChannelLimits.WebsiteConnector, StringComparison.OrdinalIgnoreCase)
+                ? ChannelLimits.WebsiteChannelId
+                : connector;
         var existing = await _channels.StatusAsync();
         var found = existing.Channels.FirstOrDefault(row =>
             string.Equals(row.Id, id, StringComparison.OrdinalIgnoreCase)
@@ -163,6 +165,7 @@ public sealed class ChannelComponentService
         ChannelLimits.GoogleConnector => "Google Hotels",
         ChannelLimits.ExpediaConnector => "Expedia",
         ChannelLimits.AirbnbConnector => "Airbnb",
+        ChannelLimits.WebsiteConnector => "Hotel website",
         ChannelLimits.CustomConnector => "Custom",
         _ => "Stand-in"
     };

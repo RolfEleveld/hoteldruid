@@ -15,6 +15,7 @@
     <ProjectReference Include="..\HotelDruid.Channels.Google\HotelDruid.Channels.Google.csproj" />
     <ProjectReference Include="..\HotelDruid.Channels.Expedia\HotelDruid.Channels.Expedia.csproj" />
     <ProjectReference Include="..\HotelDruid.Channels.Airbnb\HotelDruid.Channels.Airbnb.csproj" />
+    <ProjectReference Include="..\HotelDruid.Channels.Website\HotelDruid.Channels.Website.csproj" />
   </ItemGroup>
 
 </Project>

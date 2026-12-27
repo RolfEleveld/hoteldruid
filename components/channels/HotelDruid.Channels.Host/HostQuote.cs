@@ -103,6 +103,10 @@ public static class HostQuote
             {
                 if (!Matches(offer, query))
                     continue;
+                if (!HostChannelOffers.AllowsOffer(offer.OfferId, rates, availability, ratePlanMap: null))
+                    continue;
+                if (!HostChannelOffers.AllowsRoomType(offer.RoomTypeId, rates))
+                    continue;
                 var rate = rates.OfferRates.FirstOrDefault(row =>
                     string.Equals(row.OfferId, offer.OfferId, StringComparison.OrdinalIgnoreCase));
                 if (rate is null)

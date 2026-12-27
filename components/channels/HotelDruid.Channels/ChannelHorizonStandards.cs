@@ -25,6 +25,7 @@ public static class ChannelHorizonStandards
         var value = string.IsNullOrWhiteSpace(connector) ? ChannelLimits.StandInConnector : connector.Trim();
         return value.Equals(ChannelLimits.StandInConnector, StringComparison.OrdinalIgnoreCase)
             || value.Equals(ChannelLimits.CustomConnector, StringComparison.OrdinalIgnoreCase)
+            || value.Equals(ChannelLimits.WebsiteConnector, StringComparison.OrdinalIgnoreCase)
             || IsKnown(value);
     }
 

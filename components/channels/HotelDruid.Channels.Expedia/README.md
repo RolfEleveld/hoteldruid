@@ -1,5 +1,5 @@
 # HotelDruid.Channels.Expedia
 
-Sample Expedia connector. It uses the same hosted admin token and `/api/host/admin/expedia/{hotelId}` routes as the other connectors. Live Expedia traffic is not implemented.
+Expedia ARI connector. Cached availability and daily rates are pushed as OTA XML when a snapshot changes. Only offers the hotel enabled on the Expedia channel set are published. A rate-plan map with rows keeps only those mapped offers.
 
-A custom channel can copy this project. See [docs/components.md](../../../docs/components.md).
+Adding the `expedia` recipe adds this component and the shared components it needs. See [docs/components.md](../../../docs/components.md) and [docs/channels.md](../../../docs/channels.md).

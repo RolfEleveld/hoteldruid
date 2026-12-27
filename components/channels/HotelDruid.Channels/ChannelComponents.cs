@@ -14,6 +14,7 @@ public static class ChannelComponentIds
     public const string Google = "google";
     public const string Expedia = "expedia";
     public const string Airbnb = "airbnb";
+    public const string Website = "website";
     public const string CustomApi = "custom-api";
 }
 
@@ -24,6 +25,7 @@ public static class ChannelComponentRecipes
     public const string Google = "google";
     public const string Expedia = "expedia";
     public const string Airbnb = "airbnb";
+    public const string Website = "website";
     public const string Custom = "custom";
 }
 
@@ -178,7 +180,7 @@ public static class ChannelComponentCatalog
         {
             Id = ChannelComponentIds.Expedia,
             Name = "Expedia",
-            Role = "Sample Expedia connector. Same hosted routes and admin token. Live Expedia traffic is not implemented.",
+            Role = "Expedia ARI connector. Publishes only hotel-enabled channel-set offers.",
             Project = "components/channels/HotelDruid.Channels.Expedia",
             DependsOn =
             [
@@ -188,14 +190,13 @@ public static class ChannelComponentCatalog
                 ChannelComponentIds.OtaXml,
                 ChannelComponentIds.SecureStorage,
                 ChannelComponentIds.Tls
-            ],
-            Notes = "Sample code for a later Expedia connector."
+            ]
         },
         new()
         {
             Id = ChannelComponentIds.Airbnb,
             Name = "Airbnb",
-            Role = "Sample Airbnb connector. Same hosted routes and admin token. Live Airbnb traffic is not implemented.",
+            Role = "Airbnb calendar connector. Publishes only hotel-enabled channel-set offers.",
             Project = "components/channels/HotelDruid.Channels.Airbnb",
             DependsOn =
             [
@@ -204,8 +205,22 @@ public static class ChannelComponentCatalog
                 ChannelComponentIds.HostedConnectivity,
                 ChannelComponentIds.SecureStorage,
                 ChannelComponentIds.Tls
-            ],
-            Notes = "Sample code for a later Airbnb connector."
+            ]
+        },
+        new()
+        {
+            Id = ChannelComponentIds.Website,
+            Name = "Hotel website",
+            Role = "Direct sales channel for the hotel website booking widget.",
+            Project = "components/channels/HotelDruid.Channels.Website",
+            DependsOn =
+            [
+                ChannelComponentIds.Channels,
+                ChannelComponentIds.LocalAgent,
+                ChannelComponentIds.HostedConnectivity,
+                ChannelComponentIds.SecureStorage,
+                ChannelComponentIds.Tls
+            ]
         },
         new()
         {
@@ -219,7 +234,7 @@ public static class ChannelComponentCatalog
                 ChannelComponentIds.LocalAgent,
                 ChannelComponentIds.HostedConnectivity
             ],
-            Notes = "Copy the Expedia or Airbnb sample when a hotel needs its own API."
+            Notes = "Copy the custom connector shape when a hotel needs its own API."
         }
     ];
 
@@ -264,6 +279,15 @@ public static class ChannelComponentCatalog
             ChannelComponentIds.SecureStorage,
             ChannelComponentIds.Tls,
             ChannelComponentIds.Airbnb
+        ],
+        [ChannelComponentRecipes.Website] =
+        [
+            ChannelComponentIds.Channels,
+            ChannelComponentIds.LocalAgent,
+            ChannelComponentIds.HostedConnectivity,
+            ChannelComponentIds.SecureStorage,
+            ChannelComponentIds.Tls,
+            ChannelComponentIds.Website
         ],
         [ChannelComponentRecipes.Custom] =
         [

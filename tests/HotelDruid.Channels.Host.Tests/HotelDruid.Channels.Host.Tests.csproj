@@ -24,6 +24,9 @@
     <ProjectReference Include="..\..\components\channels\HotelDruid.Channels.Host.Core\HotelDruid.Channels.Host.Core.csproj" />
     <ProjectReference Include="..\..\components\channels\HotelDruid.Channels.BookingCom\HotelDruid.Channels.BookingCom.csproj" />
     <ProjectReference Include="..\..\components\channels\HotelDruid.Channels.Google\HotelDruid.Channels.Google.csproj" />
+    <ProjectReference Include="..\..\components\channels\HotelDruid.Channels.Expedia\HotelDruid.Channels.Expedia.csproj" />
+    <ProjectReference Include="..\..\components\channels\HotelDruid.Channels.Airbnb\HotelDruid.Channels.Airbnb.csproj" />
+    <ProjectReference Include="..\..\components\channels\HotelDruid.Channels.Website\HotelDruid.Channels.Website.csproj" />
     <ProjectReference Include="..\..\components\channels\HotelDruid.Channels.OtaXml\HotelDruid.Channels.OtaXml.csproj" />
     <ProjectReference Include="..\..\components\channels\HotelDruid.Channels\HotelDruid.Channels.csproj" />
   </ItemGroup>

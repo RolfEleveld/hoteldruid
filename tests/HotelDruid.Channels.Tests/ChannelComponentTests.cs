@@ -42,6 +42,12 @@ public class ChannelComponentTests
             Assert.Contains("tls", first.Result.Added);
             Assert.Contains("secure-storage", first.Result.Added);
             Assert.Contains(catalog.Components, row => row.Id == "tls" && row.Kind == "extension" && row.Tested);
+
+            var website = await components.AddRecipeAsync("website");
+            Assert.Null(website.Error);
+            Assert.Contains("website", website.Result!.Added);
+            Assert.Equal("website", website.Result.Channel!.Connector);
+            Assert.Equal("website", website.Result.Channel.Id);
         }
         finally
         {

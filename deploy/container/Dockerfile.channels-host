@@ -10,6 +10,7 @@ COPY components/channels/HotelDruid.Channels.BookingCom/ components/channels/Hot
 COPY components/channels/HotelDruid.Channels.Google/ components/channels/HotelDruid.Channels.Google/
 COPY components/channels/HotelDruid.Channels.Expedia/ components/channels/HotelDruid.Channels.Expedia/
 COPY components/channels/HotelDruid.Channels.Airbnb/ components/channels/HotelDruid.Channels.Airbnb/
+COPY components/channels/HotelDruid.Channels.Website/ components/channels/HotelDruid.Channels.Website/
 COPY components/channels/HotelDruid.Channels.Host/ components/channels/HotelDruid.Channels.Host/
 RUN dotnet publish components/channels/HotelDruid.Channels.Host/HotelDruid.Channels.Host.csproj \
     -c Release -o /artifacts/host

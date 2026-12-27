@@ -1,5 +1,5 @@
 # HotelDruid.Channels.Airbnb
 
-Sample Airbnb connector. It uses the same hosted admin token and `/api/host/admin/airbnb/{hotelId}` routes as the other connectors. Live Airbnb traffic is not implemented.
+Airbnb calendar connector. Cached availability and daily rates are pushed as calendar JSON when a snapshot changes. Only offers the hotel enabled on the Airbnb channel set are published. A rate-plan map with rows keeps only those mapped offers.
 
-A custom channel can copy this project. See [docs/components.md](../../../docs/components.md).
+Adding the `airbnb` recipe adds this component and the shared components it needs. See [docs/components.md](../../../docs/components.md) and [docs/channels.md](../../../docs/channels.md).
