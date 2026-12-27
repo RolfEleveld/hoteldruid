@@ -109,6 +109,7 @@ public sealed class SecurePathService : HotelDruid.Channels.ISecurePathSwitch
 
     public async Task ApplySavedConfigurationAsync()
     {
+        LoadExistingStorageKeys();
         var config = await Store().GetAsync();
         if (config?.AssureSecurePathAndStorage == true)
         {
@@ -212,11 +213,12 @@ public sealed class SecurePathService : HotelDruid.Channels.ISecurePathSwitch
 
     public SecurePathCipher? CipherFor(string folder)
     {
-        if (!_encryptWrites && _folderCiphers.Count == 0)
-            return _cipher;
         if (_folderCiphers.TryGetValue(folder, out var cipher))
             return cipher;
-        return LoadFolderCipher(folder, create: _encryptWrites) ?? _cipher;
+        var loaded = LoadFolderCipher(folder, create: _encryptWrites);
+        if (loaded is not null)
+            return loaded;
+        return _cipher;
     }
 
     public string ReadStoredText(string folder, string stored)
@@ -338,6 +340,15 @@ public sealed class SecurePathService : HotelDruid.Channels.ISecurePathSwitch
             if (!string.Equals(stored, next, StringComparison.Ordinal))
                 await File.WriteAllTextAsync(file, next);
         }
+    }
+
+    private void LoadExistingStorageKeys()
+    {
+        var storageDir = Path.Combine(_keyDirectory, "storage");
+        if (!Directory.Exists(storageDir))
+            return;
+        foreach (var file in Directory.GetFiles(storageDir, "*.key"))
+            LoadFolderCipher(Path.GetFileNameWithoutExtension(file));
     }
 
     private void EnsureStorageKeys()

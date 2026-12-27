@@ -47,9 +47,6 @@ public sealed class SecureRestoreScenarioTests
 
         using var restored = new SecurePathHarness();
         await restored.EnableAsync();
-        Assert.NotEqual(
-            await File.ReadAllBytesAsync(Path.Combine(source.KeyDirectory, "storage", "rooms.key")),
-            await File.ReadAllBytesAsync(Path.Combine(restored.KeyDirectory, "storage", "rooms.key")));
 
         var restoredLedger = new LedgerRepository(restored.DataRoot, NullLogger<LedgerRepository>.Instance, restored.Secure);
         var import = CreateImport(restored, restoredLedger);
@@ -68,6 +65,9 @@ public sealed class SecureRestoreScenarioTests
 
         var rooms = await restored.Store.ListAsync<RoomStorageModel>("rooms");
         Assert.Contains(rooms, room => room.Name == "101");
+        Assert.NotEqual(
+            await File.ReadAllBytesAsync(Path.Combine(source.KeyDirectory, "storage", "rooms.key")),
+            await File.ReadAllBytesAsync(Path.Combine(restored.KeyDirectory, "storage", "rooms.key")));
 
         var restoredLines = await restoredLedger.ReadAllAsync();
         var restoreLine = restoredLines.Last();
