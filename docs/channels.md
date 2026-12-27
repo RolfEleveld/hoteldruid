@@ -22,7 +22,7 @@ PAT is a requirement when the agent signs in with a token. The PAT feature stays
 - A hosted agent, `HotelDruid.Channels.Host`. The hotel connects outbound over HTTPS WebSockets. The hotel needs no inbound port.
 - A self-hosted booking widget on the hosted agent. A web-form token quotes from the cached availability and daily rates, then submits a booking or a reservation. The hotel website can embed the widget or link the landing page.
 - A Google Hotels ARI connector on the hosted agent. Cached availability and daily rates are pushed as Hotel Center XML when a snapshot changes. Delivery state advances only after Google accepts the payload.
-- A Booking.com Connectivity connector on the hosted agent. Cached availability and daily rates are pushed as OTA 2003B XML. Reservations are polled and acknowledged only after the hotel or the encrypted offline queue has acted.
+- A Booking.com Connectivity connector on the hosted agent. Cached availability and daily rates are pushed as OTA 2003B XML. Reservations are polled and acknowledged only after the hotel or the encrypted offline queue has acted. The Channels page maps the Booking.com hotel, room types, and offers.
 
 ## Local agent sign-in
 
@@ -61,7 +61,7 @@ The hotel key file holds the private key. Export of the public key is `GET /api/
 
 ## Desk
 
-Setup has the allowed-feature switch. **Channels** shows the agent sign-in, the last tick, the stand-in channel, incoming reservations, room types, rate plans per room, offers, channel sets, and availability. An administrator can queue a stand-in request and run a tick from that page when the browser is on the hotel computer.
+Setup has the allowed-feature switch. **Channels** shows the agent sign-in, the last tick, the stand-in channel, incoming reservations, room types, rate plans per room, offers, channel sets, Booking.com mapping, and availability. An administrator can queue a stand-in request and run a tick from that page when the browser is on the hotel computer.
 
 Home shows a **Channel bookings** widget while channel management is on. Each activated channel lists its last bookings, three by default. The widget menu sets how many bookings to show. Inactive channels stay off the widget. The same widget shows the Incoming waiting-list count and opens Received, where those stays are confirmed or declined. When channel management is off, the widget is hidden.
 
@@ -239,6 +239,8 @@ POST   /api/host/admin/booking/{hotelId}/push
 POST   /api/host/admin/booking/{hotelId}/poll
 GET    /api/host/admin/booking/{hotelId}/preview
 ```
+
+The Channels page stores the same mapping on the hotel: Booking.com hotel id, channel, optional machine-account username, currency, room-type map, offer map, enabled, and dry run. The machine-account password stays on the hosted agent. When the hotel bridge connects, it publishes that mapping as `booking.mapping.published`, and the hosted agent stores it as the Booking.com target.
 
 `PUT` stores `bookingHotelId`, `channelId`, `username` (optional override), `baseUrl` (default `https://supply-xml.booking.com`), `secureBaseUrl` (default `https://secure-supply-xml.booking.com`), `currencyCode`, `horizonDays` (default 370, minimum 365, up to 730), `roomTypeMap`, `ratePlanMap`, `enabled`, and `dryRun`. A cached snapshot shorter than 365 nights is refused. Files:
 

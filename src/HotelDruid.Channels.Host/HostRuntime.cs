@@ -166,6 +166,27 @@ public sealed class HostRuntime
     public Task<(HostBookingPollResult? Result, int Status, string? Error)> PollBookingAsync(string hotelId)
         => _booking.PollAsync(hotelId, HandoffBookingAsync);
 
+    private async Task PublishBookingMappingAsync(string hotelId, ChannelBookingMapping mapping)
+    {
+        var id = string.IsNullOrWhiteSpace(mapping.HotelId) ? hotelId : mapping.HotelId.Trim();
+        var existing = await _booking.ReadAsync(id);
+        await _booking.SaveAsync(id, new HostBookingTarget
+        {
+            HotelId = id,
+            ChannelId = mapping.ChannelId,
+            BookingHotelId = mapping.BookingHotelId,
+            Username = mapping.Username,
+            BaseUrl = existing?.Target.BaseUrl ?? HostBookingCom.DefaultBaseUrl,
+            SecureBaseUrl = existing?.Target.SecureBaseUrl ?? HostBookingCom.DefaultSecureBaseUrl,
+            CurrencyCode = mapping.CurrencyCode,
+            HorizonDays = mapping.HorizonDays,
+            RoomTypeMap = mapping.RoomTypeMap,
+            RatePlanMap = mapping.RatePlanMap,
+            Enabled = mapping.Enabled,
+            DryRun = mapping.DryRun
+        });
+    }
+
     private async Task<HostIncomingHandoff> HandoffBookingAsync(HostBookingTarget target, HostBookingReservation reservation)
     {
         var rates = await ReadRatesAsync(target.ChannelId);
@@ -516,6 +537,14 @@ public sealed class HostRuntime
             var payload = ChannelHostJson.Payload<ChannelHostRatesPublish>(envelope);
             if (payload is not null)
                 await PublishRatesAsync(payload);
+            return;
+        }
+
+        if (string.Equals(envelope.Type, ChannelHostEvents.BookingMappingPublished, StringComparison.OrdinalIgnoreCase))
+        {
+            var payload = ChannelHostJson.Payload<ChannelBookingMapping>(envelope);
+            if (payload is not null)
+                await PublishBookingMappingAsync(hotelId, payload);
             return;
         }
 

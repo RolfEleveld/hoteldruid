@@ -322,11 +322,15 @@ public sealed class DeskAccessMiddleware
     {
         if (path.StartsWith("/api/channels/agent", StringComparison.OrdinalIgnoreCase))
             return true;
-        return path.Equals("/api/channels/reservations", StringComparison.OrdinalIgnoreCase)
+        return path.Equals("/api/channels", StringComparison.OrdinalIgnoreCase)
+            || path.Equals("/api/channels/reservations", StringComparison.OrdinalIgnoreCase)
             || path.Equals("/api/channels/availability", StringComparison.OrdinalIgnoreCase)
             || path.Equals("/api/channels/availability/snapshots", StringComparison.OrdinalIgnoreCase)
             || path.Equals("/api/channels/rate-plans", StringComparison.OrdinalIgnoreCase)
             || path.Equals("/api/channels/offers", StringComparison.OrdinalIgnoreCase)
+            || path.Equals("/api/channels/offer-rates", StringComparison.OrdinalIgnoreCase)
+            || path.Equals("/api/channels/room-types", StringComparison.OrdinalIgnoreCase)
+            || path.Equals("/api/channels/booking-mapping", StringComparison.OrdinalIgnoreCase)
             || path.Equals("/api/channels/public-key", StringComparison.OrdinalIgnoreCase);
     }
 }

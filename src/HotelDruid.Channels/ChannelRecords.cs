@@ -12,6 +12,25 @@ public sealed class ChannelRecord
     public DateTimeOffset? LastSyncAt { get; set; }
 }
 
+/// <summary>
+/// Booking.com hotel, room-type, and offer mapping kept on the hotel.
+/// The hosted agent receives this over the outbound socket. Machine-account
+/// passwords stay on the hosted agent.
+/// </summary>
+public sealed class ChannelBookingMapping
+{
+    public string HotelId { get; set; } = "hotel";
+    public string ChannelId { get; set; } = "";
+    public string BookingHotelId { get; set; } = "";
+    public string Username { get; set; } = "";
+    public string CurrencyCode { get; set; } = "EUR";
+    public int HorizonDays { get; set; } = ChannelHorizonStandards.DefaultDays;
+    public Dictionary<string, string> RoomTypeMap { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, string> RatePlanMap { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public bool Enabled { get; set; }
+    public bool DryRun { get; set; } = true;
+}
+
 public sealed class ChannelAgentSettings
 {
     public string AuthMode { get; set; } = ChannelLimits.AuthServiceAccount;

@@ -127,6 +127,10 @@ public sealed class ChannelHostedBridge
             };
             await SendAsync(socket, ChannelHostEvents.RatesPublished, publish, cancellationToken);
         }
+
+        var mapping = await _client.GetAsync<ChannelBookingMapping>(_settings, "/api/channels/booking-mapping", cancellationToken);
+        if (mapping is not null && !string.IsNullOrWhiteSpace(mapping.ChannelId))
+            await SendAsync(socket, ChannelHostEvents.BookingMappingPublished, mapping, cancellationToken);
     }
 
     private async Task HandleAsync(ClientWebSocket socket, ChannelHostEnvelope envelope, CancellationToken cancellationToken)

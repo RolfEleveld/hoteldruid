@@ -264,6 +264,71 @@
                         </div>
                         <button class="btn btn-primary" @onclick="SaveSetAsync">@L["channels.saveSet", "Save channel set"]</button>
 
+                        <h2 class="h5 mt-4">@L["channels.bookingMapping", "Booking.com mapping"]</h2>
+                        <p class="text-muted">@L["channels.bookingMappingHelp", "Map the Booking.com hotel, room types, and offers. The machine-account password stays on the hosted agent. The hotel sends this mapping out on the hosted connection."]</p>
+                        <div class="mb-2">
+                            <label class="form-label">@L["channels.bookingChannel", "Channel"]</label>
+                            <select class="form-select" @bind="bookingChannelId">
+                                <option value="">@L["channels.chooseChannel", "Choose a channel"]</option>
+                                @foreach (var channel in status.Channels)
+                                {
+                                    <option value="@channel.Id">@channel.Name</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label">@L["channels.bookingHotelId", "Booking.com hotel id"]</label>
+                            <input class="form-control" @bind="bookingHotelId" />
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label">@L["channels.bookingUsername", "Machine-account username"]</label>
+                            <input class="form-control" @bind="bookingUsername" />
+                            <div class="form-text">@L["channels.bookingUsernameHelp", "Optional override. Leave empty to use the hosted-agent username."]</div>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label">@L["channels.bookingCurrency", "Currency"]</label>
+                            <input class="form-control" @bind="bookingCurrency" />
+                        </div>
+                        @if (roomTypes.Count == 0)
+                        {
+                            <p class="text-muted">@L["channels.noRoomTypes", "No room type is stored yet."]</p>
+                        }
+                        else
+                        {
+                            <div class="form-label">@L["channels.bookingRoomTypes", "Room types"]</div>
+                            @foreach (var roomType in roomTypes)
+                            {
+                                <div class="mb-2">
+                                    <label class="form-label">@roomType.Name</label>
+                                    <input class="form-control" value="@BookingMapValue(bookingRoomTypeMap, roomType.Id)" @onchange="args => SetBookingMap(bookingRoomTypeMap, roomType.Id, args)" placeholder="@L["channels.bookingRoomTypeCode", "Booking.com room type code"]" />
+                                </div>
+                            }
+                        }
+                        @if (offers.Count == 0)
+                        {
+                            <p class="text-muted">@L["channels.noOffers", "No offer is stored yet."]</p>
+                        }
+                        else
+                        {
+                            <div class="form-label">@L["channels.bookingOffers", "Offers"]</div>
+                            @foreach (var offer in offers)
+                            {
+                                <div class="mb-2">
+                                    <label class="form-label">@offer.Name</label>
+                                    <input class="form-control" value="@BookingMapValue(bookingRatePlanMap, offer.Id)" @onchange="args => SetBookingMap(bookingRatePlanMap, offer.Id, args)" placeholder="@L["channels.bookingRatePlanCode", "Booking.com rate plan code"]" />
+                                </div>
+                            }
+                        }
+                        <div class="mb-2 form-check">
+                            <input class="form-check-input" type="checkbox" id="bookingEnabled" @bind="bookingEnabled" />
+                            <label class="form-check-label" for="bookingEnabled">@L["channels.bookingEnabled", "Send this mapping to Booking.com"]</label>
+                        </div>
+                        <div class="mb-2 form-check">
+                            <input class="form-check-input" type="checkbox" id="bookingDryRun" @bind="bookingDryRun" />
+                            <label class="form-check-label" for="bookingDryRun">@L["channels.bookingDryRun", "Dry run: build the XML and do not send it"]</label>
+                        </div>
+                        <button class="btn btn-primary" @onclick="SaveBookingMappingAsync">@L["channels.saveBookingMapping", "Save Booking.com mapping"]</button>
+
                         <h2 class="h5 mt-4">@L["channels.availability", "Availability"]</h2>
                         <p class="text-muted">@L["channels.availabilityHelp", "Free rooms are counted from stays. Departure morning is free. A closed set publishes zero. Only Daily offers are counted."]</p>
                         <div class="row g-2">
@@ -445,7 +510,55 @@
             ratePlans = await Http.GetFromJsonAsync<List<ChannelRoomRatePlansModel>>("/api/channels/rate-plans") ?? [];
             rooms = await Http.GetFromJsonAsync<List<RoomOptionModel>>("/api/rooms") ?? [];
             tariffs = await Http.GetFromJsonAsync<List<TariffOptionModel>>("/api/tariffs") ?? [];
+            var mapping = await Http.GetFromJsonAsync<ChannelBookingMappingModel>("/api/channels/booking-mapping");
+            if (mapping is not null)
+            {
+                bookingChannelId = mapping.ChannelId ?? "";
+                bookingHotelId = mapping.BookingHotelId ?? "";
+                bookingUsername = mapping.Username ?? "";
+                bookingCurrency = string.IsNullOrWhiteSpace(mapping.CurrencyCode) ? "EUR" : mapping.CurrencyCode;
+                bookingEnabled = mapping.Enabled;
+                bookingDryRun = mapping.DryRun;
+                bookingRoomTypeMap = new Dictionary<string, string>(mapping.RoomTypeMap ?? [], StringComparer.OrdinalIgnoreCase);
+                bookingRatePlanMap = new Dictionary<string, string>(mapping.RatePlanMap ?? [], StringComparer.OrdinalIgnoreCase);
+            }
         }
+    }
+
+    private async Task SaveBookingMappingAsync()
+    {
+        message = null;
+        error = null;
+        var response = await Http.PutAsJsonAsync("/api/channels/booking-mapping", new
+        {
+            ChannelId = bookingChannelId,
+            BookingHotelId = bookingHotelId,
+            Username = bookingUsername,
+            CurrencyCode = bookingCurrency,
+            RoomTypeMap = bookingRoomTypeMap,
+            RatePlanMap = bookingRatePlanMap,
+            Enabled = bookingEnabled,
+            DryRun = bookingDryRun
+        });
+        if (!response.IsSuccessStatusCode)
+        {
+            error = await response.Content.ReadAsStringAsync();
+            return;
+        }
+        message = L["channels.bookingMappingSaved", "Booking.com mapping saved."];
+        await LoadAsync();
+    }
+
+    private static string BookingMapValue(Dictionary<string, string> map, string id)
+        => map.TryGetValue(id, out var value) ? value : "";
+
+    private static void SetBookingMap(Dictionary<string, string> map, string id, ChangeEventArgs args)
+    {
+        var value = args.Value?.ToString()?.Trim() ?? "";
+        if (string.IsNullOrWhiteSpace(value))
+            map.Remove(id);
+        else
+            map[id] = value;
     }
 
     private async Task SaveSettingsAsync()
@@ -760,10 +873,31 @@
         => string.IsNullOrWhiteSpace(rateUnit)
            || string.Equals(rateUnit, "Daily", StringComparison.OrdinalIgnoreCase);
 
+    private string? bookingChannelId;
+    private string? bookingHotelId;
+    private string? bookingUsername;
+    private string bookingCurrency = "EUR";
+    private bool bookingEnabled;
+    private bool bookingDryRun = true;
+    private Dictionary<string, string> bookingRoomTypeMap = new(StringComparer.OrdinalIgnoreCase);
+    private Dictionary<string, string> bookingRatePlanMap = new(StringComparer.OrdinalIgnoreCase);
+
     private string AuthLabel(string mode)
         => string.Equals(mode, "pat", StringComparison.OrdinalIgnoreCase)
             ? L["channels.authPat", "Personal access token"]
             : L["channels.authService", "Service account on this computer"];
+
+    private sealed class ChannelBookingMappingModel
+    {
+        public string? ChannelId { get; set; }
+        public string? BookingHotelId { get; set; }
+        public string? Username { get; set; }
+        public string? CurrencyCode { get; set; }
+        public Dictionary<string, string>? RoomTypeMap { get; set; }
+        public Dictionary<string, string>? RatePlanMap { get; set; }
+        public bool Enabled { get; set; }
+        public bool DryRun { get; set; } = true;
+    }
 
     private sealed class ChannelStatusModel
     {

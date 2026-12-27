@@ -148,6 +148,60 @@ public sealed class ChannelService
         return (record, null);
     }
 
+    public async Task<ChannelBookingMapping?> BookingMappingAsync()
+    {
+        if (!await _feature.AllowedAsync())
+            return null;
+        await EnsureReadyAsync();
+        return await _store.GetAsync<ChannelBookingMapping>(ChannelLimits.BookingMappingCollection, ChannelLimits.BookingMappingKey)
+            ?? new ChannelBookingMapping();
+    }
+
+    public async Task<(ChannelBookingMapping? Mapping, string? Error)> SaveBookingMappingAsync(ChannelBookingMapping incoming)
+    {
+        if (!await _feature.AllowedAsync())
+            return (null, "feature-off");
+        await EnsureReadyAsync();
+
+        var channelId = (incoming.ChannelId ?? "").Trim();
+        if (string.IsNullOrWhiteSpace(channelId))
+            return (null, "channel-required");
+        var channel = await _store.GetAsync<ChannelRecord>(ChannelLimits.ChannelsCollection, channelId);
+        if (channel is null)
+            return (null, "channel-missing");
+        if (incoming.Enabled && string.IsNullOrWhiteSpace(incoming.BookingHotelId))
+            return (null, "booking-hotel-required");
+
+        var roomTypes = (await _store.ListAsync<ChannelRoomType>(ChannelLimits.RoomTypesCollection))
+            .Select(row => row.Id)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var offers = (await _store.ListAsync<ChannelOffer>(ChannelLimits.OffersCollection))
+            .Select(row => row.Id)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var roomTypeMap = CleanMap(incoming.RoomTypeMap);
+        var ratePlanMap = CleanMap(incoming.RatePlanMap);
+        if (roomTypeMap.Keys.Any(id => !roomTypes.Contains(id)))
+            return (null, "room-type-missing");
+        if (ratePlanMap.Keys.Any(id => !offers.Contains(id)))
+            return (null, "offer-missing");
+
+        var mapping = new ChannelBookingMapping
+        {
+            HotelId = string.IsNullOrWhiteSpace(incoming.HotelId) ? "hotel" : incoming.HotelId.Trim(),
+            ChannelId = channelId,
+            BookingHotelId = (incoming.BookingHotelId ?? "").Trim(),
+            Username = (incoming.Username ?? "").Trim(),
+            CurrencyCode = string.IsNullOrWhiteSpace(incoming.CurrencyCode) ? "EUR" : incoming.CurrencyCode.Trim(),
+            HorizonDays = ChannelHorizonStandards.ClampKnown(incoming.HorizonDays),
+            RoomTypeMap = roomTypeMap,
+            RatePlanMap = ratePlanMap,
+            Enabled = incoming.Enabled,
+            DryRun = incoming.DryRun
+        };
+        await _store.SaveAsync(ChannelLimits.BookingMappingCollection, ChannelLimits.BookingMappingKey, mapping);
+        return (mapping, null);
+    }
+
     public async Task<(StandInRequest? Request, string? Error)> QueueStandInAsync(StandInRequest incoming)
     {
         if (!await _feature.AllowedAsync())
@@ -1431,6 +1485,20 @@ public sealed class ChannelService
         if (!string.IsNullOrWhiteSpace(assignmentNote))
             parts.Add(assignmentNote.Trim());
         return parts.Count == 0 ? assignmentNote : string.Join(" ", parts);
+    }
+
+    private static Dictionary<string, string> CleanMap(Dictionary<string, string>? incoming)
+    {
+        var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (incoming is null)
+            return map;
+        foreach (var pair in incoming)
+        {
+            if (string.IsNullOrWhiteSpace(pair.Key) || string.IsNullOrWhiteSpace(pair.Value))
+                continue;
+            map[pair.Key.Trim()] = pair.Value.Trim();
+        }
+        return map;
     }
 
     private static List<string> DistinctIds(IEnumerable<string>? ids)
