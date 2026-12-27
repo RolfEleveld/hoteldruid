@@ -48,6 +48,7 @@ if [ -d "$DATA_ROOT/versions/$LABEL/channels" ]; then
   mkdir -p "$DATA_ROOT/channels"
   cp -R "$DATA_ROOT/versions/$LABEL/channels/." "$DATA_ROOT/channels/"
   chmod +x "$DATA_ROOT/channels/HotelDruid.Channels.Agent" || true
+  chmod +x "$DATA_ROOT/channels/HotelDruid.Channels.Website" || true
 fi
 
 if [ -d "$DATA_ROOT/versions/$LABEL/manager" ]; then

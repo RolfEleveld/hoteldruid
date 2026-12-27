@@ -22,7 +22,7 @@ PAT is a requirement when the agent signs in with a token. The PAT feature stays
 - A landing widget on Home. It appears only while channel management is on. Each activated channel shows its last bookings. The count defaults to 3 and is set on the widget menu. The widget also shows how many Incoming bookings wait on Received.
 - A local agent that runs on a schedule and calls the hotel API on the same machine
 - A hosted agent, `HotelDruid.Channels.Host`. The hotel connects outbound over HTTPS WebSockets. The hotel needs no inbound port.
-- A hotel website sales channel. Adding the `website` recipe creates that channel. A web-form token quotes from the cached website availability and daily rates, then submits a booking or a reservation. The hotel website can embed the widget or link the landing page. Only offers the hotel enabled on the website channel set are quoted. Optional enabled offer ids and tariff ids keep only those rate plans.
+- A hotel website sales channel. Adding the `website` recipe creates that channel. The website widget component serves the booking page, can tick and bridge like the local agent, and posts quotes and stay requests to the hosted agent. A web-form token quotes from the cached website availability and daily rates, then submits a booking or a reservation. The hotel website can embed the widget or link the landing page. Only offers the hotel enabled on the website channel set are quoted. Optional enabled offer ids and tariff ids keep only those rate plans. This channel does not follow the Booking.com connector set.
 - A Google Hotels ARI connector on the hosted agent. Cached availability and daily rates are pushed as Hotel Center XML when a snapshot changes. Delivery state advances only after Google accepts the payload. The Channels page maps the Google hotel, property, landing page, room types, and offers. Channels also shows the latest Google Hotels delivery report.
 - A Booking.com Connectivity connector on the hosted agent. Cached availability and daily rates are pushed as OTA 2003B XML. Reservations are polled and acknowledged only after the hotel or the encrypted offline queue has acted. The Channels page maps the Booking.com hotel, room types, and offers. A desk no-show on a Booking.com stay is reported back to Booking.com. Payment-detail exchange with the OTA stays off.
 - An Expedia connector on the hosted agent. Cached availability and daily rates are pushed as OTA XML. Reservations are polled and acknowledged only after the hotel or the encrypted offline queue has acted. The Channels page maps the Expedia property, room types, and offers. Channels also shows the latest Expedia delivery report. Only hotel-enabled channel-set offers are published. A rate-plan map with rows keeps only those mapped offers.
@@ -408,7 +408,17 @@ Airbnb certification is a later request to Airbnb, made when a live hotel asks f
 
 ## Hotel website
 
-The hotel website uses the same hosted admin token as the other hosted channels. The hotel still enables which Daily offers that channel sells with a channel set.
+The hotel website widget is `components/channels/HotelDruid.Channels.Website`. It does not follow the Booking.com mapping, poll, or certification set. The process can tick and bridge like the local agent. It can also serve `/widget` and `/book`, then post quotes and stay requests to the hosted agent.
+
+```
+HotelDruid.Channels.Website tick --data <folder> --url https://127.0.0.1:8443
+HotelDruid.Channels.Website bridge --data <folder> --hosted https://channels.example
+HotelDruid.Channels.Website serve --hosted https://channels.example --token hdweb_...
+HotelDruid.Channels.Website quote --hosted https://channels.example --token hdweb_... --arrival 2026-07-01 --departure 2026-07-04
+HotelDruid.Channels.Website request --hosted https://channels.example --token hdweb_... --body stay.json
+```
+
+The hosted agent still serves the same widget and uses the same hosted admin token as the other hosted channels. The hotel still enables which Daily offers that channel sells with a channel set.
 
 ```
 PUT    /api/host/admin/website/{hotelId}

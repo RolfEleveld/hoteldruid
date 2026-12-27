@@ -309,6 +309,8 @@ $channelsOut = Join-Path $apiOut 'channels'
 Ensure-Dir $channelsOut
 & dotnet publish (Join-Path $root 'components/channels/HotelDruid.Channels.Agent/HotelDruid.Channels.Agent.csproj') -c $Configuration -o $channelsOut @versionArguments --nologo
 if ($LASTEXITCODE -ne 0) { throw "Channel agent publish failed (exit $LASTEXITCODE)." }
+& dotnet publish (Join-Path $root 'components/channels/HotelDruid.Channels.Website/HotelDruid.Channels.Website.csproj') -c $Configuration -o $channelsOut @versionArguments --nologo
+if ($LASTEXITCODE -ne 0) { throw "Hotel website widget publish failed (exit $LASTEXITCODE)." }
 Copy-Item -Path (Join-Path $apiOut 'HotelDruid.Channels.dll') -Destination $channelsOut -Force
 Write-Host "  Copied the desktop launcher, the Manager, the PAT add-on, and the channel agent into the package." -ForegroundColor DarkGray
 $packagePath = Join-Path $root 'artifacts\HotelDruid-package.zip'
