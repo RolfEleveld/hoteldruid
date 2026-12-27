@@ -121,7 +121,7 @@ public class HostGoogleAriPushTests
         Assert.True(first >= 4, "expected property, inventory, rates, and availability posts");
         Assert.All(google.Requests, row => Assert.Equal("application/xml; charset=utf-8", row.ContentType));
 
-        var state = await ReadStateAsync(host);
+        var state = await WaitForPushedHashAsync(host, stop.Token);
         Assert.False(string.IsNullOrWhiteSpace(state.LastPushedHash));
         Assert.NotNull(state.LastSuccessUtc);
 
@@ -132,7 +132,7 @@ public class HostGoogleAriPushTests
 
         await HostSocket.SendAsync(socket, ChannelHostEvents.AvailabilityPublished, AvailabilityPublish(1), stop.Token);
         await google.WaitForAsync(first + 4, stop.Token);
-        var changed = await ReadStateAsync(host);
+        var changed = await WaitForPushedHashAsync(host, stop.Token, state.LastPushedHash);
         Assert.NotEqual(state.LastPushedHash, changed.LastPushedHash);
     }
 
@@ -238,6 +238,24 @@ public class HostGoogleAriPushTests
         CurrencyCode = "EUR",
         Enabled = true
     };
+
+    private static async Task<HostGoogleAriState> WaitForPushedHashAsync(
+        HostTestContext host,
+        CancellationToken cancellationToken,
+        string? previousHash = null)
+    {
+        HostGoogleAriState state = new();
+        for (var i = 0; i < 40; i++)
+        {
+            state = await ReadStateAsync(host);
+            if (!string.IsNullOrWhiteSpace(state.LastPushedHash)
+                && (previousHash is null || !string.Equals(state.LastPushedHash, previousHash, StringComparison.OrdinalIgnoreCase)))
+                return state;
+            await Task.Delay(50, cancellationToken);
+        }
+
+        return state;
+    }
 
     private static async Task<HostGoogleAriState> ReadStateAsync(HostTestContext host)
     {

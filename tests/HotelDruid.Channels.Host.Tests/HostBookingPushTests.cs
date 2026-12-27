@@ -94,7 +94,7 @@ public class HostBookingPushTests
         Assert.All(booking.AriRequests, row => Assert.Equal("application/xml; charset=utf-8", row.ContentType));
         Assert.All(booking.AriRequests, row => Assert.StartsWith("Basic ", row.Authorization));
 
-        var state = await ReadStateAsync(host);
+        var state = await WaitForPushedHashAsync(host, stop.Token);
         Assert.False(string.IsNullOrWhiteSpace(state.LastPushedHash));
         Assert.NotNull(state.LastSuccessUtc);
 
@@ -109,7 +109,7 @@ public class HostBookingPushTests
 
         await HostSocket.SendAsync(socket, ChannelHostEvents.AvailabilityPublished, AvailabilityPublish(1), stop.Token);
         await booking.WaitForAriAsync(booking.AriRequests.Count + 1, stop.Token);
-        var changed = await ReadStateAsync(host);
+        var changed = await WaitForPushedHashAsync(host, stop.Token, state.LastPushedHash);
         Assert.NotEqual(state.LastPushedHash, changed.LastPushedHash);
     }
 
@@ -223,6 +223,24 @@ public class HostBookingPushTests
     {
         var view = await host.Admin.GetFromJsonAsync<HostBookingView>("/api/host/admin/booking/hotel", ChannelHostJson.Options);
         return view!.State;
+    }
+
+    private static async Task<HostBookingState> WaitForPushedHashAsync(
+        HostTestContext host,
+        CancellationToken cancellationToken,
+        string? previousHash = null)
+    {
+        HostBookingState state = new();
+        for (var i = 0; i < 40; i++)
+        {
+            state = await ReadStateAsync(host);
+            if (!string.IsNullOrWhiteSpace(state.LastPushedHash)
+                && (previousHash is null || !string.Equals(state.LastPushedHash, previousHash, StringComparison.OrdinalIgnoreCase)))
+                return state;
+            await Task.Delay(50, cancellationToken);
+        }
+
+        return state;
     }
 
     private static ChannelHostAvailabilityPublish AvailabilityPublish(int published)
