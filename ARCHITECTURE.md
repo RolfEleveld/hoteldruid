@@ -1315,7 +1315,7 @@ For this project, **CycloneDX JSON** is a practical format to embed in documenta
     "component": {
       "type": "application",
       "name": "HotelDruid",
-      "version": "4.11.0",
+      "version": "4.10.11",
       "description": "Blazor WebAssembly frontend with ASP.NET Core API backend for hotel management.",
       "components": [
         {
@@ -1342,10 +1342,10 @@ For this project, **CycloneDX JSON** is a practical format to embed in documenta
   "components": [
     {
       "type": "application",
-      "bom-ref": "pkg:generic/hoteldruid.api@4.11.0",
+      "bom-ref": "pkg:generic/hoteldruid.api@4.10.11",
       "name": "HotelDruid.Api",
-      "version": "4.11.0",
-      "purl": "pkg:generic/hoteldruid.api@4.11.0",
+      "version": "4.10.11",
+      "purl": "pkg:generic/hoteldruid.api@4.10.11",
       "properties": [
         {
           "name": "targetFramework",
@@ -1355,10 +1355,10 @@ For this project, **CycloneDX JSON** is a practical format to embed in documenta
     },
     {
       "type": "application",
-      "bom-ref": "pkg:generic/hoteldruid.client@4.11.0",
+      "bom-ref": "pkg:generic/hoteldruid.client@4.10.11",
       "name": "HotelDruid.Client",
-      "version": "4.11.0",
-      "purl": "pkg:generic/hoteldruid.client@4.11.0",
+      "version": "4.10.11",
+      "purl": "pkg:generic/hoteldruid.client@4.10.11",
       "properties": [
         {
           "name": "targetFramework",
@@ -1368,10 +1368,10 @@ For this project, **CycloneDX JSON** is a practical format to embed in documenta
     },
     {
       "type": "library",
-      "bom-ref": "pkg:generic/hoteldruid.shared@4.11.0",
+      "bom-ref": "pkg:generic/hoteldruid.shared@4.10.11",
       "name": "HotelDruid.Shared",
-      "version": "4.11.0",
-      "purl": "pkg:generic/hoteldruid.shared@4.11.0",
+      "version": "4.10.11",
+      "purl": "pkg:generic/hoteldruid.shared@4.10.11",
       "properties": [
         {
           "name": "targetFramework",
@@ -1410,23 +1410,23 @@ For this project, **CycloneDX JSON** is a practical format to embed in documenta
   ],
   "dependencies": [
     {
-      "ref": "pkg:generic/hoteldruid.api@4.11.0",
+      "ref": "pkg:generic/hoteldruid.api@4.10.11",
       "dependsOn": [
-        "pkg:generic/hoteldruid.shared@4.11.0",
+        "pkg:generic/hoteldruid.shared@4.10.11",
         "pkg:nuget/Microsoft.AspNetCore.OpenApi@10.0.16"
       ]
     },
     {
-      "ref": "pkg:generic/hoteldruid.client@4.11.0",
+      "ref": "pkg:generic/hoteldruid.client@4.10.11",
       "dependsOn": [
-        "pkg:generic/hoteldruid.shared@4.11.0",
+        "pkg:generic/hoteldruid.shared@4.10.11",
         "pkg:nuget/Microsoft.AspNetCore.Components.WebAssembly@10.0.16",
         "pkg:nuget/Microsoft.AspNetCore.Components.WebAssembly.DevServer@10.0.16",
         "pkg:nuget/Microsoft.Extensions.Localization@10.0.16"
       ]
     },
     {
-      "ref": "pkg:generic/hoteldruid.shared@4.11.0",
+      "ref": "pkg:generic/hoteldruid.shared@4.10.11",
       "dependsOn": []
     }
   ]
@@ -1746,7 +1746,7 @@ The desk chapters for these rules are [Rates](docs/manual/chapters/12-rates.md).
 - [Architecture Decision Log](ARCHITECTURE.md) (this file)
 - Implementation code in `src/HotelDruid.Api/`
 - Personal access tokens in `src/HotelDruid.Pat/` and [docs/pat.md](docs/pat.md)
-- Channel management in `src/HotelDruid.Channels/` and [docs/channels.md](docs/channels.md)
-- Channel components in [docs/components.md](docs/components.md)
+- Channel management in `components/channels/HotelDruid.Channels/` and [docs/channels.md](docs/channels.md)
+- Channel components and extensions in [docs/components.md](docs/components.md)
 - Tariff rules in `src/HotelDruid.Api/Services/TariffRules.cs` and `TariffResolutionService.cs`
 

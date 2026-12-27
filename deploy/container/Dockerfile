@@ -28,7 +28,9 @@ WORKDIR /src
 COPY Directory.Build.props ./
 COPY src/HotelDruid.Shared/ src/HotelDruid.Shared/
 COPY src/HotelDruid.Pat/ src/HotelDruid.Pat/
-COPY src/HotelDruid.Channels/ src/HotelDruid.Channels/
+COPY components/channels/HotelDruid.Channels/ components/channels/HotelDruid.Channels/
+COPY components/extensions/HotelDruid.Extensions.SecureStorage/ components/extensions/HotelDruid.Extensions.SecureStorage/
+COPY components/extensions/HotelDruid.Extensions.Tls/ components/extensions/HotelDruid.Extensions.Tls/
 COPY src/HotelDruid.Api/ src/HotelDruid.Api/
 ARG HOTELDRUID_BUILD_NUMBER=
 RUN set -eu; \

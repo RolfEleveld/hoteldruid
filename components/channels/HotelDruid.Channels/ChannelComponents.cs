@@ -7,7 +7,8 @@ public static class ChannelComponentIds
     public const string LocalAgent = "local-agent";
     public const string HostedConnectivity = "hosted-connectivity";
     public const string OtaXml = "ota-xml";
-    public const string SecurePath = "secure-path";
+    public const string SecureStorage = "secure-storage";
+    public const string SecurePath = SecureStorage;
     public const string Tls = "tls";
     public const string BookingCom = "booking-com";
     public const string Google = "google";
@@ -32,6 +33,7 @@ public sealed class ChannelComponent
     public string Name { get; set; } = "";
     public string Role { get; set; } = "";
     public string Project { get; set; } = "";
+    public string Kind { get; set; } = "channel";
     public List<string> DependsOn { get; set; } = [];
     public bool HotelInstallable { get; set; } = true;
     public bool Tested { get; set; } = true;
@@ -51,6 +53,7 @@ public sealed class ChannelComponentView
     public string Name { get; set; } = "";
     public string Role { get; set; } = "";
     public string Project { get; set; } = "";
+    public string Kind { get; set; } = "channel";
     public List<string> DependsOn { get; set; } = [];
     public bool Installed { get; set; }
     public bool HotelInstallable { get; set; }
@@ -94,14 +97,14 @@ public static class ChannelComponentCatalog
             Id = ChannelComponentIds.Channels,
             Name = "Channel management",
             Role = "Generic room types, offers, sets, availability, and the shared booking path.",
-            Project = "src/HotelDruid.Channels"
+            Project = "components/channels/HotelDruid.Channels"
         },
         new()
         {
             Id = ChannelComponentIds.LocalAgent,
             Name = "Local channel agent",
             Role = "Runs on the hotel computer and calls the hotel on loopback.",
-            Project = "src/HotelDruid.Channels.Agent",
+            Project = "components/channels/HotelDruid.Channels.Agent",
             DependsOn = [ChannelComponentIds.Channels]
         },
         new()
@@ -109,7 +112,7 @@ public static class ChannelComponentCatalog
             Id = ChannelComponentIds.HostedConnectivity,
             Name = "Hosted connectivity",
             Role = "External container. The hotel connects outbound. The hotel needs no inbound channel port.",
-            Project = "src/HotelDruid.Channels.Host",
+            Project = "components/channels/HotelDruid.Channels.Host",
             DependsOn = [ChannelComponentIds.Channels]
         },
         new()
@@ -117,40 +120,42 @@ public static class ChannelComponentCatalog
             Id = ChannelComponentIds.OtaXml,
             Name = "OTA XML",
             Role = "Shared OTA 2003/05 escape, stamp, money, and hash helpers.",
-            Project = "src/HotelDruid.Channels.OtaXml",
+            Project = "components/channels/HotelDruid.Channels.OtaXml",
             DependsOn = [ChannelComponentIds.HostedConnectivity]
         },
         new()
         {
-            Id = ChannelComponentIds.SecurePath,
-            Name = "Secure path and storage",
+            Id = ChannelComponentIds.SecureStorage,
+            Name = "Secure storage",
             Role = "Storage key, encrypted hotel files, and encrypted export packages.",
-            Project = "src/HotelDruid.Api/Services/SecurePath",
-            Notes = "The Setup switch stays the operator control. Adding the component does not turn the switch on."
+            Project = "components/extensions/HotelDruid.Extensions.SecureStorage",
+            Kind = "extension",
+            Notes = "The Setup switch stays the operator control. Adding the extension does not turn the switch on."
         },
         new()
         {
             Id = ChannelComponentIds.Tls,
             Name = "TLS",
             Role = "Public path encryption for the desk and the hosted agent.",
-            Project = "deploy",
-            HotelInstallable = false,
-            Tested = false,
-            Notes = "Not tested in CI. The hotel sets up TLS and runs its own integration tests."
+            Project = "components/extensions/HotelDruid.Extensions.Tls",
+            Kind = "extension",
+            DependsOn = [ChannelComponentIds.SecureStorage],
+            Notes = "Local TLS setup can be validated. Browser certificate trust is the hotel's responsibility."
         },
         new()
         {
             Id = ChannelComponentIds.BookingCom,
             Name = "Booking.com",
             Role = "Booking.com Connectivity connector.",
-            Project = "src/HotelDruid.Channels.BookingCom",
+            Project = "components/channels/HotelDruid.Channels.BookingCom",
             DependsOn =
             [
                 ChannelComponentIds.Channels,
                 ChannelComponentIds.LocalAgent,
                 ChannelComponentIds.HostedConnectivity,
                 ChannelComponentIds.OtaXml,
-                ChannelComponentIds.SecurePath
+                ChannelComponentIds.SecureStorage,
+                ChannelComponentIds.Tls
             ]
         },
         new()
@@ -158,14 +163,15 @@ public static class ChannelComponentCatalog
             Id = ChannelComponentIds.Google,
             Name = "Google Hotels",
             Role = "Google Hotels ARI connector.",
-            Project = "src/HotelDruid.Channels.Google",
+            Project = "components/channels/HotelDruid.Channels.Google",
             DependsOn =
             [
                 ChannelComponentIds.Channels,
                 ChannelComponentIds.LocalAgent,
                 ChannelComponentIds.HostedConnectivity,
                 ChannelComponentIds.OtaXml,
-                ChannelComponentIds.SecurePath
+                ChannelComponentIds.SecureStorage,
+                ChannelComponentIds.Tls
             ]
         },
         new()
@@ -173,14 +179,15 @@ public static class ChannelComponentCatalog
             Id = ChannelComponentIds.Expedia,
             Name = "Expedia",
             Role = "Sample Expedia connector. Same hosted routes and admin token. Live Expedia traffic is not implemented.",
-            Project = "src/HotelDruid.Channels.Expedia",
+            Project = "components/channels/HotelDruid.Channels.Expedia",
             DependsOn =
             [
                 ChannelComponentIds.Channels,
                 ChannelComponentIds.LocalAgent,
                 ChannelComponentIds.HostedConnectivity,
                 ChannelComponentIds.OtaXml,
-                ChannelComponentIds.SecurePath
+                ChannelComponentIds.SecureStorage,
+                ChannelComponentIds.Tls
             ],
             Notes = "Sample code for a later Expedia connector."
         },
@@ -189,13 +196,14 @@ public static class ChannelComponentCatalog
             Id = ChannelComponentIds.Airbnb,
             Name = "Airbnb",
             Role = "Sample Airbnb connector. Same hosted routes and admin token. Live Airbnb traffic is not implemented.",
-            Project = "src/HotelDruid.Channels.Airbnb",
+            Project = "components/channels/HotelDruid.Channels.Airbnb",
             DependsOn =
             [
                 ChannelComponentIds.Channels,
                 ChannelComponentIds.LocalAgent,
                 ChannelComponentIds.HostedConnectivity,
-                ChannelComponentIds.SecurePath
+                ChannelComponentIds.SecureStorage,
+                ChannelComponentIds.Tls
             ],
             Notes = "Sample code for a later Airbnb connector."
         },
@@ -204,7 +212,7 @@ public static class ChannelComponentCatalog
             Id = ChannelComponentIds.CustomApi,
             Name = "Custom API channel",
             Role = "Sample custom connector that uses the same hosted route and admin token.",
-            Project = "src/HotelDruid.Channels.Host",
+            Project = "components/channels/HotelDruid.Channels.Host",
             DependsOn =
             [
                 ChannelComponentIds.Channels,
@@ -224,7 +232,8 @@ public static class ChannelComponentCatalog
             ChannelComponentIds.LocalAgent,
             ChannelComponentIds.HostedConnectivity,
             ChannelComponentIds.OtaXml,
-            ChannelComponentIds.SecurePath,
+            ChannelComponentIds.SecureStorage,
+            ChannelComponentIds.Tls,
             ChannelComponentIds.BookingCom
         ],
         [ChannelComponentRecipes.Google] =
@@ -233,7 +242,8 @@ public static class ChannelComponentCatalog
             ChannelComponentIds.LocalAgent,
             ChannelComponentIds.HostedConnectivity,
             ChannelComponentIds.OtaXml,
-            ChannelComponentIds.SecurePath,
+            ChannelComponentIds.SecureStorage,
+            ChannelComponentIds.Tls,
             ChannelComponentIds.Google
         ],
         [ChannelComponentRecipes.Expedia] =
@@ -242,7 +252,8 @@ public static class ChannelComponentCatalog
             ChannelComponentIds.LocalAgent,
             ChannelComponentIds.HostedConnectivity,
             ChannelComponentIds.OtaXml,
-            ChannelComponentIds.SecurePath,
+            ChannelComponentIds.SecureStorage,
+            ChannelComponentIds.Tls,
             ChannelComponentIds.Expedia
         ],
         [ChannelComponentRecipes.Airbnb] =
@@ -250,7 +261,8 @@ public static class ChannelComponentCatalog
             ChannelComponentIds.Channels,
             ChannelComponentIds.LocalAgent,
             ChannelComponentIds.HostedConnectivity,
-            ChannelComponentIds.SecurePath,
+            ChannelComponentIds.SecureStorage,
+            ChannelComponentIds.Tls,
             ChannelComponentIds.Airbnb
         ],
         [ChannelComponentRecipes.Custom] =
@@ -263,5 +275,9 @@ public static class ChannelComponentCatalog
     };
 
     public static ChannelComponent? Find(string? id)
-        => All.FirstOrDefault(row => string.Equals(row.Id, id, StringComparison.OrdinalIgnoreCase));
+    {
+        if (string.Equals(id, "secure-path", StringComparison.OrdinalIgnoreCase))
+            id = ChannelComponentIds.SecureStorage;
+        return All.FirstOrDefault(row => string.Equals(row.Id, id, StringComparison.OrdinalIgnoreCase));
+    }
 }

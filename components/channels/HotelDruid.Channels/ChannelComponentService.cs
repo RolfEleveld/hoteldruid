@@ -149,6 +149,7 @@ public sealed class ChannelComponentService
         Name = row.Name,
         Role = row.Role,
         Project = row.Project,
+        Kind = row.Kind,
         DependsOn = [.. row.DependsOn],
         Installed = installed.Contains(row.Id, StringComparer.OrdinalIgnoreCase),
         HotelInstallable = row.HotelInstallable,

@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.Security.Cryptography;
+using HotelDruid.Extensions.SecureStorage;
+using HotelDruid.Extensions.Tls;
 using HotelDruid.Shared.Configuration;
 
 namespace HotelDruid.Api.Services.SecurePath;
@@ -59,23 +61,23 @@ public sealed class SecurePathService : HotelDruid.Channels.ISecurePathSwitch
     {
         var config = await Store().GetAsync();
         var allowed = config?.AssureSecurePathAndStorage == true;
-        var tls = TlsState(context);
+        var tls = TlsExtension.Inspect(context);
         var disk = DetectDiskEncryption(_dataRoot);
         var folder = DetectFolderEncryption(_dataRoot);
         var key = _cipher is not null || File.Exists(KeyPath());
         var notes = new List<string>();
         if (!tls.Https)
             notes.Add("tls-required");
-        if (tls.Https && !tls.Tls13 && !tls.Proxy)
+        if (tls.Https && !tls.Tls13)
             notes.Add("tls13-required");
         if (disk != "encrypted" && folder != "encrypted")
             notes.Add("application-encryption");
-        var ready = tls.Https && (tls.Tls13 || tls.Proxy) && key;
+        var ready = tls.Https && tls.Tls13 && key;
         return new SecurePathReport(
             allowed,
             ready,
             tls.Https,
-            tls.Tls13 || tls.Proxy,
+            tls.Tls13,
             disk,
             folder,
             key,
@@ -94,10 +96,10 @@ public sealed class SecurePathService : HotelDruid.Channels.ISecurePathSwitch
             return (true, null);
         }
 
-        var tls = TlsState(context);
+        var tls = TlsExtension.Inspect(context);
         if (!tls.Https)
             return (false, "tls-required");
-        if (!tls.Tls13 && !tls.Proxy)
+        if (!tls.Tls13)
             return (false, "tls13-required");
 
         EnsureStorageKeys();
@@ -432,18 +434,6 @@ public sealed class SecurePathService : HotelDruid.Channels.ISecurePathSwitch
     }
 
     private string ExportKeyPath() => Path.Combine(_keyDirectory, "export.key");
-
-    private static (bool Https, bool Tls13, bool Proxy) TlsState(HttpContext? context)
-    {
-        if (context is null)
-            return (false, false, false);
-        var proxy = string.Equals(context.Request.Headers["X-Forwarded-Proto"], "https", StringComparison.OrdinalIgnoreCase)
-            && string.Equals(Environment.GetEnvironmentVariable("HOTELDRUID_TRUST_PROXY"), "true", StringComparison.OrdinalIgnoreCase);
-        var https = context.Request.IsHttps || proxy;
-        var feature = context.Features.Get<Microsoft.AspNetCore.Connections.Features.ITlsHandshakeFeature>();
-        var tls13 = feature?.Protocol == System.Security.Authentication.SslProtocols.Tls13;
-        return (https, tls13, proxy);
-    }
 
     private static string DetectDiskEncryption(string dataRoot)
     {

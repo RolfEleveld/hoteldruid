@@ -1591,7 +1591,7 @@
   <data name="setup.channelsAllowedHelp" xml:space="preserve"><value>Apagado: el hotel rechaza el trabajo de canales. Encendido: el agente local puede ejecutarse y el hotel crea su clave de canal. Los tipos de habitacion, las ofertas, los conjuntos de canal y la disponibilidad se definen en Canales. Los conectores OTA reales llegan despues.</value></data>
   <data name="setup.channelsLink" xml:space="preserve"><value>Abrir Canales</value></data>
   <data name="setup.components" xml:space="preserve"><value>Componentes de canal</value></data>
-  <data name="setup.componentsHelp" xml:space="preserve"><value>Un hotel sencillo funciona sin componentes de canal. Anadir un canal anade los componentes que necesita. Un componente que ya esta presente se deja igual. TLS lo configura el hotel y no esta probado en esta version.</value></data>
+  <data name="setup.componentsHelp" xml:space="preserve"><value>Un hotel sencillo funciona sin componentes de canal. Anadir un canal anade los componentes que necesita. Un componente que ya esta presente se deja igual. TLS depende del almacenamiento seguro. La configuracion TLS local se puede validar. La confianza del certificado en el navegador queda a cargo del hotel.</value></data>
   <data name="setup.componentInstalled" xml:space="preserve"><value>anadido</value></data>
   <data name="setup.componentMissing" xml:space="preserve"><value>no anadido</value></data>
   <data name="setup.componentNotTested" xml:space="preserve"><value>no probado</value></data>

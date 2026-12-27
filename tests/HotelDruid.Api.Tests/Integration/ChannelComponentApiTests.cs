@@ -18,7 +18,7 @@ public class ChannelComponentApiTests
         var catalog = await host.Client.GetFromJsonAsync<JsonElement>("/api/channels/components");
         Assert.Empty(catalog.GetProperty(Name(catalog, "Installed")).EnumerateArray());
         Assert.Contains(catalog.GetProperty(Name(catalog, "Components")).EnumerateArray(), row =>
-            Text(row, "Id") == "tls" && !Flag(row, "Tested"));
+            Text(row, "Id") == "tls" && Text(row, "Kind") == "extension" && Flag(row, "Tested"));
 
         var channels = await host.Client.GetFromJsonAsync<JsonElement>("/api/channels/status");
         Assert.False(Flag(channels, "Allowed"));

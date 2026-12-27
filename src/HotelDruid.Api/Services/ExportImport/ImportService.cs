@@ -97,11 +97,11 @@ public class ImportService : IImportService
             if (IsEncryptedPackage(bytes))
             {
                 ImportAudits[packageId] = new ExportAudit(
-                    HotelDruid.Api.Services.SecurePath.ExportPackageCipher.IsEnvelope(bytes)
-                        ? HotelDruid.Api.Services.SecurePath.ExportPackageCipher.Hash(bytes)
+                    HotelDruid.Extensions.SecureStorage.ExportPackageCipher.IsEnvelope(bytes)
+                        ? HotelDruid.Extensions.SecureStorage.ExportPackageCipher.Hash(bytes)
                         : Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)).ToLowerInvariant(),
-                    HotelDruid.Api.Services.SecurePath.ExportPackageCipher.IsEnvelope(bytes)
-                        ? HotelDruid.Api.Services.SecurePath.ExportPackageCipher.SaltText(HotelDruid.Api.Services.SecurePath.ExportPackageCipher.ReadSalt(bytes))
+                    HotelDruid.Extensions.SecureStorage.ExportPackageCipher.IsEnvelope(bytes)
+                        ? HotelDruid.Extensions.SecureStorage.ExportPackageCipher.SaltText(HotelDruid.Extensions.SecureStorage.ExportPackageCipher.ReadSalt(bytes))
                         : "");
             }
 
@@ -444,8 +444,8 @@ public class ImportService : IImportService
     }
 
     private static bool IsEncryptedPackage(byte[] bytes)
-        => HotelDruid.Api.Services.SecurePath.ExportPackageCipher.IsEnvelope(bytes)
-            || HotelDruid.Api.Services.SecurePath.SecurePathCipher.IsEnvelope(bytes);
+        => HotelDruid.Extensions.SecureStorage.ExportPackageCipher.IsEnvelope(bytes)
+            || HotelDruid.Extensions.SecureStorage.SecurePathCipher.IsEnvelope(bytes);
 
     private sealed record PendingImport(string FileName, byte[] Bytes);
     private sealed record ExportAudit(string Hash, string Salt);

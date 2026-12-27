@@ -4,7 +4,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <RootNamespace>HotelDruid.Channels</RootNamespace>
+    <RootNamespace>HotelDruid.Extensions.Tls</RootNamespace>
   </PropertyGroup>
 
   <ItemGroup>
@@ -12,7 +12,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\HotelDruid.Shared\HotelDruid.Shared.csproj" />
+    <ProjectReference Include="..\HotelDruid.Extensions.SecureStorage\HotelDruid.Extensions.SecureStorage.csproj" />
   </ItemGroup>
 
 </Project>

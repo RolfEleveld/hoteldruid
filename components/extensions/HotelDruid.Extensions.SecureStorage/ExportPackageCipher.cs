@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 
-namespace HotelDruid.Api.Services.SecurePath;
+namespace HotelDruid.Extensions.SecureStorage;
 
 /// <summary>
 /// Export packages use a key that is separate from the folder storage keys.

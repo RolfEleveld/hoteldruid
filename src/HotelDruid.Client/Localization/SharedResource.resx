@@ -1597,7 +1597,7 @@
   <data name="setup.channelsAllowedHelp" xml:space="preserve"><value>Off, the hotel refuses channel work. On, the local agent can run, and the hotel creates its channel key. Room types, offers, channel sets, and availability are set on Channels. Real OTA connectors come later.</value></data>
   <data name="setup.channelsLink" xml:space="preserve"><value>Open Channels</value></data>
   <data name="setup.components" xml:space="preserve"><value>Channel components</value></data>
-  <data name="setup.componentsHelp" xml:space="preserve"><value>A plain hotel runs with no channel components. Adding a channel adds the components it needs. A component that is already present is left as it is. TLS is the hotel's own setup and is not tested in this build.</value></data>
+  <data name="setup.componentsHelp" xml:space="preserve"><value>A plain hotel runs with no channel components. Adding a channel adds the components it needs. A component that is already present is left as it is. TLS depends on secure storage. Local TLS setup can be validated. Browser certificate trust stays the hotel's responsibility.</value></data>
   <data name="setup.componentInstalled" xml:space="preserve"><value>added</value></data>
   <data name="setup.componentMissing" xml:space="preserve"><value>not added</value></data>
   <data name="setup.componentNotTested" xml:space="preserve"><value>not tested</value></data>

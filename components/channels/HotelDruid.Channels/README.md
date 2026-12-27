@@ -4,4 +4,4 @@ Generic channel management. Room types, offers, sets, availability, the shared b
 
 A plain hotel loads this library and leaves channel management off until an administrator adds a component or turns the Setup switch on.
 
-The catalog and recipes are [docs/components.md](../../docs/components.md). Channel behaviour is [docs/channels.md](../../docs/channels.md).
+The catalog and recipes are [docs/components.md](../../../docs/components.md). Channel behaviour is [docs/channels.md](../../../docs/channels.md).

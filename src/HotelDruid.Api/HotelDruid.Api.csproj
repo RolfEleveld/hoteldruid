@@ -19,7 +19,9 @@
   <ItemGroup>
     <ProjectReference Include="..\HotelDruid.Shared\HotelDruid.Shared.csproj" />
     <ProjectReference Include="..\HotelDruid.Pat\HotelDruid.Pat.csproj" />
-    <ProjectReference Include="..\HotelDruid.Channels\HotelDruid.Channels.csproj" />
+    <ProjectReference Include="..\..\components\channels\HotelDruid.Channels\HotelDruid.Channels.csproj" />
+    <ProjectReference Include="..\..\components\extensions\HotelDruid.Extensions.SecureStorage\HotelDruid.Extensions.SecureStorage.csproj" />
+    <ProjectReference Include="..\..\components\extensions\HotelDruid.Extensions.Tls\HotelDruid.Extensions.Tls.csproj" />
   </ItemGroup>
 
   <ItemGroup>

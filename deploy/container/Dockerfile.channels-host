@@ -3,15 +3,15 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 COPY Directory.Build.props ./
 COPY src/HotelDruid.Shared/ src/HotelDruid.Shared/
-COPY src/HotelDruid.Channels/ src/HotelDruid.Channels/
-COPY src/HotelDruid.Channels.Host.Core/ src/HotelDruid.Channels.Host.Core/
-COPY src/HotelDruid.Channels.OtaXml/ src/HotelDruid.Channels.OtaXml/
-COPY src/HotelDruid.Channels.BookingCom/ src/HotelDruid.Channels.BookingCom/
-COPY src/HotelDruid.Channels.Google/ src/HotelDruid.Channels.Google/
-COPY src/HotelDruid.Channels.Expedia/ src/HotelDruid.Channels.Expedia/
-COPY src/HotelDruid.Channels.Airbnb/ src/HotelDruid.Channels.Airbnb/
-COPY src/HotelDruid.Channels.Host/ src/HotelDruid.Channels.Host/
-RUN dotnet publish src/HotelDruid.Channels.Host/HotelDruid.Channels.Host.csproj \
+COPY components/channels/HotelDruid.Channels/ components/channels/HotelDruid.Channels/
+COPY components/channels/HotelDruid.Channels.Host.Core/ components/channels/HotelDruid.Channels.Host.Core/
+COPY components/channels/HotelDruid.Channels.OtaXml/ components/channels/HotelDruid.Channels.OtaXml/
+COPY components/channels/HotelDruid.Channels.BookingCom/ components/channels/HotelDruid.Channels.BookingCom/
+COPY components/channels/HotelDruid.Channels.Google/ components/channels/HotelDruid.Channels.Google/
+COPY components/channels/HotelDruid.Channels.Expedia/ components/channels/HotelDruid.Channels.Expedia/
+COPY components/channels/HotelDruid.Channels.Airbnb/ components/channels/HotelDruid.Channels.Airbnb/
+COPY components/channels/HotelDruid.Channels.Host/ components/channels/HotelDruid.Channels.Host/
+RUN dotnet publish components/channels/HotelDruid.Channels.Host/HotelDruid.Channels.Host.csproj \
     -c Release -o /artifacts/host
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0-alpine AS final

@@ -8,6 +8,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="coverlet.collector" Version="10.1.1" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageReference Include="xunit" Version="2.9.3" />
@@ -19,11 +20,14 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <Using Include="HotelDruid.Extensions.SecureStorage" />
+    <Using Include="HotelDruid.Extensions.Tls" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\HotelDruid.Api\HotelDruid.Api.csproj" />
-    <ProjectReference Include="..\..\src\HotelDruid.Channels\HotelDruid.Channels.csproj" />
+    <ProjectReference Include="..\..\components\channels\HotelDruid.Channels\HotelDruid.Channels.csproj" />
+    <ProjectReference Include="..\..\components\extensions\HotelDruid.Extensions.Tls\HotelDruid.Extensions.Tls.csproj" />
     <ProjectReference Include="..\..\tools\HotelDruid.Scenario\HotelDruid.Scenario.csproj" />
   </ItemGroup>
 

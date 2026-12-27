@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 
-namespace HotelDruid.Api.Services.SecurePath;
+namespace HotelDruid.Extensions.SecureStorage;
 
 /// <summary>
 /// AES-256-GCM envelope for hotel files and export packages.

@@ -25,6 +25,7 @@ public class ChannelComponentTests
             Assert.Contains("channels", first.Result!.Added);
             Assert.Contains("booking-com", first.Result.Added);
             Assert.Contains("ota-xml", first.Result.Added);
+            Assert.Contains("tls", first.Result.Added);
             Assert.Equal("booking.com", first.Result.Channel!.Connector);
             Assert.True(host.Enabled);
 
@@ -38,7 +39,9 @@ public class ChannelComponentTests
             var catalog = await components.CatalogAsync();
             Assert.Contains("booking-com", catalog.Installed);
             Assert.Contains("google", catalog.Installed);
-            Assert.Contains(catalog.Components, row => row.Id == "tls" && !row.Tested);
+            Assert.Contains("tls", first.Result.Added);
+            Assert.Contains("secure-storage", first.Result.Added);
+            Assert.Contains(catalog.Components, row => row.Id == "tls" && row.Kind == "extension" && row.Tested);
         }
         finally
         {
