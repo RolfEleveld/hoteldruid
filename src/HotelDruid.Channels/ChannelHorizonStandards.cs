@@ -15,13 +15,17 @@ public static class ChannelHorizonStandards
         return value.Equals(ChannelLimits.BookingConnector, StringComparison.OrdinalIgnoreCase)
             || value.Equals("booking", StringComparison.OrdinalIgnoreCase)
             || value.Equals(ChannelLimits.GoogleConnector, StringComparison.OrdinalIgnoreCase)
-            || value.Equals("google-hotels", StringComparison.OrdinalIgnoreCase);
+            || value.Equals("google-hotels", StringComparison.OrdinalIgnoreCase)
+            || value.Equals(ChannelLimits.ExpediaConnector, StringComparison.OrdinalIgnoreCase)
+            || value.Equals(ChannelLimits.AirbnbConnector, StringComparison.OrdinalIgnoreCase);
     }
 
     public static bool IsAllowedConnector(string? connector)
     {
         var value = string.IsNullOrWhiteSpace(connector) ? ChannelLimits.StandInConnector : connector.Trim();
-        return value.Equals(ChannelLimits.StandInConnector, StringComparison.OrdinalIgnoreCase) || IsKnown(value);
+        return value.Equals(ChannelLimits.StandInConnector, StringComparison.OrdinalIgnoreCase)
+            || value.Equals(ChannelLimits.CustomConnector, StringComparison.OrdinalIgnoreCase)
+            || IsKnown(value);
     }
 
     public static string NormalizeConnector(string? connector)

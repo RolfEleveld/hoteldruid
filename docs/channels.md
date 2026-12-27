@@ -1,10 +1,12 @@
 # Channel management
 
-Channel management is an add-on beside the hotel API, in the same way as personal access tokens. The library is `src/HotelDruid.Channels`. The local agent is `src/HotelDruid.Channels.Agent`. The hosted agent is `src/HotelDruid.Channels.Host`. The API loads the library. Channel records stay in the hotel data folder as one JSON file each. There is no database.
+Channel management is an add-on beside the hotel API, in the same way as personal access tokens. The library is `src/HotelDruid.Channels`. The local agent is `src/HotelDruid.Channels.Agent`. The hosted agent is `src/HotelDruid.Channels.Host`. Booking.com is `src/HotelDruid.Channels.BookingCom`. Google Hotels is `src/HotelDruid.Channels.Google`. Shared OTA XML is `src/HotelDruid.Channels.OtaXml`. The API loads the library. Channel records stay in the hotel data folder as one JSON file each. There is no database.
+
+A plain hotel runs with no channel components added. Adding a channel adds the components it needs. The catalog is [components.md](components.md). TLS is not tested in this build. The hotel sets up TLS and runs its own integration tests.
 
 The feature is off until an administrator turns on **Allow channel management** on Setup. While it is off, channel writes are refused and the agent tick does nothing.
 
-**Assure secure path and storage** is a separate Setup switch. On, the hotel requires TLS 1.3, keeps a storage key outside the data folder, encrypts hotel files, and encrypts export packages. `GET /api/system/secure-path` reports TLS, disk encryption, folder encryption, and the storage key. The hosted agent uses the same rule when `HOTELDRUID_HOST_SECURE_PATH=true`. Booking.com depends on both switches. The hotel still completes its own Booking.com onboarding: property account, Connectivity agreement, and room and rate mapping. A hotel that is already deployed moves onto this path with the export and import steps in [Export and restore](export-and-restore.md).
+**Assure secure path and storage** is a separate Setup switch. On, the hotel requires TLS 1.3, keeps a storage key outside the data folder, encrypts hotel files, and encrypts export packages. TLS is not tested in this build. The hotel sets up TLS and runs its own integration tests. `GET /api/system/secure-path` reports TLS, disk encryption, folder encryption, and the storage key. The hosted agent uses the same rule when `HOTELDRUID_HOST_SECURE_PATH=true`. Booking.com depends on both switches. The hotel still completes its own Booking.com onboarding: property account, Connectivity agreement, and room and rate mapping. A hotel that is already deployed moves onto this path with the export and import steps in [Export and restore](export-and-restore.md).
 
 PAT is a requirement when the agent signs in with a token. The PAT feature stays a separate switch.
 
@@ -310,4 +312,7 @@ GET    /api/channels/booking-status
 POST   /api/channels/booking-status
 GET    /api/channels/booking-reports
 POST   /api/channels/booking-reports/{id}/acked
+GET    /api/channels/components
+POST   /api/channels/components/{id}
+POST   /api/channels/recipes/{recipe}
 ```

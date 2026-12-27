@@ -12,6 +12,25 @@ public static class ChannelEndpoints
         Func<HttpContext, bool> isLoopback,
         Func<HttpContext, bool> usedPat)
     {
+        app.MapGet("/api/channels/components", async (ChannelComponentService components) =>
+            Results.Ok(await components.CatalogAsync()));
+
+        app.MapPost("/api/channels/components/{id}", async (HttpContext context, string id, ChannelComponentService components) =>
+        {
+            if (!isAdministrator(context))
+                return Results.Json(new { error = "forbidden" }, statusCode: StatusCodes.Status403Forbidden);
+            var (result, error) = await components.AddAsync(id);
+            return error is null ? Results.Ok(result) : Results.BadRequest(new { error });
+        });
+
+        app.MapPost("/api/channels/recipes/{recipe}", async (HttpContext context, string recipe, ChannelComponentService components) =>
+        {
+            if (!isAdministrator(context))
+                return Results.Json(new { error = "forbidden" }, statusCode: StatusCodes.Status403Forbidden);
+            var (result, error) = await components.AddRecipeAsync(recipe);
+            return error is null ? Results.Ok(result) : Results.BadRequest(new { error });
+        });
+
         app.MapGet("/api/channels/status", async (ChannelService channels) =>
             Results.Ok(await channels.StatusAsync()));
 

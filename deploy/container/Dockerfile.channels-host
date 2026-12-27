@@ -4,6 +4,12 @@ WORKDIR /src
 COPY Directory.Build.props ./
 COPY src/HotelDruid.Shared/ src/HotelDruid.Shared/
 COPY src/HotelDruid.Channels/ src/HotelDruid.Channels/
+COPY src/HotelDruid.Channels.Host.Core/ src/HotelDruid.Channels.Host.Core/
+COPY src/HotelDruid.Channels.OtaXml/ src/HotelDruid.Channels.OtaXml/
+COPY src/HotelDruid.Channels.BookingCom/ src/HotelDruid.Channels.BookingCom/
+COPY src/HotelDruid.Channels.Google/ src/HotelDruid.Channels.Google/
+COPY src/HotelDruid.Channels.Expedia/ src/HotelDruid.Channels.Expedia/
+COPY src/HotelDruid.Channels.Airbnb/ src/HotelDruid.Channels.Airbnb/
 COPY src/HotelDruid.Channels.Host/ src/HotelDruid.Channels.Host/
 RUN dotnet publish src/HotelDruid.Channels.Host/HotelDruid.Channels.Host.csproj \
     -c Release -o /artifacts/host

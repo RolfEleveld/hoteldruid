@@ -4,6 +4,7 @@ using System.Text;
 using System.Xml;
 using System.Xml.Linq;
 using HotelDruid.Channels;
+using HotelDruid.Channels.OtaXml;
 
 namespace HotelDruid.Channels.Host;
 
@@ -15,7 +16,7 @@ namespace HotelDruid.Channels.Host;
 public static class HostGoogleAriXml
 {
     public const int MaxMessageBytes = 5 * 1024 * 1024;
-    public const string OtaNamespace = "http://www.opentravel.org/OTA/2003/05";
+    public const string OtaNamespace = OtaXmlCodec.Namespace;
     public static readonly string[] Languages = ["en", "de", "es", "it"];
 
     public static readonly string PropertyDataPath = "/travel/hotels/uploads/property_data";
@@ -235,7 +236,7 @@ public static class HostGoogleAriXml
             canonical.Append(message.Kind).Append('\n');
             canonical.Append(StripVolatile(message.Xml)).Append('\n');
         }
-        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonical.ToString()))).ToLowerInvariant();
+        return OtaXmlCodec.Hash(canonical.ToString());
     }
 
     public static bool TryValidate(string xml, out string? error)
@@ -635,13 +636,13 @@ public static class HostGoogleAriXml
             : string.IsNullOrWhiteSpace(rates.Currency) ? "EUR" : rates.Currency.Trim();
 
     private static string Stamp(DateTimeOffset now)
-        => now.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
+        => OtaXmlCodec.Stamp(now);
 
     private static string Money(double amount)
-        => amount.ToString("0.00", CultureInfo.InvariantCulture);
+        => OtaXmlCodec.Money(amount);
 
     private static string Esc(string? value)
-        => System.Security.SecurityElement.Escape(value ?? "") ?? "";
+        => OtaXmlCodec.Escape(value);
 
     public static int WeekdayBit(DateOnly date) => date.DayOfWeek switch
     {

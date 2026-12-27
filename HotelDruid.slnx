@@ -7,6 +7,12 @@
     <Project Path="src/HotelDruid.Pat/HotelDruid.Pat.csproj" />
     <Project Path="src/HotelDruid.Channels/HotelDruid.Channels.csproj" />
     <Project Path="src/HotelDruid.Channels.Agent/HotelDruid.Channels.Agent.csproj" />
+    <Project Path="src/HotelDruid.Channels.Host.Core/HotelDruid.Channels.Host.Core.csproj" />
+    <Project Path="src/HotelDruid.Channels.OtaXml/HotelDruid.Channels.OtaXml.csproj" />
+    <Project Path="src/HotelDruid.Channels.BookingCom/HotelDruid.Channels.BookingCom.csproj" />
+    <Project Path="src/HotelDruid.Channels.Google/HotelDruid.Channels.Google.csproj" />
+    <Project Path="src/HotelDruid.Channels.Expedia/HotelDruid.Channels.Expedia.csproj" />
+    <Project Path="src/HotelDruid.Channels.Airbnb/HotelDruid.Channels.Airbnb.csproj" />
     <Project Path="src/HotelDruid.Channels.Host/HotelDruid.Channels.Host.csproj" />
   </Folder>
   <Folder Name="/tests/">

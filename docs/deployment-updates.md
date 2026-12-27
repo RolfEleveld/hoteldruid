@@ -38,7 +38,7 @@ Copy-folder hotels have no `install-meta.json`. Add each one once on `/setup`, w
 
 ## Booking.com and the secure path switch
 
-Booking.com depends on **Assure secure path and storage**. The hotel Setup switch and the hosted-agent setting `HOTELDRUID_HOST_SECURE_PATH=true` both have to be on before a Booking.com or Google connector can be enabled. The public desk and the hosted agent need TLS 1.3. A reverse proxy may terminate that TLS when `HOTELDRUID_TRUST_PROXY=true`.
+Booking.com depends on **Assure secure path and storage**. The hotel Setup switch and the hosted-agent setting `HOTELDRUID_HOST_SECURE_PATH=true` both have to be on before a Booking.com or Google connector can be enabled. The public desk and the hosted agent need TLS 1.3. A reverse proxy may terminate that TLS when `HOTELDRUID_TRUST_PROXY=true`. TLS is not tested in this build. The hotel sets up TLS and runs its own integration tests.
 
 The storage key is not inside the data folder. For a data folder `...\data`, the key is `...\data.keys\storage.key`. A deploy, a backup, and a move keep that key folder with the hotel. `GET /api/system/secure-path` reports TLS, disk encryption, folder encryption, and whether the key is present.
 

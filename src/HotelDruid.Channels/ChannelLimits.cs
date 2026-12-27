@@ -52,6 +52,9 @@ public static class ChannelLimits
     public const string StandInConnector = "stand-in";
     public const string BookingConnector = "booking.com";
     public const string GoogleConnector = "google";
+    public const string ExpediaConnector = "expedia";
+    public const string AirbnbConnector = "airbnb";
+    public const string CustomConnector = "custom";
     public const string AuthServiceAccount = "service-account";
     public const string AuthPat = "pat";
     public const string AgentHeader = "X-HotelDruid-Channel-Agent";

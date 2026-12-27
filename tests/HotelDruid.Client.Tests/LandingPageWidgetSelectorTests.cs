@@ -45,7 +45,7 @@ internal sealed class LandingPageMockHandler : HttpMessageHandler
 
         if (method == HttpMethod.Get && path.Equals("/api/status", StringComparison.OrdinalIgnoreCase))
         {
-            return JsonResponse(new { activeYear = "2026", user = "admin", version = "HotelDruid 4.10.10", versionLabel = "HotelDruid 4.10.10. Blazor", buildNumber = "4.10.10.local" });
+            return JsonResponse(new { activeYear = "2026", user = "admin", version = "HotelDruid 4.11.0", versionLabel = "HotelDruid 4.11.0. Blazor", buildNumber = "4.11.0.local" });
         }
 
         if (method == HttpMethod.Get && path.Equals("/api/clients", StringComparison.OrdinalIgnoreCase))

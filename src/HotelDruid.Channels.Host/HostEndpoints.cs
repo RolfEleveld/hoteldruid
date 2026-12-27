@@ -171,6 +171,10 @@ public static class HostEndpoints
             return error is null ? Results.Ok(preview) : Results.Json(new { error }, statusCode: 409);
         });
 
+        MapSample<HostExpedia>(app, "expedia");
+        MapSample<HostAirbnb>(app, "airbnb");
+        MapSample<HostCustomApi>(app, "custom");
+
         app.MapPut("/api/host/admin/hotels/{hotelId}/public-key", async (HttpContext context, string hotelId, HostPublicKeyWrite body, HostRuntime runtime, HostOptions options) =>
         {
             if (!IsAdmin(context, options))
@@ -496,6 +500,33 @@ public static class HostEndpoints
                 return value.Trim();
         }
         return "";
+    }
+
+    private static void MapSample<TConnector>(WebApplication app, string name)
+        where TConnector : class, IHostSampleConnector
+    {
+        app.MapPut($"/api/host/admin/{name}/{{hotelId}}", async (HttpContext context, string hotelId, HostSampleOtaTarget body, TConnector connector, HostOptions options) =>
+        {
+            if (!IsAdmin(context, options))
+                return AdminDenied(options);
+            var (view, error) = await connector.SaveAsync(hotelId, body);
+            return error is null ? Results.Ok(view) : Results.BadRequest(new { error });
+        });
+
+        app.MapGet($"/api/host/admin/{name}/{{hotelId}}", async (HttpContext context, string hotelId, TConnector connector, HostOptions options) =>
+        {
+            if (!IsAdmin(context, options))
+                return AdminDenied(options);
+            var view = await connector.ReadAsync(hotelId);
+            return view is null ? Results.NotFound(new { error = name + "-target-missing" }) : Results.Ok(view);
+        });
+
+        app.MapDelete($"/api/host/admin/{name}/{{hotelId}}", async (HttpContext context, string hotelId, TConnector connector, HostOptions options) =>
+        {
+            if (!IsAdmin(context, options))
+                return AdminDenied(options);
+            return await connector.DeleteAsync(hotelId) ? Results.NoContent() : Results.NotFound(new { error = name + "-target-missing" });
+        });
     }
 
     private static bool IsAdmin(HttpContext context, HostOptions options)

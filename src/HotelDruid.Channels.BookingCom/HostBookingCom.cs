@@ -57,7 +57,7 @@ public sealed class HostBookingCom
 
     public async Task<HostBookingView?> ReadAsync(string hotelId)
     {
-        var id = HostGoogleAri.NormalizeHotelId(hotelId);
+        var id = HostHotelId.Normalize(hotelId);
         var target = await _store.GetAsync<HostBookingTarget>(HostCollections.Booking, id);
         if (target is null)
             return null;
@@ -70,7 +70,7 @@ public sealed class HostBookingCom
 
     public async Task<(HostBookingView? View, string? Error)> SaveAsync(string hotelId, HostBookingTarget incoming)
     {
-        var id = HostGoogleAri.NormalizeHotelId(hotelId);
+        var id = HostHotelId.Normalize(hotelId);
         if (string.IsNullOrWhiteSpace(incoming.ChannelId))
             return (null, "channel-required");
         if (incoming.Enabled && string.IsNullOrWhiteSpace(incoming.BookingHotelId))
@@ -107,7 +107,7 @@ public sealed class HostBookingCom
 
     public async Task<bool> DeleteAsync(string hotelId)
     {
-        var id = HostGoogleAri.NormalizeHotelId(hotelId);
+        var id = HostHotelId.Normalize(hotelId);
         var existing = await _store.GetAsync<HostBookingTarget>(HostCollections.Booking, id);
         if (existing is null)
             return false;
@@ -132,7 +132,7 @@ public sealed class HostBookingCom
 
     public async Task<(HostBookingPushResult? Result, int Status, string? Error)> PushAsync(string hotelId, bool force)
     {
-        var id = HostGoogleAri.NormalizeHotelId(hotelId);
+        var id = HostHotelId.Normalize(hotelId);
         var gate = _gates.GetOrAdd(id, _ => new SemaphoreSlim(1, 1));
         await gate.WaitAsync();
         try
@@ -147,7 +147,7 @@ public sealed class HostBookingCom
 
     public async Task<(HostBookingPreview? Preview, string? Error)> PreviewAsync(string hotelId)
     {
-        var id = HostGoogleAri.NormalizeHotelId(hotelId);
+        var id = HostHotelId.Normalize(hotelId);
         var built = await BuildMessagesAsync(id);
         if (built.Error is not null)
             return (null, built.Error);
@@ -174,7 +174,7 @@ public sealed class HostBookingCom
         string hotelId,
         Func<HostBookingTarget, HostBookingReservation, Task<HostIncomingHandoff>> handoff)
     {
-        var id = HostGoogleAri.NormalizeHotelId(hotelId);
+        var id = HostHotelId.Normalize(hotelId);
         var gate = _gates.GetOrAdd("poll:" + id, _ => new SemaphoreSlim(1, 1));
         await gate.WaitAsync();
         try
@@ -191,7 +191,7 @@ public sealed class HostBookingCom
         string hotelId,
         ChannelHostBookingReport report)
     {
-        var id = HostGoogleAri.NormalizeHotelId(hotelId);
+        var id = HostHotelId.Normalize(hotelId);
         var target = await FindTargetAsync(id, report.ChannelId);
         if (target is null)
             return (null, 404, "booking-target-missing");

@@ -1590,10 +1590,30 @@
   <data name="setup.channelsAllowed" xml:space="preserve"><value>Permitir la gestion de canales</value></data>
   <data name="setup.channelsAllowedHelp" xml:space="preserve"><value>Apagado: el hotel rechaza el trabajo de canales. Encendido: el agente local puede ejecutarse y el hotel crea su clave de canal. Los tipos de habitacion, las ofertas, los conjuntos de canal y la disponibilidad se definen en Canales. Los conectores OTA reales llegan despues.</value></data>
   <data name="setup.channelsLink" xml:space="preserve"><value>Abrir Canales</value></data>
+  <data name="setup.components" xml:space="preserve"><value>Componentes de canal</value></data>
+  <data name="setup.componentsHelp" xml:space="preserve"><value>Un hotel sencillo funciona sin componentes de canal. Anadir un canal anade los componentes que necesita. Un componente que ya esta presente se deja igual. TLS lo configura el hotel y no esta probado en esta version.</value></data>
+  <data name="setup.componentInstalled" xml:space="preserve"><value>anadido</value></data>
+  <data name="setup.componentMissing" xml:space="preserve"><value>no anadido</value></data>
+  <data name="setup.componentNotTested" xml:space="preserve"><value>no probado</value></data>
+  <data name="setup.addStandIn" xml:space="preserve"><value>Anadir stand-in</value></data>
+  <data name="setup.addBooking" xml:space="preserve"><value>Anadir Booking.com</value></data>
+  <data name="setup.addGoogle" xml:space="preserve"><value>Anadir Google Hotels</value></data>
+  <data name="setup.addExpedia" xml:space="preserve"><value>Anadir ejemplo de Expedia</value></data>
+  <data name="setup.addAirbnb" xml:space="preserve"><value>Anadir ejemplo de Airbnb</value></data>
+  <data name="setup.addCustom" xml:space="preserve"><value>Anadir ejemplo de API propia</value></data>
+  <data name="setup.componentAdded" xml:space="preserve"><value>Los componentes de canal estan anadidos. Un componente que ya estaba presente se dejo igual.</value></data>
   <data name="Nav.Channels" xml:space="preserve"><value>Canales</value></data>
   <data name="channels.pageTitle" xml:space="preserve"><value>Canales</value></data>
   <data name="channels.header" xml:space="preserve"><value>Canales</value></data>
-  <data name="channels.lead" xml:space="preserve"><value>El agente local habla con el hotel en este ordenador. Un conector de prueba basta hasta que se anada un conector OTA real.</value></data>
+  <data name="channels.lead" xml:space="preserve"><value>El agente local habla con el hotel en este ordenador. Un canal es un conjunto de componentes. Anadir un canal anade los componentes que necesita.</value></data>
+  <data name="channels.components" xml:space="preserve"><value>Componentes de canal</value></data>
+  <data name="channels.componentsHelp" xml:space="preserve"><value>Anadir un canal anade los componentes que necesita. Un componente que ya esta presente se deja igual.</value></data>
+  <data name="channels.addBooking" xml:space="preserve"><value>Anadir Booking.com</value></data>
+  <data name="channels.addGoogle" xml:space="preserve"><value>Anadir Google Hotels</value></data>
+  <data name="channels.addExpedia" xml:space="preserve"><value>Anadir ejemplo de Expedia</value></data>
+  <data name="channels.addAirbnb" xml:space="preserve"><value>Anadir ejemplo de Airbnb</value></data>
+  <data name="channels.addCustom" xml:space="preserve"><value>Anadir ejemplo de API propia</value></data>
+  <data name="channels.componentAdded" xml:space="preserve"><value>Los componentes de canal estan anadidos.</value></data>
   <data name="channels.featureOff" xml:space="preserve"><value>La gestion de canales esta apagada. Enciendala en Instalacion.</value></data>
   <data name="channels.authMode" xml:space="preserve"><value>Inicio de sesion del agente</value></data>
   <data name="channels.hotelUrl" xml:space="preserve"><value>Direccion del hotel</value></data>

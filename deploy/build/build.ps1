@@ -166,6 +166,12 @@ try {
         'src/HotelDruid.Pat/HotelDruid.Pat.csproj',
         'src/HotelDruid.Channels/HotelDruid.Channels.csproj',
         'src/HotelDruid.Channels.Agent/HotelDruid.Channels.Agent.csproj',
+        'src/HotelDruid.Channels.Host.Core/HotelDruid.Channels.Host.Core.csproj',
+        'src/HotelDruid.Channels.OtaXml/HotelDruid.Channels.OtaXml.csproj',
+        'src/HotelDruid.Channels.BookingCom/HotelDruid.Channels.BookingCom.csproj',
+        'src/HotelDruid.Channels.Google/HotelDruid.Channels.Google.csproj',
+        'src/HotelDruid.Channels.Expedia/HotelDruid.Channels.Expedia.csproj',
+        'src/HotelDruid.Channels.Airbnb/HotelDruid.Channels.Airbnb.csproj',
         'src/HotelDruid.Channels.Host/HotelDruid.Channels.Host.csproj',
         'src/HotelDruid.Api/HotelDruid.Api.csproj'
     )

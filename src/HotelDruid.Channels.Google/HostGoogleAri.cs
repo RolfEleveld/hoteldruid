@@ -304,10 +304,5 @@ public sealed class HostGoogleAri
     }
 
     public static string NormalizeHotelId(string? hotelId)
-    {
-        var id = string.IsNullOrWhiteSpace(hotelId) ? "hotel" : hotelId.Trim();
-        if (id.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || id.Contains("..", StringComparison.Ordinal))
-            return "hotel";
-        return id;
-    }
+        => HostHotelId.Normalize(hotelId);
 }

@@ -21,6 +21,10 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\HotelDruid.Channels.Host\HotelDruid.Channels.Host.csproj" />
+    <ProjectReference Include="..\..\src\HotelDruid.Channels.Host.Core\HotelDruid.Channels.Host.Core.csproj" />
+    <ProjectReference Include="..\..\src\HotelDruid.Channels.BookingCom\HotelDruid.Channels.BookingCom.csproj" />
+    <ProjectReference Include="..\..\src\HotelDruid.Channels.Google\HotelDruid.Channels.Google.csproj" />
+    <ProjectReference Include="..\..\src\HotelDruid.Channels.OtaXml\HotelDruid.Channels.OtaXml.csproj" />
     <ProjectReference Include="..\..\src\HotelDruid.Channels\HotelDruid.Channels.csproj" />
   </ItemGroup>
 

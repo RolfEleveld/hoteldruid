@@ -56,6 +56,16 @@
                         <button class="btn btn-primary me-2" @onclick="SaveSettingsAsync">@L["channels.save", "Save agent sign-in"]</button>
                         <button class="btn btn-outline-dark" @onclick="TickAsync">@L["channels.tick", "Run the agent now"]</button>
 
+                        <h2 class="h5 mt-4">@L["channels.components", "Channel components"]</h2>
+                        <p class="text-muted">@L["channels.componentsHelp", "Adding a channel adds the components it needs. A component that is already present is left as it is."]</p>
+                        <div class="d-flex flex-wrap gap-2 mb-3">
+                            <button class="btn btn-outline-primary btn-sm" @onclick='() => AddRecipeAsync("booking.com")'>@L["channels.addBooking", "Add Booking.com"]</button>
+                            <button class="btn btn-outline-primary btn-sm" @onclick='() => AddRecipeAsync("google")'>@L["channels.addGoogle", "Add Google Hotels"]</button>
+                            <button class="btn btn-outline-primary btn-sm" @onclick='() => AddRecipeAsync("expedia")'>@L["channels.addExpedia", "Add Expedia sample"]</button>
+                            <button class="btn btn-outline-primary btn-sm" @onclick='() => AddRecipeAsync("airbnb")'>@L["channels.addAirbnb", "Add Airbnb sample"]</button>
+                            <button class="btn btn-outline-primary btn-sm" @onclick='() => AddRecipeAsync("custom")'>@L["channels.addCustom", "Add custom API sample"]</button>
+                        </div>
+
                         <h2 class="h5 mt-4">@L["channels.list", "Channels"]</h2>
                         @if (status.Channels.Count == 0)
                         {
@@ -571,6 +581,20 @@
                 bookingRatePlanMap = new Dictionary<string, string>(mapping.RatePlanMap ?? [], StringComparer.OrdinalIgnoreCase);
             }
         }
+    }
+
+    private async Task AddRecipeAsync(string recipe)
+    {
+        message = null;
+        error = null;
+        var response = await Http.PostAsync($"/api/channels/recipes/{recipe}", null);
+        if (!response.IsSuccessStatusCode)
+        {
+            error = await response.Content.ReadAsStringAsync();
+            return;
+        }
+        message = L["channels.componentAdded", "The channel components are added."];
+        await LoadAsync();
     }
 
     private async Task SaveBookingMappingAsync()

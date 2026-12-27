@@ -4,6 +4,7 @@ using System.Text;
 using System.Xml;
 using System.Xml.Linq;
 using HotelDruid.Channels;
+using HotelDruid.Channels.OtaXml;
 
 namespace HotelDruid.Channels.Host;
 
@@ -15,7 +16,7 @@ namespace HotelDruid.Channels.Host;
 public static class HostBookingXml
 {
     public const int MaxMessageBytes = 5 * 1024 * 1024;
-    public const string OtaNamespace = "http://www.opentravel.org/OTA/2003/05";
+    public const string OtaNamespace = OtaXmlCodec.Namespace;
     public const string InvCountPath = "/hotels/ota/OTA_HotelInvCountNotif";
     public const string RateAmountPath = "/hotels/ota/OTA_HotelRateAmountNotif";
     public const string AvailPath = "/hotels/ota/OTA_HotelAvailNotif";
@@ -177,7 +178,7 @@ public static class HostBookingXml
             canonical.Append(message.Kind).Append('\n');
             canonical.Append(StripVolatile(message.Xml)).Append('\n');
         }
-        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonical.ToString()))).ToLowerInvariant();
+        return OtaXmlCodec.Hash(canonical.ToString());
     }
 
     public static bool TryValidate(string xml, out string? error)
@@ -704,13 +705,13 @@ public static class HostBookingXml
             : string.IsNullOrWhiteSpace(rates.Currency) ? "EUR" : rates.Currency.Trim();
 
     private static string Stamp(DateTimeOffset now)
-        => now.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
+        => OtaXmlCodec.Stamp(now);
 
     private static string Money(double amount)
-        => amount.ToString("0.00", CultureInfo.InvariantCulture);
+        => OtaXmlCodec.Money(amount);
 
     private static string Esc(string? value)
-        => System.Security.SecurityElement.Escape(value ?? "") ?? "";
+        => OtaXmlCodec.Escape(value);
 
     private static string Map(Dictionary<string, string> map, string id)
     {

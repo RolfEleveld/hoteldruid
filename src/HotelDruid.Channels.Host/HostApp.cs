@@ -22,6 +22,9 @@ public static class HostApp
         });
         builder.Services.AddSingleton<HostGoogleAri>();
         builder.Services.AddSingleton<HostBookingCom>();
+        builder.Services.AddSingleton<HostExpedia>();
+        builder.Services.AddSingleton<HostAirbnb>();
+        builder.Services.AddSingleton<HostCustomApi>();
         builder.Services.AddSingleton<HostRuntime>();
         builder.Services.AddHostedService<HostBookingWorker>();
 
