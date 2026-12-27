@@ -12,6 +12,8 @@ public static class ChannelHostEvents
     public const string AvailabilityPublished = "availability.published";
     public const string RatesPublished = "rates.published";
     public const string BookingMappingPublished = "booking.mapping.published";
+    public const string BookingReportRequested = "booking.report.requested";
+    public const string BookingReportProcessed = "booking.report.processed";
     public const string ReservationRequested = "reservation.requested";
     public const string ReservationProcessed = "reservation.processed";
     public const string PendingPickup = "pending.pickup";
@@ -67,6 +69,23 @@ public sealed class ChannelHostRequestPayload
     public string? GroupCode { get; set; }
     public string? GroupName { get; set; }
     public List<ChannelIncomingRoomStay> Rooms { get; set; } = [];
+}
+
+public sealed class ChannelHostBookingReport
+{
+    public string Id { get; set; } = "";
+    public string ChannelId { get; set; } = "";
+    public string BookingReference { get; set; } = "";
+    public string? RoomReservationId { get; set; }
+    public string Kind { get; set; } = ChannelLimits.ReportNoShow;
+    public bool WaivedFees { get; set; }
+}
+
+public sealed class ChannelHostBookingReportResult
+{
+    public string Id { get; set; } = "";
+    public string Status { get; set; } = ChannelLimits.ReportFailed;
+    public string? Error { get; set; }
 }
 
 public sealed class ChannelHostActionResult

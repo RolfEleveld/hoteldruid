@@ -327,6 +327,11 @@
                             <input class="form-check-input" type="checkbox" id="bookingDryRun" @bind="bookingDryRun" />
                             <label class="form-check-label" for="bookingDryRun">@L["channels.bookingDryRun", "Dry run: build the XML and do not send it"]</label>
                         </div>
+                        <div class="mb-2 form-check">
+                            <input class="form-check-input" type="checkbox" id="bookingPaymentDetails" checked="false" disabled />
+                            <label class="form-check-label" for="bookingPaymentDetails">@L["channels.bookingPaymentDetails", "Exchange payment details with Booking.com"]</label>
+                            <div class="form-text">@L["channels.bookingPaymentDetailsHelp", "This stays off. The connector is prepared for payment details, and the hotel does not send or store card data."]</div>
+                        </div>
                         <button class="btn btn-primary" @onclick="SaveBookingMappingAsync">@L["channels.saveBookingMapping", "Save Booking.com mapping"]</button>
 
                         <h2 class="h5 mt-4">@L["channels.availability", "Availability"]</h2>

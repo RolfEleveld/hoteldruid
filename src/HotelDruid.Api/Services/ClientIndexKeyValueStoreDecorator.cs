@@ -373,6 +373,8 @@ public sealed class ClientIndexKeyValueStoreDecorator : IKeyValueStore, IIndexed
             TariffTotalPrice = source.TariffTotalPrice,
             Source = source.Source,
             ExternalReference = source.ExternalReference,
+            ChannelRoomIndex = source.ChannelRoomIndex,
+            ChannelRoomReference = source.ChannelRoomReference,
             GroupCode = source.GroupCode,
             GroupName = source.GroupName,
             RoomFixed = source.RoomFixed,

@@ -59,6 +59,19 @@ public sealed class ChannelAgentClient
         return await response.Content.ReadFromJsonAsync<T>(Json, cancellationToken);
     }
 
+    public async Task<bool> PostAsync<T>(ChannelAgentSettings settings, string path, T body, CancellationToken cancellationToken = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, Combine(settings.HotelUrl, path))
+        {
+            Content = JsonContent.Create(body, options: Json)
+        };
+        var signed = await SignAsync(request, settings);
+        if (signed is not null)
+            return false;
+        using var response = await _http.SendAsync(request, cancellationToken);
+        return response.IsSuccessStatusCode;
+    }
+
     public async Task<(ChannelDelivery? Delivery, string? Error)> PostReservationAsync(
         ChannelAgentSettings settings,
         ChannelIncomingReservation reservation,

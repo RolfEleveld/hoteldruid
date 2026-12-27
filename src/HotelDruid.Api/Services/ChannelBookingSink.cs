@@ -125,6 +125,7 @@ public sealed class ChannelBookingSink(
             GroupCode = string.IsNullOrWhiteSpace(request.GroupCode) ? null : request.GroupCode.Trim(),
             GroupName = string.IsNullOrWhiteSpace(request.GroupName) ? null : request.GroupName.Trim(),
             ChannelRoomIndex = request.RoomIndex,
+            ChannelRoomReference = string.IsNullOrWhiteSpace(request.RoomReference) ? null : request.RoomReference.Trim(),
             Notes = string.IsNullOrWhiteSpace(request.Note)
                 ? "Channel reservation waiting on Received."
                 : request.Note.Trim(),
@@ -216,6 +217,8 @@ public sealed class ChannelBookingSink(
             booking.GroupName = request.GroupName.Trim();
         if (request.RoomIndex is > 0)
             booking.ChannelRoomIndex = request.RoomIndex;
+        if (!string.IsNullOrWhiteSpace(request.RoomReference))
+            booking.ChannelRoomReference = request.RoomReference.Trim();
         await ResolveTariffAsync(booking);
 
         try

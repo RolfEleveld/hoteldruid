@@ -98,6 +98,27 @@ public static class ChannelEndpoints
             return error is null ? Results.Ok(saved) : Error(error);
         });
 
+        app.MapGet("/api/channels/booking-reports", async (HttpContext context, ChannelService channels) =>
+        {
+            var gate = AgentGate(context, channels, isLoopback, usedPat);
+            if (gate is not null)
+                return gate;
+            return Results.Ok(await channels.ListBookingReportsAsync());
+        });
+
+        app.MapPost("/api/channels/booking-reports/{id}/acked", async (
+            HttpContext context,
+            string id,
+            ChannelHostBookingReportResult result,
+            ChannelService channels) =>
+        {
+            var gate = AgentGate(context, channels, isLoopback, usedPat);
+            if (gate is not null)
+                return gate;
+            var (saved, error) = await channels.CompleteBookingReportAsync(id, result);
+            return error is null ? Results.Ok(saved) : Error(error ?? "report-missing");
+        });
+
         app.MapGet("/api/channels/room-types", async (ChannelService channels) =>
         {
             if (!await channels.FeatureAllowedAsync())

@@ -22,7 +22,7 @@ PAT is a requirement when the agent signs in with a token. The PAT feature stays
 - A hosted agent, `HotelDruid.Channels.Host`. The hotel connects outbound over HTTPS WebSockets. The hotel needs no inbound port.
 - A self-hosted booking widget on the hosted agent. A web-form token quotes from the cached availability and daily rates, then submits a booking or a reservation. The hotel website can embed the widget or link the landing page.
 - A Google Hotels ARI connector on the hosted agent. Cached availability and daily rates are pushed as Hotel Center XML when a snapshot changes. Delivery state advances only after Google accepts the payload.
-- A Booking.com Connectivity connector on the hosted agent. Cached availability and daily rates are pushed as OTA 2003B XML. Reservations are polled and acknowledged only after the hotel or the encrypted offline queue has acted. The Channels page maps the Booking.com hotel, room types, and offers.
+- A Booking.com Connectivity connector on the hosted agent. Cached availability and daily rates are pushed as OTA 2003B XML. Reservations are polled and acknowledged only after the hotel or the encrypted offline queue has acted. The Channels page maps the Booking.com hotel, room types, and offers. A desk no-show on a Booking.com stay is reported back to Booking.com. Payment-detail exchange with the OTA stays off.
 
 ## Local agent sign-in
 
@@ -110,7 +110,7 @@ Known OTA channels use their own horizon. A `booking.com` or `google` channel pu
 
 The hotel never accepts inbound channel traffic. `HotelDruid.Channels.Agent bridge` opens `wss://` to the hosted agent with the hotel token. Loopback `ws://` is allowed for tests. Local `tick` stays the default when no hosted URL is set.
 
-Communication is event envelopes on that socket: `availability.published`, `rates.published`, `reservation.requested`, `reservation.processed`, `pending.pickup`, `pending.acked`, and `heartbeat`. Delivery state changes only after the hotel reports the action.
+Communication is event envelopes on that socket: `availability.published`, `rates.published`, `booking.mapping.published`, `booking.report.requested`, `booking.report.processed`, `reservation.requested`, `reservation.processed`, `pending.pickup`, `pending.acked`, and `heartbeat`. Delivery state changes only after the hotel reports the action.
 
 ### Tokens
 
@@ -237,10 +237,15 @@ GET    /api/host/admin/booking/{hotelId}
 DELETE /api/host/admin/booking/{hotelId}
 POST   /api/host/admin/booking/{hotelId}/push
 POST   /api/host/admin/booking/{hotelId}/poll
+POST   /api/host/admin/booking/{hotelId}/report
 GET    /api/host/admin/booking/{hotelId}/preview
 ```
 
 The Channels page stores the same mapping on the hotel: Booking.com hotel id, channel, optional machine-account username, currency, room-type map, offer map, enabled, and dry run. The machine-account password stays on the hosted agent. When the hotel bridge connects, it publishes that mapping as `booking.mapping.published`, and the hosted agent stores it as the Booking.com target.
+
+Payment-detail exchange with Booking.com is a locked setting and stays off. The connector notices a guarantee on a reservation and can build an invalid-card report, and it does not read, store, or send card numbers, CVC, or expiry. A save that asks to turn payment-detail exchange on is stored as off. The Channels checkbox is shown disabled.
+
+When the desk marks a Booking.com stay as a no-show, the hotel queues a report. The hosted bridge sends `booking.report.requested`. The hosted agent posts Booking.com B.XML to `/hotels/xml/reporting` with `is_no_show`, including the room reservation id when the stay has one. Dry run builds that XML and does not post it. Booking.com does not put the room back on sale by itself, so the hotel also rewrites availability. The same stay is reported once.
 
 `PUT` stores `bookingHotelId`, `channelId`, `username` (optional override), `baseUrl` (default `https://supply-xml.booking.com`), `secureBaseUrl` (default `https://secure-supply-xml.booking.com`), `currencyCode`, `horizonDays` (default 370, minimum 365, up to 730), `roomTypeMap`, `ratePlanMap`, `enabled`, and `dryRun`. A cached snapshot shorter than 365 nights is refused. Files:
 
@@ -299,4 +304,6 @@ GET    /api/channels/availability
 GET    /api/channels/availability/snapshots
 GET    /api/channels/reservations
 POST   /api/channels/reservations
+GET    /api/channels/booking-reports
+POST   /api/channels/booking-reports/{id}/acked
 ```

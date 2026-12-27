@@ -21,6 +21,7 @@ public static class HostBookingXml
     public const string AvailPath = "/hotels/ota/OTA_HotelAvailNotif";
     public const string ResNotifPath = "/hotels/ota/OTA_HotelResNotif";
     public const string ResModifyPath = "/hotels/ota/OTA_HotelResModifyNotif";
+    public const string ReportingPath = "/hotels/xml/reporting";
 
     public static IReadOnlyList<HostBookingMessage> BuildAll(
         HostBookingTarget target,
@@ -134,6 +135,37 @@ public static class HostBookingXml
         xml.Append("<HotelReservationID ResID_Type=\"14\" ResID_Value=\"").Append(Esc(reservation.BookingReference)).Append("\"/>");
         xml.Append("</HotelReservationIDs></ResGlobalInfo></HotelReservation></HotelReservations>");
         xml.Append("</").Append(root).Append('>');
+        return xml.ToString();
+    }
+
+    public static string BuildNoShowReport(string reservationId, string? roomReservationId, bool waivedFees)
+    {
+        var xml = new StringBuilder();
+        xml.Append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>");
+        xml.Append("<request>");
+        xml.Append("<reservation_id>").Append(Esc(reservationId)).Append("</reservation_id>");
+        if (string.IsNullOrWhiteSpace(roomReservationId)
+            || string.Equals(roomReservationId.Trim(), reservationId.Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            xml.Append("<report waived_fees=\"").Append(waivedFees ? "yes" : "no").Append("\">is_no_show</report>");
+        }
+        else
+        {
+            xml.Append("<report><is_no_show roomreservation_id=\"").Append(Esc(roomReservationId.Trim()))
+                .Append("\" waived_fees=\"").Append(waivedFees ? "yes" : "no").Append("\"/></report>");
+        }
+        xml.Append("</request>");
+        return xml.ToString();
+    }
+
+    public static string BuildInvalidCardReport(string reservationId)
+    {
+        var xml = new StringBuilder();
+        xml.Append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>");
+        xml.Append("<request>");
+        xml.Append("<reservation_id>").Append(Esc(reservationId)).Append("</reservation_id>");
+        xml.Append("<report>cc_is_invalid</report>");
+        xml.Append("</request>");
         return xml.ToString();
     }
 
@@ -265,6 +297,7 @@ public static class HostBookingXml
             ? parsedAmount
             : null;
         var notes = string.Join(" ", node.Descendants().Where(item => item.Name.LocalName is "Text" or "Comment")
+            .Where(item => !InsidePaymentCard(item))
             .Select(item => item.Value.Trim())
             .Where(value => !string.IsNullOrWhiteSpace(value))
             .Take(4));
@@ -289,6 +322,7 @@ public static class HostBookingXml
             OfferId = first?.OfferId ?? ReverseRatePlan(target, bookingRate),
             Amount = amount,
             Currency = FirstValue(node, "Total", "CurrencyCode"),
+            HasPaymentGuarantee = HasPaymentCard(node),
             Status = status,
             GroupCode = group ? reference.Trim() : null,
             GroupName = group ? (string.IsNullOrWhiteSpace(lastName) ? reference.Trim() : lastName.Trim()) : null,
@@ -704,7 +738,13 @@ public static class HostBookingXml
         => node.Elements().FirstOrDefault(item => item.Name.LocalName == localName)?.Value;
 
     private static string? FirstDescendantValue(XElement node, string localName)
-        => node.Descendants().FirstOrDefault(item => item.Name.LocalName == localName)?.Value;
+        => node.Descendants().FirstOrDefault(item => item.Name.LocalName == localName && !InsidePaymentCard(item))?.Value;
+
+    private static bool HasPaymentCard(XElement node)
+        => node.Descendants().Any(item => item.Name.LocalName is "PaymentCard" or "Guarantee");
+
+    private static bool InsidePaymentCard(XElement node)
+        => node.AncestorsAndSelf().Any(item => item.Name.LocalName is "PaymentCard" or "GuaranteeAccepted" or "PaymentForm");
 
     private static string? FirstValue(XElement node, string element, string attribute)
     {

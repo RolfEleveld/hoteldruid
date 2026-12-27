@@ -153,8 +153,9 @@ public sealed class ChannelService
         if (!await _feature.AllowedAsync())
             return null;
         await EnsureReadyAsync();
-        return await _store.GetAsync<ChannelBookingMapping>(ChannelLimits.BookingMappingCollection, ChannelLimits.BookingMappingKey)
+        var mapping = await _store.GetAsync<ChannelBookingMapping>(ChannelLimits.BookingMappingCollection, ChannelLimits.BookingMappingKey)
             ?? new ChannelBookingMapping();
+        return LockPaymentDetails(mapping);
     }
 
     public async Task<(ChannelBookingMapping? Mapping, string? Error)> SaveBookingMappingAsync(ChannelBookingMapping incoming)
@@ -196,10 +197,119 @@ public sealed class ChannelService
             RoomTypeMap = roomTypeMap,
             RatePlanMap = ratePlanMap,
             Enabled = incoming.Enabled,
-            DryRun = incoming.DryRun
+            DryRun = incoming.DryRun,
+            ExchangePaymentDetails = ChannelLimits.ExchangeOtaPaymentDetails,
+            ExchangePaymentDetailsLocked = true
         };
         await _store.SaveAsync(ChannelLimits.BookingMappingCollection, ChannelLimits.BookingMappingKey, mapping);
         return (mapping, null);
+    }
+
+    public async Task QueueNoShowReportAsync(
+        string bookingId,
+        string? source,
+        string? externalReference,
+        string? groupCode,
+        string? roomReference)
+    {
+        if (!await _feature.AllowedAsync())
+            return;
+        if (string.IsNullOrWhiteSpace(bookingId) || string.IsNullOrWhiteSpace(source))
+            return;
+
+        var channelId = source.Trim();
+        if (!await IsBookingChannelAsync(channelId))
+            return;
+
+        var reference = FirstReference(groupCode, externalReference);
+        if (string.IsNullOrWhiteSpace(reference))
+            return;
+
+        await EnsureReadyAsync();
+        var id = ReportId(bookingId);
+        var existing = await _store.GetAsync<ChannelBookingReport>(ChannelLimits.BookingReportsCollection, id);
+        if (existing is not null
+            && existing.Status is ChannelLimits.ReportPending or ChannelLimits.ReportSent or ChannelLimits.ReportDryRun)
+            return;
+
+        await _store.SaveAsync(ChannelLimits.BookingReportsCollection, id, new ChannelBookingReport
+        {
+            Id = id,
+            ChannelId = channelId,
+            BookingId = bookingId.Trim(),
+            BookingReference = reference,
+            RoomReservationId = string.IsNullOrWhiteSpace(roomReference) ? null : roomReference.Trim(),
+            Kind = ChannelLimits.ReportNoShow,
+            WaivedFees = false,
+            Status = ChannelLimits.ReportPending,
+            CreatedAt = DateTimeOffset.UtcNow
+        });
+        await WriteAvailabilitySnapshotsAsync();
+    }
+
+    public async Task<IReadOnlyList<ChannelBookingReport>> ListBookingReportsAsync()
+    {
+        if (!await _feature.AllowedAsync())
+            return [];
+        var rows = await _store.ListAsync<ChannelBookingReport>(ChannelLimits.BookingReportsCollection);
+        return rows
+            .Where(row => row.Status is ChannelLimits.ReportPending or ChannelLimits.ReportFailed or ChannelLimits.ReportDryRun)
+            .OrderBy(row => row.CreatedAt)
+            .ToList();
+    }
+
+    public async Task<(ChannelBookingReport? Report, string? Error)> CompleteBookingReportAsync(
+        string id,
+        ChannelHostBookingReportResult result)
+    {
+        if (!await _feature.AllowedAsync())
+            return (null, "feature-off");
+        var report = await _store.GetAsync<ChannelBookingReport>(ChannelLimits.BookingReportsCollection, id);
+        if (report is null)
+            return (null, "report-missing");
+
+        var status = (result.Status ?? "").Trim().ToLowerInvariant();
+        if (status is not (ChannelLimits.ReportSent or ChannelLimits.ReportDryRun or ChannelLimits.ReportFailed))
+            status = string.IsNullOrWhiteSpace(result.Error) ? ChannelLimits.ReportSent : ChannelLimits.ReportFailed;
+        report.Status = status;
+        report.Error = string.IsNullOrWhiteSpace(result.Error) ? null : result.Error.Trim();
+        report.CompletedAt = DateTimeOffset.UtcNow;
+        await _store.SaveAsync(ChannelLimits.BookingReportsCollection, report.Id, report);
+        return (report, null);
+    }
+
+    private async Task<bool> IsBookingChannelAsync(string channelId)
+    {
+        var mapping = await _store.GetAsync<ChannelBookingMapping>(ChannelLimits.BookingMappingCollection, ChannelLimits.BookingMappingKey);
+        if (mapping is not null && string.Equals(mapping.ChannelId, channelId, StringComparison.OrdinalIgnoreCase))
+            return true;
+        var channel = await _store.GetAsync<ChannelRecord>(ChannelLimits.ChannelsCollection, channelId);
+        return channel is not null
+            && string.Equals(ChannelHorizonStandards.NormalizeConnector(channel.Connector), ChannelLimits.BookingConnector, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static ChannelBookingMapping LockPaymentDetails(ChannelBookingMapping mapping)
+    {
+        mapping.ExchangePaymentDetails = ChannelLimits.ExchangeOtaPaymentDetails;
+        mapping.ExchangePaymentDetailsLocked = true;
+        return mapping;
+    }
+
+    private static string ReportId(string bookingId)
+    {
+        var chars = bookingId.Trim().Select(ch => char.IsLetterOrDigit(ch) || ch is '-' or '_' ? ch : '_').ToArray();
+        var id = new string(chars);
+        return string.IsNullOrWhiteSpace(id) ? "noshow" : id;
+    }
+
+    private static string FirstReference(params string?[] values)
+    {
+        foreach (var value in values)
+        {
+            if (!string.IsNullOrWhiteSpace(value))
+                return value.Trim();
+        }
+        return "";
     }
 
     public async Task<(StandInRequest? Request, string? Error)> QueueStandInAsync(StandInRequest incoming)
@@ -474,7 +584,8 @@ public sealed class ChannelService
             TariffId = assignment.TariffId,
             Confirm = confirm,
             Note = GuestNote(incoming, assignment.Note),
-            Event = eventName
+            Event = eventName,
+            RoomReference = incoming.Rooms.FirstOrDefault()?.BookingReference
         });
 
         var delivery = DeliveryFrom(id, channel.Id, reference, incoming, arrival, departure, kind, guests, accepted);
@@ -668,6 +779,7 @@ public sealed class ChannelService
                 GroupCode = groupKey,
                 GroupName = groupName,
                 RoomIndex = room.Index,
+                RoomReference = room.BookingReference,
                 ClientId = clientId
             };
 

@@ -38,6 +38,8 @@ public sealed class HostBookingCom
             return null;
         var state = await _store.GetAsync<HostBookingState>(HostCollections.BookingState, id)
             ?? new HostBookingState { HotelId = id, ChannelId = target.ChannelId };
+        target.ExchangePaymentDetails = ChannelLimits.ExchangeOtaPaymentDetails;
+        target.ExchangePaymentDetailsLocked = true;
         return View(target, state);
     }
 
@@ -66,7 +68,9 @@ public sealed class HostBookingCom
             RoomTypeMap = CopyMap(incoming.RoomTypeMap),
             RatePlanMap = CopyMap(incoming.RatePlanMap),
             Enabled = incoming.Enabled,
-            DryRun = incoming.DryRun
+            DryRun = incoming.DryRun,
+            ExchangePaymentDetails = ChannelLimits.ExchangeOtaPaymentDetails,
+            ExchangePaymentDetailsLocked = true
         };
         await _store.SaveAsync(HostCollections.Booking, id, target);
         var state = await _store.GetAsync<HostBookingState>(HostCollections.BookingState, id)
@@ -156,6 +160,105 @@ public sealed class HostBookingCom
         {
             gate.Release();
         }
+    }
+
+    public async Task<(HostBookingReportResult? Result, int Status, string? Error)> ReportAsync(
+        string hotelId,
+        ChannelHostBookingReport report)
+    {
+        var id = HostGoogleAri.NormalizeHotelId(hotelId);
+        var target = await FindTargetAsync(id, report.ChannelId);
+        if (target is null)
+            return (null, 404, "booking-target-missing");
+        if (!target.Enabled)
+            return (null, 409, "booking-disabled");
+        if (string.IsNullOrWhiteSpace(report.BookingReference))
+            return (null, 400, "reservation-required");
+
+        var kind = string.IsNullOrWhiteSpace(report.Kind) ? ChannelLimits.ReportNoShow : report.Kind.Trim();
+        if (string.Equals(kind, ChannelLimits.ReportInvalidCard, StringComparison.OrdinalIgnoreCase)
+            && !ChannelLimits.ExchangeOtaPaymentDetails)
+        {
+            return (new HostBookingReportResult
+            {
+                HotelId = target.HotelId,
+                ChannelId = target.ChannelId,
+                Id = report.Id,
+                Kind = kind,
+                Error = "payment-details-off"
+            }, 409, "payment-details-off");
+        }
+
+        string xml;
+        try
+        {
+            xml = string.Equals(kind, ChannelLimits.ReportInvalidCard, StringComparison.OrdinalIgnoreCase)
+                ? HostBookingXml.BuildInvalidCardReport(report.BookingReference)
+                : HostBookingXml.BuildNoShowReport(report.BookingReference, report.RoomReservationId, report.WaivedFees);
+        }
+        catch (Exception ex)
+        {
+            return (null, 500, "xml-build-failed:" + ex.Message);
+        }
+
+        if (!HostBookingXml.TryValidate(xml, out var invalid))
+            return (null, 500, invalid ?? "xml-invalid");
+
+        if (target.DryRun)
+        {
+            return (new HostBookingReportResult
+            {
+                HotelId = target.HotelId,
+                ChannelId = target.ChannelId,
+                Id = report.Id,
+                Kind = kind,
+                DryRun = true,
+                Xml = xml
+            }, 200, null);
+        }
+
+        if (!CredentialsReady(target))
+            return (null, 409, "booking-credentials-missing");
+
+        var client = _http.CreateClient(ClientName);
+        var posted = await PostXmlAsync(client, target, target.BaseUrl.TrimEnd('/') + HostBookingXml.ReportingPath, xml);
+        if (!posted.Accepted)
+        {
+            return (new HostBookingReportResult
+            {
+                HotelId = target.HotelId,
+                ChannelId = target.ChannelId,
+                Id = report.Id,
+                Kind = kind,
+                Error = posted.Error ?? "booking-rejected",
+                Xml = xml
+            }, 502, posted.Error ?? "booking-rejected");
+        }
+
+        return (new HostBookingReportResult
+        {
+            HotelId = target.HotelId,
+            ChannelId = target.ChannelId,
+            Id = report.Id,
+            Kind = kind,
+            Accepted = true,
+            Xml = xml
+        }, 200, null);
+    }
+
+    private async Task<HostBookingTarget?> FindTargetAsync(string hotelId, string? channelId)
+    {
+        var direct = await _store.GetAsync<HostBookingTarget>(HostCollections.Booking, hotelId);
+        if (direct is not null)
+            return direct;
+        if (string.IsNullOrWhiteSpace(channelId))
+            return null;
+        foreach (var target in await _store.ListAsync<HostBookingTarget>(HostCollections.Booking))
+        {
+            if (string.Equals(target.ChannelId, channelId, StringComparison.OrdinalIgnoreCase))
+                return target;
+        }
+        return null;
     }
 
     private async Task<(HostBookingPushResult? Result, int Status, string? Error)> PushCoreAsync(string hotelId, bool force)

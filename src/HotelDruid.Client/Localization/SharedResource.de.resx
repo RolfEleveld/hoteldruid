@@ -1686,6 +1686,8 @@
   <data name="channels.bookingDryRun" xml:space="preserve"><value>Probelauf: XML erzeugen und nicht senden</value></data>
   <data name="channels.saveBookingMapping" xml:space="preserve"><value>Booking.com-Zuordnung speichern</value></data>
   <data name="channels.bookingMappingSaved" xml:space="preserve"><value>Die Booking.com-Zuordnung ist gespeichert.</value></data>
+  <data name="channels.bookingPaymentDetails" xml:space="preserve"><value>Zahlungsdaten mit Booking.com austauschen</value></data>
+  <data name="channels.bookingPaymentDetailsHelp" xml:space="preserve"><value>Dies bleibt aus. Der Connector ist für Zahlungsdaten vorbereitet, und das Hotel sendet und speichert keine Kartendaten.</value></data>
   <data name="channels.availability" xml:space="preserve"><value>Verfügbarkeit</value></data>
   <data name="channels.availabilityHelp" xml:space="preserve"><value>Freie Zimmer werden aus den Aufenthalten gezählt. Der Abreisetag ist frei. Ein geschlossener Satz veröffentlicht null. Nur Tagesangebote zählen.</value></data>
   <data name="channels.allChannels" xml:space="preserve"><value>Jeder Kanal</value></data>
