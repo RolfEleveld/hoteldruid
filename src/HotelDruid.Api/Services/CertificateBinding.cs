@@ -1,4 +1,5 @@
 using System.Net;
+using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.AspNetCore.Server.Kestrel.Https;
@@ -70,6 +71,11 @@ public static class CertificateBinding
         });
     }
 
+    // Windows refuses to export a key that was loaded without these flags.
+    // Kestrel and the certificate tests both need that export.
+    private const X509KeyStorageFlags KeyFlags =
+        X509KeyStorageFlags.Exportable | X509KeyStorageFlags.EphemeralKeySet;
+
     public static X509Certificate2? LoadFromFile(string path, string? keyPath, string? password)
     {
         try
@@ -92,7 +98,7 @@ public static class CertificateBinding
                     return null;
                 }
 
-                cert = X509Certificate2.CreateFromPemFile(path, keyPath);
+                cert = LoadPemCertificate(path, keyPath);
             }
             else
             {
@@ -106,8 +112,8 @@ public static class CertificateBinding
                 }
 
                 cert = string.IsNullOrEmpty(password)
-                    ? X509CertificateLoader.LoadPkcs12FromFile(path, null)
-                    : X509CertificateLoader.LoadPkcs12FromFile(path, password);
+                    ? X509CertificateLoader.LoadPkcs12FromFile(path, null, KeyFlags)
+                    : X509CertificateLoader.LoadPkcs12FromFile(path, password, KeyFlags);
             }
 
             if (!cert.HasPrivateKey)
@@ -121,7 +127,7 @@ public static class CertificateBinding
             {
                 var pfx = cert.Export(X509ContentType.Pfx);
                 cert.Dispose();
-                cert = X509CertificateLoader.LoadPkcs12(pfx, null);
+                cert = X509CertificateLoader.LoadPkcs12(pfx, null, KeyFlags);
             }
 
             Console.WriteLine($"HTTPS certificate loaded from {path}.");
@@ -131,6 +137,32 @@ public static class CertificateBinding
         {
             Console.WriteLine($"Error loading certificate file {path}: {ex.Message}");
             return null;
+        }
+    }
+
+    private static X509Certificate2 LoadPemCertificate(string certPath, string keyPath)
+    {
+        var certPem = File.ReadAllText(certPath);
+        var keyPem = File.ReadAllText(keyPath);
+        using var publicCert = X509Certificate2.CreateFromPem(certPem);
+        using X509Certificate2 paired = PairPemKey(publicCert, keyPem);
+        var pfx = paired.Export(X509ContentType.Pfx);
+        return X509CertificateLoader.LoadPkcs12(pfx, null, KeyFlags);
+    }
+
+    private static X509Certificate2 PairPemKey(X509Certificate2 publicCert, string keyPem)
+    {
+        try
+        {
+            using var rsa = RSA.Create();
+            rsa.ImportFromPem(keyPem);
+            return publicCert.CopyWithPrivateKey(rsa);
+        }
+        catch (CryptographicException)
+        {
+            using var ecdsa = ECDsa.Create();
+            ecdsa.ImportFromPem(keyPem);
+            return publicCert.CopyWithPrivateKey(ecdsa);
         }
     }
 

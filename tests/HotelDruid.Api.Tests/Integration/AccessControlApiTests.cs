@@ -177,7 +177,10 @@ public class AccessControlApiTests
         await using var host = await StartAsync(windows: true, admins: "HOTEL\\anna");
         var client = host.Factory.CreateClient();
         client.DefaultRequestHeaders.Add("X-Test-Windows-User", "HOTEL\\anna");
-        var me = await client.GetFromJsonAsync<MeProfile>("/api/me");
+        var response = await client.GetAsync("/api/me");
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.True(response.IsSuccessStatusCode, body);
+        var me = JsonSerializer.Deserialize<MeProfile>(body, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
         Assert.Equal(CallerIdentityReader.WindowsIssuer, me!.Issuer);
         Assert.True(me.IsAdministrator);
     }
@@ -230,6 +233,7 @@ public class AccessControlApiTests
             if (windows)
             {
                 builder.UseSetting("Identity:Provider", "windows");
+                builder.UseSetting("Identity:WindowsHandler", "test");
             }
             else if (enforced)
             {

@@ -72,10 +72,10 @@ public static class DeskAccessGate
                 .AddPolicyScheme("HotelDruid", "HotelDruid", options =>
                 {
                     options.ForwardDefaultSelector = context =>
-                        HasBearer(context) ? JwtBearerDefaults.AuthenticationScheme : WindowsSchemeName();
+                        HasBearer(context) ? JwtBearerDefaults.AuthenticationScheme : WindowsSchemeName(builder.Configuration);
                 })
                 .AddJwtBearer(options => ConfigureJwt(options, builder.Configuration));
-            AddWindows(builder.Services.AddAuthentication());
+            AddWindows(builder.Services.AddAuthentication(), builder.Configuration);
             return;
         }
 
@@ -86,18 +86,22 @@ public static class DeskAccessGate
             return;
         }
 
-        var auth = builder.Services.AddAuthentication(WindowsSchemeName());
-        AddWindows(auth);
+        var auth = builder.Services.AddAuthentication(WindowsSchemeName(builder.Configuration));
+        AddWindows(auth, builder.Configuration);
     }
 
     public const string WindowsScheme = "WindowsLocal";
 
-    public static string WindowsSchemeName()
-        => OperatingSystem.IsWindows() ? NegotiateDefaults.AuthenticationScheme : WindowsScheme;
+    public static string WindowsSchemeName(IConfiguration? configuration = null)
+        => UseNegotiate(configuration) ? NegotiateDefaults.AuthenticationScheme : WindowsScheme;
 
-    private static void AddWindows(AuthenticationBuilder auth)
+    private static bool UseNegotiate(IConfiguration? configuration)
+        => OperatingSystem.IsWindows()
+            && !string.Equals(configuration?["Identity:WindowsHandler"], "test", StringComparison.OrdinalIgnoreCase);
+
+    private static void AddWindows(AuthenticationBuilder auth, IConfiguration configuration)
     {
-        if (OperatingSystem.IsWindows())
+        if (UseNegotiate(configuration))
             auth.AddNegotiate();
         else
             auth.AddScheme<AuthenticationSchemeOptions, LinuxWindowsAuthenticationHandler>(WindowsScheme, _ => { });
