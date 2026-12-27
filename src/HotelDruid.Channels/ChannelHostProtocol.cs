@@ -63,6 +63,9 @@ public sealed class ChannelHostRequestPayload
     public string? OfferId { get; set; }
     public string? RoomTypeId { get; set; }
     public string? RoomId { get; set; }
+    public string? GroupCode { get; set; }
+    public string? GroupName { get; set; }
+    public List<ChannelIncomingRoomStay> Rooms { get; set; } = [];
 }
 
 public sealed class ChannelHostActionResult

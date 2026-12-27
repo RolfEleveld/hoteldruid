@@ -3189,6 +3189,7 @@ app.MapPut("/api/bookings/{year:int}/{id}", async (int year, string id, BookingD
         ExternalReference = BlankToNull(request.ExternalReference),
         GroupCode = BlankToNull(request.GroupCode),
         GroupName = BlankToNull(request.GroupName),
+        ChannelRoomIndex = b.ChannelRoomIndex,
         RoomFixed = request.RoomFixed,
         ContinuedFromId = b.ContinuedFromId,
         ContinuedToId = b.ContinuedToId,

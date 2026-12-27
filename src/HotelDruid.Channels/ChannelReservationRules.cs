@@ -54,6 +54,13 @@ public static class ChannelReservationRules
         return value is ChannelLimits.EventModified or ChannelLimits.EventCancelled;
     }
 
+    public static string GroupKey(string? bookingReference, string? firstRoomReference)
+    {
+        if (!string.IsNullOrWhiteSpace(bookingReference))
+            return bookingReference.Trim();
+        return string.IsNullOrWhiteSpace(firstRoomReference) ? "" : firstRoomReference.Trim();
+    }
+
     public static bool InstantConfirm(string kind, bool needsApproval)
         => !needsApproval && string.Equals(kind, ChannelLimits.KindBooking, StringComparison.OrdinalIgnoreCase);
 

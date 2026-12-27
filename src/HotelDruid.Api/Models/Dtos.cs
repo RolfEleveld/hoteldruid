@@ -424,6 +424,8 @@ public class BookingStorageModel
     public string? Source { get; set; }
     /// <summary>The channel's own reservation number.</summary>
     public string? ExternalReference { get; set; }
+    /// <summary>Room stay index on a multi-room channel reservation. Empty for a single-room stay.</summary>
+    public int? ChannelRoomIndex { get; set; }
     /// <summary>Shared by every room that must be confirmed together. This is the party id, not the name.</summary>
     public string? GroupCode { get; set; }
     /// <summary>The party name printed for the desk. A later party can use the same name and a different id.</summary>

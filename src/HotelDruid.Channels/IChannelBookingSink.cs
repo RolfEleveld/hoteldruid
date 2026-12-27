@@ -7,9 +7,13 @@ namespace HotelDruid.Channels;
 public interface IChannelBookingSink
 {
     Task<ChannelBookingAcceptResult?> FindExistingAsync(string channelId, string bookingReference);
+    Task<IReadOnlyList<ChannelBookingAcceptResult>> ListExistingAsync(string channelId, string bookingReference);
+    Task EnsureGroupAsync(string groupCode, string groupName);
     Task<ChannelBookingAcceptResult> AcceptAsync(ChannelBookingAcceptRequest request);
     Task<ChannelBookingAcceptResult> UpdateAsync(ChannelBookingAcceptRequest request);
     Task<ChannelBookingAcceptResult> CancelAsync(string channelId, string bookingReference, string? note);
+    Task<ChannelBookingAcceptResult> CancelStayAsync(string bookingId, string? note);
+    Task<ChannelBookingAcceptResult> ConfirmGroupAsync(string groupCode);
 }
 
 /// <summary>
@@ -22,6 +26,12 @@ public sealed class NullChannelBookingSink : IChannelBookingSink
 
     public Task<ChannelBookingAcceptResult?> FindExistingAsync(string channelId, string bookingReference)
         => Task.FromResult<ChannelBookingAcceptResult?>(null);
+
+    public Task<IReadOnlyList<ChannelBookingAcceptResult>> ListExistingAsync(string channelId, string bookingReference)
+        => Task.FromResult<IReadOnlyList<ChannelBookingAcceptResult>>([]);
+
+    public Task EnsureGroupAsync(string groupCode, string groupName)
+        => Task.CompletedTask;
 
     public Task<ChannelBookingAcceptResult> AcceptAsync(ChannelBookingAcceptRequest request)
         => Task.FromResult(new ChannelBookingAcceptResult
@@ -39,5 +49,15 @@ public sealed class NullChannelBookingSink : IChannelBookingSink
         {
             Status = ChannelLimits.StatusCancelled,
             Note = note
+        });
+
+    public Task<ChannelBookingAcceptResult> CancelStayAsync(string bookingId, string? note)
+        => CancelAsync("", bookingId, note);
+
+    public Task<ChannelBookingAcceptResult> ConfirmGroupAsync(string groupCode)
+        => Task.FromResult(new ChannelBookingAcceptResult
+        {
+            GroupCode = groupCode,
+            Status = ChannelLimits.StatusConfirmed
         });
 }
