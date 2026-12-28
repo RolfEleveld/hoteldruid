@@ -2,7 +2,7 @@
 
 Airbnb connector. Calendar push, reservation poll, modify, and cancel live here.
 
-Adding the `airbnb` recipe adds this component and the shared components it needs. See [docs/components.md](../../../docs/components.md) and [docs/channels.md](../../../docs/channels.md).
+Adding the `airbnb` recipe adds this component and the shared components it needs. See [components/README.md](../../README.md) and [HotelDruid.Channels/README.md](../HotelDruid.Channels/README.md).
 
 ## Usage hierarchy
 
@@ -74,3 +74,45 @@ When a live hotel asks for Airbnb:
 3. Put the client id and access token on the hosted agent.
 4. Run preview and dry-run, then request Airbnb certification as a hosting-service job.
 5. Turn dry-run off only after Airbnb accepts the certified connection.
+
+## Airbnb reference
+
+The hosted agent can push the calendar to Airbnb and poll reservations. The hotel still connects outbound over HTTPS WebSockets. Airbnb never calls the hotel. Configuration and delivery state are one JSON file each under the hosted-agent data folder. There is no database. The hosted agent still stores no readable guest name, email, phone, or notes.
+
+Admin routes use the same admin token as the other hosted-agent admin routes.
+
+```
+PUT    /api/host/admin/airbnb/{hotelId}
+GET    /api/host/admin/airbnb/{hotelId}
+DELETE /api/host/admin/airbnb/{hotelId}
+POST   /api/host/admin/airbnb/{hotelId}/push
+POST   /api/host/admin/airbnb/{hotelId}/poll
+GET    /api/host/admin/airbnb/{hotelId}/preview
+POST   /api/host/admin/airbnb/{hotelId}/reservations
+```
+
+`PUT` stores `listingId`, `channelId`, `clientId` (optional override), `baseUrl` (default `https://api.airbnb.com`), `currencyCode`, `horizonDays` (default 370, minimum 365), `roomTypeMap`, `ratePlanMap`, `enabled`, and `dryRun`. A cached snapshot shorter than 365 nights is refused. The desk can store the same mapping at `PUT /api/channels/airbnb-mapping`. Files:
+
+```
+<data>/collections/host_airbnb/<hotelId>.json
+<data>/collections/host_airbnb_state/<hotelId>.json
+<data>/collections/host_airbnb_reservations/<id>.json
+```
+
+Partner credentials stay out of those files:
+
+```
+HOTELDRUID_HOST_AIRBNB_CLIENT_ID=...
+HOTELDRUID_HOST_AIRBNB_TOKEN=...
+HOTELDRUID_HOST_AIRBNB_POLL_SECONDS=60
+```
+
+The same values can be set as `HostAirbnbClientId`, `HostAirbnbToken`, and `HostAirbnbPollSeconds`. A poll interval of 0 turns the background poll off. Live posts use a Bearer token.
+
+When the hotel publishes a changed availability or rate snapshot, or when an administrator posts the push route, the hosted agent reads the cached snapshots for that channel. A missing or expired snapshot is refused and nothing is sent. The connector posts calendar JSON to `/v2/calendar`. Nightly amounts match the `/book` quote. Room type and offer ids are mapped through `roomTypeMap` and `ratePlanMap`.
+
+The payload hash is compared with `lastPushedHash`. An unchanged hash is not sent again. `lastPushedHash` and `lastSuccessUtc` move only after Airbnb accepts the payload. `DryRun` builds the calendar and does not POST it. `GET /api/host/admin/airbnb/{hotelId}/preview` returns the same calendar.
+
+Reservation poll reads `/v2/reservations`. New bookings, modifications, and cancellations use the shared booking path. Airbnb is acknowledged at `/v2/reservations/{code}/confirm` only after the hotel or the encrypted queue has acted. The same channel, booking reference, and event is stored once.
+
+Airbnb certification is a later request to Airbnb, made when a live hotel asks for production traffic. The software component set is already in place, including preview and dry-run. The hosting service can run that validation as a later live-hotel job. Keep the hosted agent on HTTPS. Do not open an inbound port on the hotel. Do not commit access tokens. The certification notes are in components/channels/HotelDruid.Channels.Airbnb/README.md.

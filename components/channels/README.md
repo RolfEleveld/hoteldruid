@@ -4,7 +4,7 @@ These projects add channels. Shared channel management, the local agent, the hos
 
 A channel can depend on extensions in [../extensions](../extensions/README.md). Public channels need the channel set and the secure-storage and TLS extensions. The hotel enables which rate plans a channel sells with a channel set.
 
-See [docs/components.md](../../docs/components.md).
+See [components/README.md](../README.md).
 
 ## Usage hierarchy
 

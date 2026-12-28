@@ -17,4 +17,4 @@ secure-storage
 
 TLS validation uses the local TLS setup. Browser certificate trust is the hotel's responsibility.
 
-See [docs/components.md](../../docs/components.md).
+See [components/README.md](../README.md).

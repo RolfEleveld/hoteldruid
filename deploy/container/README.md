@@ -6,7 +6,9 @@ Every scenario below runs that same image. Keycloak and the proxy are the extra 
 
 The runtime image is Alpine, which is the small image that can still call the health check.
 
-Booking.com on the hosted-agent image needs `HOTELDRUID_HOST_SECURE_PATH=true` and TLS 1.3 in front of that agent. The hotel container needs the Setup switch **Assure secure path and storage**. The hotel still completes its own Booking.com onboarding. The TLS extension can validate the local TLS setup. Browser certificate trust stays the hotel's responsibility. The hosted image is the `hosted-connectivity` component. The component list is [docs/components.md](../../docs/components.md).
+Booking.com on the hosted-agent image needs `HOTELDRUID_HOST_SECURE_PATH=true` and TLS 1.3 in front of that agent. The hotel container needs the Setup switch **Assure secure path and storage**. The hotel still completes its own Booking.com onboarding. The TLS extension can validate the local TLS setup. Browser certificate trust stays the hotel's responsibility. The hosted image is the `hosted-connectivity` component. The component list is [components/README.md](../../components/README.md).
+
+The end-to-end setup is the [hosted-agent production runbook](../../components/channels/HotelDruid.Channels.Host/README.md#production-runbook).
 
 Any container or Actions job that runs Node.js must use Node.js 24 or later. The GitHub workflow uses `actions/checkout@v7`, `actions/setup-dotnet@v6`, `actions/upload-artifact@v7`, and `actions/download-artifact@v8`, which run on Node.js 24. Do not add a Node.js runtime older than 24 to the hotel or hosted-agent images.
 

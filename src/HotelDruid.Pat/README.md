@@ -12,4 +12,4 @@ This add-on stays off until an administrator turns it on in Setup. The channel a
 | This add-on | Issues, stores, and checks personal access tokens |
 | Local agent and website widget tick | Can sign in with a PAT when that mode is selected |
 
-The notes are [docs/pat.md](../../docs/pat.md). The catalog is [docs/components.md](../../docs/components.md).
+The notes are [docs/pat.md](../../docs/pat.md). The catalog is [components/README.md](../../components/README.md).

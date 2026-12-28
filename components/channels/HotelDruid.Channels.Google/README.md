@@ -2,7 +2,7 @@
 
 Google Hotels ARI connector. Availability, rates, inventory, the hotel list, and the landing-page feed live here.
 
-Adding the `google` recipe adds this component and the shared components it needs. See [docs/components.md](../../../docs/components.md) and [docs/channels.md](../../../docs/channels.md).
+Adding the `google` recipe adds this component and the shared components it needs. See [components/README.md](../../README.md) and [HotelDruid.Channels/README.md](../HotelDruid.Channels/README.md).
 
 ## Usage hierarchy
 
@@ -75,3 +75,45 @@ When a live hotel asks for Google Hotels:
 3. Give Hotel Center the hosted-agent public addresses, the hotel list, and the landing-page feed.
 4. Run preview and dry-run, then request Hotel Center certification as a hosting-service job.
 5. Turn dry-run off only after Google accepts the certified connection.
+
+## Google Hotels ARI reference
+
+The hosted agent can push Availability, Rates, and Inventory to Google Hotel Center. The hotel still connects outbound over HTTPS WebSockets. Google never calls the hotel. Configuration and delivery state are one JSON file each under the hosted-agent data folder. There is no database. The hosted agent still stores no readable guest name, email, phone, or notes.
+
+Admin routes use the same admin token as the other hosted-agent admin routes.
+
+```
+PUT    /api/host/admin/google/{hotelId}
+GET    /api/host/admin/google/{hotelId}
+DELETE /api/host/admin/google/{hotelId}
+POST   /api/host/admin/google/{hotelId}/push
+GET    /api/host/admin/google/{hotelId}/preview
+GET    /api/host/admin/google/{hotelId}/listings
+GET    /api/host/google/landing-pages/{hotelId}
+```
+
+`PUT` stores `partnerId` or `accountId`, `googleHotelId`, `channelId`, `baseUrl` (default `https://www.google.com`), `landingPageBaseUrl`, property name, address, city, country, currency, latitude, longitude, phone, `horizonDays` (default 370, minimum 365), `roomTypeMap`, `ratePlanMap`, `enabled`, and `dryRun`. A cached snapshot shorter than 365 nights is refused. The desk can store the same mapping at `PUT /api/channels/google-mapping`. Files:
+
+```
+<data>/collections/host_google_ari/<hotelId>.json
+<data>/collections/host_google_ari_state/<hotelId>.json
+```
+
+When the hotel publishes a changed availability or rate snapshot, or when an administrator posts the push route, the hosted agent reads the cached snapshots for that channel. A missing or expired snapshot is refused and nothing is sent. The connector builds:
+
+- `Transaction` property data with `<RoomData>` and `<PackageData>` to `/travel/hotels/uploads/property_data`
+- `OTA_HotelInvCountNotifRQ` inventory counts to `/travel/hotels/uploads/ota/hotel_inv_count_notif`
+- `OTA_HotelRateAmountNotifRQ` nightly rates to `/travel/hotels/uploads/ota/hotel_rate_amount_notif`
+- `OTA_HotelAvailNotifRQ` open/close and stay rules to `/travel/hotels/uploads/ota/hotel_avail_notif`
+
+Each message is UTF-8 `application/xml` and stays under 5 MB. Consecutive nights with the same count, price, or restriction are written as one `Start`/`End` range. Nightly amounts match the `/book` quote: the cached room price, plus `PricePerPerson` for each extra guest.
+
+The payload hash is compared with `lastPushedHash`. An unchanged hash is not sent again. Google can answer HTTP 200 with `<Errors>` or `<Issues>` in the XML body. That counts as a failed delivery. `lastPushedHash` and `lastSuccessUtc` move only after HTTP 2xx and a clean XML body. A failure is stored with its time, and the next snapshot event or manual push retries the unacknowledged state.
+
+`DryRun` builds and validates the XML and does not POST it. `GET /api/host/admin/google/{hotelId}/preview` returns the same ARI messages, plus the hotel list and the landing-page feed. Use that for Hotel Center certification before the first live push. Point `baseUrl` at a staging or mock host for the same checks.
+
+The landing-page feed is Google `<PointsOfSale>` XML. The URL is the hotel `/book` page with the web-form token and Google variables `(CHECKINYEAR)-(CHECKINMONTH)-(CHECKINDAY)`, `(CHECKOUTYEAR)-(CHECKOUTMONTH)-(CHECKOUTDAY)`, `(NUM-ADULTS)`, `(ROOM-ID)`, `(RATE-PLAN-ID)`, and `(USER-LANGUAGE)`. Those names match the `/book` query parameters `checkin`, `checkout`, `adults`, `roomType`, `offer`, and `lang`. `GET /api/host/admin/google/{hotelId}/listings` returns the hotel-list XML built from the stored property metadata.
+
+Hotel Center onboarding still needs the partner account, the hotel list, and this landing-page feed. Google authenticates ARI uploads by IP allowlisting. Give Hotel Center the public addresses of the hosted agent. Keep the hosted agent on HTTPS. Do not open an inbound port on the hotel. Certification is a later request to Google, made when a live hotel asks for production traffic. The software component set is already in place, including preview and dry-run. The hosting service can run that validation as a later live-hotel job. The certification notes are in components/channels/HotelDruid.Channels.Google/README.md.
+
+The Channels page stores the Google Hotels mapping on the hotel: Google hotel id, partner or account, landing page, room-type map, offer map, enabled, and dry run. The hosted agent publishes the latest Google push state back to the hotel, and Channels shows that delivery report.

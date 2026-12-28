@@ -4,7 +4,7 @@ Hotel website widget. This component serves the booking page, ticks like the loc
 
 It does not follow the Booking.com connector set. There is no partner poll, no OTA XML push, and no certification run. The hotel still enables which Daily offers the website sells with a channel set. Optional enabled offer ids and tariff ids keep only those rate plans.
 
-Adding the `website` recipe adds this component and the shared components it needs. See [docs/components.md](../../../docs/components.md) and [docs/channels.md](../../../docs/channels.md).
+Adding the `website` recipe adds this component and the shared components it needs. See [components/README.md](../../README.md) and [HotelDruid.Channels/README.md](../HotelDruid.Channels/README.md).
 
 ## Usage hierarchy
 
@@ -54,3 +54,69 @@ HOTELDRUID_HOSTED_URL=https://channels.example
 HOTELDRUID_WEBSITE_TOKEN=hdweb_...
 HOTELDRUID_WEBSITE_URLS=http://127.0.0.1:5088
 ```
+
+## Desk mapping and delivery report
+
+Separate desk mapping and an OTA delivery report are not applicable to the hotel website. Unlike Booking.com, Google Hotels, Expedia, and Airbnb, the website quotes directly from the hotel's own room type, offer, and tariff IDs. The hotel chooses which Daily offers the website sells with the website channel set on Channels. The widget posts quotes and stay requests to the hosted agent, and bookings go through the shared booking path to Received and the Home channel widget. There is no external OTA push or poll to report.
+
+## Booking widget and website API
+
+The hosted agent serves a booking widget with no npm or CDN runtime. `/widget` and `/book` are the landing page. `/widget/embed.js` mounts a responsive iframe on the hotel website.
+
+A quote reads the cached availability snapshot and the cached daily offer rates. If either snapshot is missing or expired, the hosted agent refuses the quote and does not invent availability. A stay uses every night from arrival up to, but not including, departure. A closed set or a stop-sell night is not sold. The total is the sum of the cached nightly prices, plus `PricePerPerson` for each extra guest on each night.
+
+```
+GET  /api/widget/quotes?arrival=YYYY-MM-DD&departure=YYYY-MM-DD&guests=2
+POST /api/widget/requests
+```
+
+`/api/host/widget/quotes` and `/api/host/widget/requests` are the same routes. Both need a web-form token (`Authorization: Bearer`, or `token` / `access_token` on the query). The token is scoped to one channel, rate-limited, and can be revoked or replaced. The quote returns nightly prices, the stay total, currency, occupancy, `booking` or `reservation`, and whether the hotel socket is open.
+
+The landing page accepts `arrival` or `checkin`, `departure` or `checkout`, `guests` or `adults`, `roomType`, `offer` or `rate`, `lang` (`en`, `de`, `es`, `it`), and `token`. Those values are HTML-escaped. Google Free Booking Links can land on `/book` with the same dates and the matching price.
+
+Issue a web-form token:
+
+```
+POST /api/host/admin/tokens
+Authorization: Bearer <admin>
+{ "role": "web-form", "channelId": "website", "name": "website" }
+```
+
+Allow the hotel website to call the hosted agent from the browser:
+
+```
+HOTELDRUID_HOST_WIDGET_ORIGINS=https://villa-annunziata.example
+```
+
+The same list can be set as `HostAllowedWidgetOrigins`. Only those origins receive CORS headers.
+
+Embed on the hotel site:
+
+```
+<div id="book"></div>
+<script src="https://channels.example/widget/embed.js"
+        data-host="https://channels.example"
+        data-token="hdweb_..."
+        data-lang="en"
+        data-target="#book"></script>
+```
+
+Or link the landing page:
+
+```
+https://channels.example/book?checkin=2026-07-01&checkout=2026-07-04&adults=2&lang=en&token=hdweb_...
+```
+
+While the hotel is online, the widget waits for the hotel action and then shows the `XXX-XXX` confirmation code, or the Incoming / waiting-list status. While the hotel is offline, an instant booking is refused with `hotel_offline`. A reservation is encrypted with the hotel public key and stored as `pending_at_agent`. The hosted agent still keeps no readable guest name, email, phone, or notes.
+
+The hotel bridge publishes daily offer rates from `GET /api/channels/offer-rates` together with room types, currency, and whether the channel needs approval.
+
+The hosted agent still serves the same widget and uses the same hosted admin token as the other hosted channels. The hotel still enables which Daily offers that channel sells with a channel set.
+
+```
+PUT    /api/host/admin/website/{hotelId}
+GET    /api/host/admin/website/{hotelId}
+DELETE /api/host/admin/website/{hotelId}
+```
+
+The website target can list `enabledOfferIds` and `enabledTariffIds`. When those lists have rows, the widget quotes only those offers and tariffs. An empty list leaves the website channel set in charge.
