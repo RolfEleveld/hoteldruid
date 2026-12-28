@@ -136,6 +136,7 @@ public class ImportedBookingListPlacementTests : IAsyncLifetime
 
         Assert.Contains(reservations!, booking => booking.ArrivalDate == reservationArrival);
         Assert.Contains(reservations!, booking => booking.ArrivalDate == today);
+        Assert.DoesNotContain(reservations!, booking => booking.Status == "NoShow");
         Assert.DoesNotContain(reservations!, booking => booking.Status == "Cancelled");
         Assert.Contains(yearBookings!, booking => booking.Status == "NoShow" && booking.ArrivalDate == noShowArrival);
         Assert.DoesNotContain(arrivals!, booking => booking.Status == "NoShow");

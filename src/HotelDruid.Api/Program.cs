@@ -2750,7 +2750,9 @@ bool IsNonBlockingBookingStatus(string? status)
 
     return status.Contains("cancel", StringComparison.OrdinalIgnoreCase)
            || status.Contains("void", StringComparison.OrdinalIgnoreCase)
-           || status.Contains("deleted", StringComparison.OrdinalIgnoreCase);
+           || status.Contains("deleted", StringComparison.OrdinalIgnoreCase)
+           || status.Contains("no-show", StringComparison.OrdinalIgnoreCase)
+           || status.Contains("noshow", StringComparison.OrdinalIgnoreCase);
 }
 
 bool IsCurrentStay(BookingStorageModel booking, DateOnly today)

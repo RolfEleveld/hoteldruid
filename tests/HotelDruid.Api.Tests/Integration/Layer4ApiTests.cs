@@ -400,6 +400,17 @@ public class Layer4ApiTests : IAsyncLifetime
             DepartureDate = today.AddDays(1).ToString("yyyy-MM-dd")
         }));
 
+        await _client.PostAsync("/api/bookings", Json(new
+        {
+            Year = 2025,
+            ClientId = "NoShowClient",
+            RoomId = "205",
+            Status = "NoShow",
+            ArrivalDate = today.AddDays(-1).ToString("yyyy-MM-dd"),
+            DepartureDate = today.AddDays(1).ToString("yyyy-MM-dd"),
+            Notes = "Did not arrive"
+        }));
+
         var reservationsResponse = await _client.GetAsync("/api/bookings/reservations?year=2025");
         Assert.Equal(HttpStatusCode.OK, reservationsResponse.StatusCode);
         var reservations = await ReadAs<List<BookingDto>>(reservationsResponse);
@@ -407,6 +418,8 @@ public class Layer4ApiTests : IAsyncLifetime
         Assert.Contains(reservations!, r => r.ClientId == "ReservationClient");
         Assert.Contains(reservations!, r => r.ClientId == "ArrivalClient");
         Assert.DoesNotContain(reservations!, r => r.ClientId == "DepartureClient");
+        Assert.DoesNotContain(reservations!, r => r.ClientId == "CancelledClient");
+        Assert.DoesNotContain(reservations!, r => r.ClientId == "NoShowClient");
 
         var arrivalsResponse = await _client.GetAsync("/api/bookings/arrivals?year=2025&lookAheadDays=2");
         Assert.Equal(HttpStatusCode.OK, arrivalsResponse.StatusCode);
@@ -414,6 +427,7 @@ public class Layer4ApiTests : IAsyncLifetime
         Assert.NotNull(arrivals);
         Assert.Contains(arrivals!, r => r.ClientId == "ArrivalClient");
         Assert.DoesNotContain(arrivals!, r => r.ClientId == "ReservationClient");
+        Assert.DoesNotContain(arrivals!, r => r.ClientId == "NoShowClient");
 
         var departuresResponse = await _client.GetAsync("/api/bookings/departures?year=2025");
         Assert.Equal(HttpStatusCode.OK, departuresResponse.StatusCode);

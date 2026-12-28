@@ -1527,7 +1527,7 @@ Classification is computed from the booking fields each time a list is read. It 
 
 | State | Meaning | Derived when |
 | --- | --- | --- |
-| Reservation | Confirmed stay, not yet arrived | Not cancelled, valid dates, no `ActualArrivalDate` |
+| Reservation | Confirmed stay, not yet arrived | Not cancelled or no-show, valid dates, no `ActualArrivalDate` |
 | Arrival | Due in the look-ahead window, not checked in | A reservation whose arrival is from today through today plus the look-ahead days |
 | Stay | Checked in and still in house | The stay conditions above, arrival on or before today, and today before the planned departure |
 | Departure | Due to leave today | A stay whose planned departure is today. Overdue mode uses departure on or before today |
@@ -1537,7 +1537,7 @@ Classification is computed from the booking fields each time a list is read. It 
 
 When `ActualDepartureDate` is empty, a checked-in booking is a stay while today is before the planned departure, a departure on that date, and an overdue departure after it. It is not checked out by the passage of the date.
 
-Check-in sets `ActualArrivalDate` to today, sets `ActualGuestCount` to 1 when it is missing, and sets status to `CheckedIn` when status is empty. It keeps the room, the client, and the year. No-show sets the status and removes the booking from the arrival list. Check-out sets `ActualDepartureDate` to today and status to `CheckedOut`. `CheckedOutAt` and `CheckedOutByUserId` are not stored. The status and `ActualDepartureDate` are the markers in use.
+Check-in sets `ActualArrivalDate` to today, sets `ActualGuestCount` to 1 when it is missing, and sets status to `CheckedIn` when status is empty. It keeps the room, the client, and the year. No-show sets the status and removes the booking from the reservation list and the arrival list. Check-out sets `ActualDepartureDate` to today and status to `CheckedOut`. `CheckedOutAt` and `CheckedOutByUserId` are not stored. The status and `ActualDepartureDate` are the markers in use.
 
 The lists the desk reads are `GET /api/bookings/reservations`, `GET /api/bookings/arrivals` (with `lookAheadDays`), `GET /api/bookings/stays`, and `GET /api/bookings/departures`. The landing widgets and the booking page both use those four routes. The actions are `POST /api/bookings/{year}/{id}/check-in`, `check-out`, and `no-show`. A payment is a ledger journal on `POST /api/bookings/{year}/{id}/transactions`. `Layer4ApiTests` covers the four lists and the three actions. `ImportedBookingListPlacementTests` checks that imported bookings land on the matching year, date, and desk list. Client tests click Arrived, Check Out, and Mark No-Show, and the arrival page click marks the guest arrived.
 
