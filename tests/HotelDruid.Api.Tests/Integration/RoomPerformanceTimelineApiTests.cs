@@ -49,8 +49,11 @@ public class RoomPerformanceTimelineApiTests : IAsyncLifetime
     {
         var roomId = await CreateRoomAsync("Spread", "A", "1");
         var guestId = await CreateGuestAsync("Spread");
+        await AssignNightlyTariffAsync(roomId, 100);
         var created = await PostBookingAsync(guestId, roomId, "2026-03-10", "2026-03-14", "Confirmed", 400);
         created.EnsureSuccessStatusCode();
+        var stay = await created.Content.ReadFromJsonAsync<BookingDto>(Json);
+        Assert.True(stay!.TariffTotalPrice > 0);
 
         var report = await GetTimelineAsync("from=2026-03-10&to=2026-03-14&granularity=day");
         Assert.Equal(4, report.Kpis.OccupiedNights);
@@ -213,6 +216,24 @@ public class RoomPerformanceTimelineApiTests : IAsyncLifetime
         response.EnsureSuccessStatusCode();
         var guest = await response.Content.ReadFromJsonAsync<JsonElement>();
         return guest.GetProperty("Id").GetString() ?? guest.GetProperty("id").GetString()!;
+    }
+
+    private async Task AssignNightlyTariffAsync(string roomId, double pricePerNight)
+    {
+        var tariffResponse = await _client.PostAsJsonAsync("/api/tariffs", new
+        {
+            Name = "Spread rate",
+            ApplicabilityMode = "AnyDay",
+            PricePerNight = pricePerNight,
+            Priority = 0,
+            IsActive = true,
+            TargetType = "Room"
+        });
+        tariffResponse.EnsureSuccessStatusCode();
+        var tariff = await tariffResponse.Content.ReadFromJsonAsync<JsonElement>();
+        var tariffId = tariff.GetProperty("Id").GetString() ?? tariff.GetProperty("id").GetString();
+        (await _client.PostAsJsonAsync("/api/tariff-assignments", new { TariffId = tariffId, TargetType = "Room", TargetId = roomId }))
+            .EnsureSuccessStatusCode();
     }
 
     private Task<HttpResponseMessage> PostBookingAsync(
