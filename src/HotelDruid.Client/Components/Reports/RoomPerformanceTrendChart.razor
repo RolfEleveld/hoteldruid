@@ -18,12 +18,16 @@ else
             @Polyline(Buckets.Select(b => b.DbI ?? 0), "#6f42c1", FinancialMax)
             @Polyline(Buckets.Select(b => b.DbII ?? 0), "#d63384", FinancialMax)
         }
-        @SvgLabel(48, "#0d6efd", L["Performance.RoomRevenue", "Room revenue"])
-        @SvgLabel(150, "#198754", L["Performance.Occupancy", "Occupancy"])
+        <g>
+            <text x="48" y="16" font-size="11" fill="#0d6efd">@L["Performance.RoomRevenue", "Room revenue"]</text>
+            <text x="150" y="16" font-size="11" fill="#198754">@L["Performance.Occupancy", "Occupancy"]</text>
+        </g>
         @if (ShowFinancials)
         {
-            @SvgLabel(240, "#6f42c1", L["Performance.Timeline.DbI", "DB I"])
-            @SvgLabel(290, "#d63384", L["Performance.Timeline.DbII", "DB II"])
+            <g>
+                <text x="240" y="16" font-size="11" fill="#6f42c1">@L["Performance.Timeline.DbI", "DB I"]</text>
+                <text x="290" y="16" font-size="11" fill="#d63384">@L["Performance.Timeline.DbII", "DB II"]</text>
+            </g>
         }
     </svg>
 }
@@ -43,9 +47,6 @@ else
             return Math.Max(1m, max);
         }
     }
-
-    private static MarkupString SvgLabel(int x, string color, string label) =>
-        new($"<text x=\"{x}\" y=\"16\" font-size=\"11\" fill=\"{color}\">{System.Net.WebUtility.HtmlEncode(label)}</text>");
 
     private MarkupString Polyline(IEnumerable<decimal> values, string color, decimal max)
     {
