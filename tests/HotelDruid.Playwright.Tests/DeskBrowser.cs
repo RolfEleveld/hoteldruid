@@ -28,9 +28,21 @@ public sealed class DeskBrowser
         await OpenAsync("/profile");
         await Page.GetByTestId("desk-header-name").WaitForAsync();
         var input = Page.GetByTestId("profile-desk-name");
-        await input.WaitForAsync();
-        await input.FillAsync(name);
-        await Page.GetByTestId("profile-save").ClickAsync();
+        if (await input.CountAsync() > 0 && await input.IsVisibleAsync())
+        {
+            await input.FillAsync(name);
+            await Page.GetByTestId("profile-save").ClickAsync();
+        }
+        else
+        {
+            // An open desk still answers /api/me, and Profile then hides the name field.
+            // The desk keeps the clerk label in browser storage under hoteldruid.deskUser.
+            await Page.EvaluateAsync(
+                "clerk => localStorage.setItem('hoteldruid.deskUser', clerk)",
+                name);
+            await Page.ReloadAsync(new PageReloadOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
+        }
+
         await Assertions.Expect(Page.GetByTestId("desk-header-name")).ToContainTextAsync(name);
     }
 
