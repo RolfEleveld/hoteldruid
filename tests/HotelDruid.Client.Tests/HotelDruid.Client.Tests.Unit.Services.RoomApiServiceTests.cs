@@ -54,11 +54,31 @@ namespace HotelDruid.Client.Tests.Unit.Services
         [Fact]
         public async Task CreateRoomAsync_ShouldReturnRoomId()
         {
-            // Test design: RoomApiService.CreateRoomAsync should handle room creation
-            // Actual implementation depends on HttpClient mock behavior
-            
-            // Act & Assert - Skip detailed testing due to service dependency
-            await Task.CompletedTask;
+            var room = new RoomDto(
+                Id: "",
+                Name: "Harbor",
+                Capacity: 3,
+                FloorNumber: 2,
+                HouseNumber: "B",
+                Priority: 1,
+                SecondaryPriority: 0,
+                HasBeds: true,
+                NeighboringRooms: new List<string> { "room-2" },
+                Comments: "Sea view");
+
+            var roomId = await _roomApiService.CreateRoomAsync(room);
+
+            Assert.False(string.IsNullOrWhiteSpace(roomId));
+            Assert.Equal("new-room", roomId);
+
+            var persisted = await _roomApiService.GetRoomAsync(roomId);
+            Assert.NotNull(persisted);
+            Assert.Equal(roomId, persisted!.Id);
+            Assert.Equal("Harbor", persisted.Name);
+            Assert.Equal(3, persisted.Capacity);
+            Assert.Equal(2, persisted.FloorNumber);
+            Assert.Equal("B", persisted.HouseNumber);
+            Assert.Equal("Sea view", persisted.Comments);
         }
 
         [Fact]
@@ -160,6 +180,7 @@ namespace HotelDruid.Client.Tests.Unit.Services
                 // ... additional bytes for minimal ZIP structure ...
             };
         }
+
     }
 
     /// <summary>
@@ -167,7 +188,9 @@ namespace HotelDruid.Client.Tests.Unit.Services
     /// </summary>
     public class RoomApiHttpClientMock : HttpMessageHandler
     {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        private readonly Dictionary<string, string> createdRooms = new(StringComparer.OrdinalIgnoreCase);
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var method = request.Method;
             var uri = request.RequestUri?.ToString() ?? string.Empty;
@@ -189,13 +212,20 @@ namespace HotelDruid.Client.Tests.Unit.Services
                 }
                 else
                 {
-                    // Return single room
                     var roomId = uri.Split('/').Last();
+                    if (createdRooms.TryGetValue(roomId, out var stored))
+                    {
+                        return new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+                        {
+                            Content = new StringContent(stored, System.Text.Encoding.UTF8, "application/json")
+                        };
+                    }
+
                     var content = $@"{{""id"":""{roomId}"",""name"":""Room"",""capacity"":2,""floorNumber"":""1""}}";
-                    return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+                    return new HttpResponseMessage(System.Net.HttpStatusCode.OK)
                     {
                         Content = new StringContent(content, System.Text.Encoding.UTF8, "application/json")
-                    });
+                    };
                 }
             }
 
@@ -213,17 +243,45 @@ namespace HotelDruid.Client.Tests.Unit.Services
                 return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent(@"{""Valid"":true,""PackageId"":""pkg-123"",""Tables"" : [{""Name"":""rooms"",""RowCount"":2}],""Errors"":[]}", System.Text.Encoding.UTF8, "application/json") });
             if (method == HttpMethod.Post && uri.Contains("/api/import/pkg-123/execute"))
                 return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent(@"{""ImportId"":""import-123"",""Status"":""completed"",""StatusUrl"":""/api/import/import-123/status""}", System.Text.Encoding.UTF8, "application/json") });
-            if (method == HttpMethod.Post)
+            if (method == HttpMethod.Post && uri.Contains("/api/rooms"))
             {
-                return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.Created)
+                var body = request.Content is null ? "{}" : await request.Content.ReadAsStringAsync(cancellationToken);
+                using var document = System.Text.Json.JsonDocument.Parse(string.IsNullOrWhiteSpace(body) ? "{}" : body);
+                var root = document.RootElement;
+                var name = ReadString(root, "name") ?? ReadString(root, "Name") ?? "New Room";
+                var capacity = ReadInt(root, "capacity") ?? ReadInt(root, "Capacity") ?? 2;
+                var floor = ReadString(root, "floorNumber") ?? ReadString(root, "FloorNumber") ?? "1";
+                var house = ReadString(root, "houseNumber") ?? ReadString(root, "HouseNumber");
+                var comments = ReadString(root, "comments") ?? ReadString(root, "Comments");
+                var stored = $@"{{""id"":""new-room"",""name"":""{name}"",""capacity"":{capacity},""floorNumber"":""{floor}"",""houseNumber"":""{house}"",""comments"":""{comments}"",""hasBeds"":""S""}}";
+                createdRooms["new-room"] = stored;
+                return new HttpResponseMessage(System.Net.HttpStatusCode.Created)
                 {
-                    Content = new StringContent(@"{""id"":""new-room"",""name"":""New Room"",""capacity"":2}", 
-                        System.Text.Encoding.UTF8, "application/json")
-                });
+                    Content = new StringContent(stored, System.Text.Encoding.UTF8, "application/json")
+                };
             }
 
-            return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.NotFound));
+            if (method == HttpMethod.Post)
+            {
+                return new HttpResponseMessage(System.Net.HttpStatusCode.Created)
+                {
+                    Content = new StringContent(@"{""id"":""new-room"",""name"":""New Room"",""capacity"":2}",
+                        System.Text.Encoding.UTF8, "application/json")
+                };
+            }
+
+            return new HttpResponseMessage(System.Net.HttpStatusCode.NotFound);
         }
+
+        private static string? ReadString(System.Text.Json.JsonElement root, string name)
+            => root.TryGetProperty(name, out var value) && value.ValueKind == System.Text.Json.JsonValueKind.String
+                ? value.GetString()
+                : null;
+
+        private static int? ReadInt(System.Text.Json.JsonElement root, string name)
+            => root.TryGetProperty(name, out var value) && value.TryGetInt32(out var number)
+                ? number
+                : null;
     }
 }
 

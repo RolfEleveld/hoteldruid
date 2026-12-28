@@ -71,16 +71,22 @@ public interface ISystemEventLogger
 
 /// <summary>
 /// Windows Event Log implementation with SIEM-compatible structured events.
+/// Request correlation is taken from the current HTTP context when one exists.
 /// </summary>
 public class WindowsEventLogger : ISystemEventLogger
 {
     private readonly ILogger<WindowsEventLogger> _logger;
-    private const string LogSourceName = "HotelDruid";
-    private const string LogName = "Application";
+    private readonly IHttpContextAccessor? _httpContextAccessor;
+    private readonly ISystemEventSink _sink;
 
-    public WindowsEventLogger(ILogger<WindowsEventLogger> logger)
+    public WindowsEventLogger(
+        ILogger<WindowsEventLogger> logger,
+        IHttpContextAccessor? httpContextAccessor = null,
+        ISystemEventSink? sink = null)
     {
         _logger = logger;
+        _httpContextAccessor = httpContextAccessor;
+        _sink = sink ?? new LoggerSystemEventSink(logger);
     }
 
     public void LogDataOperation(
@@ -100,9 +106,11 @@ public class WindowsEventLogger : ISystemEventLogger
             _ => 3000
         };
 
-        var message = FormatStructuredEvent(new
+        Write(LogLevel.Information, eventId, new
         {
             EventType = "DATA_OPERATION",
+            EventId = eventId,
+            CorrelationId = CurrentCorrelationId(),
             OperationType = operationType,
             Collection = collectionName,
             DocumentId = documentId,
@@ -111,8 +119,6 @@ public class WindowsEventLogger : ISystemEventLogger
             Timestamp = DateTime.UtcNow.ToString("O"),
             Details = details
         });
-
-        _logger.LogInformation("{Message}", message);
     }
 
     public void LogSuccess(
@@ -120,16 +126,16 @@ public class WindowsEventLogger : ISystemEventLogger
         string? details = null,
         string? userName = null)
     {
-        var message = FormatStructuredEvent(new
+        Write(LogLevel.Information, 1000, new
         {
             EventType = "SUCCESS",
+            EventId = 1000,
+            CorrelationId = CurrentCorrelationId(),
             Operation = operation,
             User = userName ?? "system",
             Timestamp = DateTime.UtcNow.ToString("O"),
             Details = details
         });
-
-        _logger.LogInformation("{Message}", message);
     }
 
     public void LogError(
@@ -138,10 +144,11 @@ public class WindowsEventLogger : ISystemEventLogger
         Exception? exception = null,
         string? details = null)
     {
-        var eventMessage = FormatStructuredEvent(new
+        Write(LogLevel.Error, 5000, new
         {
             EventType = "ERROR",
             EventId = 5000,
+            CorrelationId = CurrentCorrelationId(),
             Operation = operation,
             Message = message,
             ExceptionType = exception?.GetType().Name,
@@ -150,8 +157,6 @@ public class WindowsEventLogger : ISystemEventLogger
             Timestamp = DateTime.UtcNow.ToString("O"),
             Details = details
         });
-
-        _logger.LogError("{Message}", eventMessage);
     }
 
     public void LogSecurityEvent(
@@ -169,10 +174,11 @@ public class WindowsEventLogger : ISystemEventLogger
             _ => 2000
         };
 
-        var message = FormatStructuredEvent(new
+        Write(LogLevel.Warning, eventId, new
         {
             EventType = "SECURITY",
             EventId = eventId,
+            CorrelationId = CurrentCorrelationId(),
             SecurityEvent = eventType,
             User = userName ?? "unknown",
             SourceIP = sourceIp ?? "unknown",
@@ -180,8 +186,6 @@ public class WindowsEventLogger : ISystemEventLogger
             Details = details,
             Severity = "WARNING"
         });
-
-        _logger.LogWarning("{Message}", message);
     }
 
     public void LogWarning(
@@ -189,16 +193,16 @@ public class WindowsEventLogger : ISystemEventLogger
         string message,
         string? details = null)
     {
-        var eventMessage = FormatStructuredEvent(new
+        Write(LogLevel.Warning, 1001, new
         {
             EventType = "WARNING",
+            EventId = 1001,
+            CorrelationId = CurrentCorrelationId(),
             Operation = operation,
             Message = message,
             Timestamp = DateTime.UtcNow.ToString("O"),
             Details = details
         });
-
-        _logger.LogWarning("{Message}", eventMessage);
     }
 
     public void LogLedgerEvent(
@@ -217,10 +221,11 @@ public class WindowsEventLogger : ISystemEventLogger
             _ => 4000
         };
 
-        var message = FormatStructuredEvent(new
+        Write(LogLevel.Information, eventId, new
         {
             EventType = "LEDGER",
             EventId = eventId,
+            CorrelationId = CurrentCorrelationId(),
             LedgerEvent = eventType,
             EntityId = entityId,
             Amount = amount,
@@ -228,16 +233,20 @@ public class WindowsEventLogger : ISystemEventLogger
             Timestamp = DateTime.UtcNow.ToString("O"),
             Details = details
         });
-
-        _logger.LogInformation("{Message}", message);
     }
 
-    private static string FormatStructuredEvent(object eventData)
+    private string? CurrentCorrelationId() => RequestCorrelation.Current(_httpContextAccessor);
+
+    private void Write(LogLevel level, int eventId, object eventData)
     {
-        // Format as JSON for SIEM compatibility
+        var message = FormatStructuredEvent(eventData);
+        _sink.Write(level, eventId, message);
+    }
+
+    internal static string FormatStructuredEvent(object eventData)
+    {
         return System.Text.Json.JsonSerializer.Serialize(
             eventData,
             new System.Text.Json.JsonSerializerOptions { WriteIndented = false });
     }
 }
-

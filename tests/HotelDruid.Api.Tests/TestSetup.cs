@@ -25,6 +25,8 @@ public class TestFixture : IDisposable
         });
 
         // Add event logging
+        services.AddHttpContextAccessor();
+        services.AddSingleton<ISystemEventSink, LoggerSystemEventSink>();
         services.AddSingleton<ISystemEventLogger, WindowsEventLogger>();
 
         ServiceProvider = services.BuildServiceProvider();

@@ -469,7 +469,14 @@ public sealed class ClientIndexKeyValueStoreDecorator : IKeyValueStore, IIndexed
 
         public bool IsWarm => _warmed;
 
-        public int Count => _documents.Count;
+        public int Count
+        {
+            get
+            {
+                lock (_indexLock)
+                    return _documents.Count;
+            }
+        }
 
         public async Task EnsureWarmAsync()
         {
@@ -492,31 +499,42 @@ public sealed class ClientIndexKeyValueStoreDecorator : IKeyValueStore, IIndexed
         }
 
         public T? GetClone(string id)
-            => _documents.TryGetValue(id, out var document) ? _clone(document) : null;
+        {
+            lock (_indexLock)
+                return _documents.TryGetValue(id, out var document) ? _clone(document) : null;
+        }
 
         public T? Peek(string id)
-            => _documents.TryGetValue(id, out var document) ? document : null;
+        {
+            lock (_indexLock)
+                return _documents.TryGetValue(id, out var document) ? document : null;
+        }
 
         public List<T> ListClones()
-            => _documents
+        {
+            List<KeyValuePair<string, T>> snapshot;
+            lock (_indexLock)
+                snapshot = _documents.ToList();
+
+            return snapshot
                 .OrderBy(pair => pair.Key, StringComparer.Ordinal)
                 .Select(pair => _clone(pair.Value))
                 .ToList();
+        }
 
         public IReadOnlyList<IndexedDocument<T>> ListIndexed()
         {
-            List<KeyValuePair<string, string>> keys;
             lock (_indexLock)
-                keys = _index.ToList();
-
-            var result = new List<IndexedDocument<T>>(keys.Count);
-            foreach (var pair in keys)
             {
-                if (_documents.TryGetValue(pair.Value, out var document))
-                    result.Add(new IndexedDocument<T>(pair.Key, pair.Value, document));
-            }
+                var result = new List<IndexedDocument<T>>(_index.Count);
+                foreach (var pair in _index)
+                {
+                    if (_documents.TryGetValue(pair.Value, out var document))
+                        result.Add(new IndexedDocument<T>(pair.Key, pair.Value, document));
+                }
 
-            return result;
+                return result;
+            }
         }
 
         public Dictionary<string, string> CopyIndex()
@@ -534,11 +552,11 @@ public sealed class ClientIndexKeyValueStoreDecorator : IKeyValueStore, IIndexed
                     return;
 
                 var stored = document as T ?? await _inner.GetAsync<T>(_collectionName, id);
-                if (stored != null)
-                    _documents[id] = _clone(stored);
-
                 lock (_indexLock)
                 {
+                    if (stored != null)
+                        _documents[id] = _clone(stored);
+
                     if (!string.IsNullOrWhiteSpace(indexKey))
                         _index[indexKey] = id;
                     else if (assignIdWhenMissing && !_index.Values.Contains(id, StringComparer.Ordinal))
@@ -559,9 +577,9 @@ public sealed class ClientIndexKeyValueStoreDecorator : IKeyValueStore, IIndexed
                 if (!_warmed)
                     return;
 
-                _documents.TryRemove(id, out _);
                 lock (_indexLock)
                 {
+                    _documents.TryRemove(id, out _);
                     var keys = _index.Where(pair => string.Equals(pair.Value, id, StringComparison.Ordinal))
                         .Select(pair => pair.Key)
                         .ToList();
@@ -580,9 +598,11 @@ public sealed class ClientIndexKeyValueStoreDecorator : IKeyValueStore, IIndexed
             await _warmLock.WaitAsync();
             try
             {
-                _documents.Clear();
                 lock (_indexLock)
+                {
+                    _documents.Clear();
                     _index.Clear();
+                }
                 _warmed = true;
             }
             finally
@@ -612,7 +632,8 @@ public sealed class ClientIndexKeyValueStoreDecorator : IKeyValueStore, IIndexed
             await _warmLock.WaitAsync();
             try
             {
-                _documents.Clear();
+                lock (_indexLock)
+                    _documents.Clear();
                 _warmed = false;
                 await LoadAsync();
                 _warmed = true;
@@ -623,37 +644,45 @@ public sealed class ClientIndexKeyValueStoreDecorator : IKeyValueStore, IIndexed
             }
         }
 
-        public bool Contains(string id) => _documents.ContainsKey(id);
+        public bool Contains(string id)
+        {
+            lock (_indexLock)
+                return _documents.ContainsKey(id);
+        }
 
         public void Dispose() => _warmLock.Dispose();
 
         private async Task LoadAsync()
         {
-            _documents.Clear();
+            var loaded = new ConcurrentDictionary<string, T>(StringComparer.Ordinal);
             var ids = EnumerateIds();
-            if (ids.Count == 0)
+            if (ids.Count > 0)
             {
-                await LoadIndexAsync();
-                return;
+                var options = new ParallelOptions { MaxDegreeOfParallelism = LoadParallelism };
+                await Parallel.ForEachAsync(ids, options, async (id, _) =>
+                {
+                    try
+                    {
+                        var document = await _inner.GetAsync<T>(_collectionName, id);
+                        if (document != null)
+                            loaded[id] = _clone(document);
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger?.LogError(ex, "Could not warm {Collection} {Id} into the in-memory index", _collectionName, id);
+                    }
+                });
             }
 
-            var options = new ParallelOptions { MaxDegreeOfParallelism = LoadParallelism };
-            await Parallel.ForEachAsync(ids, options, async (id, _) =>
+            lock (_indexLock)
             {
-                try
-                {
-                    var document = await _inner.GetAsync<T>(_collectionName, id);
-                    if (document != null)
-                        _documents[id] = _clone(document);
-                }
-                catch (Exception ex)
-                {
-                    _logger?.LogError(ex, "Could not warm {Collection} {Id} into the in-memory index", _collectionName, id);
-                }
-            });
+                _documents.Clear();
+                foreach (var pair in loaded)
+                    _documents[pair.Key] = pair.Value;
+            }
 
             await LoadIndexAsync();
-            _logger?.LogInformation("Warmed {Collection} index with {Count} documents", _collectionName, _documents.Count);
+            _logger?.LogInformation("Warmed {Collection} index with {Count} documents", _collectionName, loaded.Count);
         }
 
         private async Task LoadIndexAsync()

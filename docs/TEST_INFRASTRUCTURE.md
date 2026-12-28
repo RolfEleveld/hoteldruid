@@ -150,8 +150,8 @@ Events are logged as JSON for SIEM consumption:
 
 Current implementation notes:
 - The API exposes no dedicated SIEM ingestion or query endpoints.
-- `WindowsEventLogger` defines a structured JSON event format, but it is not yet wired into end-to-end request correlation across reverse proxy, Keycloak, and API.
-- Reverse proxy and Keycloak logs can still be collected separately by a SIEM platform, but that cross-system correlation must be configured in the deployment stack.
+- `WindowsEventLogger` writes structured JSON events and copies the request correlation ID from `X-Correlation-ID`, `X-Request-ID`, or the ASP.NET trace identifier.
+- Reverse proxy and Keycloak logs can still be collected separately by a SIEM platform. Forward `X-Correlation-ID` so those layers share the same identifier as the API events.
 
 The structured JSON format makes logs consumable by:
 - **Splunk**: Parse JSON events, create dashboards
@@ -166,7 +166,7 @@ Get-EventLog -LogName Application -Source HotelDruid |
   Where-Object { $_.Message -match '"OperationType":"CREATE"' }
 ```
 
-This should be read as log-format guidance, not as evidence of full distributed tracing. Correlation IDs, trace IDs, and authenticated user propagation across all layers are not documented as implemented in the current API startup path.
+API events carry the request correlation ID. Full distributed tracing across reverse proxy, Keycloak, and the API still depends on those layers forwarding the same identifier.
 
 ---
 

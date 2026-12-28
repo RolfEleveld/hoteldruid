@@ -229,34 +229,55 @@ public class StayIndexKeyValueStoreDecoratorTests : IAsyncLifetime
         await _store.ListAsync<BookingCostStorageModel>("booking_costs");
         await _store.ListAsync<BookingGuestStorageModel>("booking_guests");
 
+        var errors = new ConcurrentBag<Exception>();
         var tasks = new List<Task>();
-        for (var i = 0; i < 16; i++)
+        for (var round = 0; round < 4; round++)
         {
-            var n = i;
-            tasks.Add(Task.Run(async () =>
+            for (var i = 0; i < 16; i++)
             {
-                costIds.Add(await _store.CreateAsync("booking_costs", "2026_live" + n, new BookingCostStorageModel
+                var n = (round * 16) + i;
+                tasks.Add(Task.Run(async () =>
                 {
-                    Year = 2026,
-                    BookingId = "live-" + n,
-                    Amount = n
+                    try
+                    {
+                        costIds.Add(await _store.CreateAsync("booking_costs", "2026_live" + n, new BookingCostStorageModel
+                        {
+                            Year = 2026,
+                            BookingId = "live-" + n,
+                            Amount = n
+                        }));
+                        guestIds.Add(await _store.CreateAsync("booking_guests", "2026_live" + n, new BookingGuestStorageModel
+                        {
+                            Year = 2026,
+                            BookingId = "live-" + n,
+                            ClientId = "live-guest-" + n,
+                            GuestNumber = 1
+                        }));
+                    }
+                    catch (Exception ex)
+                    {
+                        errors.Add(ex);
+                    }
                 }));
-                guestIds.Add(await _store.CreateAsync("booking_guests", "2026_live" + n, new BookingGuestStorageModel
+                tasks.Add(Task.Run(async () =>
                 {
-                    Year = 2026,
-                    BookingId = "live-" + n,
-                    ClientId = "live-guest-" + n,
-                    GuestNumber = 1
+                    try
+                    {
+                        _ = await _store.ListAsync<BookingCostStorageModel>("booking_costs");
+                        _ = await _store.ListAsync<BookingGuestStorageModel>("booking_guests");
+                        _ = await _store.ListIndexedAsync<BookingCostStorageModel>("booking_costs");
+                        _ = await _store.GetIndexAsync("booking_guests");
+                    }
+                    catch (Exception ex)
+                    {
+                        errors.Add(ex);
+                    }
                 }));
-            }));
-            tasks.Add(Task.Run(async () =>
-            {
-                _ = await _store.ListAsync<BookingCostStorageModel>("booking_costs");
-                _ = await _store.ListAsync<BookingGuestStorageModel>("booking_guests");
-            }));
+            }
         }
 
         await Task.WhenAll(tasks);
+        Assert.Empty(errors);
 
         var costSnapshot = costIds.ToArray();
         var guestSnapshot = guestIds.ToArray();
@@ -273,6 +294,77 @@ public class StayIndexKeyValueStoreDecoratorTests : IAsyncLifetime
         Assert.Equal(77, (await _store.GetAsync<BookingCostStorageModel>("booking_costs", costSnapshot[0]))?.Amount);
         Assert.False(await _store.ExistsAsync("booking_guests", guestSnapshot[0]));
         Assert.False(await _fileStore.ExistsAsync("booking_guests", guestSnapshot[0]));
+    }
+
+    [Fact]
+    public async Task ConcurrentStayDeletesAndLists_StayAlignedWithDisk()
+    {
+        var guestIds = new List<string>();
+        for (var i = 0; i < 24; i++)
+            guestIds.Add(await SeedGuestAsync(2026, "del-" + i, "guest-del-" + i));
+
+        await _store.ListAsync<BookingGuestStorageModel>("booking_guests");
+
+        var errors = new ConcurrentBag<Exception>();
+        var tasks = new List<Task>();
+        foreach (var id in guestIds.Take(12))
+        {
+            var guestId = id;
+            tasks.Add(Task.Run(async () =>
+            {
+                try
+                {
+                    await _store.DeleteAsync("booking_guests", guestId);
+                }
+                catch (Exception ex)
+                {
+                    errors.Add(ex);
+                }
+            }));
+        }
+
+        for (var i = 0; i < 24; i++)
+        {
+            tasks.Add(Task.Run(async () =>
+            {
+                try
+                {
+                    _ = await _store.ListAsync<BookingGuestStorageModel>("booking_guests");
+                    _ = await _store.ListIndexedAsync<BookingGuestStorageModel>("booking_guests");
+                    foreach (var id in guestIds)
+                        _ = await _store.GetAsync<BookingGuestStorageModel>("booking_guests", id);
+                }
+                catch (Exception ex)
+                {
+                    errors.Add(ex);
+                }
+            }));
+        }
+
+        tasks.Add(Task.Run(async () =>
+        {
+            try
+            {
+                await _store.ReloadAllAsync();
+            }
+            catch (Exception ex)
+            {
+                errors.Add(ex);
+            }
+        }));
+
+        await Task.WhenAll(tasks);
+        Assert.Empty(errors);
+
+        var listed = await _store.ListAsync<BookingGuestStorageModel>("booking_guests");
+        var disk = await _fileStore.ListAsync<BookingGuestStorageModel>("booking_guests");
+        Assert.Equal(disk.Count, listed.Count);
+        Assert.Equal(12, listed.Count);
+        foreach (var id in guestIds.Take(12))
+        {
+            Assert.False(await _store.ExistsAsync("booking_guests", id));
+            Assert.False(await _fileStore.ExistsAsync("booking_guests", id));
+        }
     }
 
     [Fact]

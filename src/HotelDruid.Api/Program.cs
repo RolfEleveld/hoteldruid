@@ -150,6 +150,8 @@ builder.Services.AddSingleton<ILedgerRepository>(sp =>
     return new ReplicatingLedgerRepository(cachedLedger, sp.GetRequiredService<LinkHub>());
 });
 builder.Services.AddHttpContextAccessor();
+builder.Services.AddSingleton<ISystemEventSink, LoggerSystemEventSink>();
+builder.Services.AddSingleton<ISystemEventLogger, WindowsEventLogger>();
 builder.Services.AddSingleton<IFinancialPostingService, FinancialPostingService>();
 builder.Services.AddSingleton<IBookingLedgerIndexRepository>(sp =>
 {
@@ -241,6 +243,7 @@ app.Use(async (context, next) =>
     context.Items[CertificateBinding.OriginalRemoteIpItem] = context.Connection.RemoteIpAddress;
     await next();
 });
+app.UseMiddleware<RequestCorrelationMiddleware>();
 if (trustProxy)
 {
     app.UseForwardedHeaders();
