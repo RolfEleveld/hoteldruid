@@ -27,7 +27,7 @@
             </button>
             <a class="hotel-brand" href="/">@hotelName</a>
             <div class="desk-identity">
-                <a class="desk-name" href="@NameHref" title="@NameTitle">@HeaderName()</a>
+                <a class="desk-name" href="@NameHref" title="@NameTitle" data-testid="desk-header-name">@HeaderName()</a>
                 @if (Access.Enforced)
                 {
                     <span class="desk-role">@RoleLine()</span>

@@ -26,11 +26,12 @@ public sealed class DeskBrowser
     public async Task SetClerkAsync(string name)
     {
         await OpenAsync("/profile");
+        await Page.GetByTestId("desk-header-name").WaitForAsync();
         var input = Page.GetByTestId("profile-desk-name");
         await input.WaitForAsync();
         await input.FillAsync(name);
         await Page.GetByTestId("profile-save").ClickAsync();
-        await Page.GetByTestId("profile-saved").WaitForAsync();
+        await Assertions.Expect(Page.GetByTestId("desk-header-name")).ToContainTextAsync(name);
     }
 
     public async Task SetCityTaxPerRoomNightAsync(decimal amount)
@@ -104,18 +105,18 @@ public sealed class DeskBrowser
     {
         var money = Page.GetByTestId("take-money").First;
         await money.WaitForAsync();
-        await money.GetByTestId("take-money-amount").FillAsync(amount.ToString("0.00", CultureInfo.InvariantCulture));
+        await FillAmountAsync(money.GetByTestId("take-money-amount"), amount);
         await money.GetByTestId("take-money-deposit").ClickAsync();
-        await money.GetByTestId("take-money-saved").WaitForAsync();
+        await Assertions.Expect(Page.GetByTestId("finance-deposits")).ToContainTextAsync(amount.ToString("0.00", CultureInfo.InvariantCulture));
     }
 
     public async Task TakePaymentAsync(decimal amount)
     {
         var money = Page.GetByTestId("take-money").First;
         await money.WaitForAsync();
-        await money.GetByTestId("take-money-amount").FillAsync(amount.ToString("0.00", CultureInfo.InvariantCulture));
+        await FillAmountAsync(money.GetByTestId("take-money-amount"), amount);
         await money.GetByTestId("take-money-payment").ClickAsync();
-        await money.GetByTestId("take-money-saved").WaitForAsync();
+        await Assertions.Expect(Page.GetByTestId("finance-payments")).ToContainTextAsync(amount.ToString("0.00", CultureInfo.InvariantCulture));
     }
 
     public async Task CheckInAsync(BookingResponse booking)
@@ -152,5 +153,13 @@ public sealed class DeskBrowser
         await input.ClickAsync();
         await input.FillAsync("");
         await input.PressSequentiallyAsync(value);
+    }
+
+    private static async Task FillAmountAsync(ILocator input, decimal amount)
+    {
+        await input.ClickAsync();
+        await input.FillAsync("");
+        await input.PressSequentiallyAsync(amount.ToString("0.00", CultureInfo.InvariantCulture));
+        await input.BlurAsync();
     }
 }
