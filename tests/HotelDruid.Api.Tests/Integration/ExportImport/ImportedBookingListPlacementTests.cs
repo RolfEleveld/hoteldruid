@@ -56,7 +56,11 @@ public class ImportedBookingListPlacementTests : IAsyncLifetime
         if (reservationDeparture.Year != year)
             reservationDeparture = new DateOnly(year, 12, 31);
         var noShowArrival = SameYear(today.AddDays(-3), year);
-        var noShowDeparture = SameYear(today.AddDays(-1), year);
+        if (noShowArrival >= today)
+            noShowArrival = today > new DateOnly(year, 1, 1) ? today.AddDays(-1) : today.AddDays(1);
+        var noShowDeparture = noShowArrival.AddDays(2);
+        if (noShowDeparture.Year != year)
+            noShowDeparture = new DateOnly(year, 12, 31);
         if (noShowDeparture <= noShowArrival)
             noShowDeparture = noShowArrival < new DateOnly(year, 12, 31) ? noShowArrival.AddDays(1) : noShowArrival;
         var cancelledArrival = SameYear(today.AddDays(8), year);
@@ -132,8 +136,11 @@ public class ImportedBookingListPlacementTests : IAsyncLifetime
 
         Assert.Contains(reservations!, booking => booking.ArrivalDate == reservationArrival);
         Assert.Contains(reservations!, booking => booking.ArrivalDate == today);
-        Assert.DoesNotContain(reservations!, booking => booking.Status == "NoShow");
         Assert.DoesNotContain(reservations!, booking => booking.Status == "Cancelled");
+        Assert.Contains(yearBookings!, booking => booking.Status == "NoShow" && booking.ArrivalDate == noShowArrival);
+        Assert.DoesNotContain(arrivals!, booking => booking.Status == "NoShow");
+        Assert.DoesNotContain(stays!, booking => booking.Status == "NoShow");
+        Assert.DoesNotContain(departures!, booking => booking.Status == "NoShow");
 
         Assert.Contains(arrivals!, booking => booking.ArrivalDate == today && booking.ActualArrivalDate is null);
         Assert.DoesNotContain(arrivals!, booking => booking.ArrivalDate == reservationArrival && reservationArrival != today);
