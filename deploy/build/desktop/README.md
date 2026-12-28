@@ -9,4 +9,4 @@ These scripts run on the computer where the desk is installed.
 
 The first lookup of each list is the cold read, after the desk has started and before that collection is in memory. The same lookup again is the warm read. A full guest list, stay-charge list, and ledger list no longer open one file per row on a generated hotel: each large collection keeps a derived `_cache.json` beside the individual entity files, and each ledger day keeps `_snapshot.json` beside the `_seq_*.json` lines. The entity files stay the source of truth. If a cache or snapshot is missing or stale, the desk rebuilds the read from those files.
 
-[Load-DemoHotel.md](Load-DemoHotel.md) holds the Hotel Belvedere numbers from GitHub Actions `performance` run 238. Copy Demo Beachfront numbers from a `full_resort` artifact `hoteldruid-performance-<run>` into [Load-DemoResort.md](Load-DemoResort.md). Do not invent the times.
+[Load-DemoHotel.md](Load-DemoHotel.md) holds the measured CI numbers for Hotel Belvedere. [Load-DemoResort.md](Load-DemoResort.md) waits for a manual `full_resort` workflow dispatch or a local `deploy/build/test.ps1 -Performance` run. Do not invent the times.

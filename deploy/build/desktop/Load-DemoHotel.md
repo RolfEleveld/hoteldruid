@@ -24,14 +24,16 @@ The GitHub Actions `performance` job writes the measured tables to `artifacts/pe
 
 The first lookup is the cold read. The same lookup again is the warm read. Generated Hotel Belvedere writes a derived `_cache.json` in each collection and a `_snapshot.json` in each ledger day, so a full guest list, stay-charge list, and ledger list are not one file open per row. Individual guest, charge, and ledger line files stay on disk. A missing or stale cache is rebuilt from those files.
 
-The tables below are the Hotel Belvedere numbers from GitHub Actions `performance` run 238 on commit `e5e1775`, artifact `hoteldruid-performance-238`. Demo Beachfront still needs a `full_resort` run.
+The section below holds the measured Hotel Belvedere tables copied from the GitHub Actions `performance` job artifact. A later run of that job writes updated tables to `artifacts/performance/summary.md`. Do not invent the times.
 
 <!-- performance -->
 ## Performance
 
-Taken from GitHub Actions run 238 on 2026-12-28. The job measured Hotel Belvedere only. The generator reported 11.28 s to write the hotel.
+Taken on runnervm8z2it at 2026-12-28 19:53. `deploy/build/test.ps1 -Performance` starts Hotel Belvedere on its own port, measures lookup and change, stops it, then does the same for Demo Beachfront. The ordinary test run does not start these hotels and does not include these numbers.
 
-A lookup is the time until the whole list has arrived. The first lookup is the cold read. The same list is then asked again on the running desk. A screen time starts when the desk is already open, except Home, which includes opening the program.
+Writing Hotel Belvedere took 13.00 s.
+
+A lookup is the time until the whole list has arrived. The first lookup is the cold read. The same list is then asked again on the running desk. A change is the save and the following read of that same record. On the resort, the later columns are how long a subscriber took to show a change made on the publisher. A screen time starts when the desk is already open, except Home, which includes opening the program.
 
 Generated hotels keep every guest, stay charge, and ledger line in its own file. A derived collection cache and a daily ledger snapshot let the cold full lists avoid one file open per row. If those derived files are missing or stale, the desk reads the row files and writes the derived files again.
 
@@ -99,6 +101,14 @@ Generated hotels keep every guest, stay charge, and ledger line in its own file.
 | Ledger accounts | 1 ms · 8 |
 | Ledger lines | 27 ms · 69132 |
 
+### Change
+
+| Change | Belvedere | Publisher | Seen on north | Seen on the building desk |
+| --- | --- | --- | --- | --- |
+| Room | 35 ms | — | — | — |
+| Guest | 15 ms | — | — | — |
+| Stay | 40 ms | — | — | — |
+
 ### Screens
 
 | Screen | Belvedere |
@@ -114,5 +124,9 @@ Generated hotels keep every guest, stay charge, and ledger line in its own file.
 | Warehouses | 441 ms |
 | Hotel link | 435 ms |
 
-The job confirmed the room, guest, and stay changes. The API change milliseconds are in `belvedere.json` inside the artifact. This copy records the lookup and screen times printed in the job log.
+### What was confirmed
+
+- belvedere saved a room and the following read matched.
+- belvedere saved a guest and the following read matched.
+- belvedere saved a stay and the following read matched.
 <!-- /performance -->
