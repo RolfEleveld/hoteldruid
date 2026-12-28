@@ -65,4 +65,36 @@ public class AskGroundingTests
         Assert.True(AskGrounding.AmountWasSaid("Record a EUR 500 cash deposit", "500"));
         Assert.False(AskGrounding.AmountWasSaid("Record the deposit", "500"));
     }
+
+    [Theory]
+    [InlineData("Todavía quedan EUR 759.19 por cobrar. El depósito de EUR 294.51 ya está retenido.")]
+    [InlineData("Pendiente EUR 759.19 para Klara Hofmann. La habitación 101 sigue abierta.")]
+    [InlineData("Questa camera ha ancora EUR 759.19 da incassare per Klara Hofmann.")]
+    [InlineData("Il soggiorno ha ancora EUR 759.19 da incassare. Il deposito di EUR 294.51 è già trattenuto.")]
+    [InlineData("Der Gast Klara Hofmann hat noch EUR 759.19 zu zahlen. Das Zimmer ist 101.")]
+    [InlineData("Die Anzahlung von EUR 294.51 steht schon auf dem Saldo. Offen sind EUR 759.19.")]
+    public void KeepsATranslatedDeskSentence(string spoken)
+    {
+        var kept = AskGrounding.Keep(spoken, Hotel);
+        Assert.Equal(spoken, kept);
+        Assert.DoesNotContain(AskGrounding.Ungrounded, kept);
+    }
+
+    [Theory]
+    [InlineData("Maria todavía tiene EUR 759.19 por cobrar.")]
+    [InlineData("Giulia ha ancora EUR 759.19 da incassare.")]
+    [InlineData("Der Gast Markus hat noch EUR 759.19 zu zahlen.")]
+    public void DropsATranslatedNameTheHotelDidNotReturn(string spoken)
+    {
+        Assert.Equal(AskGrounding.Ungrounded, AskGrounding.Keep(spoken, Hotel));
+    }
+
+    [Fact]
+    public void AShortArrivalFormCanSpeakSpanishAndItalian()
+    {
+        Assert.Contains("huéspedes", AskDesk.ArrivalFormLine("es", "Klara Hofmann", "101", 2, 1));
+        Assert.Contains("ospiti", AskDesk.ArrivalFormLine("it", "Klara Hofmann", "101", 2, 1));
+        Assert.Contains("Gästezahl", AskDesk.ArrivalFormLine("de", "Klara Hofmann", "101", 2, 1));
+        Assert.DoesNotContain("still needs the guest count", AskDesk.ArrivalFormLine("es", "Klara Hofmann", "101", 2, 1));
+    }
 }

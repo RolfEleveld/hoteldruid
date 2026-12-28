@@ -3,6 +3,8 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using HotelDruid.Api.Models;
+using HotelDruid.Api.Services;
+using Microsoft.AspNetCore.Http;
 
 namespace HotelDruid.Api.Services.ExportImport;
 
@@ -11,8 +13,12 @@ namespace HotelDruid.Api.Services.ExportImport;
 /// </summary>
 public class PackageBuilder : IPackageBuilder
 {
+    public const string FileStorageType = "Files";
+    public const string SystemExporter = "system";
+
     private readonly ICanonicalMapper _canonicalMapper;
     private readonly ILogger<PackageBuilder> _logger;
+    private readonly IHttpContextAccessor? _httpContextAccessor;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -24,10 +30,12 @@ public class PackageBuilder : IPackageBuilder
 
     public PackageBuilder(
         ICanonicalMapper canonicalMapper,
-        ILogger<PackageBuilder> logger)
+        ILogger<PackageBuilder> logger,
+        IHttpContextAccessor? httpContextAccessor = null)
     {
         _canonicalMapper = canonicalMapper;
         _logger = logger;
+        _httpContextAccessor = httpContextAccessor;
     }
 
     public async Task<ExportPackage> BuildAsync(
@@ -106,13 +114,13 @@ public class PackageBuilder : IPackageBuilder
             SourceSystem: new SourceSystem(
                 Application: "HotelDruid.API",
                 Version: GetApplicationVersion(),
-                DatabaseType: "SQLite"  // TODO: Make configurable
+                DatabaseType: FileStorageType
             ),
             SourceMachine: new SourceMachine(
                 HostName: Environment.MachineName,
                 SystemName: "HotelDruid Export",
                 HostingSystem: $"ASP.NET Core {GetDotNetVersion()}",
-                ExportedBy: "system"  // TODO: Get from user context
+                ExportedBy: ExportedBy()
             ),
             ExportType: options.ExportType
         );
@@ -186,6 +194,14 @@ public class PackageBuilder : IPackageBuilder
         docs.Add(new DocumentFile("IMPORT_GUIDE.txt", importGuide.ToString()));
 
         return docs;
+    }
+
+    private string ExportedBy()
+    {
+        var context = _httpContextAccessor?.HttpContext;
+        if (context is null || !RequestActor.IsAuthenticated(context))
+            return SystemExporter;
+        return RequestActor.KnownName(context) ?? SystemExporter;
     }
 
     private static string GetApplicationVersion()

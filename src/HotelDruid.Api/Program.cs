@@ -581,7 +581,7 @@ app.MapPost("/api/system/ask/test", async (AskSettingsStore ask, AskClient clien
     }
 });
 
-app.MapPost("/api/system/ask/query", async (AskQueryRequest request, AskSettingsStore ask, AskDesk desk, CancellationToken cancellationToken) =>
+app.MapPost("/api/system/ask/query", async (AskQueryRequest request, AskSettingsStore ask, AskDesk desk, HttpContext httpContext, CancellationToken cancellationToken) =>
 {
     if (string.IsNullOrWhiteSpace(request.Text))
         return Results.BadRequest(new { error = "Type a question." });
@@ -590,7 +590,10 @@ app.MapPost("/api/system/ask/query", async (AskQueryRequest request, AskSettings
         return Results.BadRequest(new { error = "The question bar is off." });
     try
     {
-        return Results.Ok(await desk.AnswerAsync(settings, request.Text.Trim(), request.History, cancellationToken, request.Page, request.BookingId));
+        var language = string.IsNullOrWhiteSpace(request.Language)
+            ? httpContext.Request.Headers.AcceptLanguage.ToString()
+            : request.Language;
+        return Results.Ok(await desk.AnswerAsync(settings, request.Text.Trim(), request.History, cancellationToken, request.Page, request.BookingId, language));
     }
     catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
     {
