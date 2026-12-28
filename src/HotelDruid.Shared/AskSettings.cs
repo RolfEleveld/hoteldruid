@@ -27,6 +27,9 @@ public sealed class AskQueryRequest
 
     /// <summary>The stay selected on that screen. This is where the question looks first.</summary>
     public string? BookingId { get; set; }
+
+    /// <summary>The clerk's screen language: en, es, it, or de.</summary>
+    public string? Language { get; set; }
 }
 
 /// <summary>

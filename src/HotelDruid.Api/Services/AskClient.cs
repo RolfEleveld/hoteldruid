@@ -36,14 +36,16 @@ public sealed class AskClient
     /// The chat so far. Hints name the open screen and the stay that was already read.
     /// A larger model uses the same hints and the same tools, and answers from what they return.
     /// </summary>
-    public List<object> Open(DateOnly hotelToday, IReadOnlyList<AskMemoryTurn>? history, string userText, string? hints)
+    public List<object> Open(DateOnly hotelToday, IReadOnlyList<AskMemoryTurn>? history, string userText, string? hints, string? language = null)
     {
         var yesterday = hotelToday.AddDays(-1).ToString("yyyy-MM-dd");
         var tomorrow = hotelToday.AddDays(1).ToString("yyyy-MM-dd");
+        var clerkLanguage = AskLanguage.DisplayName(AskLanguage.Resolve(language, userText));
         var system = $"Today at this hotel is {hotelToday:yyyy-MM-dd}. Yesterday is {yesterday}. Tomorrow is {tomorrow}. "
             + "You stand beside the clerk. You choose the steps and call the tools. Read before you answer. "
             + "A question does not change the hotel. When the clerk tells you to do a step, call the tool. "
             + "The rows a tool returns are the hotel object. Reply in the clerk's language, in one or two sentences, and name the screen those rows open, so the clerk can correct the object or do the step there. "
+            + "The clerk's language is " + clerkLanguage + ". "
             + "Use only a guest, a room, a date, or an amount that a tool returned or that the clerk typed. "
             + "Total due is the whole stay, room and extras, minus payments and the deposit already taken against the rate. It is 0 when those cover the stay. That deposit is not collected again. "
             + "What to attend to is today's arrivals, who is in house, and who leaves: call read_desk and do not change those stays. "

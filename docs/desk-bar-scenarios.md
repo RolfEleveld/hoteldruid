@@ -259,7 +259,7 @@ The amounts are whatever the account read returns. The shape of the exchange is 
 
 ## Still open on the hotel
 
-1. **Language.** Spanish and Italian change what is done. The reply follows the clerk. Until that is true, a pass in those languages still answers in English, and that is a miss.
+None.
 
 ## Fixed on the hotel
 
@@ -268,3 +268,4 @@ The amounts are whatever the account read returns. The shape of the exchange is 
 3. **Olivia's folio.** A freshly generated Hotel Belvedere gives each in-house stay its room revenue and only that stay's transactions. Encrypted ledger snapshots are decrypted before the next sequence is chosen.
 4. **Install check.** `deploy.ps1` and `scenario-test.ps1` run the post-install health check on Windows PowerShell 5.1 and on PowerShell 7. PowerShell 7 can skip the local HTTPS certificate. PowerShell 5.1 uses the HTTP health endpoint, and falls back to HTTP if the HTTPS probe fails.
 5. **Available rooms.** The desk widget hides rooms without beds unless the clerk includes them. Each room shows how many nights it is free from the hotel date. The clerk can limit the list to rooms free for at least a chosen number of nights, and to rooms whose maximum occupancy is at least the party size.
+6. **Language.** Spanish, Italian, and German desk replies follow the clerk. The question bar sends the screen language, fallback sentences use that language, and grounding keeps capitalized words that belong to those languages.

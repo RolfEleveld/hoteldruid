@@ -13,6 +13,7 @@
 @inject NavigationManager Navigation
 @inject AccessMode Access
 @inject AuthenticationStateProvider Auth
+@inject IClientCultureService Culture
 @using Microsoft.AspNetCore.Components.Authorization
 @using System.Security.Claims
 @using System.Text.Json
@@ -332,7 +333,8 @@
                 Text = question,
                 History = askMemory.TakeLast(MemoryTurns).ToList(),
                 Page = PageOf(Navigation.Uri),
-                BookingId = IdFrom(Navigation.Uri)
+                BookingId = IdFrom(Navigation.Uri),
+                Language = Culture.CurrentCulture.TwoLetterISOLanguageName
             });
             if (!response.IsSuccessStatusCode)
             {
