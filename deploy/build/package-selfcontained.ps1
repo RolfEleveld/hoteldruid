@@ -202,6 +202,8 @@ Push-Location $root
 try {
     & dotnet publish components/channels/HotelDruid.Channels.Agent -c $Configuration -r $rid --self-contained true -o $channelsOut @apiProps --nologo
     if ($LASTEXITCODE -ne 0) { throw "Channel agent publish failed for $rid (exit $LASTEXITCODE)." }
+    & dotnet publish components/channels/HotelDruid.Channels.Website -c $Configuration -r $rid --self-contained true -o $channelsOut @apiProps --nologo
+    if ($LASTEXITCODE -ne 0) { throw "Hotel website widget publish failed for $rid (exit $LASTEXITCODE)." }
 } finally { Pop-Location }
 Copy-Item -Path (Join-Path $apiOut 'HotelDruid.Channels.dll') -Destination $channelsOut -Force
 Copy-Item -Path (Join-Path $PSScriptRoot 'desk-certificate.sh') -Destination (Join-Path $apiOut 'desk-certificate.sh') -Force

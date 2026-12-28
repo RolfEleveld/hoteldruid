@@ -1721,6 +1721,53 @@
   <data name="channels.bookingLastReport" xml:space="preserve"><value>Letzter No-Show-Bericht</value></data>
   <data name="channels.bookingLastReportError" xml:space="preserve"><value>Letzter Berichtsfehler</value></data>
   <data name="channels.bookingNoReports" xml:space="preserve"><value>Kein Booking.com-No-Show-Bericht ist vorgemerkt.</value></data>
+  <data name="channels.googleMapping" xml:space="preserve"><value>Google-Hotels-Zuordnung</value></data>
+  <data name="channels.googleMappingHelp" xml:space="preserve"><value>Ordnen Sie das Google-Hotel, den Partner, die Unterkunft, die Zielseite, die Zimmertypen und die Angebote zu. Das Hotel sendet diese Zuordnung über die gehostete Verbindung.</value></data>
+  <data name="channels.googleHotelId" xml:space="preserve"><value>Google-Hotelnummer</value></data>
+  <data name="channels.googlePartnerId" xml:space="preserve"><value>Partnernummer</value></data>
+  <data name="channels.googleAccountId" xml:space="preserve"><value>Kontonummer</value></data>
+  <data name="channels.googleLandingPage" xml:space="preserve"><value>Zielseite</value></data>
+  <data name="channels.googlePropertyName" xml:space="preserve"><value>Name der Unterkunft</value></data>
+  <data name="channels.googleAddress" xml:space="preserve"><value>Adresse</value></data>
+  <data name="channels.googleCity" xml:space="preserve"><value>Ort</value></data>
+  <data name="channels.googleCountry" xml:space="preserve"><value>Land</value></data>
+  <data name="channels.googlePhone" xml:space="preserve"><value>Telefon</value></data>
+  <data name="channels.googleLatitude" xml:space="preserve"><value>Breitengrad</value></data>
+  <data name="channels.googleLongitude" xml:space="preserve"><value>Längengrad</value></data>
+  <data name="channels.googleRoomTypeCode" xml:space="preserve"><value>Google-Zimmertypcode</value></data>
+  <data name="channels.googleRatePlanCode" xml:space="preserve"><value>Google-Ratenplancode</value></data>
+  <data name="channels.googleEnabled" xml:space="preserve"><value>Diese Zuordnung an Google Hotels senden</value></data>
+  <data name="channels.saveGoogleMapping" xml:space="preserve"><value>Google-Hotels-Zuordnung speichern</value></data>
+  <data name="channels.googleMappingSaved" xml:space="preserve"><value>Die Google-Hotels-Zuordnung ist gespeichert.</value></data>
+  <data name="channels.googleStatus" xml:space="preserve"><value>Google-Hotels-Zustellung</value></data>
+  <data name="channels.googleStatusHelp" xml:space="preserve"><value>Der gehostete Agent hält den letzten Google-Hotels-Push.</value></data>
+  <data name="channels.googleStatusMissing" xml:space="preserve"><value>Es ist noch kein Google-Hotels-Zustellstand angekommen.</value></data>
+  <data name="channels.expediaMapping" xml:space="preserve"><value>Expedia-Zuordnung</value></data>
+  <data name="channels.expediaMappingHelp" xml:space="preserve"><value>Ordnen Sie die Expedia-Unterkunft, die Zimmertypen und die Angebote zu. Das Partnerkennwort bleibt auf dem gehosteten Agenten. Das Hotel sendet diese Zuordnung über die gehostete Verbindung.</value></data>
+  <data name="channels.expediaPropertyId" xml:space="preserve"><value>Expedia-Unterkunftsnummer</value></data>
+  <data name="channels.expediaUsername" xml:space="preserve"><value>Partnerbenutzername</value></data>
+  <data name="channels.expediaRoomTypeCode" xml:space="preserve"><value>Expedia-Zimmertypcode</value></data>
+  <data name="channels.expediaRatePlanCode" xml:space="preserve"><value>Expedia-Ratenplancode</value></data>
+  <data name="channels.expediaEnabled" xml:space="preserve"><value>Diese Zuordnung an Expedia senden</value></data>
+  <data name="channels.saveExpediaMapping" xml:space="preserve"><value>Expedia-Zuordnung speichern</value></data>
+  <data name="channels.expediaMappingSaved" xml:space="preserve"><value>Die Expedia-Zuordnung ist gespeichert.</value></data>
+  <data name="channels.expediaStatus" xml:space="preserve"><value>Expedia-Zustellung</value></data>
+  <data name="channels.expediaStatusHelp" xml:space="preserve"><value>Der gehostete Agent hält den letzten Expedia-Push und die letzte Reservierungsabfrage.</value></data>
+  <data name="channels.expediaStatusMissing" xml:space="preserve"><value>Es ist noch kein Expedia-Zustellstand angekommen.</value></data>
+  <data name="channels.airbnbMapping" xml:space="preserve"><value>Airbnb-Zuordnung</value></data>
+  <data name="channels.airbnbMappingHelp" xml:space="preserve"><value>Ordnen Sie das Airbnb-Inserat, die Zimmertypen und die Angebote zu. Das Zugriffstoken bleibt auf dem gehosteten Agenten. Das Hotel sendet diese Zuordnung über die gehostete Verbindung.</value></data>
+  <data name="channels.airbnbListingId" xml:space="preserve"><value>Airbnb-Inseratsnummer</value></data>
+  <data name="channels.airbnbClientId" xml:space="preserve"><value>Client-Nummer</value></data>
+  <data name="channels.airbnbClientIdHelp" xml:space="preserve"><value>Optionale Überschreibung. Leer lassen, um die Client-Nummer des gehosteten Agenten zu verwenden.</value></data>
+  <data name="channels.airbnbRoomTypeCode" xml:space="preserve"><value>Airbnb-Inseratscode</value></data>
+  <data name="channels.airbnbRatePlanCode" xml:space="preserve"><value>Airbnb-Ratenplancode</value></data>
+  <data name="channels.airbnbEnabled" xml:space="preserve"><value>Diese Zuordnung an Airbnb senden</value></data>
+  <data name="channels.airbnbDryRun" xml:space="preserve"><value>Trockenlauf: den Kalender bauen und nicht senden</value></data>
+  <data name="channels.saveAirbnbMapping" xml:space="preserve"><value>Airbnb-Zuordnung speichern</value></data>
+  <data name="channels.airbnbMappingSaved" xml:space="preserve"><value>Die Airbnb-Zuordnung ist gespeichert.</value></data>
+  <data name="channels.airbnbStatus" xml:space="preserve"><value>Airbnb-Zustellung</value></data>
+  <data name="channels.airbnbStatusHelp" xml:space="preserve"><value>Der gehostete Agent hält den letzten Airbnb-Push und die letzte Reservierungsabfrage.</value></data>
+  <data name="channels.airbnbStatusMissing" xml:space="preserve"><value>Es ist noch kein Airbnb-Zustellstand angekommen.</value></data>
   <data name="channels.availability" xml:space="preserve"><value>Verfügbarkeit</value></data>
   <data name="channels.availabilityHelp" xml:space="preserve"><value>Freie Zimmer werden aus den Aufenthalten gezählt. Der Abreisetag ist frei. Ein geschlossener Satz veröffentlicht null. Nur Tagesangebote zählen.</value></data>
   <data name="channels.allChannels" xml:space="preserve"><value>Jeder Kanal</value></data>

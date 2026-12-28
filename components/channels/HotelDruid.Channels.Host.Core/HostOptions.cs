@@ -15,6 +15,12 @@ public sealed class HostOptions
     public string BookingUsername { get; set; } = "";
     public string BookingPassword { get; set; } = "";
     public int BookingPollSeconds { get; set; } = 60;
+    public string ExpediaUsername { get; set; } = "";
+    public string ExpediaPassword { get; set; } = "";
+    public int ExpediaPollSeconds { get; set; } = 60;
+    public string AirbnbClientId { get; set; } = "";
+    public string AirbnbToken { get; set; } = "";
+    public int AirbnbPollSeconds { get; set; } = 60;
     public bool SecurePath { get; set; }
 
     public TimeSpan PendingLifetime
@@ -35,6 +41,12 @@ public sealed class HostOptions
             BookingUsername = First(configuration?["HostBookingUsername"], Environment.GetEnvironmentVariable("HOTELDRUID_HOST_BOOKING_USERNAME"), ""),
             BookingPassword = First(configuration?["HostBookingPassword"], Environment.GetEnvironmentVariable("HOTELDRUID_HOST_BOOKING_PASSWORD"), ""),
             BookingPollSeconds = ReadInt(configuration?["HostBookingPollSeconds"], "HOTELDRUID_HOST_BOOKING_POLL_SECONDS", 60),
+            ExpediaUsername = First(configuration?["HostExpediaUsername"], Environment.GetEnvironmentVariable("HOTELDRUID_HOST_EXPEDIA_USERNAME"), ""),
+            ExpediaPassword = First(configuration?["HostExpediaPassword"], Environment.GetEnvironmentVariable("HOTELDRUID_HOST_EXPEDIA_PASSWORD"), ""),
+            ExpediaPollSeconds = ReadInt(configuration?["HostExpediaPollSeconds"], "HOTELDRUID_HOST_EXPEDIA_POLL_SECONDS", 60),
+            AirbnbClientId = First(configuration?["HostAirbnbClientId"], Environment.GetEnvironmentVariable("HOTELDRUID_HOST_AIRBNB_CLIENT_ID"), ""),
+            AirbnbToken = First(configuration?["HostAirbnbToken"], Environment.GetEnvironmentVariable("HOTELDRUID_HOST_AIRBNB_TOKEN"), ""),
+            AirbnbPollSeconds = ReadInt(configuration?["HostAirbnbPollSeconds"], "HOTELDRUID_HOST_AIRBNB_POLL_SECONDS", 60),
             SecurePath = ReadFlag(configuration?["HostSecurePath"], "HOTELDRUID_HOST_SECURE_PATH")
         };
     }

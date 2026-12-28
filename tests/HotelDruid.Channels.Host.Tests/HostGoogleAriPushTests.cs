@@ -13,6 +13,53 @@ namespace HotelDruid.Channels.Host.Tests;
 public class HostGoogleAriPushTests
 {
     [Fact]
+    public async Task Hotel_socket_publishes_google_mapping_to_the_hosted_target()
+    {
+        await using var host = await HostTestContext.StartAsync();
+        var hotel = await host.CreateTokenAsync(ChannelHostRoles.Hotel);
+        using var socket = await host.ConnectHotelAsync(hotel.Token);
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        await HostSocket.SendAsync(socket, ChannelHostEvents.GoogleMappingPublished, new ChannelGoogleMapping
+        {
+            HotelId = "hotel",
+            ChannelId = "google",
+            GoogleHotelId = "g-hotel-1",
+            PartnerId = "partner-1",
+            LandingPageBaseUrl = "https://channels.example/book?token=hdweb_test",
+            PropertyName = "Villa Annunziata",
+            Address = "Via Roma 1",
+            City = "Positano",
+            CountryCode = "IT",
+            Latitude = 40.628,
+            Longitude = 14.485,
+            RoomTypeMap = new Dictionary<string, string> { ["type-1"] = "room-g1" },
+            RatePlanMap = new Dictionary<string, string> { ["offer-1"] = "rate-g1" },
+            Enabled = false,
+            DryRun = true
+        }, stop.Token);
+
+        HostGoogleAriView? view = null;
+        for (var i = 0; i < 40 && view is null; i++)
+        {
+            var response = await host.Admin.GetAsync("/api/host/admin/google/hotel");
+            if (response.IsSuccessStatusCode)
+                view = await response.Content.ReadFromJsonAsync<HostGoogleAriView>(ChannelHostJson.Options);
+            else
+                await Task.Delay(50);
+        }
+
+        Assert.NotNull(view);
+        Assert.Equal("google", view!.Target.ChannelId);
+        Assert.Equal("g-hotel-1", view.Target.GoogleHotelId);
+        Assert.Equal("room-g1", view.Target.RoomTypeMap["type-1"]);
+        Assert.Equal("rate-g1", view.Target.RatePlanMap["offer-1"]);
+        Assert.Equal("Villa Annunziata", view.Target.PropertyName);
+        Assert.Equal(40.628, view.Target.Latitude);
+        Assert.True(view.Target.DryRun);
+        _ = socket;
+    }
+
+    [Fact]
     public async Task Admin_can_configure_read_and_delete_a_google_target()
     {
         await using var host = await HostTestContext.StartAsync();
@@ -27,10 +74,34 @@ public class HostGoogleAriPushTests
         Assert.Equal(HttpStatusCode.OK, pages.StatusCode);
         Assert.Contains("(CHECKINYEAR)-(CHECKINMONTH)-(CHECKINDAY)", await pages.Content.ReadAsStringAsync());
 
+        var listings = await host.Admin.GetAsync("/api/host/admin/google/hotel/listings");
+        Assert.Equal(HttpStatusCode.OK, listings.StatusCode);
+        var listingXml = await listings.Content.ReadAsStringAsync();
+        Assert.Contains("Villa Annunziata", listingXml);
+        Assert.Contains("Positano", listingXml);
+
         var deleted = await host.Admin.DeleteAsync("/api/host/admin/google/hotel");
         Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
         var missing = await host.Admin.GetAsync("/api/host/admin/google/hotel");
         Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+    }
+
+    [Fact]
+    public async Task Admin_can_preview_google_ari_hotel_list_and_landing_pages()
+    {
+        await using var host = await HostTestContext.StartAsync();
+        var hotel = await host.CreateTokenAsync(ChannelHostRoles.Hotel);
+        await host.PublishAvailabilityAsync(hotel.Token, "stand-in", nights: 370);
+        await host.PublishRatesAsync(hotel.Token, "stand-in", nights: 370);
+        var saved = await host.Admin.PutAsJsonAsync("/api/host/admin/google/hotel", Target("https://www.google.com"));
+        Assert.True(saved.IsSuccessStatusCode, await saved.Content.ReadAsStringAsync());
+
+        var preview = await host.Admin.GetFromJsonAsync<HostGoogleAriPreview>("/api/host/admin/google/hotel/preview", ChannelHostJson.Options);
+        Assert.NotEmpty(preview!.Messages);
+        Assert.Contains(preview.Messages, row => row.Xml.Contains("OTA_HotelInvCountNotifRQ"));
+        Assert.Contains("Villa Annunziata", preview.HotelListXml);
+        Assert.Contains("(CHECKINYEAR)-(CHECKINMONTH)-(CHECKINDAY)", preview.LandingPagesXml);
+        Assert.False(string.IsNullOrWhiteSpace(preview.Hash));
     }
 
     [Fact]
@@ -50,7 +121,7 @@ public class HostGoogleAriPushTests
         Assert.True(first >= 4, "expected property, inventory, rates, and availability posts");
         Assert.All(google.Requests, row => Assert.Equal("application/xml; charset=utf-8", row.ContentType));
 
-        var state = await ReadStateAsync(host);
+        var state = await WaitForPushedHashAsync(host, stop.Token);
         Assert.False(string.IsNullOrWhiteSpace(state.LastPushedHash));
         Assert.NotNull(state.LastSuccessUtc);
 
@@ -61,7 +132,7 @@ public class HostGoogleAriPushTests
 
         await HostSocket.SendAsync(socket, ChannelHostEvents.AvailabilityPublished, AvailabilityPublish(1), stop.Token);
         await google.WaitForAsync(first + 4, stop.Token);
-        var changed = await ReadStateAsync(host);
+        var changed = await WaitForPushedHashAsync(host, stop.Token, state.LastPushedHash);
         Assert.NotEqual(state.LastPushedHash, changed.LastPushedHash);
     }
 
@@ -167,6 +238,24 @@ public class HostGoogleAriPushTests
         CurrencyCode = "EUR",
         Enabled = true
     };
+
+    private static async Task<HostGoogleAriState> WaitForPushedHashAsync(
+        HostTestContext host,
+        CancellationToken cancellationToken,
+        string? previousHash = null)
+    {
+        HostGoogleAriState state = new();
+        for (var i = 0; i < 40; i++)
+        {
+            state = await ReadStateAsync(host);
+            if (!string.IsNullOrWhiteSpace(state.LastPushedHash)
+                && (previousHash is null || !string.Equals(state.LastPushedHash, previousHash, StringComparison.OrdinalIgnoreCase)))
+                return state;
+            await Task.Delay(50, cancellationToken);
+        }
+
+        return state;
+    }
 
     private static async Task<HostGoogleAriState> ReadStateAsync(HostTestContext host)
     {

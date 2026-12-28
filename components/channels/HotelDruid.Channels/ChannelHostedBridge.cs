@@ -185,6 +185,18 @@ public sealed class ChannelHostedBridge
         var mapping = await _client.GetAsync<ChannelBookingMapping>(_settings, "/api/channels/booking-mapping", cancellationToken);
         if (mapping is not null && !string.IsNullOrWhiteSpace(mapping.ChannelId))
             await SendAsync(socket, ChannelHostEvents.BookingMappingPublished, mapping, cancellationToken);
+
+        var google = await _client.GetAsync<ChannelGoogleMapping>(_settings, "/api/channels/google-mapping", cancellationToken);
+        if (google is not null && !string.IsNullOrWhiteSpace(google.ChannelId))
+            await SendAsync(socket, ChannelHostEvents.GoogleMappingPublished, google, cancellationToken);
+
+        var expedia = await _client.GetAsync<ChannelExpediaMapping>(_settings, "/api/channels/expedia-mapping", cancellationToken);
+        if (expedia is not null && !string.IsNullOrWhiteSpace(expedia.ChannelId))
+            await SendAsync(socket, ChannelHostEvents.ExpediaMappingPublished, expedia, cancellationToken);
+
+        var airbnb = await _client.GetAsync<ChannelAirbnbMapping>(_settings, "/api/channels/airbnb-mapping", cancellationToken);
+        if (airbnb is not null && !string.IsNullOrWhiteSpace(airbnb.ChannelId))
+            await SendAsync(socket, ChannelHostEvents.AirbnbMappingPublished, airbnb, cancellationToken);
     }
 
     private async Task HandleAsync(ClientWebSocket socket, ChannelHostEnvelope envelope, CancellationToken cancellationToken)
@@ -210,6 +222,30 @@ public sealed class ChannelHostedBridge
             var state = ChannelHostJson.Payload<ChannelBookingDeliveryState>(envelope);
             if (state is not null)
                 await _client.PostAsync(_settings, "/api/channels/booking-status", state, cancellationToken);
+            return;
+        }
+
+        if (string.Equals(envelope.Type, ChannelHostEvents.GoogleStatePublished, StringComparison.OrdinalIgnoreCase))
+        {
+            var state = ChannelHostJson.Payload<ChannelGoogleDeliveryState>(envelope);
+            if (state is not null)
+                await _client.PostAsync(_settings, "/api/channels/google-status", state, cancellationToken);
+            return;
+        }
+
+        if (string.Equals(envelope.Type, ChannelHostEvents.ExpediaStatePublished, StringComparison.OrdinalIgnoreCase))
+        {
+            var state = ChannelHostJson.Payload<ChannelExpediaDeliveryState>(envelope);
+            if (state is not null)
+                await _client.PostAsync(_settings, "/api/channels/expedia-status", state, cancellationToken);
+            return;
+        }
+
+        if (string.Equals(envelope.Type, ChannelHostEvents.AirbnbStatePublished, StringComparison.OrdinalIgnoreCase))
+        {
+            var state = ChannelHostJson.Payload<ChannelAirbnbDeliveryState>(envelope);
+            if (state is not null)
+                await _client.PostAsync(_settings, "/api/channels/airbnb-status", state, cancellationToken);
             return;
         }
 

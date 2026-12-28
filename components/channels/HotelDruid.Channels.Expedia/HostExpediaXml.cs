@@ -16,6 +16,8 @@ public static class HostExpediaXml
     public const string InvCountPath = "/eqc/ar/inv";
     public const string RateAmountPath = "/eqc/ar/rate";
     public const string AvailPath = "/eqc/ar/avail";
+    public const string BookingRetrievalPath = "/eqc/br";
+    public const string BookingConfirmPath = "/eqc/bc";
 
     public static IReadOnlyList<HostExpediaMessage> BuildAll(
         HostExpediaTarget target,
@@ -153,8 +155,137 @@ public static class HostExpediaXml
         }
     }
 
+    public static string BuildRetrieve(HostExpediaTarget target, DateTimeOffset now)
+    {
+        var xml = Open("OTA_ReadRQ", target, now);
+        xml.Append("<ReadRequests><HotelReadRequest HotelCode=\"").Append(Esc(HotelCode(target))).Append("\"/></ReadRequests>");
+        xml.Append("</OTA_ReadRQ>");
+        return xml.ToString();
+    }
+
+    public static string BuildAck(HostExpediaTarget target, HostExpediaReservation reservation, DateTimeOffset now)
+    {
+        var xml = new StringBuilder();
+        xml.Append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>");
+        xml.Append("<OTA_HotelResNotifRS xmlns=\"").Append(OtaXmlCodec.Namespace).Append('"')
+            .Append(" TimeStamp=\"").Append(OtaXmlCodec.Stamp(now)).Append('"')
+            .Append(" Version=\"1.0\" Target=\"").Append(target.DryRun ? "Test" : "Production").Append("\">");
+        xml.Append("<Success/>");
+        xml.Append("<HotelReservations><HotelReservation><ResGlobalInfo><HotelReservationIDs>");
+        xml.Append("<HotelReservationID ResID_Type=\"14\" ResID_Value=\"").Append(Esc(reservation.BookingReference)).Append("\"/>");
+        xml.Append("</HotelReservationIDs></ResGlobalInfo></HotelReservation></HotelReservations>");
+        xml.Append("</OTA_HotelResNotifRS>");
+        return xml.ToString();
+    }
+
+    public static IReadOnlyList<HostExpediaReservation> ParseReservations(string xml, HostExpediaTarget target)
+    {
+        if (string.IsNullOrWhiteSpace(xml))
+            return [];
+        var document = XDocument.Parse(xml, LoadOptions.None);
+        var rows = new List<HostExpediaReservation>();
+        foreach (var node in document.Descendants().Where(item =>
+            item.Name.LocalName is "HotelReservation" or "HotelResModify" or "Booking"))
+        {
+            var parsed = ParseOne(node, target);
+            if (parsed is not null)
+                rows.Add(parsed);
+        }
+        return rows;
+    }
+
     public static double NightAmount(double roomPrice, int guests, double? pricePerPerson)
         => ChannelDailyRates.StayTotal([new ChannelNightRate { Price = roomPrice }], guests, pricePerPerson);
+
+    private static HostExpediaReservation? ParseOne(XElement node, HostExpediaTarget target)
+    {
+        var reference = Attr(node, "id")
+            ?? Attr(node, "ResID")
+            ?? FirstValue(node, "HotelReservationID", "ResID_Value")
+            ?? FirstValue(node, "UniqueID", "ID")
+            ?? "";
+        if (string.IsNullOrWhiteSpace(reference))
+            return null;
+
+        var status = Attr(node, "ResStatus")
+            ?? Attr(node, "type")
+            ?? ChildValue(node, "ResStatus")
+            ?? "";
+        var start = FirstValue(node, "TimeSpan", "Start")
+            ?? FirstValue(node, "StayDate", "arrival")
+            ?? Attr(node, "arrival")
+            ?? "";
+        var end = FirstValue(node, "TimeSpan", "End")
+            ?? FirstValue(node, "StayDate", "departure")
+            ?? Attr(node, "departure")
+            ?? "";
+        var expediaRoom = FirstValue(node, "RoomType", "RoomTypeCode")
+            ?? FirstValue(node, "RoomType", "InvTypeCode")
+            ?? Attr(node, "roomTypeID");
+        var expediaRate = FirstValue(node, "RatePlan", "RatePlanCode")
+            ?? Attr(node, "ratePlanID");
+        var guestsText = FirstValue(node, "GuestCount", "Count") ?? Attr(node, "GuestCount");
+        var guests = int.TryParse(guestsText, out var parsedGuests) && parsedGuests > 0 ? parsedGuests : 1;
+        var notes = string.Join(" ", node.Descendants().Where(item => item.Name.LocalName is "Text" or "Comment")
+            .Select(item => item.Value.Trim())
+            .Where(value => !string.IsNullOrWhiteSpace(value))
+            .Take(4));
+
+        return new HostExpediaReservation
+        {
+            BookingReference = reference.Trim(),
+            Event = EventOf(node, status),
+            Arrival = DateOnly.TryParse(start, out var arrival) ? arrival.ToString("yyyy-MM-dd") : start,
+            Departure = DateOnly.TryParse(end, out var departure) ? departure.ToString("yyyy-MM-dd") : end,
+            Guests = guests,
+            RoomTypeId = Reverse(target.RoomTypeMap, expediaRoom),
+            OfferId = Reverse(target.RatePlanMap, expediaRate),
+            GuestName = FirstDescendantValue(node, "Surname") ?? FirstDescendantValue(node, "LastName") ?? Attr(node, "GuestName"),
+            FirstName = FirstDescendantValue(node, "GivenName") ?? FirstDescendantValue(node, "FirstName"),
+            GuestEmail = FirstDescendantValue(node, "Email"),
+            GuestPhone = FirstValue(node, "Telephone", "PhoneNumber") ?? FirstDescendantValue(node, "Telephone"),
+            Notes = string.IsNullOrWhiteSpace(notes) ? null : notes,
+            RequestType = "reservation"
+        };
+    }
+
+    private static string EventOf(XElement node, string status)
+    {
+        var value = (status + " " + node.Name.LocalName).ToLowerInvariant();
+        if (value.Contains("cancel", StringComparison.Ordinal))
+            return HostExpediaEvents.Cancelled;
+        if (value.Contains("modif", StringComparison.Ordinal) || node.Name.LocalName == "HotelResModify")
+            return HostExpediaEvents.Modified;
+        return HostExpediaEvents.New;
+    }
+
+    private static string Reverse(Dictionary<string, string>? map, string? partnerId)
+    {
+        if (string.IsNullOrWhiteSpace(partnerId))
+            return partnerId ?? "";
+        if (map is null || map.Count == 0)
+            return partnerId;
+        foreach (var pair in map)
+        {
+            if (string.Equals(pair.Value, partnerId, StringComparison.OrdinalIgnoreCase))
+                return pair.Key;
+        }
+        return partnerId;
+    }
+
+    private static string? Attr(XElement node, string name)
+        => (string?)node.Attribute(name) ?? node.Attributes().FirstOrDefault(item => item.Name.LocalName == name)?.Value;
+
+    private static string? ChildValue(XElement node, string localName)
+        => node.Elements().FirstOrDefault(item => item.Name.LocalName == localName)?.Value;
+
+    private static string? FirstValue(XElement node, string localName, string attribute)
+        => node.Descendants().FirstOrDefault(item => item.Name.LocalName == localName) is { } found
+            ? Attr(found, attribute)
+            : null;
+
+    private static string? FirstDescendantValue(XElement node, string localName)
+        => node.Descendants().FirstOrDefault(item => item.Name.LocalName == localName)?.Value;
 
     private static StringBuilder Open(string root, HostExpediaTarget target, DateTimeOffset now)
     {

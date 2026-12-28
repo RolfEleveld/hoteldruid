@@ -116,6 +116,14 @@ public sealed class HostPublicKeyWrite
     public string? PublicKeyPem { get; set; }
 }
 
+public sealed class HostIncomingHandoff
+{
+    public bool ActionTaken { get; set; }
+    public int Status { get; set; }
+    public string? Error { get; set; }
+    public HostDeliveryRecord? Delivery { get; set; }
+}
+
 public static class HostCollections
 {
     public const string Tokens = "host_tokens";
@@ -131,8 +139,10 @@ public static class HostCollections
     public const string BookingReservations = "host_booking_reservations";
     public const string Expedia = "host_expedia";
     public const string ExpediaState = "host_expedia_state";
+    public const string ExpediaReservations = "host_expedia_reservations";
     public const string Airbnb = "host_airbnb";
     public const string AirbnbState = "host_airbnb_state";
+    public const string AirbnbReservations = "host_airbnb_reservations";
     public const string Website = "host_website";
     public const string WebsiteState = "host_website_state";
 }

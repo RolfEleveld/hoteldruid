@@ -9,6 +9,7 @@ public sealed class HostAirbnbTarget
     public string HotelId { get; set; } = "hotel";
     public string ChannelId { get; set; } = "";
     public string ListingId { get; set; } = "";
+    public string ClientId { get; set; } = "";
     public string BaseUrl { get; set; } = HostAirbnb.DefaultBaseUrl;
     public string CurrencyCode { get; set; } = "EUR";
     public int HorizonDays { get; set; } = HostAirbnb.DefaultHorizonDays;
@@ -29,12 +30,17 @@ public sealed class HostAirbnbState
     public string? LastError { get; set; }
     public string? LastPayloadHash { get; set; }
     public bool LastDryRun { get; set; }
+    public DateTimeOffset? LastPollUtc { get; set; }
+    public DateTimeOffset? LastPollSuccessUtc { get; set; }
+    public string? LastPollError { get; set; }
+    public int LastPollCount { get; set; }
 }
 
 public sealed class HostAirbnbView
 {
     public HostAirbnbTarget Target { get; set; } = new();
     public HostAirbnbState State { get; set; } = new();
+    public bool CredentialsConfigured { get; set; }
 }
 
 public sealed class HostAirbnbPushResult
@@ -68,16 +74,61 @@ public sealed class HostAirbnbCalendar
     public List<HostAirbnbCalendarDay> Days { get; set; } = [];
 }
 
+public sealed class HostAirbnbPreview
+{
+    public string HotelId { get; set; } = "";
+    public string ChannelId { get; set; } = "";
+    public string Hash { get; set; } = "";
+    public HostAirbnbCalendar Calendar { get; set; } = new();
+}
+
+public sealed class HostAirbnbPollResult
+{
+    public string HotelId { get; set; } = "";
+    public string ChannelId { get; set; } = "";
+    public bool DryRun { get; set; }
+    public int Retrieved { get; set; }
+    public int HandedOff { get; set; }
+    public int Acknowledged { get; set; }
+    public int Skipped { get; set; }
+    public string? Error { get; set; }
+    public HostAirbnbState State { get; set; } = new();
+}
+
+public sealed class HostAirbnbReservationRecord
+{
+    public string Id { get; set; } = "";
+    public string HotelId { get; set; } = "hotel";
+    public string ChannelId { get; set; } = "";
+    public string BookingReference { get; set; } = "";
+    public string Event { get; set; } = HostAirbnbEvents.New;
+    public string RequestId { get; set; } = "";
+    public string Arrival { get; set; } = "";
+    public string Departure { get; set; } = "";
+    public string Status { get; set; } = "";
+    public bool HandedOff { get; set; }
+    public bool Acknowledged { get; set; }
+    public DateTimeOffset UpdatedAtUtc { get; set; }
+}
+
+public static class HostAirbnbEvents
+{
+    public const string New = "new";
+    public const string Modified = "modified";
+    public const string Cancelled = "cancelled";
+}
+
 public sealed class HostAirbnbReservation
 {
     public string BookingReference { get; set; } = "";
-    public string Event { get; set; } = "created";
+    public string Event { get; set; } = HostAirbnbEvents.New;
     public string Arrival { get; set; } = "";
     public string Departure { get; set; } = "";
     public int Guests { get; set; } = 1;
     public string? OfferId { get; set; }
     public string? RoomTypeId { get; set; }
     public string? GuestName { get; set; }
+    public string? FirstName { get; set; }
     public string? GuestEmail { get; set; }
     public string? GuestPhone { get; set; }
     public string? Notes { get; set; }

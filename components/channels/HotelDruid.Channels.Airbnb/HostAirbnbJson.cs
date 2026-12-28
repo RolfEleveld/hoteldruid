@@ -68,4 +68,112 @@ public static class HostAirbnbJson
     public static string PayloadHash(HostAirbnbCalendar calendar)
         => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
             System.Text.Encoding.UTF8.GetBytes(Serialize(calendar)))).ToLowerInvariant();
+
+    public static IReadOnlyList<HostAirbnbReservation> ParseReservations(string json, HostAirbnbTarget target)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+            return [];
+        using var document = JsonDocument.Parse(json);
+        var root = document.RootElement;
+        var rows = new List<HostAirbnbReservation>();
+        if (root.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var item in root.EnumerateArray())
+                Add(rows, item, target);
+            return rows;
+        }
+
+        if (root.TryGetProperty("reservations", out var list) && list.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var item in list.EnumerateArray())
+                Add(rows, item, target);
+        }
+        else
+        {
+            Add(rows, root, target);
+        }
+
+        return rows;
+    }
+
+    private static void Add(List<HostAirbnbReservation> rows, JsonElement item, HostAirbnbTarget target)
+    {
+        var reference = Text(item, "confirmation_code") ?? Text(item, "confirmationCode") ?? Text(item, "id");
+        if (string.IsNullOrWhiteSpace(reference))
+            return;
+        var status = Text(item, "status") ?? Text(item, "status_type") ?? "";
+        var listing = Text(item, "listing_id") ?? Text(item, "listingId");
+        var roomType = Reverse(target.RoomTypeMap, listing);
+        rows.Add(new HostAirbnbReservation
+        {
+            BookingReference = reference.Trim(),
+            Event = EventOf(status),
+            Arrival = Date(Text(item, "start_date") ?? Text(item, "startDate")),
+            Departure = Date(Text(item, "end_date") ?? Text(item, "endDate")),
+            Guests = Number(item, "guest_count") ?? Number(item, "number_of_guests") ?? 1,
+            RoomTypeId = string.IsNullOrWhiteSpace(roomType) ? null : roomType,
+            OfferId = Reverse(target.RatePlanMap, Text(item, "rate_plan_id") ?? Text(item, "ratePlanId")),
+            GuestName = Text(item, "guest_last_name") ?? Text(item, "guestLastName") ?? Text(item, "last_name"),
+            FirstName = Text(item, "guest_first_name") ?? Text(item, "guestFirstName") ?? Text(item, "first_name"),
+            GuestEmail = Text(item, "guest_email") ?? Text(item, "guestEmail"),
+            GuestPhone = Text(item, "guest_phone") ?? Text(item, "guestPhone"),
+            Notes = Text(item, "notes"),
+            RequestType = "reservation"
+        });
+    }
+
+    private static string EventOf(string status)
+    {
+        var value = status.Trim().ToLowerInvariant();
+        if (value.Contains("cancel", StringComparison.Ordinal))
+            return HostAirbnbEvents.Cancelled;
+        if (value.Contains("alter", StringComparison.Ordinal) || value.Contains("modif", StringComparison.Ordinal))
+            return HostAirbnbEvents.Modified;
+        return HostAirbnbEvents.New;
+    }
+
+    private static string Reverse(Dictionary<string, string>? map, string? partnerId)
+    {
+        if (string.IsNullOrWhiteSpace(partnerId))
+            return "";
+        if (map is null || map.Count == 0)
+            return partnerId;
+        foreach (var pair in map)
+        {
+            if (string.Equals(pair.Value, partnerId, StringComparison.OrdinalIgnoreCase))
+                return pair.Key;
+        }
+        return partnerId;
+    }
+
+    private static string Date(string? value)
+        => DateOnly.TryParse(value, out var day) ? day.ToString("yyyy-MM-dd") : value ?? "";
+
+    private static string? Text(JsonElement item, string name)
+    {
+        if (item.ValueKind != JsonValueKind.Object)
+            return null;
+        if (item.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String)
+            return value.GetString();
+        foreach (var property in item.EnumerateObject())
+        {
+            if (string.Equals(property.Name, name, StringComparison.OrdinalIgnoreCase) && property.Value.ValueKind == JsonValueKind.String)
+                return property.Value.GetString();
+        }
+        return null;
+    }
+
+    private static int? Number(JsonElement item, string name)
+    {
+        if (item.ValueKind != JsonValueKind.Object)
+            return null;
+        if (item.TryGetProperty(name, out var value) && value.TryGetInt32(out var number) && number > 0)
+            return number;
+        foreach (var property in item.EnumerateObject())
+        {
+            if (string.Equals(property.Name, name, StringComparison.OrdinalIgnoreCase) && property.Value.TryGetInt32(out number) && number > 0)
+                return number;
+        }
+        return null;
+    }
 }

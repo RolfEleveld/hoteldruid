@@ -1,6 +1,6 @@
 # Channel management
 
-Channel management is an add-on beside the hotel API, in the same way as personal access tokens. The library is `components/channels/HotelDruid.Channels`. The local agent is `components/channels/HotelDruid.Channels.Agent`. The hosted agent is `components/channels/HotelDruid.Channels.Host`. Booking.com is `components/channels/HotelDruid.Channels.BookingCom`. Google Hotels is `components/channels/HotelDruid.Channels.Google`. Expedia is `components/channels/HotelDruid.Channels.Expedia`. Airbnb is `components/channels/HotelDruid.Channels.Airbnb`. The hotel website is `components/channels/HotelDruid.Channels.Website`. Shared OTA XML is `components/channels/HotelDruid.Channels.OtaXml`. Secure storage and TLS are extensions in `components/extensions`. The API loads the library. Channel records stay in the hotel data folder as one JSON file each. There is no database.
+Channel management is an add-on beside the hotel API, in the same way as personal access tokens. The library is `components/channels/HotelDruid.Channels`. The local agent is `components/channels/HotelDruid.Channels.Agent`. The hosted agent is `components/channels/HotelDruid.Channels.Host`. Booking.com is `components/channels/HotelDruid.Channels.BookingCom`. Google Hotels is `components/channels/HotelDruid.Channels.Google`. Expedia is `components/channels/HotelDruid.Channels.Expedia`. Airbnb is `components/channels/HotelDruid.Channels.Airbnb`. The hotel website widget is `components/channels/HotelDruid.Channels.Website`. Host.Core is `components/channels/HotelDruid.Channels.Host.Core`. Shared OTA XML is `components/channels/HotelDruid.Channels.OtaXml`. Secure storage and TLS are extensions in `components/extensions`. The API loads the library. Channel records stay in the hotel data folder as one JSON file each. There is no database.
 
 A plain hotel runs with no channel components added. Adding a channel adds the components it needs. The catalog is [components.md](components.md). The TLS extension can validate the local TLS setup. Browser certificate trust stays the hotel's responsibility.
 
@@ -22,11 +22,11 @@ PAT is a requirement when the agent signs in with a token. The PAT feature stays
 - A landing widget on Home. It appears only while channel management is on. Each activated channel shows its last bookings. The count defaults to 3 and is set on the widget menu. The widget also shows how many Incoming bookings wait on Received.
 - A local agent that runs on a schedule and calls the hotel API on the same machine
 - A hosted agent, `HotelDruid.Channels.Host`. The hotel connects outbound over HTTPS WebSockets. The hotel needs no inbound port.
-- A hotel website sales channel. Adding the `website` recipe creates that channel. A web-form token quotes from the cached website availability and daily rates, then submits a booking or a reservation. The hotel website can embed the widget or link the landing page. Only offers the hotel enabled on the website channel set are quoted. Optional enabled offer ids and tariff ids keep only those rate plans.
-- A Google Hotels ARI connector on the hosted agent. Cached availability and daily rates are pushed as Hotel Center XML when a snapshot changes. Delivery state advances only after Google accepts the payload.
+- A hotel website sales channel. Adding the `website` recipe creates that channel. The website widget component serves the booking page, can tick and bridge like the local agent, and posts quotes and stay requests to the hosted agent. A web-form token quotes from the cached website availability and daily rates, then submits a booking or a reservation. The hotel website can embed the widget or link the landing page. Only offers the hotel enabled on the website channel set are quoted. Optional enabled offer ids and tariff ids keep only those rate plans. This channel does not follow the Booking.com connector set.
+- A Google Hotels ARI connector on the hosted agent. Cached availability and daily rates are pushed as Hotel Center XML when a snapshot changes. Delivery state advances only after Google accepts the payload. The Channels page maps the Google hotel, property, landing page, room types, and offers. Channels also shows the latest Google Hotels delivery report.
 - A Booking.com Connectivity connector on the hosted agent. Cached availability and daily rates are pushed as OTA 2003B XML. Reservations are polled and acknowledged only after the hotel or the encrypted offline queue has acted. The Channels page maps the Booking.com hotel, room types, and offers. A desk no-show on a Booking.com stay is reported back to Booking.com. Payment-detail exchange with the OTA stays off.
-- An Expedia ARI connector. Cached availability and daily rates are pushed as OTA XML. Only hotel-enabled channel-set offers are published. A rate-plan map with rows keeps only those mapped offers.
-- An Airbnb calendar connector. Cached availability and daily rates are pushed as calendar JSON. The same hotel-enabled offer and rate-plan rules apply.
+- An Expedia connector on the hosted agent. Cached availability and daily rates are pushed as OTA XML. Reservations are polled and acknowledged only after the hotel or the encrypted offline queue has acted. The Channels page maps the Expedia property, room types, and offers. Channels also shows the latest Expedia delivery report. Only hotel-enabled channel-set offers are published. A rate-plan map with rows keeps only those mapped offers.
+- An Airbnb connector on the hosted agent. Cached availability and daily rates are pushed as calendar JSON. Reservations are polled and acknowledged only after the hotel or the encrypted offline queue has acted. The Channels page maps the Airbnb listing, room types, and offers. Channels also shows the latest Airbnb delivery report. The same hotel-enabled offer and rate-plan rules apply.
 
 ## Local agent sign-in
 
@@ -201,11 +201,12 @@ PUT    /api/host/admin/google/{hotelId}
 GET    /api/host/admin/google/{hotelId}
 DELETE /api/host/admin/google/{hotelId}
 POST   /api/host/admin/google/{hotelId}/push
+GET    /api/host/admin/google/{hotelId}/preview
 GET    /api/host/admin/google/{hotelId}/listings
 GET    /api/host/google/landing-pages/{hotelId}
 ```
 
-`PUT` stores `partnerId` or `accountId`, `googleHotelId`, `channelId`, `baseUrl` (default `https://www.google.com`), `landingPageBaseUrl`, property name, address, city, country, currency, latitude, longitude, phone, `horizonDays` (default 370, minimum 365), `enabled`, and `dryRun`. A cached snapshot shorter than 365 nights is refused. Files:
+`PUT` stores `partnerId` or `accountId`, `googleHotelId`, `channelId`, `baseUrl` (default `https://www.google.com`), `landingPageBaseUrl`, property name, address, city, country, currency, latitude, longitude, phone, `horizonDays` (default 370, minimum 365), `roomTypeMap`, `ratePlanMap`, `enabled`, and `dryRun`. A cached snapshot shorter than 365 nights is refused. The desk can store the same mapping at `PUT /api/channels/google-mapping`. Files:
 
 ```
 <data>/collections/host_google_ari/<hotelId>.json
@@ -223,11 +224,11 @@ Each message is UTF-8 `application/xml` and stays under 5 MB. Consecutive nights
 
 The payload hash is compared with `lastPushedHash`. An unchanged hash is not sent again. Google can answer HTTP 200 with `<Errors>` or `<Issues>` in the XML body. That counts as a failed delivery. `lastPushedHash` and `lastSuccessUtc` move only after HTTP 2xx and a clean XML body. A failure is stored with its time, and the next snapshot event or manual push retries the unacknowledged state.
 
-`DryRun` builds and validates the XML and does not POST it. Use that for Hotel Center certification before the first live push. Point `baseUrl` at a staging or mock host for the same checks.
+`DryRun` builds and validates the XML and does not POST it. `GET /api/host/admin/google/{hotelId}/preview` returns the same ARI messages, plus the hotel list and the landing-page feed. Use that for Hotel Center certification before the first live push. Point `baseUrl` at a staging or mock host for the same checks.
 
 The landing-page feed is Google `<PointsOfSale>` XML. The URL is the hotel `/book` page with the web-form token and Google variables `(CHECKINYEAR)-(CHECKINMONTH)-(CHECKINDAY)`, `(CHECKOUTYEAR)-(CHECKOUTMONTH)-(CHECKOUTDAY)`, `(NUM-ADULTS)`, `(ROOM-ID)`, `(RATE-PLAN-ID)`, and `(USER-LANGUAGE)`. Those names match the `/book` query parameters `checkin`, `checkout`, `adults`, `roomType`, `offer`, and `lang`. `GET /api/host/admin/google/{hotelId}/listings` returns the hotel-list XML built from the stored property metadata.
 
-Hotel Center onboarding still needs the partner account, the hotel list, and this landing-page feed. Google authenticates ARI uploads by IP allowlisting. Give Hotel Center the public addresses of the hosted agent. Keep the hosted agent on HTTPS. Do not open an inbound port on the hotel.
+Hotel Center onboarding still needs the partner account, the hotel list, and this landing-page feed. Google authenticates ARI uploads by IP allowlisting. Give Hotel Center the public addresses of the hosted agent. Keep the hosted agent on HTTPS. Do not open an inbound port on the hotel. Certification is a later request to Google, made when a live hotel asks for production traffic. The software component set is already in place, including preview and dry-run. The hosting service can run that validation as a later live-hotel job. The certification notes are in [components/channels/HotelDruid.Channels.Google/README.md](../components/channels/HotelDruid.Channels.Google/README.md).
 
 ## Booking.com Connectivity
 
@@ -244,6 +245,8 @@ POST   /api/host/admin/booking/{hotelId}/poll
 POST   /api/host/admin/booking/{hotelId}/report
 GET    /api/host/admin/booking/{hotelId}/preview
 ```
+
+The Channels page stores the Google Hotels mapping on the hotel: Google hotel id, partner or account, landing page, room-type map, offer map, enabled, and dry run. The hosted agent publishes the latest Google push state back to the hotel, and Channels shows that delivery report.
 
 The Channels page stores the same mapping on the hotel: Booking.com hotel id, channel, optional machine-account username, currency, room-type map, offer map, enabled, and dry run. The machine-account password stays on the hosted agent. When the hotel bridge connects, it publishes that mapping as `booking.mapping.published`, and the hosted agent stores it as the Booking.com target.
 
@@ -285,7 +288,7 @@ The payload hash is compared with `lastPushedHash`. An unchanged hash is not sen
 
 Reservation poll posts `OTA_HotelResNotifRQ` and `OTA_HotelResModifyNotifRQ` to the secure base URL. New bookings, modifications, and cancellations are parsed for reservation id, guest details, dates, room type, rate plan, occupancy, price, currency, status, and notes. Each one is handed to the hosted request path with its event. While the hotel socket is open, the request is forwarded and Booking.com is acknowledged only after `reservation.processed`. A new reservation is stored once for that channel and booking reference. A reservation with more than one room stores one stay per room in a stay group. The group id is the Booking.com reservation reference, or the first room booking reference when that reservation reference is missing. A one-room reservation stays a single stay with no group. A modification updates that same stay or every room in the group: dates, guest, occupancy, and room when the new nights are free. If the new nights are taken, the original stay stays in place and the delivery is marked conflict. A cancellation archives the stay, or every stay in the group, and frees the room. While the hotel is offline, a reservation, modification, or cancellation is encrypted with the hotel public key and stored as `pending_at_agent`, then acknowledged. An instant booking is refused with `hotel_offline` and is not acknowledged. A failed handoff is not acknowledged, so Booking.com keeps the reservation for retry. The same channel, booking reference, and event is stored once.
 
-Booking.com Connectivity Partner requirements still apply. Access needs a Connectivity Partner agreement, a machine account, mapped room types and rate plans, and at least a 12-month availability horizon. Booking.com currently onboards channel managers and PMS partners rather than a single property. Keep the hosted agent on HTTPS. Do not open an inbound port on the hotel. Do not commit machine-account passwords.
+Booking.com Connectivity Partner requirements still apply. Access needs a Connectivity Partner agreement, a machine account, mapped room types and rate plans, and at least a 12-month availability horizon. Booking.com currently onboards channel managers and PMS partners rather than a single property. Certification is a later request to Booking.com, made when a live hotel asks for production traffic. The software component set is already in place, including dry-run. Keep the hosted agent on HTTPS. Do not open an inbound port on the hotel. Do not commit machine-account passwords. The certification notes are in [components/channels/HotelDruid.Channels.BookingCom/README.md](../components/channels/HotelDruid.Channels.BookingCom/README.md).
 
 Container:
 
@@ -319,21 +322,105 @@ POST   /api/channels/components/{id}
 POST   /api/channels/recipes/{recipe}
 ```
 
-## Expedia, Airbnb, and the hotel website
+## Expedia
 
-Expedia and Airbnb use the same hosted admin token as Booking.com and Google. The hotel still enables which Daily offers those channels sell with a channel set. A rate-plan map with rows publishes only those mapped offers.
+The hosted agent can push Availability, Rates, and Inventory to Expedia and poll reservations. The hotel still connects outbound over HTTPS WebSockets. Expedia never calls the hotel. Configuration and delivery state are one JSON file each under the hosted-agent data folder. There is no database. The hosted agent still stores no readable guest name, email, phone, or notes.
+
+Admin routes use the same admin token as the other hosted-agent admin routes.
 
 ```
 PUT    /api/host/admin/expedia/{hotelId}
 GET    /api/host/admin/expedia/{hotelId}
 DELETE /api/host/admin/expedia/{hotelId}
 POST   /api/host/admin/expedia/{hotelId}/push
+POST   /api/host/admin/expedia/{hotelId}/poll
+GET    /api/host/admin/expedia/{hotelId}/preview
 POST   /api/host/admin/expedia/{hotelId}/reservations
+```
+
+`PUT` stores `propertyId`, `channelId`, `username` (optional override), `baseUrl` (default `https://services.expediapartnercentral.com`), `currencyCode`, `horizonDays` (default 370, minimum 365), `roomTypeMap`, `ratePlanMap`, `enabled`, and `dryRun`. A cached snapshot shorter than 365 nights is refused. The desk can store the same mapping at `PUT /api/channels/expedia-mapping`. Files:
+
+```
+<data>/collections/host_expedia/<hotelId>.json
+<data>/collections/host_expedia_state/<hotelId>.json
+<data>/collections/host_expedia_reservations/<id>.json
+```
+
+Partner credentials stay out of those files:
+
+```
+HOTELDRUID_HOST_EXPEDIA_USERNAME=...
+HOTELDRUID_HOST_EXPEDIA_PASSWORD=...
+HOTELDRUID_HOST_EXPEDIA_POLL_SECONDS=60
+```
+
+The same values can be set as `HostExpediaUsername`, `HostExpediaPassword`, and `HostExpediaPollSeconds`. A poll interval of 0 turns the background poll off. Live posts use HTTP Basic authentication.
+
+When the hotel publishes a changed availability or rate snapshot, or when an administrator posts the push route, the hosted agent reads the cached snapshots for that channel. A missing or expired snapshot is refused and nothing is sent. The connector builds inventory, rates, and availability XML to `/eqc/ar/inv`, `/eqc/ar/rate`, and `/eqc/ar/avail`. Nightly amounts match the `/book` quote. Room type and offer ids are mapped through `roomTypeMap` and `ratePlanMap`.
+
+The payload hash is compared with `lastPushedHash`. An unchanged hash is not sent again. `lastPushedHash` and `lastSuccessUtc` move only after Expedia accepts the payload. `DryRun` builds and validates the XML and does not POST it. `GET /api/host/admin/expedia/{hotelId}/preview` returns the same messages.
+
+Reservation poll posts `OTA_ReadRQ` to `/eqc/br`. New bookings, modifications, and cancellations use the shared booking path. Expedia is acknowledged at `/eqc/bc` only after the hotel or the encrypted queue has acted. The same channel, booking reference, and event is stored once.
+
+Expedia certification is a later request to Expedia, made when a live hotel asks for production traffic. The software component set is already in place, including preview and dry-run. The hosting service can run that validation as a later live-hotel job. Keep the hosted agent on HTTPS. Do not open an inbound port on the hotel. Do not commit partner passwords. The certification notes are in [components/channels/HotelDruid.Channels.Expedia/README.md](../components/channels/HotelDruid.Channels.Expedia/README.md).
+
+## Airbnb
+
+The hosted agent can push the calendar to Airbnb and poll reservations. The hotel still connects outbound over HTTPS WebSockets. Airbnb never calls the hotel. Configuration and delivery state are one JSON file each under the hosted-agent data folder. There is no database. The hosted agent still stores no readable guest name, email, phone, or notes.
+
+Admin routes use the same admin token as the other hosted-agent admin routes.
+
+```
 PUT    /api/host/admin/airbnb/{hotelId}
 GET    /api/host/admin/airbnb/{hotelId}
 DELETE /api/host/admin/airbnb/{hotelId}
 POST   /api/host/admin/airbnb/{hotelId}/push
+POST   /api/host/admin/airbnb/{hotelId}/poll
+GET    /api/host/admin/airbnb/{hotelId}/preview
 POST   /api/host/admin/airbnb/{hotelId}/reservations
+```
+
+`PUT` stores `listingId`, `channelId`, `clientId` (optional override), `baseUrl` (default `https://api.airbnb.com`), `currencyCode`, `horizonDays` (default 370, minimum 365), `roomTypeMap`, `ratePlanMap`, `enabled`, and `dryRun`. A cached snapshot shorter than 365 nights is refused. The desk can store the same mapping at `PUT /api/channels/airbnb-mapping`. Files:
+
+```
+<data>/collections/host_airbnb/<hotelId>.json
+<data>/collections/host_airbnb_state/<hotelId>.json
+<data>/collections/host_airbnb_reservations/<id>.json
+```
+
+Partner credentials stay out of those files:
+
+```
+HOTELDRUID_HOST_AIRBNB_CLIENT_ID=...
+HOTELDRUID_HOST_AIRBNB_TOKEN=...
+HOTELDRUID_HOST_AIRBNB_POLL_SECONDS=60
+```
+
+The same values can be set as `HostAirbnbClientId`, `HostAirbnbToken`, and `HostAirbnbPollSeconds`. A poll interval of 0 turns the background poll off. Live posts use a Bearer token.
+
+When the hotel publishes a changed availability or rate snapshot, or when an administrator posts the push route, the hosted agent reads the cached snapshots for that channel. A missing or expired snapshot is refused and nothing is sent. The connector posts calendar JSON to `/v2/calendar`. Nightly amounts match the `/book` quote. Room type and offer ids are mapped through `roomTypeMap` and `ratePlanMap`.
+
+The payload hash is compared with `lastPushedHash`. An unchanged hash is not sent again. `lastPushedHash` and `lastSuccessUtc` move only after Airbnb accepts the payload. `DryRun` builds the calendar and does not POST it. `GET /api/host/admin/airbnb/{hotelId}/preview` returns the same calendar.
+
+Reservation poll reads `/v2/reservations`. New bookings, modifications, and cancellations use the shared booking path. Airbnb is acknowledged at `/v2/reservations/{code}/confirm` only after the hotel or the encrypted queue has acted. The same channel, booking reference, and event is stored once.
+
+Airbnb certification is a later request to Airbnb, made when a live hotel asks for production traffic. The software component set is already in place, including preview and dry-run. The hosting service can run that validation as a later live-hotel job. Keep the hosted agent on HTTPS. Do not open an inbound port on the hotel. Do not commit access tokens. The certification notes are in [components/channels/HotelDruid.Channels.Airbnb/README.md](../components/channels/HotelDruid.Channels.Airbnb/README.md).
+
+## Hotel website
+
+The hotel website widget is `components/channels/HotelDruid.Channels.Website`. It does not follow the Booking.com mapping, poll, or certification set. The process can tick and bridge like the local agent. It can also serve `/widget` and `/book`, then post quotes and stay requests to the hosted agent.
+
+```
+HotelDruid.Channels.Website tick --data <folder> --url https://127.0.0.1:8443
+HotelDruid.Channels.Website bridge --data <folder> --hosted https://channels.example
+HotelDruid.Channels.Website serve --hosted https://channels.example --token hdweb_...
+HotelDruid.Channels.Website quote --hosted https://channels.example --token hdweb_... --arrival 2026-07-01 --departure 2026-07-04
+HotelDruid.Channels.Website request --hosted https://channels.example --token hdweb_... --body stay.json
+```
+
+The hosted agent still serves the same widget and uses the same hosted admin token as the other hosted channels. The hotel still enables which Daily offers that channel sells with a channel set.
+
+```
 PUT    /api/host/admin/website/{hotelId}
 GET    /api/host/admin/website/{hotelId}
 DELETE /api/host/admin/website/{hotelId}

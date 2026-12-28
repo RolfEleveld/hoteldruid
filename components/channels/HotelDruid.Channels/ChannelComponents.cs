@@ -211,7 +211,7 @@ public static class ChannelComponentCatalog
         {
             Id = ChannelComponentIds.Website,
             Name = "Hotel website",
-            Role = "Direct sales channel for the hotel website booking widget.",
+            Role = "Hotel website booking widget. Ticks like the local agent and posts quotes and stays to the hosted agent.",
             Project = "components/channels/HotelDruid.Channels.Website",
             DependsOn =
             [

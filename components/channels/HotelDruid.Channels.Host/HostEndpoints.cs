@@ -67,6 +67,7 @@ public static class HostEndpoints
             if (!IsAdmin(context, options))
                 return AdminDenied(options);
             var (result, status, error) = await google.PushAsync(hotelId, force: true);
+            await context.RequestServices.GetRequiredService<HostRuntime>().PublishGoogleStateAsync(hotelId);
             if (status == 404)
                 return Results.NotFound(new { error });
             if (status == 409)
@@ -81,9 +82,21 @@ public static class HostEndpoints
             if (!IsAdmin(context, options))
                 return AdminDenied(options);
             var (xml, error) = await google.HotelListAsync(hotelId);
+            if (error is "google-target-missing")
+                return Results.NotFound(new { error });
             return error is null
                 ? Results.Content(xml!, "application/xml; charset=utf-8")
-                : Results.NotFound(new { error });
+                : Results.Json(new { error }, statusCode: 409);
+        });
+
+        app.MapGet("/api/host/admin/google/{hotelId}/preview", async (HttpContext context, string hotelId, HostGoogleAri google, HostOptions options) =>
+        {
+            if (!IsAdmin(context, options))
+                return AdminDenied(options);
+            var (preview, error) = await google.PreviewAsync(hotelId);
+            if (error is "google-target-missing")
+                return Results.NotFound(new { error });
+            return error is null ? Results.Ok(preview) : Results.Json(new { error }, statusCode: 409);
         });
 
         app.MapGet("/api/host/google/landing-pages/{hotelId}", async (HttpContext context, string hotelId, HostGoogleAri google, HostOptions options) =>
@@ -532,11 +545,32 @@ public static class HostEndpoints
                 if (!IsAdmin(context, options))
                     return AdminDenied(options);
                 var (result, status, error) = await expedia.PushAsync(hotelId, force: true);
+                await context.RequestServices.GetRequiredService<HostRuntime>().PublishExpediaStateAsync(hotelId);
                 if (status == 404)
                     return Results.NotFound(new { error });
                 if (status >= 400)
                     return Results.Json(new { error, result }, statusCode: status);
                 return Results.Ok(result);
+            });
+            app.MapPost("/api/host/admin/expedia/{hotelId}/poll", async (HttpContext context, string hotelId, HostRuntime runtime, HostOptions options) =>
+            {
+                if (!IsAdmin(context, options))
+                    return AdminDenied(options);
+                var (result, status, error) = await runtime.PollExpediaAsync(hotelId);
+                if (status == 404)
+                    return Results.NotFound(new { error });
+                if (status >= 400)
+                    return Results.Json(new { error, result }, statusCode: status);
+                return Results.Ok(result);
+            });
+            app.MapGet("/api/host/admin/expedia/{hotelId}/preview", async (HttpContext context, string hotelId, HostExpedia expedia, HostOptions options) =>
+            {
+                if (!IsAdmin(context, options))
+                    return AdminDenied(options);
+                var (preview, error) = await expedia.PreviewAsync(hotelId);
+                if (error is "expedia-target-missing")
+                    return Results.NotFound(new { error });
+                return error is null ? Results.Ok(preview) : Results.Json(new { error }, statusCode: 409);
             });
             app.MapPost("/api/host/admin/expedia/{hotelId}/reservations", async (HttpContext context, string hotelId, HostExpediaReservation body, HostExpedia expedia, HostRuntime runtime, HostOptions options) =>
             {
@@ -576,11 +610,32 @@ public static class HostEndpoints
             if (!IsAdmin(context, options))
                 return AdminDenied(options);
             var (result, status, error) = await airbnb.PushAsync(hotelId, force: true);
+            await context.RequestServices.GetRequiredService<HostRuntime>().PublishAirbnbStateAsync(hotelId);
             if (status == 404)
                 return Results.NotFound(new { error });
             if (status >= 400)
                 return Results.Json(new { error, result }, statusCode: status);
             return Results.Ok(result);
+        });
+        app.MapPost("/api/host/admin/airbnb/{hotelId}/poll", async (HttpContext context, string hotelId, HostRuntime runtime, HostOptions options) =>
+        {
+            if (!IsAdmin(context, options))
+                return AdminDenied(options);
+            var (result, status, error) = await runtime.PollAirbnbAsync(hotelId);
+            if (status == 404)
+                return Results.NotFound(new { error });
+            if (status >= 400)
+                return Results.Json(new { error, result }, statusCode: status);
+            return Results.Ok(result);
+        });
+        app.MapGet("/api/host/admin/airbnb/{hotelId}/preview", async (HttpContext context, string hotelId, HostAirbnb airbnb, HostOptions options) =>
+        {
+            if (!IsAdmin(context, options))
+                return AdminDenied(options);
+            var (preview, error) = await airbnb.PreviewAsync(hotelId);
+            if (error is "airbnb-target-missing")
+                return Results.NotFound(new { error });
+            return error is null ? Results.Ok(preview) : Results.Json(new { error }, statusCode: 409);
         });
         app.MapPost("/api/host/admin/airbnb/{hotelId}/reservations", async (HttpContext context, string hotelId, HostAirbnbReservation body, HostAirbnb airbnb, HostRuntime runtime, HostOptions options) =>
         {

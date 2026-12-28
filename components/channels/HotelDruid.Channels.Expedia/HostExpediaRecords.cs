@@ -9,6 +9,7 @@ public sealed class HostExpediaTarget
     public string HotelId { get; set; } = "hotel";
     public string ChannelId { get; set; } = "";
     public string PropertyId { get; set; } = "";
+    public string Username { get; set; } = "";
     public string BaseUrl { get; set; } = HostExpedia.DefaultBaseUrl;
     public string CurrencyCode { get; set; } = "EUR";
     public int HorizonDays { get; set; } = HostExpedia.DefaultHorizonDays;
@@ -29,12 +30,17 @@ public sealed class HostExpediaState
     public string? LastError { get; set; }
     public string? LastPayloadHash { get; set; }
     public bool LastDryRun { get; set; }
+    public DateTimeOffset? LastPollUtc { get; set; }
+    public DateTimeOffset? LastPollSuccessUtc { get; set; }
+    public string? LastPollError { get; set; }
+    public int LastPollCount { get; set; }
 }
 
 public sealed class HostExpediaView
 {
     public HostExpediaTarget Target { get; set; } = new();
     public HostExpediaState State { get; set; } = new();
+    public bool CredentialsConfigured { get; set; }
 }
 
 public sealed class HostExpediaPushResult
@@ -57,16 +63,61 @@ public sealed class HostExpediaMessage
     public string Xml { get; set; } = "";
 }
 
+public sealed class HostExpediaPreview
+{
+    public string HotelId { get; set; } = "";
+    public string ChannelId { get; set; } = "";
+    public string Hash { get; set; } = "";
+    public List<HostExpediaMessage> Messages { get; set; } = [];
+}
+
+public sealed class HostExpediaPollResult
+{
+    public string HotelId { get; set; } = "";
+    public string ChannelId { get; set; } = "";
+    public bool DryRun { get; set; }
+    public int Retrieved { get; set; }
+    public int HandedOff { get; set; }
+    public int Acknowledged { get; set; }
+    public int Skipped { get; set; }
+    public string? Error { get; set; }
+    public HostExpediaState State { get; set; } = new();
+}
+
+public sealed class HostExpediaReservationRecord
+{
+    public string Id { get; set; } = "";
+    public string HotelId { get; set; } = "hotel";
+    public string ChannelId { get; set; } = "";
+    public string BookingReference { get; set; } = "";
+    public string Event { get; set; } = HostExpediaEvents.New;
+    public string RequestId { get; set; } = "";
+    public string Arrival { get; set; } = "";
+    public string Departure { get; set; } = "";
+    public string Status { get; set; } = "";
+    public bool HandedOff { get; set; }
+    public bool Acknowledged { get; set; }
+    public DateTimeOffset UpdatedAtUtc { get; set; }
+}
+
+public static class HostExpediaEvents
+{
+    public const string New = "new";
+    public const string Modified = "modified";
+    public const string Cancelled = "cancelled";
+}
+
 public sealed class HostExpediaReservation
 {
     public string BookingReference { get; set; } = "";
-    public string Event { get; set; } = "created";
+    public string Event { get; set; } = HostExpediaEvents.New;
     public string Arrival { get; set; } = "";
     public string Departure { get; set; } = "";
     public int Guests { get; set; } = 1;
     public string? OfferId { get; set; }
     public string? RoomTypeId { get; set; }
     public string? GuestName { get; set; }
+    public string? FirstName { get; set; }
     public string? GuestEmail { get; set; }
     public string? GuestPhone { get; set; }
     public string? Notes { get; set; }

@@ -332,6 +332,8 @@ public sealed class DeskAccessMiddleware
             || path.Equals("/api/channels/room-types", StringComparison.OrdinalIgnoreCase)
             || path.Equals("/api/channels/booking-mapping", StringComparison.OrdinalIgnoreCase)
             || path.Equals("/api/channels/booking-status", StringComparison.OrdinalIgnoreCase)
+            || path.Equals("/api/channels/google-mapping", StringComparison.OrdinalIgnoreCase)
+            || path.Equals("/api/channels/google-status", StringComparison.OrdinalIgnoreCase)
             || path.Equals("/api/channels/booking-reports", StringComparison.OrdinalIgnoreCase)
             || path.StartsWith("/api/channels/booking-reports/", StringComparison.OrdinalIgnoreCase)
             || path.Equals("/api/channels/public-key", StringComparison.OrdinalIgnoreCase);

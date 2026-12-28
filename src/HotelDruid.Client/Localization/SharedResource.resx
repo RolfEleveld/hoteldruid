@@ -1721,6 +1721,53 @@
   <data name="channels.bookingLastReport" xml:space="preserve"><value>Last no-show report</value></data>
   <data name="channels.bookingLastReportError" xml:space="preserve"><value>Last report error</value></data>
   <data name="channels.bookingNoReports" xml:space="preserve"><value>No Booking.com no-show report is queued.</value></data>
+  <data name="channels.googleMapping" xml:space="preserve"><value>Google Hotels mapping</value></data>
+  <data name="channels.googleMappingHelp" xml:space="preserve"><value>Map the Google hotel, partner, property, landing page, room types, and offers. The hotel sends this mapping out on the hosted connection.</value></data>
+  <data name="channels.googleHotelId" xml:space="preserve"><value>Google hotel id</value></data>
+  <data name="channels.googlePartnerId" xml:space="preserve"><value>Partner id</value></data>
+  <data name="channels.googleAccountId" xml:space="preserve"><value>Account id</value></data>
+  <data name="channels.googleLandingPage" xml:space="preserve"><value>Landing page</value></data>
+  <data name="channels.googlePropertyName" xml:space="preserve"><value>Property name</value></data>
+  <data name="channels.googleAddress" xml:space="preserve"><value>Address</value></data>
+  <data name="channels.googleCity" xml:space="preserve"><value>City</value></data>
+  <data name="channels.googleCountry" xml:space="preserve"><value>Country</value></data>
+  <data name="channels.googlePhone" xml:space="preserve"><value>Phone</value></data>
+  <data name="channels.googleLatitude" xml:space="preserve"><value>Latitude</value></data>
+  <data name="channels.googleLongitude" xml:space="preserve"><value>Longitude</value></data>
+  <data name="channels.googleRoomTypeCode" xml:space="preserve"><value>Google room type code</value></data>
+  <data name="channels.googleRatePlanCode" xml:space="preserve"><value>Google rate plan code</value></data>
+  <data name="channels.googleEnabled" xml:space="preserve"><value>Send this mapping to Google Hotels</value></data>
+  <data name="channels.saveGoogleMapping" xml:space="preserve"><value>Save Google Hotels mapping</value></data>
+  <data name="channels.googleMappingSaved" xml:space="preserve"><value>Google Hotels mapping saved.</value></data>
+  <data name="channels.googleStatus" xml:space="preserve"><value>Google Hotels delivery</value></data>
+  <data name="channels.googleStatusHelp" xml:space="preserve"><value>The hosted agent keeps the latest Google Hotels push.</value></data>
+  <data name="channels.googleStatusMissing" xml:space="preserve"><value>No Google Hotels delivery state has arrived yet.</value></data>
+  <data name="channels.expediaMapping" xml:space="preserve"><value>Expedia mapping</value></data>
+  <data name="channels.expediaMappingHelp" xml:space="preserve"><value>Map the Expedia property, room types, and offers. The partner password stays on the hosted agent. The hotel sends this mapping out on the hosted connection.</value></data>
+  <data name="channels.expediaPropertyId" xml:space="preserve"><value>Expedia property id</value></data>
+  <data name="channels.expediaUsername" xml:space="preserve"><value>Partner username</value></data>
+  <data name="channels.expediaRoomTypeCode" xml:space="preserve"><value>Expedia room type code</value></data>
+  <data name="channels.expediaRatePlanCode" xml:space="preserve"><value>Expedia rate plan code</value></data>
+  <data name="channels.expediaEnabled" xml:space="preserve"><value>Send this mapping to Expedia</value></data>
+  <data name="channels.saveExpediaMapping" xml:space="preserve"><value>Save Expedia mapping</value></data>
+  <data name="channels.expediaMappingSaved" xml:space="preserve"><value>Expedia mapping saved.</value></data>
+  <data name="channels.expediaStatus" xml:space="preserve"><value>Expedia delivery</value></data>
+  <data name="channels.expediaStatusHelp" xml:space="preserve"><value>The hosted agent keeps the latest Expedia push and reservation poll.</value></data>
+  <data name="channels.expediaStatusMissing" xml:space="preserve"><value>No Expedia delivery state has arrived yet.</value></data>
+  <data name="channels.airbnbMapping" xml:space="preserve"><value>Airbnb mapping</value></data>
+  <data name="channels.airbnbMappingHelp" xml:space="preserve"><value>Map the Airbnb listing, room types, and offers. The access token stays on the hosted agent. The hotel sends this mapping out on the hosted connection.</value></data>
+  <data name="channels.airbnbListingId" xml:space="preserve"><value>Airbnb listing id</value></data>
+  <data name="channels.airbnbClientId" xml:space="preserve"><value>Client id</value></data>
+  <data name="channels.airbnbClientIdHelp" xml:space="preserve"><value>Optional override. Leave empty to use the hosted-agent client id.</value></data>
+  <data name="channels.airbnbRoomTypeCode" xml:space="preserve"><value>Airbnb listing code</value></data>
+  <data name="channels.airbnbRatePlanCode" xml:space="preserve"><value>Airbnb rate plan code</value></data>
+  <data name="channels.airbnbEnabled" xml:space="preserve"><value>Send this mapping to Airbnb</value></data>
+  <data name="channels.airbnbDryRun" xml:space="preserve"><value>Dry run: build the calendar and do not send it</value></data>
+  <data name="channels.saveAirbnbMapping" xml:space="preserve"><value>Save Airbnb mapping</value></data>
+  <data name="channels.airbnbMappingSaved" xml:space="preserve"><value>Airbnb mapping saved.</value></data>
+  <data name="channels.airbnbStatus" xml:space="preserve"><value>Airbnb delivery</value></data>
+  <data name="channels.airbnbStatusHelp" xml:space="preserve"><value>The hosted agent keeps the latest Airbnb push and reservation poll.</value></data>
+  <data name="channels.airbnbStatusMissing" xml:space="preserve"><value>No Airbnb delivery state has arrived yet.</value></data>
   <data name="channels.availability" xml:space="preserve"><value>Availability</value></data>
   <data name="channels.availabilityHelp" xml:space="preserve"><value>Free rooms are counted from stays. Departure morning is free. A closed set publishes zero. Only Daily offers are counted.</value></data>
   <data name="channels.allChannels" xml:space="preserve"><value>Every channel</value></data>

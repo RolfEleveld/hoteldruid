@@ -73,7 +73,7 @@ public static class HostGoogleAriXml
         foreach (var room in RoomTypes(rates))
         {
             xml.Append("<RoomData>");
-            xml.Append("<RoomID>").Append(Esc(room.Id)).Append("</RoomID>");
+            xml.Append("<RoomID>").Append(Esc(HostChannelOffers.Map(target.RoomTypeMap, room.Id))).Append("</RoomID>");
             AppendLocalized(xml, "Name", room.Name);
             if (!string.IsNullOrWhiteSpace(room.Description))
                 AppendLocalized(xml, "Description", room.Description);
@@ -88,9 +88,9 @@ public static class HostGoogleAriXml
         foreach (var offer in Offers(rates))
         {
             xml.Append("<PackageData>");
-            xml.Append("<PackageID>").Append(Esc(offer.Id)).Append("</PackageID>");
+            xml.Append("<PackageID>").Append(Esc(HostChannelOffers.Map(target.RatePlanMap, offer.Id))).Append("</PackageID>");
             AppendLocalized(xml, "Name", offer.Name);
-            xml.Append("<AllowableRoomIDs><AllowableRoomID>").Append(Esc(offer.RoomTypeId)).Append("</AllowableRoomID></AllowableRoomIDs>");
+            xml.Append("<AllowableRoomIDs><AllowableRoomID>").Append(Esc(HostChannelOffers.Map(target.RoomTypeMap, offer.RoomTypeId))).Append("</AllowableRoomID></AllowableRoomIDs>");
             xml.Append("<ChargeCurrency>web</ChargeCurrency>");
             xml.Append("</PackageData>");
         }
@@ -108,7 +108,7 @@ public static class HostGoogleAriXml
         {
             xml.Append("<Inventory>");
             xml.Append("<StatusApplicationControl Start=\"").Append(range.Start).Append("\" End=\"").Append(range.End)
-                .Append("\" InvTypeCode=\"").Append(Esc(range.RoomTypeId)).Append("\"/>");
+                .Append("\" InvTypeCode=\"").Append(Esc(HostChannelOffers.Map(target.RoomTypeMap, range.RoomTypeId))).Append("\"/>");
             xml.Append("<InvCounts><InvCount CountType=\"2\" Count=\"").Append(range.Count).Append("\"/></InvCounts>");
             xml.Append("</Inventory>");
         }
@@ -126,8 +126,8 @@ public static class HostGoogleAriXml
         {
             xml.Append("<RateAmountMessage>");
             xml.Append("<StatusApplicationControl Start=\"").Append(range.Start).Append("\" End=\"").Append(range.End)
-                .Append("\" InvTypeCode=\"").Append(Esc(range.RoomTypeId))
-                .Append("\" RatePlanCode=\"").Append(Esc(range.OfferId)).Append("\"/>");
+                .Append("\" InvTypeCode=\"").Append(Esc(HostChannelOffers.Map(target.RoomTypeMap, range.RoomTypeId)))
+                .Append("\" RatePlanCode=\"").Append(Esc(HostChannelOffers.Map(target.RatePlanMap, range.OfferId))).Append("\"/>");
             xml.Append("<Rates><Rate><BaseByGuestAmts>");
             foreach (var amount in range.Amounts)
             {
@@ -154,8 +154,8 @@ public static class HostGoogleAriXml
         {
             xml.Append("<AvailStatusMessage>");
             xml.Append("<StatusApplicationControl Start=\"").Append(range.Start).Append("\" End=\"").Append(range.End)
-                .Append("\" InvTypeCode=\"").Append(Esc(range.RoomTypeId))
-                .Append("\" RatePlanCode=\"").Append(Esc(range.OfferId)).Append("\"/>");
+                .Append("\" InvTypeCode=\"").Append(Esc(HostChannelOffers.Map(target.RoomTypeMap, range.RoomTypeId)))
+                .Append("\" RatePlanCode=\"").Append(Esc(HostChannelOffers.Map(target.RatePlanMap, range.OfferId))).Append("\"/>");
             if (range.MinNights is > 0 || range.MaxNights is > 0)
             {
                 xml.Append("<LengthsOfStay>");

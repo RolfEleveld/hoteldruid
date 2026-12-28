@@ -90,6 +90,8 @@ $channelsOut = Join-Path $apiOut 'channels'
 New-Item -ItemType Directory -Path $channelsOut -Force | Out-Null
 & dotnet publish (Join-Path $root 'components\channels\HotelDruid.Channels.Agent\HotelDruid.Channels.Agent.csproj') -c $Configuration -o $channelsOut @props --nologo
 if ($LASTEXITCODE -ne 0) { throw "Channel agent publish failed (exit $LASTEXITCODE)." }
+& dotnet publish (Join-Path $root 'components\channels\HotelDruid.Channels.Website\HotelDruid.Channels.Website.csproj') -c $Configuration -o $channelsOut @props --nologo
+if ($LASTEXITCODE -ne 0) { throw "Hotel website widget publish failed (exit $LASTEXITCODE)." }
 Copy-Item -Path (Join-Path $apiOut 'HotelDruid.Channels.dll') -Destination $channelsOut -Force
 @'
 HotelDruid desk package.

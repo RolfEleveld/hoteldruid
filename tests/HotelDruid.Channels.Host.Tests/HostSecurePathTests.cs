@@ -26,6 +26,7 @@ public class HostSecurePathTests
             GoogleHotelId = "google-hotel-1",
             PartnerId = "partner-1",
             LandingPageBaseUrl = "https://hotel.example/book",
+            PropertyName = "Villa Annunziata",
             Enabled = true
         });
         Assert.Equal(HttpStatusCode.BadRequest, google.StatusCode);

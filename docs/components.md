@@ -8,6 +8,25 @@ The catalog is `GET /api/channels/components`. An administrator adds one piece w
 
 A desk with no added components keeps the current hotel: rooms, stays, guests, ledger, export, and the rest of the desk. Channel writes stay refused while **Allow channel management** is off.
 
+## Usage hierarchy
+
+```
+plain hotel
+  PAT add-on
+  channels
+    local-agent
+    hosted-connectivity
+      Host.Core
+      ota-xml
+      booking-com / google / expedia / airbnb
+      website widget
+      custom-api sample
+    secure-storage
+      tls
+```
+
+A recipe walks this list and adds every missing piece. The website widget ticks like the local agent and posts to the hosted agent. It does not follow the Booking.com connector set.
+
 ## Channel components
 
 | Component | Project | Role |
@@ -16,11 +35,11 @@ A desk with no added components keeps the current hotel: rooms, stays, guests, l
 | `local-agent` | [components/channels/HotelDruid.Channels.Agent](../components/channels/HotelDruid.Channels.Agent/README.md) | Local agent on the hotel computer |
 | `hosted-connectivity` | [components/channels/HotelDruid.Channels.Host](../components/channels/HotelDruid.Channels.Host/README.md) | External container. The hotel connects outbound |
 | `ota-xml` | [components/channels/HotelDruid.Channels.OtaXml](../components/channels/HotelDruid.Channels.OtaXml/README.md) | Shared OTA 2003/05 helpers |
-| `booking-com` | [components/channels/HotelDruid.Channels.BookingCom](../components/channels/HotelDruid.Channels.BookingCom/README.md) | Booking.com Connectivity connector |
-| `google` | [components/channels/HotelDruid.Channels.Google](../components/channels/HotelDruid.Channels.Google/README.md) | Google Hotels ARI connector |
-| `expedia` | [components/channels/HotelDruid.Channels.Expedia](../components/channels/HotelDruid.Channels.Expedia/README.md) | Expedia ARI connector |
-| `airbnb` | [components/channels/HotelDruid.Channels.Airbnb](../components/channels/HotelDruid.Channels.Airbnb/README.md) | Airbnb calendar connector |
-| `website` | [components/channels/HotelDruid.Channels.Website](../components/channels/HotelDruid.Channels.Website/README.md) | Hotel website sales channel and booking widget |
+| `booking-com` | [components/channels/HotelDruid.Channels.BookingCom](../components/channels/HotelDruid.Channels.BookingCom/README.md) | Booking.com Connectivity connector. Certification is a later live-hotel request |
+| `google` | [components/channels/HotelDruid.Channels.Google](../components/channels/HotelDruid.Channels.Google/README.md) | Google Hotels ARI connector. Certification is a later live-hotel request |
+| `expedia` | [components/channels/HotelDruid.Channels.Expedia](../components/channels/HotelDruid.Channels.Expedia/README.md) | Expedia connector. Certification is a later live-hotel request |
+| `airbnb` | [components/channels/HotelDruid.Channels.Airbnb](../components/channels/HotelDruid.Channels.Airbnb/README.md) | Airbnb connector. Certification is a later live-hotel request |
+| `website` | [components/channels/HotelDruid.Channels.Website](../components/channels/HotelDruid.Channels.Website/README.md) | Hotel website booking widget. Ticks like the local agent and posts to the hosted agent |
 | `custom-api` | [components/channels/HotelDruid.Channels.Host](../components/channels/HotelDruid.Channels.Host/README.md) | Sample custom API connector |
 
 ## Extensions

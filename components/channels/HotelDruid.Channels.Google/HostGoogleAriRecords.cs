@@ -21,6 +21,8 @@ public sealed class HostGoogleAriTarget
     public double? Longitude { get; set; }
     public string Phone { get; set; } = "";
     public int HorizonDays { get; set; } = HostGoogleAri.DefaultHorizonDays;
+    public Dictionary<string, string> RoomTypeMap { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, string> RatePlanMap { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public bool Enabled { get; set; }
     public bool DryRun { get; set; }
 }
@@ -66,4 +68,14 @@ public sealed class HostGoogleAriMessage
     public string Kind { get; set; } = "";
     public string Path { get; set; } = "";
     public string Xml { get; set; } = "";
+}
+
+public sealed class HostGoogleAriPreview
+{
+    public string HotelId { get; set; } = "";
+    public string ChannelId { get; set; } = "";
+    public string Hash { get; set; } = "";
+    public string HotelListXml { get; set; } = "";
+    public string LandingPagesXml { get; set; } = "";
+    public List<HostGoogleAriMessage> Messages { get; set; } = [];
 }
