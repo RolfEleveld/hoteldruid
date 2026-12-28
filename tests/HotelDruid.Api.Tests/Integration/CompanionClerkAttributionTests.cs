@@ -39,9 +39,17 @@ public sealed class CompanionClerkAttributionTests : IAsyncLifetime
     [Fact]
     public async Task Companion_payment_deposit_and_desk_sale_keep_the_signed_in_clerk()
     {
+        var arrival = DateOnly.FromDateTime(DateTime.UtcNow);
+        var configured = await _desk.PutAsJsonAsync("/api/system/configuration", new
+        {
+            Id = "system",
+            DefaultCurrency = "EUR",
+            DefaultYear = arrival.Year
+        }, Json);
+        Assert.True(configured.IsSuccessStatusCode, await configured.Content.ReadAsStringAsync());
+
         var room = await CreateRoomAsync("811");
         var guest = await CreateGuestAsync("Clerk", "Nora");
-        var arrival = DateOnly.FromDateTime(DateTime.UtcNow);
         var bookingId = await CreateStayAsync(guest, room, arrival, arrival.AddDays(2));
         var checkIn = await _desk.PostAsJsonAsync($"/api/bookings/{arrival.Year}/{bookingId}/check-in", new
         {
@@ -58,7 +66,7 @@ public sealed class CompanionClerkAttributionTests : IAsyncLifetime
         var deposit = await finance.Pay(bookingId, 40m, "deposit", "Cash deposit", method: "cash");
         Assert.True(deposit.Ok, deposit.Summary);
         var sale = await finance.Sell("Minibar", 8m, bookingId);
-        Assert.True(sale.Ok, sale.Summary);
+        Assert.True(sale.Ok, sale.Summary + " " + sale.Next);
 
         var transactions = await _desk.GetFromJsonAsync<List<Tx>>(
             $"/api/bookings/{arrival.Year}/{bookingId}/transactions", Json) ?? [];
