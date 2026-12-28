@@ -30,6 +30,7 @@
     <Project Path="tests/HotelDruid.Channels.Tests/HotelDruid.Channels.Tests.csproj" />
     <Project Path="tests/HotelDruid.Channels.Host.Tests/HotelDruid.Channels.Host.Tests.csproj" />
     <Project Path="tests/HotelDruid.Mcp.Tests/HotelDruid.Mcp.Tests.csproj" />
+    <Project Path="tests/HotelDruid.Playwright.Tests/HotelDruid.Playwright.Tests.csproj" />
   </Folder>
   <Folder Name="/tools/" />
 </Solution>

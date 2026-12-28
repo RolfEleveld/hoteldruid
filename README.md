@@ -224,7 +224,7 @@ The picture guide for the desk is [docs/manual](docs/manual/README.md). Open [Ho
 | [src](src/README.md) | The client, the API, the shared contracts, and the PAT and channel add-ons. |
 | [deploy](deploy/README.md) | Build scripts, the container, the winget manifest, and the port and data folder for one hotel or several on one machine. |
 | [docs](docs/README.md) | The hotel manual and the notes for people who host the program. |
-| [tests](tests) | API, client, and migration tests. Run them with `./deploy/build/test.ps1`. |
+| [tests](tests) | API, client, migration, and booking-finance Playwright tests. Run them with `./deploy/build/test.ps1`. |
 | [tools/HotelDruid.Migration](tools/HotelDruid.Migration/README.md) | Read a PHP HotelDruid MySQL or SQLite database into a running desk. The steps are in [Import a PHP hotel](docs/import-from-php.md). |
 
 ## CI artefacts
@@ -249,3 +249,8 @@ The GitHub Actions run also keeps these artifacts for 14 days.
 - `hoteldruid-selfcontained-linux-x64-<run>` is the Linux copy folder. Unzip it and run `./start-hoteldruid.sh`.
 - `hoteldruid-container-<run>` is the hotel image as a file. `docker load -i hoteldruid-container.tar` loads it. The same image is published to `ghcr.io/<owner>/hoteldruid:blazor` on a push, which is the address a host uses. The scenarios that add Keycloak or the proxy are in [deploy/container](deploy/container/README.md).
 - `hoteldruid-performance-<run>` is the Hotel Belvedere timing. A manual run can also time Demo Beachfront. These files stay for 30 days.
+- `hoteldruid-playwright-results-<run>` is the booking-finance browser test report. A failed run also keeps traces and screenshots in `hoteldruid-playwright-artifacts-<run>`.
+
+## Todo
+
+The Demo Beachfront (full resort) benchmark numbers in [deploy/build/desktop/Load-DemoResort.md](deploy/build/desktop/Load-DemoResort.md) are still empty. They need a manual run of **Build and Publish Deployment Package** with `full_resort` turned on, or a local `./deploy/build/test.ps1 -Performance`. Do not invent those times.

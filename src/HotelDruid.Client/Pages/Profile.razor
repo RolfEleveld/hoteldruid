@@ -43,7 +43,7 @@
             {
                 <div class="mb-3">
                     <label class="form-label" for="desk-name">@L["DeskUser.Label"]</label>
-                    <input id="desk-name" class="form-control" style="max-width: 24rem" @bind="draft" @bind:event="oninput" />
+                    <input id="desk-name" class="form-control" style="max-width: 24rem" data-testid="profile-desk-name" @bind="draft" @bind:event="oninput" />
                     <div class="form-text">@L["profile.help"]</div>
                 </div>
                 @if (!string.IsNullOrWhiteSpace(error))
@@ -52,9 +52,9 @@
                 }
                 else if (saved)
                 {
-                    <div class="alert alert-success py-2">@L["common.saved"]</div>
+                    <div class="alert alert-success py-2" data-testid="profile-saved">@L["common.saved"]</div>
                 }
-                <button class="btn btn-primary" @onclick="SaveAsync">@L["common.save"]</button>
+                <button class="btn btn-primary" data-testid="profile-save" @onclick="SaveAsync">@L["common.save"]</button>
             }
 
             <div class="mt-4">

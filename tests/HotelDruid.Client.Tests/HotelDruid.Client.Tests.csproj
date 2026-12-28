@@ -24,11 +24,6 @@
     <ProjectReference Include="..\..\src\HotelDruid.Client\HotelDruid.Client.csproj" />
   </ItemGroup>
 
-  <!-- Sketch for a later visual layer. It references Playwright, which this xUnit project does not. -->
-  <ItemGroup>
-    <Compile Remove="Playwright\**\*.cs" />
-  </ItemGroup>
-
   <PropertyGroup>
     <GenerateMvcApplicationPartsAssemblyInfo>false</GenerateMvcApplicationPartsAssemblyInfo>
   </PropertyGroup>

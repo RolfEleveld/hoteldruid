@@ -22,7 +22,7 @@
                 </div>
                 <div class="panel-body flex-grow-1 overflow-auto">
                     <div class="mb-3">
-                        <input type="text" class="form-control form-control-sm" @bind="listFilter" @bind:event="oninput"
+                        <input type="text" class="form-control form-control-sm" data-testid="finance-search" @bind="listFilter" @bind:event="oninput"
                                placeholder="@L["bookingFinance.searchPlaceholder", "Search by guest, room, or date"]" />
                     </div>
                     @if (listedBookings is null)
@@ -41,6 +41,7 @@
                             @foreach (var listed in FilteredBookings)
                             {
                                 <a class="list-group-item list-group-item-action @(listed.Id == booking?.Id ? "active" : "")"
+                                   data-testid="finance-list-item" data-booking-id="@listed.Id"
                                    href="@GetGuestBookingUrl(listed)">
                                     <div class="fw-semibold">@DescribeBooking(listed)</div>
                                     <BookingMarks OpenDue="listed.OpenDue" ExpectedGuests="listed.ExpectedGuestCount" ActualGuests="listed.ActualGuestCount" />
@@ -79,7 +80,7 @@
                         <div class="row g-2 mt-2">
                             <div class="col-6">
                                 <label class="form-label">@L["bookingFinance.type", "Type"]</label>
-                                <select class="form-select" @bind="entryType">
+                                <select class="form-select" data-testid="finance-type" @bind="entryType">
                                     <option value="payment">@L["bookingFinance.payment", "Payment"]</option>
                                     <option value="deposit">@L["bookingFinance.deposit", "Deposit"]</option>
                                     <option value="refund">@L["bookingFinance.refund", "Refund"]</option>
@@ -88,7 +89,7 @@
                             </div>
                             <div class="col-6">
                                 <label class="form-label">@L["bookingFinance.amount", "Amount"]</label>
-                                <input class="form-control" type="number" min="0.01" step="0.01" @bind="entryAmount" />
+                                <input class="form-control" type="number" min="0.01" step="0.01" data-testid="finance-amount" @bind="entryAmount" />
                             </div>
                             <div class="col-6">
                                 <label class="form-label">@L["bookingFinance.appliedTo", "Applied to"]</label>
@@ -100,11 +101,11 @@
                             </div>
                             <div class="col-6">
                                 <label class="form-label">@L["bookingFinance.createdBy", "Recorded by"]</label>
-                                <input class="form-control" @bind="entryCreatedBy" />
+                                <input class="form-control" data-testid="finance-created-by" @bind="entryCreatedBy" />
                             </div>
                             <div class="col-12">
                                 <label class="form-label">@L["bookings.notes", "Notes"]</label>
-                                <input class="form-control" @bind="entryDescription" />
+                                <input class="form-control" data-testid="finance-notes" @bind="entryDescription" />
                             </div>
                         </div>
 
@@ -117,7 +118,7 @@
                         }
                         else
                         {
-                            <div class="list-group">
+                            <div class="list-group" data-testid="finance-transactions">
                                 <button type="button" class="list-group-item list-group-item-action @(selectedTransaction is null ? "active" : "")"
                                         @onclick="ClearSelectedTransaction">
                                     <div class="d-flex justify-content-between">
@@ -138,6 +139,7 @@
                                 @foreach (var transaction in transactions.OrderByDescending(item => item.Sequence))
                                 {
                                     <button type="button" class="list-group-item list-group-item-action @(selectedTransaction?.Sequence == transaction.Sequence ? "active" : "")"
+                                            data-testid="finance-transaction" data-transaction-type="@transaction.Type"
                                             @onclick="() => SelectTransaction(transaction)">
                                         <div class="d-flex justify-content-between">
                                             <span class="fw-semibold">#@transaction.Sequence · @FormatType(transaction.Type)</span>
@@ -163,14 +165,14 @@
                     </div>
                     <div class="panel-footer">
                         <div class="btn-group w-100" role="group">
-                            <button class="btn btn-primary flex-grow-1" @onclick="SaveTransaction" disabled="@isSaving">@L["bookingFinance.record", "Record"]</button>
+                            <button class="btn btn-primary flex-grow-1" data-testid="finance-record" @onclick="SaveTransaction" disabled="@isSaving">@L["bookingFinance.record", "Record"]</button>
                             <a class="btn btn-outline-secondary flex-grow-1" href="@GetDocumentUrl(DeskDocuments.Invoice())" target="_blank">@L["bookingFinance.printInvoice", "Invoice"]</a>
                             <a class="btn btn-outline-secondary flex-grow-1" href="@EInvoiceUrl" target="_blank">@L["bookingFinance.eInvoice", "E-invoice"]</a>
                             <button type="button" class="btn btn-outline-secondary flex-grow-1" @onclick="EmailInvoice">@L["bookingFinance.emailInvoice", "Email invoice"]</button>
                             <a class="btn btn-outline-secondary flex-grow-1" href="@GetDocumentUrl(DeskDocuments.Receipt())" target="_blank">@L["bookingFinance.printReceipt", "Receipt"]</a>
                             <button type="button" class="btn btn-outline-secondary flex-grow-1" @onclick="EmailReceipt">@L["bookingFinance.emailReceipt", "Email receipt"]</button>
                             <button type="button" class="btn btn-outline-secondary flex-grow-1" @onclick='() => DownloadMail("booking-confirmation")'>@L["bookingFinance.emailConfirmation", "Email confirmation"]</button>
-                            <button class="btn btn-outline-primary flex-grow-1" @onclick="PrepareDeposit">@L["bookingFinance.deposit", "Deposit"]</button>
+                            <button class="btn btn-outline-primary flex-grow-1" data-testid="finance-prepare-deposit" @onclick="PrepareDeposit">@L["bookingFinance.deposit", "Deposit"]</button>
                         </div>
                     </div>
                 </div>
@@ -214,14 +216,14 @@
                             <dd><a href="@GetCalendarUrl(booking.ArrivalDate)">@FormatDate(booking.ArrivalDate)</a></dd>
                             <dt>@L["bookings.departureDate", "Departure Date"]</dt>
                             <dd><a href="@GetCalendarUrl(booking.DepartureDate)">@FormatDate(booking.DepartureDate)</a></dd>
-                            <dt>@L["bookingFinance.stayTotal", "Stay total"]</dt><dd>@FormatMoney(summary?.StayTotal)</dd>
-                            <dt>@L["bookingFinance.extras", "Extras"]</dt><dd>@FormatMoney(summary?.ExtraTotal)</dd>
-                            <dt>@L["bookings.prepaidAmount", "Prepaid Amount"]</dt><dd>@FormatMoney(summary?.PrepaidAmount)</dd>
-                            <dt>@L["bookingFinance.payments", "Payments"]</dt><dd>@FormatMoney(summary?.PaymentsTotal)</dd>
-                            <dt>@L["bookingFinance.refunds", "Refunds"]</dt><dd>@FormatMoney(summary?.RefundsTotal)</dd>
-                            <dt>@L["bookingFinance.depositsHeld", "Deposit on the rate"]</dt><dd>@FormatMoney(summary?.DepositsHeld)</dd>
+                            <dt>@L["bookingFinance.stayTotal", "Stay total"]</dt><dd data-testid="finance-stay-total">@FormatMoney(summary?.StayTotal)</dd>
+                            <dt>@L["bookingFinance.extras", "Extras"]</dt><dd data-testid="finance-extras">@FormatMoney(summary?.ExtraTotal)</dd>
+                            <dt>@L["bookings.prepaidAmount", "Prepaid Amount"]</dt><dd data-testid="finance-prepaid">@FormatMoney(summary?.PrepaidAmount)</dd>
+                            <dt>@L["bookingFinance.payments", "Payments"]</dt><dd data-testid="finance-payments">@FormatMoney(summary?.PaymentsTotal)</dd>
+                            <dt>@L["bookingFinance.refunds", "Refunds"]</dt><dd data-testid="finance-refunds">@FormatMoney(summary?.RefundsTotal)</dd>
+                            <dt>@L["bookingFinance.depositsHeld", "Deposit on the rate"]</dt><dd data-testid="finance-deposits">@FormatMoney(summary?.DepositsHeld)</dd>
                             <dt>@L["bookingFinance.totalDue", "Total due"]</dt>
-                            <dd class="fw-semibold">
+                            <dd class="fw-semibold" data-testid="finance-total-due">
                                 @FormatMoney(StillToTake())
                                 <div class="small text-muted fw-normal">@L["bookingFinance.totalDueHint", "Room and extras for the whole stay, minus payments and this deposit. Total due is 0 when they cover the stay. The deposit stays on the booking until checkout."]</div>
                             </dd>

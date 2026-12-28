@@ -14,7 +14,7 @@
     </div>
     <div class="row">
         <div class="col-md-3 border-end">
-            <button class="btn btn-sm btn-primary mb-2" @onclick="NewRecord">+ New</button>
+            <button class="btn btn-sm btn-primary mb-2" data-testid="booking-cost-new" @onclick="NewRecord">+ New</button>
             @if (records is null) { <p><em>@L["common.loading", "Loading..."]</em></p> }
             else if (records.Count == 0) { <p class="text-muted">No booking costs</p> }
             else
@@ -25,7 +25,7 @@
                         <li class="list-group-item list-group-item-action @(selected?.Id == r.Id ? "active" : "")"
                             style="cursor:pointer" @onclick="() => SelectRecord(r)">
                             <div class="fw-bold">@BookingLabel(r.BookingId)</div>
-                            <small>@r.Description (@r.Amount)</small>
+                            <small data-testid="booking-cost-item">@r.Description (@r.Amount)</small>
                         </li>
                     }
                 </ul>
@@ -38,7 +38,7 @@
                 <div class="row g-2">
                     <div class="col-6">
                         <label>@L["ledger.bookingColumn", "Booking"]</label>
-                        <select class="form-select" @bind="form.BookingId">
+                        <select class="form-select" data-testid="booking-cost-booking" @bind="form.BookingId">
                             <option value="">—</option>
                             @foreach (var booking in catalog.Bookings)
                             {
@@ -47,12 +47,12 @@
                         </select>
                     </div>
                     <div class="col-6"><label>Tariff ID</label><input class="form-control" @bind="form.TariffId" /></div>
-                    <div class="col-6"><label>Amount</label><input class="form-control" type="number" @bind="form.Amount" /></div>
-                    <div class="col-12"><label>Description</label><input class="form-control" @bind="form.Description" /></div>
+                    <div class="col-6"><label>Amount</label><input class="form-control" type="number" data-testid="booking-cost-amount" @bind="form.Amount" /></div>
+                    <div class="col-12"><label>Description</label><input class="form-control" data-testid="booking-cost-description" @bind="form.Description" /></div>
                 </div>
                 @if (!string.IsNullOrEmpty(errorMsg)) { <div class="alert alert-danger mt-2">@errorMsg</div> }
                 <div class="mt-3">
-                    <button class="btn btn-primary me-2" @onclick="Save" disabled="@isSaving">@L["common.save", "Save"]</button>
+                    <button class="btn btn-primary me-2" data-testid="booking-cost-save" @onclick="Save" disabled="@isSaving">@L["common.save", "Save"]</button>
                     <button class="btn btn-secondary" @onclick="Cancel">@L["common.cancel", "Cancel"]</button>
                 </div>
             }

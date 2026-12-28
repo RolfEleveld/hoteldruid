@@ -36,7 +36,7 @@
                         {
                             <div class="confirmation-code mt-1">@(booking.ConfirmationCode ?? ConfirmationCode.Format(booking.ConfirmationNumber))</div>
                         }
-                        <div class="mt-2">@booking.Status</div>
+                        <div class="mt-2" data-testid="arrival-status">@booking.Status</div>
                         <div class="mt-3 fw-semibold">@L["arrival.due", "Amount due"] @Money(StillDue)</div>
                     }
                 </div>
@@ -50,7 +50,7 @@
             }
             @if (!string.IsNullOrWhiteSpace(savedMsg))
             {
-                <div class="alert alert-success">@savedMsg</div>
+                <div class="alert alert-success" data-testid="arrival-saved">@savedMsg</div>
             }
 
             <div class="panel panel-default mb-3">
@@ -154,7 +154,7 @@
 
             @if (CanChangeStay)
             {
-                <button type="button" class="btn btn-info" disabled="@busy" @onclick="MarkArrived">@L["arrival.markArrived", "Mark arrived"]</button>
+                <button type="button" class="btn btn-info" data-testid="arrival-mark-arrived" disabled="@busy" @onclick="MarkArrived">@L["arrival.markArrived", "Mark arrived"]</button>
             }
         </div>
 
