@@ -205,23 +205,43 @@ public class BookingIndexKeyValueStoreDecoratorTests : IAsyncLifetime
 
         await _store.ListAsync<BookingStorageModel>("bookings");
 
+        var errors = new ConcurrentBag<Exception>();
         var tasks = new List<Task>();
         for (var i = 0; i < 16; i++)
         {
             var n = i;
             tasks.Add(Task.Run(async () =>
             {
-                ids.Add(await _store.CreateAsync("bookings", "2026_live" + n, new BookingStorageModel
+                try
                 {
-                    Year = 2026,
-                    ClientId = "live-" + n,
-                    Status = "Confirmed"
-                }));
+                    ids.Add(await _store.CreateAsync("bookings", "2026_live" + n, new BookingStorageModel
+                    {
+                        Year = 2026,
+                        ClientId = "live-" + n,
+                        Status = "Confirmed"
+                    }));
+                }
+                catch (Exception ex)
+                {
+                    errors.Add(ex);
+                }
             }));
-            tasks.Add(Task.Run(async () => _ = await _store.ListAsync<BookingStorageModel>("bookings")));
+            tasks.Add(Task.Run(async () =>
+            {
+                try
+                {
+                    _ = await _store.ListAsync<BookingStorageModel>("bookings");
+                    _ = await _store.ListIndexedAsync<BookingStorageModel>("bookings");
+                }
+                catch (Exception ex)
+                {
+                    errors.Add(ex);
+                }
+            }));
         }
 
         await Task.WhenAll(tasks);
+        Assert.Empty(errors);
 
         var snapshot = ids.ToArray();
         await _store.UpdateAsync("bookings", snapshot[0], new BookingStorageModel { Year = 2026, ClientId = "seed-0", Notes = "Updated" });

@@ -223,28 +223,45 @@ public class ClientIndexKeyValueStoreDecoratorTests : IAsyncLifetime
 
         await _store.ListAsync<ClientStorageModel>("clients");
 
+        var errors = new ConcurrentBag<Exception>();
         var tasks = new List<Task>();
         for (var i = 0; i < 20; i++)
         {
             var n = i;
             tasks.Add(Task.Run(async () =>
             {
-                var created = await _store.CreateAsync("clients", "Live" + n, new ClientStorageModel
+                try
                 {
-                    LastName = "Live" + n,
-                    FirstName = "Writer"
-                });
-                ids.Add(created);
+                    var created = await _store.CreateAsync("clients", "Live" + n, new ClientStorageModel
+                    {
+                        LastName = "Live" + n,
+                        FirstName = "Writer"
+                    });
+                    ids.Add(created);
+                }
+                catch (Exception ex)
+                {
+                    errors.Add(ex);
+                }
             }));
             tasks.Add(Task.Run(async () =>
             {
-                _ = await _store.ListAsync<ClientStorageModel>("clients");
-                foreach (var id in ids.Take(4))
-                    _ = await _store.GetAsync<ClientStorageModel>("clients", id);
+                try
+                {
+                    _ = await _store.ListAsync<ClientStorageModel>("clients");
+                    _ = await _store.ListIndexedAsync<ClientStorageModel>("clients");
+                    foreach (var id in ids.Take(4))
+                        _ = await _store.GetAsync<ClientStorageModel>("clients", id);
+                }
+                catch (Exception ex)
+                {
+                    errors.Add(ex);
+                }
             }));
         }
 
         await Task.WhenAll(tasks);
+        Assert.Empty(errors);
 
         var snapshot = ids.ToArray();
         await _store.UpdateAsync("clients", snapshot[0], new ClientStorageModel { LastName = "Seed0", FirstName = "Updated" });
