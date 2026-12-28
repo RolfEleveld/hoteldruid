@@ -84,6 +84,7 @@ builder.Services.AddScoped<HotelDruid.Client.Services.IWarehouseApiService, Hote
 builder.Services.AddScoped<HotelDruid.Client.Services.ITariffApiService, HotelDruid.Client.Services.TariffApiService>();
 builder.Services.AddScoped<HotelDruid.Client.Services.ITariffAssignmentApiService, HotelDruid.Client.Services.TariffAssignmentApiService>();
 builder.Services.AddScoped<HotelDruid.Client.Services.ITariffSeasonApiService, HotelDruid.Client.Services.TariffSeasonApiService>();
+builder.Services.AddScoped<HotelDruid.Client.Services.ITariffPlanningApiService, HotelDruid.Client.Services.TariffPlanningApiService>();
 builder.Services.AddScoped<HotelDruid.Client.Services.IInventoryApiService, HotelDruid.Client.Services.InventoryApiService>();
 // Layer 1: Configuration entity services
 builder.Services.AddScoped<HotelDruid.Client.Services.ICashRegisterApiService, HotelDruid.Client.Services.CashRegisterApiService>();

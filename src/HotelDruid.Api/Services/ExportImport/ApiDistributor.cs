@@ -112,6 +112,24 @@ public class ApiDistributor : IApiDistributor
                         if (tariffResult.Success) totalImported += tariffResult.ImportedCount;
                         else if (tariffResult.ErrorMessage != null) errors.Add(new ImportError(normalizedTable, tariffResult.ErrorMessage));
                         break;
+                    case "tariff_cost_profiles":
+                        var costProfileResult = await ImportStoredAsync<TariffCostProfileStorageModel>("tariff_cost_profiles", tableData, rememberId: true);
+                        results[normalizedTable] = costProfileResult;
+                        if (costProfileResult.Success) totalImported += costProfileResult.ImportedCount;
+                        else if (costProfileResult.ErrorMessage != null) errors.Add(new ImportError(normalizedTable, costProfileResult.ErrorMessage));
+                        break;
+                    case "tariff_cost_overrides":
+                        var costOverrideResult = await ImportStoredAsync<TariffCostOverrideStorageModel>("tariff_cost_overrides", tableData, rememberId: true);
+                        results[normalizedTable] = costOverrideResult;
+                        if (costOverrideResult.Success) totalImported += costOverrideResult.ImportedCount;
+                        else if (costOverrideResult.ErrorMessage != null) errors.Add(new ImportError(normalizedTable, costOverrideResult.ErrorMessage));
+                        break;
+                    case "tariff_channel_commissions":
+                        var commissionResult = await ImportStoredAsync<TariffChannelCommissionStorageModel>("tariff_channel_commissions", tableData, rememberId: true);
+                        results[normalizedTable] = commissionResult;
+                        if (commissionResult.Success) totalImported += commissionResult.ImportedCount;
+                        else if (commissionResult.ErrorMessage != null) errors.Add(new ImportError(normalizedTable, commissionResult.ErrorMessage));
+                        break;
                     case "years":
                         results[sourceTableName] = new TableImportResult(sourceTableName, 0, true);
                         break;
@@ -477,7 +495,8 @@ public class ApiDistributor : IApiDistributor
     private static int ImportRank(string table) => table switch
     {
         "system_configuration" => 0,
-        "cash_registers" or "clients" or "rooms" or "assets" or "warehouses" or "tariffs" => 1,
+        "cash_registers" or "clients" or "rooms" or "assets" or "warehouses" or "tariffs"
+            or "tariff_cost_profiles" or "tariff_cost_overrides" or "tariff_channel_commissions" => 1,
         "inventory" => 2,
         "bookings" or "cancelled_bookings" => 3,
         "booking_costs" or "booking_guests" or "expenses" => 4,

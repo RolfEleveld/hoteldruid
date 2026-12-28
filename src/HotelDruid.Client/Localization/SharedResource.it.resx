@@ -1806,4 +1806,65 @@
   <data name="Dashboard.Channels.StatusIncoming" xml:space="preserve"><value>In arrivo</value></data>
   <data name="Dashboard.Channels.StatusConfirmed" xml:space="preserve"><value>Confermata</value></data>
   <data name="Dashboard.Widget.VisibleCount.Channels" xml:space="preserve"><value>Prenotazioni di canale da mostrare</value></data>
+  <data name="tariffs.overviewList" xml:space="preserve"><value>Panoramica tariffe</value></data>
+  <data name="tariffs.badge.booker" xml:space="preserve"><value>Prenotatore</value></data>
+  <data name="tariffs.badge.channel" xml:space="preserve"><value>Canale</value></data>
+  <data name="tariffs.badge.direct" xml:space="preserve"><value>Diretta</value></data>
+  <data name="tariffs.dbi" xml:space="preserve"><value>DB I</value></data>
+  <data name="tariffs.dbii" xml:space="preserve"><value>DB II</value></data>
+  <data name="tariffs.relationships" xml:space="preserve"><value>Prenotatore e canale</value></data>
+  <data name="tariffs.relationship.direct" xml:space="preserve"><value>Questa è una tariffa diretta.</value></data>
+  <data name="tariffs.relationship.booker" xml:space="preserve"><value>Tariffa collegata al prenotatore</value></data>
+  <data name="tariffs.relationship.channel" xml:space="preserve"><value>Tariffa di prenotazione canale</value></data>
+  <data name="tariffs.relationship.commission" xml:space="preserve"><value>Commissione</value></data>
+  <data name="tariffs.relationship.discount" xml:space="preserve"><value>Sconto</value></data>
+  <data name="tariffs.planning" xml:space="preserve"><value>Pianificazione a più lungo termine</value></data>
+  <data name="tariffs.rollForward" xml:space="preserve"><value>Porta avanti</value></data>
+  <data name="tariffs.rollForward.years" xml:space="preserve"><value>Anni</value></data>
+  <data name="tariffs.rollForward.percent" xml:space="preserve"><value>Variazione tariffa %</value></data>
+  <data name="tariffs.rollForward.amount" xml:space="preserve"><value>Variazione tariffa importo</value></data>
+  <data name="tariffs.rollForward.copyCosts" xml:space="preserve"><value>Copia i profili di costo per il nuovo periodo</value></data>
+  <data name="tariffs.rollForward.confirm" xml:space="preserve"><value>Aggiungi il periodo successivo</value></data>
+  <data name="tariffs.contribution" xml:space="preserve"><value>Margine di contribuzione</value></data>
+  <data name="tariffs.contribution.grey" xml:space="preserve"><value>Non è ancora configurato un profilo di costo.</value></data>
+  <data name="tariffs.perNight" xml:space="preserve"><value>notte</value></data>
+  <data name="tariffs.perStay" xml:space="preserve"><value>soggiorno</value></data>
+  <data name="tariffs.floorRate" xml:space="preserve"><value>Tariffa minima</value></data>
+  <data name="tariffs.breakEvenRate" xml:space="preserve"><value>Tariffa di pareggio</value></data>
+  <data name="tariffs.breakEvenOccupancy" xml:space="preserve"><value>Occupazione di pareggio</value></data>
+  <data name="tariffs.marginPercent" xml:space="preserve"><value>Margine di contribuzione</value></data>
+  <data name="tariffs.channel" xml:space="preserve"><value>Canale</value></data>
+  <data name="tariffs.sum.revenue" xml:space="preserve"><value>Somma ricavi netti</value></data>
+  <data name="tariffs.sum.dbi" xml:space="preserve"><value>Somma DB I</value></data>
+  <data name="tariffs.sum.dbii" xml:space="preserve"><value>Somma DB II</value></data>
+  <data name="tariffs.plan.title" xml:space="preserve"><value>Piano futuro e crescita annuale</value></data>
+  <data name="tariffs.plan.growth" xml:space="preserve"><value>Crescita annuale</value></data>
+  <data name="tariffs.plan.empty" xml:space="preserve"><value>Nessun punto del piano futuro.</value></data>
+  <data name="tariffs.plan.chart" xml:space="preserve"><value>Andamento del piano futuro</value></data>
+  <data name="tariffs.plan.booked" xml:space="preserve"><value>Prenotato</value></data>
+  <data name="tariffs.plan.planned" xml:space="preserve"><value>Piano</value></data>
+  <data name="tariffs.plan.prior" xml:space="preserve"><value>Anno precedente</value></data>
+  <data name="tariffs.costs.manage" xml:space="preserve"><value>Gestisci profili di costo, deroghe e commissioni</value></data>
+  <data name="tariffs.costs.profile" xml:space="preserve"><value>Profilo di costo hotel</value></data>
+  <data name="tariffs.costs.variableRoom" xml:space="preserve"><value>Variabile / notte camera</value></data>
+  <data name="tariffs.costs.variableGuest" xml:space="preserve"><value>Variabile / notte ospite</value></data>
+  <data name="tariffs.costs.variableStay" xml:space="preserve"><value>Variabile / soggiorno</value></data>
+  <data name="tariffs.costs.fixedGroup" xml:space="preserve"><value>Costi fissi del gruppo</value></data>
+  <data name="tariffs.costs.fixedShare" xml:space="preserve"><value>Quota costi fissi della struttura</value></data>
+  <data name="tariffs.costs.targetOcc" xml:space="preserve"><value>Occupazione obiettivo %</value></data>
+  <data name="tariffs.costs.suggest" xml:space="preserve"><value>Suggerisci dall'anno precedente</value></data>
+  <data name="tariffs.costs.override" xml:space="preserve"><value>Deroga di costo della tariffa</value></data>
+  <data name="tariffs.costs.breakfast" xml:space="preserve"><value>Colazione / notte ospite</value></data>
+  <data name="tariffs.costs.meals" xml:space="preserve"><value>Pasti / notte ospite</value></data>
+  <data name="tariffs.costs.defaultChannel" xml:space="preserve"><value>Canale predefinito</value></data>
+  <data name="tariffs.costs.commissions" xml:space="preserve"><value>Commissioni di canale</value></data>
+  <data name="tariffs.availableRooms" xml:space="preserve"><value>Camere disponibili</value></data>
+  <data name="tariffs.room.capacity" xml:space="preserve"><value>Capienza</value></data>
+  <data name="tariffs.room.beds" xml:space="preserve"><value>Letti</value></data>
+  <data name="tariffs.room.noBeds" xml:space="preserve"><value>Senza letti</value></data>
+  <data name="tariffs.coverage.empty" xml:space="preserve"><value>La copertura non è ancora disponibile.</value></data>
+  <data name="tariffs.coverage.gaps" xml:space="preserve"><value>notti scoperte</value></data>
+  <data name="tariffs.coverage.n370" xml:space="preserve"><value>370 notti</value></data>
+  <data name="tariffs.coverage.m18" xml:space="preserve"><value>18 mesi</value></data>
+  <data name="tariffs.coverage.m24" xml:space="preserve"><value>24 mesi</value></data>
 </root>

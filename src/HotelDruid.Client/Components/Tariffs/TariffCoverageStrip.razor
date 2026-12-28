@@ -1,0 +1,36 @@
+@using HotelDruid.Client.Services
+@inject IStringLocalizer<HotelDruid.Client.Localization.SharedResource> L
+
+@if (Coverage?.Horizons is null || Coverage.Horizons.Count == 0)
+{
+    <div class="text-muted small">@L["tariffs.coverage.empty", "Coverage is not available yet."]</div>
+}
+else
+{
+    @foreach (var horizon in Coverage.Horizons)
+    {
+        <div class="mb-2">
+            <div class="d-flex justify-content-between small">
+                <span>@HorizonLabel(horizon.Horizon)</span>
+                <span>@horizon.CoveragePercent.ToString("0")% · @horizon.GapNights @L["tariffs.coverage.gaps", "gap nights"]</span>
+            </div>
+            <div class="progress" style="height: 8px;">
+                <div class="progress-bar @(horizon.GapNights == 0 ? "bg-success" : "bg-warning")"
+                     role="progressbar"
+                     style="width: @(horizon.CoveragePercent.ToString(System.Globalization.CultureInfo.InvariantCulture))%"></div>
+            </div>
+        </div>
+    }
+}
+
+@code {
+    [Parameter] public TariffCoverageDto? Coverage { get; set; }
+
+    private string HorizonLabel(string horizon) => horizon switch
+    {
+        "370-night" => L["tariffs.coverage.n370", "370 nights"],
+        "18-month" => L["tariffs.coverage.m18", "18 months"],
+        "24-month" => L["tariffs.coverage.m24", "24 months"],
+        _ => horizon
+    };
+}

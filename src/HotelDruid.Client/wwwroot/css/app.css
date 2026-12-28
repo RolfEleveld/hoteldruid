@@ -147,9 +147,20 @@ code {
 
 /* Management page containers */
 .rooms-manager, .clients-manager, .bookings-manager,
-.inventory-manager, .warehouses-manager, .calendar-manager {
+.inventory-manager, .warehouses-manager, .calendar-manager, .tariffs-manager {
     height: calc(100vh - 120px);
 }
+
+.tariff-trend-chart {
+    width: 100%;
+    height: auto;
+    border: 1px solid #eee;
+}
+
+.tariff-advisory-green { background: #198754; color: #fff; }
+.tariff-advisory-amber { background: #ffc107; color: #212529; }
+.tariff-advisory-red { background: #dc3545; color: #fff; }
+.tariff-advisory-grey { background: #6c757d; color: #fff; }
 
 .form-floating > .form-control-plaintext::placeholder, .form-floating > .form-control::placeholder {
     color: var(--bs-secondary-color);

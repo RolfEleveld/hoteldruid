@@ -1,0 +1,45 @@
+@using HotelDruid.Client.Services
+@inject IStringLocalizer<HotelDruid.Client.Localization.SharedResource> L
+
+@if (Points is null || Points.Count == 0)
+{
+    <div class="text-muted small">@L["tariffs.plan.empty", "No future plan points yet."]</div>
+}
+else
+{
+    <svg class="tariff-trend-chart" viewBox="0 0 640 220" role="img" aria-label="@L["tariffs.plan.chart", "Future plan trend"]">
+        <rect x="0" y="0" width="640" height="220" fill="#fff"></rect>
+        <line x1="40" y1="180" x2="620" y2="180" stroke="#ccc"></line>
+        <line x1="40" y1="20" x2="40" y2="180" stroke="#ccc"></line>
+        @Polyline(Points.Select(p => p.BookedRevenue), "#0d6efd")
+        @Polyline(Points.Select(p => p.PlannedRevenue), "#198754")
+        @Polyline(Points.Select(p => p.PriorYearRevenue), "#6c757d")
+        <text x="48" y="16" font-size="11" fill="#0d6efd">@L["tariffs.plan.booked", "Booked"]</text>
+        <text x="120" y="16" font-size="11" fill="#198754">@L["tariffs.plan.planned", "Plan"]</text>
+        <text x="180" y="16" font-size="11" fill="#6c757d">@L["tariffs.plan.prior", "Prior year"]</text>
+    </svg>
+}
+
+@code {
+    [Parameter] public IReadOnlyList<TariffMonthPointDto>? Points { get; set; }
+
+    private MarkupString Polyline(IEnumerable<decimal> values, string color)
+    {
+        var list = values.ToList();
+        if (list.Count == 0)
+            return new MarkupString("");
+        var max = Math.Max(1m, list.Max());
+        var allMax = Points is null ? max : Math.Max(max, Math.Max(
+            Points.Max(p => p.BookedRevenue),
+            Math.Max(Points.Max(p => p.PlannedRevenue), Points.Max(p => p.PriorYearRevenue))));
+        if (allMax <= 0) allMax = 1;
+        var coords = new List<string>();
+        for (var i = 0; i < list.Count; i++)
+        {
+            var x = 40 + (list.Count == 1 ? 0 : i * 580.0 / (list.Count - 1));
+            var y = 180 - (double)(list[i] / allMax) * 150;
+            coords.Add($"{x:0.##},{y:0.##}");
+        }
+        return new MarkupString($"<polyline fill=\"none\" stroke=\"{color}\" stroke-width=\"2\" points=\"{string.Join(" ", coords)}\"></polyline>");
+    }
+}
