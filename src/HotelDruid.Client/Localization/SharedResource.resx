@@ -1812,4 +1812,65 @@
   <data name="Dashboard.Channels.StatusIncoming" xml:space="preserve"><value>Incoming</value></data>
   <data name="Dashboard.Channels.StatusConfirmed" xml:space="preserve"><value>Confirmed</value></data>
   <data name="Dashboard.Widget.VisibleCount.Channels" xml:space="preserve"><value>Channel bookings to display</value></data>
+  <data name="tariffs.overviewList" xml:space="preserve"><value>Tariff overview</value></data>
+  <data name="tariffs.badge.booker" xml:space="preserve"><value>Booker</value></data>
+  <data name="tariffs.badge.channel" xml:space="preserve"><value>Channel</value></data>
+  <data name="tariffs.badge.direct" xml:space="preserve"><value>Direct</value></data>
+  <data name="tariffs.dbi" xml:space="preserve"><value>DB I</value></data>
+  <data name="tariffs.dbii" xml:space="preserve"><value>DB II</value></data>
+  <data name="tariffs.relationships" xml:space="preserve"><value>Booker and channel</value></data>
+  <data name="tariffs.relationship.direct" xml:space="preserve"><value>This is a direct tariff.</value></data>
+  <data name="tariffs.relationship.booker" xml:space="preserve"><value>Booker-related tariff</value></data>
+  <data name="tariffs.relationship.channel" xml:space="preserve"><value>Channel booking tariff</value></data>
+  <data name="tariffs.relationship.commission" xml:space="preserve"><value>Commission</value></data>
+  <data name="tariffs.relationship.discount" xml:space="preserve"><value>Discount</value></data>
+  <data name="tariffs.planning" xml:space="preserve"><value>Longer-horizon planning</value></data>
+  <data name="tariffs.rollForward" xml:space="preserve"><value>Roll forward</value></data>
+  <data name="tariffs.rollForward.years" xml:space="preserve"><value>Years</value></data>
+  <data name="tariffs.rollForward.percent" xml:space="preserve"><value>Rate change %</value></data>
+  <data name="tariffs.rollForward.amount" xml:space="preserve"><value>Rate change amount</value></data>
+  <data name="tariffs.rollForward.copyCosts" xml:space="preserve"><value>Copy cost profiles for the new period</value></data>
+  <data name="tariffs.rollForward.confirm" xml:space="preserve"><value>Add next period</value></data>
+  <data name="tariffs.contribution" xml:space="preserve"><value>Contribution margin</value></data>
+  <data name="tariffs.contribution.grey" xml:space="preserve"><value>No cost profile is configured yet.</value></data>
+  <data name="tariffs.perNight" xml:space="preserve"><value>night</value></data>
+  <data name="tariffs.perStay" xml:space="preserve"><value>stay</value></data>
+  <data name="tariffs.floorRate" xml:space="preserve"><value>Floor rate</value></data>
+  <data name="tariffs.breakEvenRate" xml:space="preserve"><value>Break-even rate</value></data>
+  <data name="tariffs.breakEvenOccupancy" xml:space="preserve"><value>Break-even occupancy</value></data>
+  <data name="tariffs.marginPercent" xml:space="preserve"><value>Contribution margin</value></data>
+  <data name="tariffs.channel" xml:space="preserve"><value>Channel</value></data>
+  <data name="tariffs.sum.revenue" xml:space="preserve"><value>Sum net revenue</value></data>
+  <data name="tariffs.sum.dbi" xml:space="preserve"><value>Sum DB I</value></data>
+  <data name="tariffs.sum.dbii" xml:space="preserve"><value>Sum DB II</value></data>
+  <data name="tariffs.plan.title" xml:space="preserve"><value>Future plan and annual growth</value></data>
+  <data name="tariffs.plan.growth" xml:space="preserve"><value>Annual growth</value></data>
+  <data name="tariffs.plan.empty" xml:space="preserve"><value>No future plan points yet.</value></data>
+  <data name="tariffs.plan.chart" xml:space="preserve"><value>Future plan trend</value></data>
+  <data name="tariffs.plan.booked" xml:space="preserve"><value>Booked</value></data>
+  <data name="tariffs.plan.planned" xml:space="preserve"><value>Plan</value></data>
+  <data name="tariffs.plan.prior" xml:space="preserve"><value>Prior year</value></data>
+  <data name="tariffs.costs.manage" xml:space="preserve"><value>Manage cost profiles, overrides, and commissions</value></data>
+  <data name="tariffs.costs.profile" xml:space="preserve"><value>Hotel cost profile</value></data>
+  <data name="tariffs.costs.variableRoom" xml:space="preserve"><value>Variable / room-night</value></data>
+  <data name="tariffs.costs.variableGuest" xml:space="preserve"><value>Variable / guest-night</value></data>
+  <data name="tariffs.costs.variableStay" xml:space="preserve"><value>Variable / stay</value></data>
+  <data name="tariffs.costs.fixedGroup" xml:space="preserve"><value>Room-group fixed costs</value></data>
+  <data name="tariffs.costs.fixedShare" xml:space="preserve"><value>Property fixed-cost share</value></data>
+  <data name="tariffs.costs.targetOcc" xml:space="preserve"><value>Target occupancy %</value></data>
+  <data name="tariffs.costs.suggest" xml:space="preserve"><value>Suggest from prior year</value></data>
+  <data name="tariffs.costs.override" xml:space="preserve"><value>Tariff cost override</value></data>
+  <data name="tariffs.costs.breakfast" xml:space="preserve"><value>Breakfast / guest-night</value></data>
+  <data name="tariffs.costs.meals" xml:space="preserve"><value>Meals / guest-night</value></data>
+  <data name="tariffs.costs.defaultChannel" xml:space="preserve"><value>Default channel</value></data>
+  <data name="tariffs.costs.commissions" xml:space="preserve"><value>Channel commissions</value></data>
+  <data name="tariffs.availableRooms" xml:space="preserve"><value>Available rooms</value></data>
+  <data name="tariffs.room.capacity" xml:space="preserve"><value>Capacity</value></data>
+  <data name="tariffs.room.beds" xml:space="preserve"><value>Beds</value></data>
+  <data name="tariffs.room.noBeds" xml:space="preserve"><value>No beds</value></data>
+  <data name="tariffs.coverage.empty" xml:space="preserve"><value>Coverage is not available yet.</value></data>
+  <data name="tariffs.coverage.gaps" xml:space="preserve"><value>gap nights</value></data>
+  <data name="tariffs.coverage.n370" xml:space="preserve"><value>370 nights</value></data>
+  <data name="tariffs.coverage.m18" xml:space="preserve"><value>18 months</value></data>
+  <data name="tariffs.coverage.m24" xml:space="preserve"><value>24 months</value></data>
 </root>

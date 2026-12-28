@@ -135,6 +135,9 @@ public class ExportService : IExportService
             var systemConfigurations = await _store.ListAsync<SystemConfiguration>("system_configuration");
             var clients = await CollectDocumentsAsync("clients");
             var tariffs = await CollectDocumentsAsync("tariffs");
+            var tariffCostProfiles = await CollectDocumentsAsync("tariff_cost_profiles");
+            var tariffCostOverrides = await CollectDocumentsAsync("tariff_cost_overrides");
+            var tariffChannelCommissions = await CollectDocumentsAsync("tariff_channel_commissions");
             var cashRegisters = await CollectDocumentsAsync("cash_registers");
             var bookingCosts = await CollectDocumentsAsync("booking_costs");
             var bookingGuests = await CollectDocumentsAsync("booking_guests");
@@ -155,6 +158,9 @@ public class ExportService : IExportService
                 ["assets"] = _canonicalMapper.ToCanonicalAssets(assets),
                 ["warehouses"] = _canonicalMapper.ToCanonicalWarehouses(warehouses),
                 ["tariffs"] = tariffs,
+                ["tariff_cost_profiles"] = tariffCostProfiles,
+                ["tariff_cost_overrides"] = tariffCostOverrides,
+                ["tariff_channel_commissions"] = tariffChannelCommissions,
                 ["inventory"] = _canonicalMapper.ToCanonicalInventory(inventory),
                 ["bookings"] = _canonicalMapper.ToCanonicalBookings(bookings),
                 ["booking_guests"] = bookingGuests,

@@ -80,6 +80,9 @@ public class CanonicalMapper : ICanonicalMapper
             ["periods"] = "periods",
             ["ntariffe"] = "tariffs",
             ["tariffs"] = "tariffs",
+            ["tariff_cost_profiles"] = "tariff_cost_profiles",
+            ["tariff_cost_overrides"] = "tariff_cost_overrides",
+            ["tariff_channel_commissions"] = "tariff_channel_commissions",
             ["regole"] = "assignment_rules",
             ["assignment_rules"] = "assignment_rules",
 

@@ -135,6 +135,7 @@ builder.Services.AddSingleton<AskDesk>();
 builder.Services.AddSingleton<IAccountChart, AccountChartService>();
 builder.Services.AddSingleton<IAssumptionRuleEngine, AssumptionRuleEngine>();
 builder.Services.AddSingleton<ITariffResolutionService, TariffResolutionService>();
+builder.Services.AddSingleton<ITariffContributionService, TariffContributionService>();
 builder.Services.AddSingleton<BookingService>();
 builder.Services.AddSingleton<ILedgerRepository>(sp =>
 {
@@ -1308,6 +1309,9 @@ app.MapDelete("/api/tariffs/{id}", async (string id, IKeyValueStore store) =>
     var exists = await store.ExistsAsync("tariffs", id);
     if (!exists) return Results.NotFound();
     await store.DeleteAsync("tariffs", id);
+
+    var contribution = app.Services.GetRequiredService<ITariffContributionService>();
+    await contribution.DeleteOverridesForTariffAsync(id);
 
     // Clean up assignments and seasons that reference this tariff.
     var assignmentIdx = await store.GetIndexAsync("tariff_assignments");
@@ -5139,6 +5143,7 @@ HotelDruid.Channels.ChannelEndpoints.Map(
     CertificateBinding.IsLoopback,
     ChannelHost.UsedPat);
 UpdateEndpoints.Map(app);
+TariffManagementEndpoints.Map(app);
 
 app.Run();
 
