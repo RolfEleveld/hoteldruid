@@ -941,11 +941,7 @@ public static class ResortWriter
                 if (StoreLayout.IsCollectionMetaFile(Path.GetFileName(file)))
                     continue;
                 var document = JsonNode.Parse(File.ReadAllText(file))!.AsObject();
-                var arrival = document["arrivalDate"]?.GetValue<string>();
-                var sort = DateTime.TryParse(arrival, CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed)
-                    ? parsed
-                    : DateTime.MinValue;
-                rows.Add((file, Path.GetFileNameWithoutExtension(file), document, sort));
+                rows.Add((file, Path.GetFileNameWithoutExtension(file), document, ConfirmationSortTime(document)));
             }
 
             rows.Sort((left, right) =>
@@ -957,7 +953,7 @@ public static class ResortWriter
             long next = 1;
             foreach (var row in rows)
             {
-                var current = row.Document["confirmationNumber"]?.GetValue<long>() ?? 0;
+                var current = ReadConfirmationNumber(row.Document);
                 if (current > 0)
                 {
                     if (current >= next)
@@ -981,6 +977,43 @@ public static class ResortWriter
             WriteReadCache(seqDir);
             if (!_index.ContainsKey("booking_confirmation_seq"))
                 _index["booking_confirmation_seq"] = new Dictionary<string, string>(StringComparer.Ordinal) { ["next"] = seqId };
+        }
+
+        private static DateTime ConfirmationSortTime(JsonObject document)
+        {
+            if (TryReadDateTime(document, "entryTime", out var entry))
+                return entry;
+            if (TryReadDateTime(document, "arrivalDate", out var arrival))
+                return arrival;
+            return DateTime.MinValue;
+        }
+
+        private static bool TryReadDateTime(JsonObject document, string name, out DateTime value)
+        {
+            value = DateTime.MinValue;
+            var text = document[name]?.GetValue<string>();
+            if (string.IsNullOrWhiteSpace(text))
+                return false;
+            if (DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out value))
+                return true;
+            if (DateOnly.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.None, out var day))
+            {
+                value = day.ToDateTime(TimeOnly.MinValue);
+                return true;
+            }
+
+            return false;
+        }
+
+        private static long ReadConfirmationNumber(JsonObject document)
+        {
+            if (!document.TryGetPropertyValue("confirmationNumber", out var node) || node is not JsonValue value)
+                return 0;
+            if (value.TryGetValue<long>(out var number))
+                return number;
+            if (value.TryGetValue<int>(out var smaller))
+                return smaller;
+            return 0;
         }
 
         private static void WriteReadCache(string collectionDir)

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using HotelDruid.Api.Models;
 using HotelDruid.Shared;
 using Microsoft.Extensions.Logging;
@@ -231,6 +232,105 @@ public class ColdReadOptimizationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task GeneratedScenario_StaysAlreadyHaveConfirmationNumbers_AndBackfillWritesNothing()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "cold-read-scenario-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            ScenarioWriter.Write(root, new ScenarioRequest(
+                new DateOnly(2024, 6, 1),
+                new DateOnly(2024, 6, 20),
+                4,
+                0.67,
+                20261114));
+
+            var bookingFiles = Directory.GetFiles(Path.Combine(root, "collections", "bookings"), "*.json", SearchOption.AllDirectories)
+                .Where(path => !StoreLayout.IsCollectionMetaFile(Path.GetFileName(path)))
+                .ToList();
+            Assert.NotEmpty(bookingFiles);
+
+            var numbers = new HashSet<long>();
+            foreach (var file in bookingFiles)
+            {
+                using var document = JsonDocument.Parse(await File.ReadAllTextAsync(file));
+                Assert.True(document.RootElement.TryGetProperty("confirmationNumber", out var number));
+                Assert.True(number.GetInt64() > 0);
+                Assert.True(numbers.Add(number.GetInt64()));
+            }
+
+            Assert.Equal(bookingFiles.Count, numbers.Count);
+            Assert.Equal(1, numbers.Min());
+            Assert.Equal(bookingFiles.Count, numbers.Max());
+
+            var cachePath = Path.Combine(root, "collections", "bookings", StoreLayout.CacheFileName);
+            Assert.True(File.Exists(cachePath));
+            var cacheJson = await File.ReadAllTextAsync(cachePath);
+            Assert.Contains("confirmationNumber", cacheJson, StringComparison.OrdinalIgnoreCase);
+            var cacheWritten = File.GetLastWriteTimeUtc(cachePath);
+            var cacheBytes = await File.ReadAllBytesAsync(cachePath);
+
+            var seqIndexPath = Path.Combine(root, "collections", "booking_confirmation_seq", "_index.json");
+            Assert.True(File.Exists(seqIndexPath));
+            using (var seqIndex = JsonDocument.Parse(await File.ReadAllTextAsync(seqIndexPath)))
+            {
+                Assert.True(seqIndex.RootElement.TryGetProperty("next", out var seqId));
+                var seqFile = StoreLayout.DocumentPath(Path.Combine(root, "collections", "booking_confirmation_seq"), seqId.GetString()!);
+                using var seqDoc = JsonDocument.Parse(await File.ReadAllTextAsync(seqFile));
+                Assert.Equal(bookingFiles.Count + 1, seqDoc.RootElement.GetProperty("next").GetInt64());
+            }
+
+            var fileStore = new FileKeyValueStore(root, new Mock<ILogger<FileKeyValueStore>>().Object);
+            var tracking = new WriteTrackingStore(fileStore);
+            using var indexed = new ClientIndexKeyValueStoreDecorator(tracking, root);
+            var bookings = new BookingService(indexed);
+            _ = await indexed.ListAsync<BookingStorageModel>("bookings");
+            Assert.True(File.Exists(cachePath));
+
+            tracking.ResetWrites();
+            await bookings.AssignMissingNumbersAsync();
+
+            Assert.Equal(0, tracking.BookingWrites);
+            Assert.Equal(0, tracking.SequenceWrites);
+            Assert.True(File.Exists(cachePath));
+            Assert.Equal(cacheWritten, File.GetLastWriteTimeUtc(cachePath));
+            Assert.Equal(cacheBytes, await File.ReadAllBytesAsync(cachePath));
+
+            var listed = await indexed.ListAsync<BookingStorageModel>("bookings");
+            Assert.Equal(bookingFiles.Count, listed.Count);
+            Assert.All(listed, booking => Assert.True(booking.ConfirmationNumber > 0));
+            fileStore.Dispose();
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task BookingsWithoutConfirmationNumbers_AreStillBackfilled()
+    {
+        var id = await _fileStore.CreateAsync("bookings", "2026_stay1", new BookingStorageModel
+        {
+            Year = 2026,
+            ClientId = "guest1",
+            RoomId = "room1",
+            ArrivalDate = new DateOnly(2026, 6, 1),
+            DepartureDate = new DateOnly(2026, 6, 4),
+            Status = "Confirmed"
+        });
+
+        var bookings = new BookingService(_store);
+        await bookings.AssignMissingNumbersAsync();
+
+        var stored = await _fileStore.GetAsync<BookingStorageModel>("bookings", id);
+        Assert.True(stored?.ConfirmationNumber > 0);
+        var seq = await _fileStore.GetByNameAsync<ConfirmationSequenceStorage>("booking_confirmation_seq", "next");
+        Assert.True(seq?.Next > stored!.ConfirmationNumber);
+    }
+
+    [Fact]
     public async Task LedgerWithoutSnapshot_StillReadsSequenceFiles()
     {
         var day = new DateTime(2026, 7, 5, 0, 0, 0, DateTimeKind.Utc);
@@ -317,5 +417,76 @@ public class ColdReadOptimizationTests : IAsyncLifetime
 
         public Task<Dictionary<string, string>> GetIndexAsync(string collectionName)
             => _inner.GetIndexAsync(collectionName);
+    }
+
+    private sealed class WriteTrackingStore : IKeyValueStore
+    {
+        private readonly IKeyValueStore _inner;
+        public int BookingWrites { get; private set; }
+        public int SequenceWrites { get; private set; }
+
+        public WriteTrackingStore(IKeyValueStore inner) => _inner = inner;
+
+        public void ResetWrites()
+        {
+            BookingWrites = 0;
+            SequenceWrites = 0;
+        }
+
+        public Task<T?> GetAsync<T>(string collectionName, string id) where T : class
+            => _inner.GetAsync<T>(collectionName, id);
+
+        public Task<T?> GetByNameAsync<T>(string collectionName, string name) where T : class
+            => _inner.GetByNameAsync<T>(collectionName, name);
+
+        public Task<List<T>> ListAsync<T>(string collectionName) where T : class
+            => _inner.ListAsync<T>(collectionName);
+
+        public Task<string> CreateAsync<T>(string collectionName, string name, T document, bool indexByDocumentId = false) where T : class
+        {
+            CountWrite(collectionName);
+            return _inner.CreateAsync(collectionName, name, document, indexByDocumentId);
+        }
+
+        public Task UseDocumentIdsAsIndexAsync(string collectionName)
+            => _inner.UseDocumentIdsAsIndexAsync(collectionName);
+
+        public Task UpdateAsync<T>(string collectionName, string id, T document) where T : class
+        {
+            CountWrite(collectionName);
+            return _inner.UpdateAsync(collectionName, id, document);
+        }
+
+        public Task PutAsync<T>(string collectionName, string id, T document, string? indexKey = null) where T : class
+        {
+            CountWrite(collectionName);
+            return _inner.PutAsync(collectionName, id, document, indexKey);
+        }
+
+        public Task DeleteAsync(string collectionName, string id)
+        {
+            CountWrite(collectionName);
+            return _inner.DeleteAsync(collectionName, id);
+        }
+
+        public Task<bool> ExistsAsync(string collectionName, string id)
+            => _inner.ExistsAsync(collectionName, id);
+
+        public Task DeleteCollectionAsync(string collectionName)
+            => _inner.DeleteCollectionAsync(collectionName);
+
+        public Task<int> RebuildIndexAsync(string collectionName)
+            => _inner.RebuildIndexAsync(collectionName);
+
+        public Task<Dictionary<string, string>> GetIndexAsync(string collectionName)
+            => _inner.GetIndexAsync(collectionName);
+
+        private void CountWrite(string collectionName)
+        {
+            if (collectionName == "bookings")
+                BookingWrites++;
+            if (collectionName == "booking_confirmation_seq")
+                SequenceWrites++;
+        }
     }
 }
