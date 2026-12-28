@@ -24,8 +24,95 @@ The GitHub Actions `performance` job writes the measured tables to `artifacts/pe
 
 The first lookup is the cold read. The same lookup again is the warm read. Generated Hotel Belvedere writes a derived `_cache.json` in each collection and a `_snapshot.json` in each ledger day, so a full guest list, stay-charge list, and ledger list are not one file open per row. Individual guest, charge, and ledger line files stay on disk. A missing or stale cache is rebuilt from those files.
 
-Paste the Belvedere columns from the job artifact into the section below. Leave the section empty until those live numbers are copied. Do not invent them.
+The tables below are the Hotel Belvedere numbers from GitHub Actions `performance` run 238 on commit `e5e1775`, artifact `hoteldruid-performance-238`. Demo Beachfront still needs a `full_resort` run.
 
 <!-- performance -->
-The performance check has not been copied into this document yet. Take the numbers from the GitHub Actions `performance` job artifact.
+## Performance
+
+Taken from GitHub Actions run 238 on 2026-12-28. The job measured Hotel Belvedere only. The generator reported 11.28 s to write the hotel.
+
+A lookup is the time until the whole list has arrived. The first lookup is the cold read. The same list is then asked again on the running desk. A screen time starts when the desk is already open, except Home, which includes opening the program.
+
+Generated hotels keep every guest, stay charge, and ledger line in its own file. A derived collection cache and a daily ledger snapshot let the cold full lists avoid one file open per row. If those derived files are missing or stale, the desk reads the row files and writes the derived files again.
+
+### Lookup
+
+| Entity | Belvedere |
+| --- | --- |
+| Rooms | 22 ms · 20 |
+| Assets | 11 ms · 4 |
+| Warehouses | 5 ms · 3 |
+| Inventory | 11 ms · 30 |
+| Tariffs | 10 ms · 1 |
+| Tariff assignments | 2 ms · 0 |
+| Tariff seasons | 3 ms · 0 |
+| Cash registers | 4 ms · 1 |
+| User groups | 2 ms · 0 |
+| Users | 3 ms · 0 |
+| Settings | 2 ms · 0 |
+| Guests | 451 ms · 14281 |
+| Periods | 4 ms · 0 |
+| Extra costs | 2 ms · 0 |
+| Assignment rules | 1 ms · 0 |
+| Stays | 226 ms · 8937 |
+| Stay groups | 39 ms · 0 |
+| Stay charges | 272 ms · 22225 |
+| Stay guests | 218 ms · 15340 |
+| Cancelled stays | 18 ms · 734 |
+| Expenses | 9 ms · 209 |
+| Point of sale | 3 ms · 0 |
+| Money history | 2 ms · 0 |
+| Messages | 2 ms · 0 |
+| Contract templates | 9 ms · 18 |
+| Ledger accounts | 8 ms · 8 |
+| Ledger lines | 645 ms · 69132 |
+
+### The same lookup again
+
+| Entity | Belvedere |
+| --- | --- |
+| Rooms | 3 ms · 20 |
+| Assets | 1 ms · 4 |
+| Warehouses | 1 ms · 3 |
+| Inventory | 3 ms · 30 |
+| Tariffs | 1 ms · 1 |
+| Tariff assignments | 0 ms · 0 |
+| Tariff seasons | 0 ms · 0 |
+| Cash registers | 0 ms · 1 |
+| User groups | 0 ms · 0 |
+| Users | 0 ms · 0 |
+| Settings | 0 ms · 0 |
+| Guests | 9 ms · 14281 |
+| Periods | 1 ms · 0 |
+| Extra costs | 1 ms · 0 |
+| Assignment rules | 0 ms · 0 |
+| Stays | 24 ms · 8937 |
+| Stay groups | 1 ms · 0 |
+| Stay charges | 4 ms · 22225 |
+| Stay guests | 4 ms · 15340 |
+| Cancelled stays | 1 ms · 734 |
+| Expenses | 0 ms · 209 |
+| Point of sale | 1 ms · 0 |
+| Money history | 0 ms · 0 |
+| Messages | 0 ms · 0 |
+| Contract templates | 4 ms · 18 |
+| Ledger accounts | 1 ms · 8 |
+| Ledger lines | 27 ms · 69132 |
+
+### Screens
+
+| Screen | Belvedere |
+| --- | --- |
+| Home | 1.44 s |
+| Rooms | 1.21 s, change 430 ms |
+| Guests | 728 ms, change 115 ms |
+| Stays | 526 ms, change 1.44 s |
+| Calendar | 798 ms |
+| Ledger | 608 ms |
+| Extra costs | 440 ms |
+| Assets | 408 ms |
+| Warehouses | 441 ms |
+| Hotel link | 435 ms |
+
+The job confirmed the room, guest, and stay changes. The API change milliseconds are in `belvedere.json` inside the artifact. This copy records the lookup and screen times printed in the job log.
 <!-- /performance -->
