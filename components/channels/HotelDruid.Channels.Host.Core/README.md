@@ -2,7 +2,7 @@
 
 Shared hosted-agent store, options, hotel id rule, quote builder, and sample-connector file shape. Booking.com, Google, Expedia, Airbnb, the hotel website, and a custom API all use this component.
 
-See [docs/components.md](../../../docs/components.md).
+See [components/README.md](../../README.md).
 
 ## Usage hierarchy
 

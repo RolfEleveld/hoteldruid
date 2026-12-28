@@ -60,7 +60,7 @@ An add-on is a separate project beside the hotel API. The API loads it. A publis
 
 Personal access tokens are `HotelDruid.Pat`. A token is limited by its scopes and by the owner's current roles. The notes are [docs/pat.md](docs/pat.md).
 
-Channel work is a set of components in [components/channels](components/channels/README.md). Extensions live in [components/extensions](components/extensions/README.md). A plain hotel runs with none of them added. Adding Booking.com, Google Hotels, Expedia, Airbnb, the hotel website, or a custom API adds the channel components that channel needs. Those public channels also need the secure-storage and TLS extensions. The hotel still enables which rate plans each channel sells with a channel set. A piece that is already present is left as it is. Booking.com and Google publish 370 nights and never less than 365. The hotel default horizon stays 90 nights. Incoming channel reservations use the same booking path as the desk. The component list is [docs/components.md](docs/components.md). The channel notes are [docs/channels.md](docs/channels.md).
+Channel work is a set of components in [components/channels](components/channels/README.md). Extensions live in [components/extensions](components/extensions/README.md). A plain hotel runs with none of them added. Adding Booking.com, Google Hotels, Expedia, Airbnb, the hotel website, or a custom API adds the channel components that channel needs. Those public channels also need the secure-storage and TLS extensions. The hotel still enables which rate plans each channel sells with a channel set. A piece that is already present is left as it is. Booking.com and Google publish 370 nights and never less than 365. The hotel default horizon stays 90 nights. Incoming channel reservations use the same booking path as the desk. The component list is [components/README.md](components/README.md). The channel notes are [HotelDruid.Channels/README.md](components/channels/HotelDruid.Channels/README.md).
 
 The TLS extension can validate the local TLS setup. Browser certificate trust is visible to people and stays the hotel's responsibility.
 
@@ -87,6 +87,13 @@ When the publisher machine is lost, or is the wrong size, the replacement contin
 - **Hot standby.** A subscriber in another building keeps every building and a copy of the feed under the same sequence numbers. `POST /api/link/promote` makes it the publisher when its sequence matches the last publisher sequence it heard. The call is refused while that copy is behind. Promote does not call the publisher, so it still works after the publisher is down.
 
 The model of the store, the ledger, and the desk is [ARCHITECTURE.md](ARCHITECTURE.md). The channel, the conflicts, the phone, and both fallbacks are [Hotel link](docs/link-replication.md).
+
+### OTA status
+
+OTA implementation is complete. The following items are parked for later:
+
+- **Partner certification and live onboarding** for Booking.com, Google Hotels, Expedia, and Airbnb. Dry-run stays on until a live hotel needs them.
+- **Card-payments add-on.** OTA payment-detail exchange stays locked off.
 
 ## Where it came from
 
