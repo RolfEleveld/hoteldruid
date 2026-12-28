@@ -86,5 +86,18 @@ internal static class BookingView
     public static string Money(JsonElement element, string name)
         => element.TryGetProperty(name, out var value) ? value.ToString() : "0";
 
+    /// <summary>
+    /// A stay with no matching tariff is stored with an empty or zero price.
+    /// That booking is saved and is not a finished reservation.
+    /// </summary>
+    public static bool Unpriced(JsonElement booking)
+    {
+        var raw = HotelClient.JsonRaw(booking, "TariffTotalPrice");
+        if (string.IsNullOrWhiteSpace(raw) || raw is "null")
+            return true;
+        return decimal.TryParse(raw, System.Globalization.NumberStyles.Number, CultureInfo.InvariantCulture, out var price)
+            && price <= 0;
+    }
+
     public static string Day(DateOnly date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 }

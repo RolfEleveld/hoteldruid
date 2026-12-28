@@ -480,7 +480,7 @@ public class LedgerRepository : ILedgerRepository, IDisposable
         Directory.EnumerateFiles(partitionDir, $"{SeqFilePrefix}*{SeqFileSuffix}")
                  .OrderBy(f => f);
 
-    private static int GetNextSequenceFromDisk(string partitionDir)
+    private int GetNextSequenceFromDisk(string partitionDir)
     {
         var highest = SnapshotSequence(partitionDir);
         foreach (var file in Directory.EnumerateFiles(
@@ -497,24 +497,68 @@ public class LedgerRepository : ILedgerRepository, IDisposable
     /// <summary>
     /// A day that was already consolidated keeps its last sequence on the snapshot.
     /// The next line has to follow that, or the account never sees it.
+    /// Encrypted snapshots are decrypted first; otherwise parse fails and the
+    /// next append reuses sequence 1, which the day read then hides.
     /// </summary>
-    private static int SnapshotSequence(string partitionDir)
+    private int SnapshotSequence(string partitionDir)
     {
         var path = Path.Combine(partitionDir, SnapshotFileName);
         if (!File.Exists(path))
             return 0;
         try
         {
-            using var document = JsonDocument.Parse(File.ReadAllText(path));
-            if (document.RootElement.TryGetProperty("sequenceAt", out var sequence) && sequence.TryGetInt32(out var value))
+            var json = File.ReadAllText(path);
+            if (_secure is not null)
+                json = _secure.ReadStoredText("ledger", json);
+
+            using var document = JsonDocument.Parse(json);
+            var root = document.RootElement;
+            if (TryReadSequenceAt(root, out var value) && value > 0)
                 return value;
+
+            var fromEntries = HighestEntrySequence(root);
+            if (fromEntries > 0)
+                return fromEntries;
         }
-        catch (JsonException)
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException or System.Security.Cryptography.CryptographicException)
         {
+            _logger.LogError(ex, "Failed to read ledger snapshot sequence from {File}", path);
             return 0;
         }
 
         return 0;
+    }
+
+    private static bool TryReadSequenceAt(JsonElement root, out int value)
+    {
+        value = 0;
+        if (root.TryGetProperty("sequenceAt", out var camel) && camel.TryGetInt32(out value))
+            return true;
+        return root.TryGetProperty("SequenceAt", out var pascal) && pascal.TryGetInt32(out value);
+    }
+
+    private static int HighestEntrySequence(JsonElement root)
+    {
+        JsonElement entries;
+        if (!root.TryGetProperty("entries", out entries) && !root.TryGetProperty("Entries", out entries))
+            return 0;
+        if (entries.ValueKind != JsonValueKind.Array)
+            return 0;
+
+        var highest = 0;
+        foreach (var entry in entries.EnumerateArray())
+        {
+            if (entry.ValueKind != JsonValueKind.Object)
+                continue;
+            if ((entry.TryGetProperty("sequence", out var camel) || entry.TryGetProperty("Sequence", out camel))
+                && camel.TryGetInt32(out var sequence)
+                && sequence > highest)
+            {
+                highest = sequence;
+            }
+        }
+
+        return highest;
     }
 
     private SemaphoreSlim GetLock(DateTime date)

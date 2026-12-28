@@ -912,6 +912,10 @@
   <data name="DashboardRooms.Compact.On" xml:space="preserve"><value>Compatto</value></data>
   <data name="DashboardRooms.Compact.Off" xml:space="preserve"><value>Esteso</value></data>
   <data name="DashboardRooms.IncludeWithoutBeds" xml:space="preserve"><value>Includi camere senza letti</value></data>
+  <data name="DashboardRooms.MinFreeNights" xml:space="preserve"><value>Notti libere min.</value></data>
+  <data name="DashboardRooms.PartySize" xml:space="preserve"><value>Persone</value></data>
+  <data name="DashboardRooms.FreeNight" xml:space="preserve"><value>Libera 1 notte</value></data>
+  <data name="DashboardRooms.FreeNights" xml:space="preserve"><value>Libera {0} notti</value></data>
   <data name="DashboardRooms.FilterEmpty" xml:space="preserve"><value>Nessuna camera corrisponde al filtro.</value></data>
   <data name="common.add" xml:space="preserve"><value>Aggiungi</value></data>
   <data name="common.apply" xml:space="preserve"><value>Applica</value></data>

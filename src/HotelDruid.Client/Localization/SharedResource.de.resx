@@ -112,6 +112,10 @@
   <data name="DashboardRooms.Compact.On" xml:space="preserve"><value>Kompakt</value></data>
   <data name="DashboardRooms.Compact.Off" xml:space="preserve"><value>Erweitert</value></data>
   <data name="DashboardRooms.IncludeWithoutBeds" xml:space="preserve"><value>Zimmer ohne Betten einschließen</value></data>
+  <data name="DashboardRooms.MinFreeNights" xml:space="preserve"><value>Mind. freie Nächte</value></data>
+  <data name="DashboardRooms.PartySize" xml:space="preserve"><value>Personenzahl</value></data>
+  <data name="DashboardRooms.FreeNight" xml:space="preserve"><value>1 Nacht frei</value></data>
+  <data name="DashboardRooms.FreeNights" xml:space="preserve"><value>{0} Nächte frei</value></data>
   <data name="DashboardRooms.FilterEmpty" xml:space="preserve"><value>Kein Zimmer entspricht dem Filter.</value></data>
   <data name="Dashboard.Clients.FilterPlaceholder" xml:space="preserve"><value>Gäste filtern</value></data>
   <data name="Dashboard.Clients.FilterEmpty" xml:space="preserve"><value>Kein Gast entspricht dem Filter.</value></data>

@@ -164,11 +164,19 @@ public sealed class ReservationTools(HotelClient hotel)
             return new HotelReply(false, "The hotel did not return the new booking.", null, "search_hotel for the guest.");
 
         var guestName = await BookingView.GuestNameAsync(hotel, id, cancellationToken);
-        return new HotelReply(true, $"Reserved {resolved.Value.Name} for {guestName} from {BookingView.Day(start.Value)} to {BookingView.Day(end.Value)}.", new JsonObject
+        var brief = BookingView.Brief(created.Value, guestName, resolved.Value.Name);
+        var unpriced = BookingView.Unpriced(created.Value);
+        var summary = unpriced
+            ? $"Reserved {resolved.Value.Name} for {guestName} from {BookingView.Day(start.Value)} to {BookingView.Day(end.Value)}. The stay is saved and has no price, so it is not a finished reservation."
+            : $"Reserved {resolved.Value.Name} for {guestName} from {BookingView.Day(start.Value)} to {BookingView.Day(end.Value)}.";
+        return new HotelReply(true, summary, new JsonObject
         {
-            ["booking"] = BookingView.Brief(created.Value, guestName, resolved.Value.Name),
-            ["guestCreated"] = createdGuest.Ok
-        }, "read_booking for the price and the amount still due.");
+            ["booking"] = brief,
+            ["guestCreated"] = createdGuest.Ok,
+            ["unpriced"] = unpriced
+        }, unpriced
+            ? "The stay is saved and is not finished. Do not take money until a price is set."
+            : "read_booking for the price and the amount still due.");
     }
 
     private async Task<HotelReply> ChangeCore(string bookingId, string? room, string? arrival, string? departure, int? guests, string? notes, string? source, string? externalReference, CancellationToken cancellationToken)

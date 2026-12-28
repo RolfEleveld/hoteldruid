@@ -492,6 +492,26 @@
                   @L["DashboardRooms.IncludeWithoutBeds"]
                 </label>
               </div>
+              <div class="d-flex gap-2 mt-2">
+                <div class="flex-fill">
+                  <label class="form-label small mb-1" for="rooms-min-free-nights">@L["DashboardRooms.MinFreeNights"]</label>
+                  <input class="form-control form-control-sm"
+                         type="number"
+                         min="0"
+                         id="rooms-min-free-nights"
+                         value="@roomsMinFreeNights"
+                         @onchange="OnRoomsMinFreeNightsChanged" />
+                </div>
+                <div class="flex-fill">
+                  <label class="form-label small mb-1" for="rooms-party-size">@L["DashboardRooms.PartySize"]</label>
+                  <input class="form-control form-control-sm"
+                         type="number"
+                         min="0"
+                         id="rooms-party-size"
+                         value="@roomsPartySize"
+                         @onchange="OnRoomsPartySizeChanged" />
+                </div>
+              </div>
             </div>
 
             @if (roomsLoading)
@@ -522,7 +542,7 @@
                         }
                         else
                         {
-                          <span class="text-muted small room-link-meta">@L["DashboardRooms.RoomCapacity", room.Capacity]</span>
+                          <span class="text-muted small room-link-meta">@L["DashboardRooms.RoomCapacity", room.Capacity] · @FreeNightsLabel(room.Id)</span>
                         }
                       </button>
 
@@ -948,9 +968,11 @@
     private string reportSearch = string.Empty;
     private string tariffSearch = string.Empty;
     private RoomSortMode roomSortMode = RoomSortMode.Priority;
-    private bool showRoomsWithoutBeds = true;
+    private bool showRoomsWithoutBeds;
     private bool compactRoomsView = true;
     private int arrivalsLookAheadDays;
+    private int roomsMinFreeNights;
+    private int roomsPartySize;
 
     private readonly Dictionary<string, string> widgetSizes = DefaultWidgetSizes.ToDictionary(x => x.Key, x => x.Value, StringComparer.OrdinalIgnoreCase);
 
@@ -1507,17 +1529,49 @@
       StateHasChanged();
     }
 
+    private void OnRoomsMinFreeNightsChanged(ChangeEventArgs args)
+    {
+      roomsMinFreeNights = ParseNonNegativeInt(args.Value, roomsMinFreeNights);
+      StateHasChanged();
+    }
+
+    private void OnRoomsPartySizeChanged(ChangeEventArgs args)
+    {
+      roomsPartySize = ParseNonNegativeInt(args.Value, roomsPartySize);
+      StateHasChanged();
+    }
+
+    private static int ParseNonNegativeInt(object? value, int fallback)
+    {
+      if (value is int number)
+      {
+        return Math.Max(0, number);
+      }
+
+      return int.TryParse(value?.ToString(), out var parsed) ? Math.Max(0, parsed) : fallback;
+    }
+
     private List<RoomDto> GetVisibleRooms()
     {
       IEnumerable<RoomDto> query = availableRooms;
-      var unavailableRoomIds = GetUnavailableRoomIds(GetCurrentStays());
+      var unavailableRoomIds = GetUnavailableRoomIds(currentStays);
 
       if (!showRoomsWithoutBeds)
       {
         query = query.Where(r => r.HasBeds);
       }
 
-      query = query.Where(r => !unavailableRoomIds.Contains(r.Id));
+      query = query.Where(r => !unavailableRoomIds.Contains(r.Id) && CountFreeNights(r.Id) > 0);
+
+      if (roomsMinFreeNights > 0)
+      {
+        query = query.Where(r => CountFreeNights(r.Id) >= roomsMinFreeNights);
+      }
+
+      if (roomsPartySize > 0)
+      {
+        query = query.Where(r => r.Capacity >= roomsPartySize);
+      }
 
       if (!string.IsNullOrWhiteSpace(roomsSearch))
       {
@@ -1875,23 +1929,93 @@
       return departure.Value == today;
     }
 
-    private static HashSet<string> GetUnavailableRoomIds(IEnumerable<BookingDto>? currentBookings)
+    private HashSet<string> GetUnavailableRoomIds(IEnumerable<BookingDto>? currentBookings)
     {
       var unavailable = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-      if (currentBookings is null)
+      if (currentBookings is not null)
       {
-        return unavailable;
+        foreach (var booking in currentBookings)
+        {
+          if (!string.IsNullOrWhiteSpace(booking.RoomId))
+          {
+            unavailable.Add(booking.RoomId);
+          }
+        }
       }
 
-      foreach (var booking in currentBookings)
+      var today = HotelClock.BusinessToday;
+      foreach (var booking in bookings ?? [])
       {
-        if (!string.IsNullOrWhiteSpace(booking.RoomId))
+        if (!string.IsNullOrWhiteSpace(booking.RoomId) && OccupiesNight(booking, today))
         {
           unavailable.Add(booking.RoomId);
         }
       }
 
       return unavailable;
+    }
+
+    private int CountFreeNights(string roomId)
+    {
+      var today = HotelClock.BusinessToday;
+      var nights = 0;
+      for (var night = today; nights < 365; night = night.AddDays(1))
+      {
+        if (RoomOccupiedOn(roomId, night))
+        {
+          break;
+        }
+
+        nights++;
+      }
+
+      return nights;
+    }
+
+    private bool RoomOccupiedOn(string roomId, DateOnly night)
+    {
+      foreach (var booking in bookings ?? [])
+      {
+        if (string.Equals(booking.RoomId, roomId, StringComparison.OrdinalIgnoreCase) && OccupiesNight(booking, night))
+        {
+          return true;
+        }
+      }
+
+      foreach (var stay in currentStays ?? [])
+      {
+        if (string.Equals(stay.RoomId, roomId, StringComparison.OrdinalIgnoreCase) && OccupiesNight(stay, night))
+        {
+          return true;
+        }
+      }
+
+      return false;
+    }
+
+    private static bool OccupiesNight(BookingDto booking, DateOnly night)
+    {
+      if (string.IsNullOrWhiteSpace(booking.RoomId) || IsNonBlockingStatus(booking.Status))
+      {
+        return false;
+      }
+
+      if (TryParseDate(booking.ActualDepartureDate) is DateOnly actualDeparture && night >= actualDeparture)
+      {
+        return false;
+      }
+
+      var arrival = TryParseDate(booking.ActualArrivalDate) ?? TryParseDate(booking.ArrivalDate);
+      var departure = TryParseDate(booking.DepartureDate);
+      return arrival.HasValue && departure.HasValue && arrival.Value <= night && night < departure.Value;
+    }
+
+    private string FreeNightsLabel(string roomId)
+    {
+      var nights = CountFreeNights(roomId);
+      return nights == 1
+        ? L["DashboardRooms.FreeNight"]
+        : L["DashboardRooms.FreeNights", nights];
     }
 
     private static bool IsNonBlockingStatus(string? status)
@@ -1910,7 +2034,7 @@
     {
       var floor = room.FloorNumber?.ToString() ?? "-";
       var house = string.IsNullOrWhiteSpace(room.HouseNumber) ? "-" : room.HouseNumber;
-      return $"{L["DashboardRooms.RoomCapacity", room.Capacity]} · {L["DashboardRooms.Detail.Floor"]}: {floor} · {L["DashboardRooms.Detail.House"]}: {house}";
+      return $"{L["DashboardRooms.RoomCapacity", room.Capacity]} · {FreeNightsLabel(room.Id)} · {L["DashboardRooms.Detail.Floor"]}: {floor} · {L["DashboardRooms.Detail.House"]}: {house}";
     }
 
     private string GetBookingClientDisplayName(BookingDto booking)
@@ -2263,6 +2387,8 @@
       showRoomsWithoutBeds = false;
       compactRoomsView = true;
       arrivalsLookAheadDays = 0;
+      roomsMinFreeNights = 0;
+      roomsPartySize = 0;
       roomsSearch = string.Empty;
       inventorySearch = string.Empty;
       clientSearch = string.Empty;

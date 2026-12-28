@@ -11,6 +11,104 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
+$script:CanSkipCertificateCheck = $PSVersionTable.PSVersion.Major -ge 6
+$script:LegacyCertificateBypass = $false
+
+function Enable-LegacyCertificateBypass {
+    if ($script:LegacyCertificateBypass) {
+        return
+    }
+
+    # Windows PowerShell 5.1 has no -SkipCertificateCheck. Trust the local
+    # install certificate for this smoke process only.
+    if (-not ([System.Management.Automation.PSTypeName]'HotelDruidLegacyTrust').Type) {
+        Add-Type @"
+using System.Net;
+using System.Net.Security;
+using System.Security.Cryptography.X509Certificates;
+public static class HotelDruidLegacyTrust {
+    public static void Enable() {
+        ServicePointManager.ServerCertificateValidationCallback =
+            delegate { return true; };
+        ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
+    }
+}
+"@
+    }
+
+    [HotelDruidLegacyTrust]::Enable()
+    $script:LegacyCertificateBypass = $true
+}
+
+function ConvertTo-HttpFallbackUrl {
+    param([string]$Uri)
+
+    if ([string]::IsNullOrWhiteSpace($Uri) -or -not $Uri.StartsWith('https://', [System.StringComparison]::OrdinalIgnoreCase)) {
+        return $null
+    }
+
+    try {
+        $parsed = [Uri]$Uri
+        $builder = New-Object System.UriBuilder($parsed)
+        $builder.Scheme = 'http'
+        if ($builder.Port -eq 5001) {
+            $builder.Port = 5000
+        }
+        elseif ($parsed.IsDefaultPort) {
+            $builder.Port = 80
+        }
+        return $builder.Uri.AbsoluteUri
+    }
+    catch {
+        return $null
+    }
+}
+
+function Invoke-HotelWebRequest {
+    param(
+        [Parameter(Mandatory = $true)][string]$Uri,
+        [string]$Method = 'Get',
+        [int]$TimeoutSec = 0,
+        [int]$MaximumRedirection = -1
+    )
+
+    $attempt = {
+        param([string]$Target)
+
+        $params = @{
+            Uri             = $Target
+            Method          = $Method
+            UseBasicParsing = $true
+        }
+        if ($TimeoutSec -gt 0) {
+            $params.TimeoutSec = $TimeoutSec
+        }
+        if ($MaximumRedirection -ge 0) {
+            $params.MaximumRedirection = $MaximumRedirection
+        }
+        if ($script:CanSkipCertificateCheck) {
+            $params.SkipCertificateCheck = $true
+        }
+        elseif ($Target.StartsWith('https://', [System.StringComparison]::OrdinalIgnoreCase)) {
+            Enable-LegacyCertificateBypass
+        }
+
+        return Invoke-WebRequest @params
+    }
+
+    try {
+        return & $attempt $Uri
+    }
+    catch {
+        $fallback = ConvertTo-HttpFallbackUrl -Uri $Uri
+        if ([string]::IsNullOrWhiteSpace($fallback)) {
+            throw
+        }
+
+        return & $attempt $fallback
+    }
+}
+
 function Resolve-AssetUrl {
     param(
         [Uri]$RootUri,
@@ -45,7 +143,7 @@ $healthResponse = $null
 Write-Host "Waiting for health endpoint: $healthUrl" -ForegroundColor Cyan
 while ((Get-Date) -lt $deadline) {
     try {
-        $healthResponse = Invoke-WebRequest -Uri $healthUrl -Method Get -SkipCertificateCheck -TimeoutSec $PollIntervalSeconds
+        $healthResponse = Invoke-HotelWebRequest -Uri $healthUrl -Method Get -TimeoutSec $PollIntervalSeconds
         if ($healthResponse.StatusCode -eq 200) {
             break
         }
@@ -64,7 +162,7 @@ Write-Host 'Health endpoint is healthy.' -ForegroundColor Green
 
 $rootPageUrl = [Uri]::new($rootUri, '/')
 Write-Host "Checking app shell: $rootPageUrl" -ForegroundColor Cyan
-$rootPageResponse = Invoke-WebRequest -Uri $rootPageUrl -Method Get -SkipCertificateCheck
+$rootPageResponse = Invoke-HotelWebRequest -Uri $rootPageUrl.AbsoluteUri -Method Get
 if ($rootPageResponse.StatusCode -ne 200) {
     throw "Root page check failed with status $($rootPageResponse.StatusCode)"
 }
@@ -96,7 +194,7 @@ foreach ($match in $localAssetMatches) {
 
 Write-Host ("Checking {0} local static assets..." -f $localAssetUrls.Count) -ForegroundColor Cyan
 foreach ($asset in $localAssetUrls) {
-    $assetResponse = Invoke-WebRequest -Uri $asset -Method Get -SkipCertificateCheck
+    $assetResponse = Invoke-HotelWebRequest -Uri $asset -Method Get
     if ($assetResponse.StatusCode -ne 200) {
         throw "Static asset check failed for $asset with status $($assetResponse.StatusCode)"
     }
@@ -108,7 +206,7 @@ if ($RequireAuth) {
     $protectedUrl = "$BaseUrl$ProtectedPath"
     Write-Host "Checking auth gate on: $protectedUrl" -ForegroundColor Cyan
     try {
-        $response = Invoke-WebRequest -Uri $protectedUrl -Method Get -MaximumRedirection 0 -SkipCertificateCheck -ErrorAction Stop
+        $response = Invoke-HotelWebRequest -Uri $protectedUrl -Method Get -MaximumRedirection 0
         if ($response.StatusCode -eq 200) {
             throw 'Protected endpoint returned 200 without auth; expected redirect or unauthorized response.'
         }

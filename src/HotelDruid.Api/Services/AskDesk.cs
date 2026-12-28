@@ -1072,8 +1072,8 @@ public sealed class AskDesk(AskClient client, HotelClient hotel)
             && string.Equals(HotelClient.JsonText(saved.Value, "DepartureDate"), dates[1].Value, StringComparison.Ordinal);
         if (!matches)
             return new AskQueryResult { Reply = "The hotel saved booking " + id + ", but the dates or status do not match what was asked. Check it before using it." };
-        var price = HotelClient.JsonText(saved.Value, "TariffTotalPrice");
-        if (string.IsNullOrWhiteSpace(price) || price == "0")
+        var price = HotelClient.JsonRaw(saved.Value, "TariffTotalPrice");
+        if (BookingView.Unpriced(saved.Value))
             return new AskQueryResult { Reply = reply.Summary + " Booking " + id + " is saved, but the hotel has no price for that room and those dates. It is not a finished reservation." };
         return new AskQueryResult { Reply = reply.Summary + " It is confirmed, booking " + id + ", price EUR " + price + "." };
     }
