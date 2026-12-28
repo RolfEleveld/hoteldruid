@@ -25,6 +25,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="HotelDruid.Api.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <EmbeddedResource Include="Resources\Templates\*.html" />
     <EmbeddedResource Include="Resources\Templates\Previous\*.html" />
   </ItemGroup>

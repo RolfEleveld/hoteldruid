@@ -336,6 +336,8 @@ jobs:
       - name: Run the performance test
         shell: pwsh
         run: |
+          # Pull requests measure Hotel Belvedere only. Start the workflow by hand
+          # with full_resort to add Demo Beachfront. The first lookup is the cold read.
           $fullResort = '${{ github.event_name }}' -eq 'workflow_dispatch' -and '${{ inputs.full_resort }}' -eq 'true'
           $arguments = @{
             PerfHome      = (Join-Path $env:RUNNER_TEMP 'hoteldruid-perf')

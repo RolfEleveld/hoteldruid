@@ -82,6 +82,7 @@ public static class ResortWriter
         var pass = new Pass(request, scale, write: true);
         pass.Run();
         pass.Store.Flush();
+        pass.WriteLedgerSnapshots();
         File.WriteAllText(
             Path.Combine(request.PublisherRoot, "link", "head.txt"),
             pass.FeedHead.ToString(CultureInfo.InvariantCulture));
@@ -171,6 +172,8 @@ public static class ResortWriter
         private readonly bool _write;
         private readonly DateOnly _today = DateOnly.FromDateTime(DateTime.Today);
         private readonly Dictionary<DateOnly, int> _ledgerSeq = new();
+        private readonly Dictionary<DateOnly, List<object>> _ledgerDays = new();
+        private readonly Dictionary<string, List<string>> _bookingLedger = new(StringComparer.Ordinal);
         private int _ids;
 
         public Store Store { get; }
@@ -595,6 +598,15 @@ public static class ResortWriter
                 var dir = Path.Combine(_request.PublisherRoot, "ledger", date.ToString("yyyy", CultureInfo.InvariantCulture), date.ToString("MM", CultureInfo.InvariantCulture), date.ToString("dd", CultureInfo.InvariantCulture));
                 Directory.CreateDirectory(dir);
                 File.WriteAllText(Path.Combine(dir, $"_seq_{seq:D6}.json"), JsonSerializer.Serialize(entry, DocJson));
+                if (!_ledgerDays.TryGetValue(date, out var day))
+                    _ledgerDays[date] = day = [];
+                day.Add(entry);
+                if (!string.IsNullOrWhiteSpace(bookingId))
+                {
+                    if (!_bookingLedger.TryGetValue(bookingId, out var ids))
+                        _bookingLedger[bookingId] = ids = [];
+                    ids.Add(entryId);
+                }
                 FeedLedger(entryId, date, entry, house);
             }
         }
@@ -839,6 +851,34 @@ public static class ResortWriter
 
         private void RememberDesk(string role, string nodeId, string path, int port, string[] houses) =>
             Desks.Add(new DeskInfo(role, nodeId, Path.GetFullPath(path), $"http://127.0.0.1:{port.ToString(CultureInfo.InvariantCulture)}", houses));
+
+        public void WriteLedgerSnapshots()
+        {
+            if (!_write)
+                return;
+
+            foreach (var (date, lines) in _ledgerDays)
+            {
+                var dir = Path.Combine(_request.PublisherRoot, "ledger", date.ToString("yyyy", CultureInfo.InvariantCulture), date.ToString("MM", CultureInfo.InvariantCulture), date.ToString("dd", CultureInfo.InvariantCulture));
+                Directory.CreateDirectory(dir);
+                var snapshot = new
+                {
+                    date = date.ToDateTime(TimeOnly.MinValue),
+                    timestamp = date.ToDateTime(new TimeOnly(23, 0), DateTimeKind.Utc),
+                    entries = lines,
+                    totalDayBalance = 0m,
+                    sequenceAt = lines.Count
+                };
+                File.WriteAllText(Path.Combine(dir, "_snapshot.json"), JsonSerializer.Serialize(snapshot, DocJson));
+            }
+
+            foreach (var (bookingId, ids) in _bookingLedger)
+            {
+                var path = Path.Combine(_request.PublisherRoot, "bookings", bookingId, "_ledger_index.json");
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                File.WriteAllText(path, JsonSerializer.Serialize(ids, DocJson));
+            }
+        }
     }
 
     private sealed class Store
@@ -881,8 +921,35 @@ public static class ResortWriter
                         entryCount = index.Count
                     })
                 };
-                File.WriteAllText(Path.Combine(Root, "collections", collection, "_index.json"), JsonSerializer.Serialize(withMeta, DocJson));
+                var collectionDir = Path.Combine(Root, "collections", collection);
+                File.WriteAllText(Path.Combine(collectionDir, "_index.json"), JsonSerializer.Serialize(withMeta, DocJson));
+                WriteReadCache(collectionDir);
             }
+        }
+
+        private static void WriteReadCache(string collectionDir)
+        {
+            if (!Directory.Exists(collectionDir))
+                return;
+
+            var documents = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+            foreach (var file in Directory.GetFiles(collectionDir, "*.json", SearchOption.AllDirectories))
+            {
+                if (StoreLayout.IsCollectionMetaFile(Path.GetFileName(file)))
+                    continue;
+                var id = Path.GetFileNameWithoutExtension(file);
+                if (string.IsNullOrWhiteSpace(id))
+                    continue;
+                documents[id] = JsonSerializer.Deserialize<JsonElement>(File.ReadAllText(file));
+            }
+
+            var payload = new
+            {
+                version = 1,
+                entryCount = documents.Count,
+                documents
+            };
+            File.WriteAllText(Path.Combine(collectionDir, StoreLayout.CacheFileName), JsonSerializer.Serialize(payload, DocJson));
         }
     }
 

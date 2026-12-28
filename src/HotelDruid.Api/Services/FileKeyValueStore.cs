@@ -11,6 +11,7 @@ namespace HotelDruid.Api.Services;
 /// - Collections are directories under a data root
 /// - Data files: {guid}.json (GUID-base32, 26 chars)
 /// - Index file: _index.json (maps human-readable names to GUIDs)
+/// - Read cache: _cache.json (derived; rebuilt from the entity files when missing or stale)
 /// - Concurrency: SemaphoreSlim per collection (serializes writes)
 /// - Atomicity: Write to temp file, atomic rename
 /// 
@@ -115,7 +116,7 @@ public class FileKeyValueStore : IKeyValueStore, IDisposable
 
         var documents = new List<T>();
         var files = Directory.GetFiles(collectionPath, "*.json", SearchOption.AllDirectories)
-            .Where(f => Path.GetFileName(f) != IndexFileName)
+            .Where(f => !StoreLayout.IsCollectionMetaFile(Path.GetFileName(f)))
             .OrderBy(f => f);
 
         foreach (var file in files)
@@ -171,6 +172,7 @@ public class FileKeyValueStore : IKeyValueStore, IDisposable
 
             index[indexKey] = id;
             await SaveIndexAsync(collectionName, index);
+            InvalidateReadCache(collectionName);
 
             _logger.LogInformation("Created document: {Collection}/{Name} -> {Id}", collectionName, name, id);
             return id;
@@ -201,6 +203,7 @@ public class FileKeyValueStore : IKeyValueStore, IDisposable
             }
 
             await SaveIndexAsync(collectionName, next);
+            InvalidateReadCache(collectionName);
             _logger.LogInformation("Reindexed {Collection} by document id ({Count} rooms)", collectionName, next.Count);
         }
         finally
@@ -233,6 +236,7 @@ public class FileKeyValueStore : IKeyValueStore, IDisposable
             }
 
             await AtomicWriteAsync(filePath, JsonSerializer.Serialize(document, _jsonOptions));
+            InvalidateReadCache(collectionName);
             _logger.LogInformation("Updated document: {Collection}/{Id}", collectionName, id);
         }
         finally
@@ -264,6 +268,7 @@ public class FileKeyValueStore : IKeyValueStore, IDisposable
             else if (!index.Values.Contains(id, StringComparer.Ordinal))
                 index[id] = id;
             await SaveIndexAsync(collectionName, index);
+            InvalidateReadCache(collectionName);
 
             _logger.LogInformation("Put document: {Collection}/{Id}", collectionName, id);
         }
@@ -305,6 +310,7 @@ public class FileKeyValueStore : IKeyValueStore, IDisposable
                 await SaveIndexAsync(collectionName, index);
             }
 
+            InvalidateReadCache(collectionName);
             _logger.LogInformation("Deleted document: {Collection}/{Id}", collectionName, id);
         }
         finally
@@ -341,6 +347,10 @@ public class FileKeyValueStore : IKeyValueStore, IDisposable
                 Directory.Delete(collectionPath, recursive: true);
                 _logger.LogInformation("Deleted collection: {Collection}", collectionName);
             }
+            else
+            {
+                InvalidateReadCache(collectionName);
+            }
         }
         finally
         {
@@ -370,7 +380,7 @@ public class FileKeyValueStore : IKeyValueStore, IDisposable
 
             // Scan all JSON files except index
             var dataFiles = Directory.GetFiles(collectionPath, "*.json", SearchOption.AllDirectories)
-                .Where(f => Path.GetFileName(f) != IndexFileName)
+                .Where(f => !StoreLayout.IsCollectionMetaFile(Path.GetFileName(f)))
                 .OrderBy(f => f);
 
             foreach (var file in dataFiles)
@@ -404,6 +414,7 @@ public class FileKeyValueStore : IKeyValueStore, IDisposable
 
             // Save rebuilt index
             await SaveIndexAsync(collectionName, index);
+            InvalidateReadCache(collectionName);
             _logger.LogInformation("Rebuilt index for {Collection}: {Count} entries", collectionName, index.Count);
             return index.Count;
         }
@@ -558,6 +569,22 @@ public class FileKeyValueStore : IKeyValueStore, IDisposable
     private string GetIndexPath(string collectionName)
     {
         return Path.Combine(GetCollectionPath(collectionName), IndexFileName);
+    }
+
+    private void InvalidateReadCache(string collectionName)
+    {
+        var cachePath = Path.Combine(GetCollectionPath(collectionName), StoreLayout.CacheFileName);
+        try
+        {
+            if (File.Exists(cachePath))
+                File.Delete(cachePath);
+        }
+        catch (IOException)
+        {
+        }
+        catch (UnauthorizedAccessException)
+        {
+        }
     }
 
     /// <summary>

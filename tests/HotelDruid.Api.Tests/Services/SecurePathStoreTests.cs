@@ -101,7 +101,7 @@ public sealed class SecurePathStoreTests : IDisposable
 
     private static string RoomDocument(string dataRoot)
         => Directory.GetFiles(Path.Combine(dataRoot, "collections", "rooms"), "*.json", SearchOption.AllDirectories)
-            .Single(path => Path.GetFileName(path) != "_index.json");
+            .Single(path => Path.GetFileName(path) is not "_index.json" and not "_cache.json");
 
     private static void AssertEnvelope(string path)
     {

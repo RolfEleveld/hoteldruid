@@ -56,6 +56,14 @@ The publisher folder holds the rooms, the guests, the stays, the rentals, the le
 
 The feed is what a subscriber reads from the first sequence. `-SkipFeed` writes the hotel without that history, so a new desk only sees records saved after it connects.
 
-TODO: Run the full performance check (`deploy/build/test.ps1 -Performance`) and write the measured times into this document and into Load-DemoHotel.md.
+## Performance
 
-TODO: Upgrade the resort test and this demo data so a full guest list, stay-charge list, and ledger list are not one file open per row.
+The GitHub Actions `performance` job measures Demo Beachfront when the workflow is started by hand with `full_resort`. A pull request measures Hotel Belvedere only, because the full resort needs a large disk and a long run. `deploy/build/test.ps1 -Performance` writes both hotels. The job artifact `hoteldruid-performance-<run>` holds `summary.md` and the raw JSON.
+
+The first lookup is the cold read. The same lookup again is the warm read. Demo Beachfront writes one JSON file per guest, stay, stay charge, and ledger line, and also writes a derived `_cache.json` in each collection and a `_snapshot.json` in each ledger day. A cold full guest list, stay-charge list, and ledger list then reads those derived files instead of opening every row. The row files stay the source of truth. If a cache or snapshot is missing or stale, the desk rebuilds the read from the row files.
+
+Paste the publisher and desk columns from a `full_resort` run into the section below. Leave the section empty until those live numbers are copied. Do not invent them.
+
+<!-- performance -->
+The resort performance check has not been copied into this document yet. Take the numbers from a GitHub Actions `performance` run with `full_resort`.
+<!-- /performance -->

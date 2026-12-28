@@ -22,6 +22,7 @@ public sealed class ClientIndexKeyValueStoreDecorator : IKeyValueStore, IIndexed
     private readonly string _dataRoot;
     private readonly ILogger<ClientIndexKeyValueStoreDecorator>? _logger;
     private readonly IListPayloadCache? _payloads;
+    private readonly CollectionReadCache _readCache;
     private readonly IndexedCollection<ClientStorageModel> _clients;
     private readonly IndexedCollection<BookingCostStorageModel> _bookingCosts;
     private readonly IndexedCollection<BookingGuestStorageModel> _bookingGuests;
@@ -35,19 +36,21 @@ public sealed class ClientIndexKeyValueStoreDecorator : IKeyValueStore, IIndexed
         IKeyValueStore inner,
         string dataRoot,
         ILogger<ClientIndexKeyValueStoreDecorator>? logger = null,
-        IListPayloadCache? payloads = null)
+        IListPayloadCache? payloads = null,
+        SecurePath.SecurePathService? secure = null)
     {
         _inner = inner ?? throw new ArgumentNullException(nameof(inner));
         _dataRoot = dataRoot ?? throw new ArgumentNullException(nameof(dataRoot));
         _logger = logger;
         _payloads = payloads;
-        _clients = new IndexedCollection<ClientStorageModel>(ClientsCollection, inner, dataRoot, logger, Clone);
-        _bookingCosts = new IndexedCollection<BookingCostStorageModel>(BookingCostsCollection, inner, dataRoot, logger, Clone);
-        _bookingGuests = new IndexedCollection<BookingGuestStorageModel>(BookingGuestsCollection, inner, dataRoot, logger, Clone);
-        _bookings = new IndexedCollection<BookingStorageModel>(BookingsCollection, inner, dataRoot, logger, Clone);
-        _stayGroups = new IndexedCollection<StayGroupStorageModel>(StayGroupsCollection, inner, dataRoot, logger, Clone);
-        _cancelledBookings = new IndexedCollection<CancelledBookingStorageModel>(CancelledBookingsCollection, inner, dataRoot, logger, Clone);
-        _expenses = new IndexedCollection<ExpenseStorageModel>(ExpensesCollection, inner, dataRoot, logger, Clone);
+        _readCache = new CollectionReadCache(dataRoot, secure);
+        _clients = new IndexedCollection<ClientStorageModel>(ClientsCollection, inner, dataRoot, logger, Clone, _readCache);
+        _bookingCosts = new IndexedCollection<BookingCostStorageModel>(BookingCostsCollection, inner, dataRoot, logger, Clone, _readCache);
+        _bookingGuests = new IndexedCollection<BookingGuestStorageModel>(BookingGuestsCollection, inner, dataRoot, logger, Clone, _readCache);
+        _bookings = new IndexedCollection<BookingStorageModel>(BookingsCollection, inner, dataRoot, logger, Clone, _readCache);
+        _stayGroups = new IndexedCollection<StayGroupStorageModel>(StayGroupsCollection, inner, dataRoot, logger, Clone, _readCache);
+        _cancelledBookings = new IndexedCollection<CancelledBookingStorageModel>(CancelledBookingsCollection, inner, dataRoot, logger, Clone, _readCache);
+        _expenses = new IndexedCollection<ExpenseStorageModel>(ExpensesCollection, inner, dataRoot, logger, Clone, _readCache);
         _indexes = new Dictionary<string, IIndexedCollection>(StringComparer.Ordinal)
         {
             [ClientsCollection] = _clients,
@@ -448,6 +451,7 @@ public sealed class ClientIndexKeyValueStoreDecorator : IKeyValueStore, IIndexed
         private readonly string _dataRoot;
         private readonly ILogger? _logger;
         private readonly Func<T, T> _clone;
+        private readonly CollectionReadCache _readCache;
         private readonly ConcurrentDictionary<string, T> _documents = new(StringComparer.Ordinal);
         private readonly Dictionary<string, string> _index = new(StringComparer.Ordinal);
         private readonly object _indexLock = new();
@@ -459,13 +463,15 @@ public sealed class ClientIndexKeyValueStoreDecorator : IKeyValueStore, IIndexed
             IKeyValueStore inner,
             string dataRoot,
             ILogger? logger,
-            Func<T, T> clone)
+            Func<T, T> clone,
+            CollectionReadCache readCache)
         {
             _collectionName = collectionName;
             _inner = inner;
             _dataRoot = dataRoot;
             _logger = logger;
             _clone = clone;
+            _readCache = readCache;
         }
 
         public bool IsWarm => _warmed;
@@ -563,6 +569,8 @@ public sealed class ClientIndexKeyValueStoreDecorator : IKeyValueStore, IIndexed
                     else if (assignIdWhenMissing && !_index.Values.Contains(id, StringComparer.Ordinal))
                         _index[id] = id;
                 }
+
+                PersistReadCache();
             }
             finally
             {
@@ -587,6 +595,8 @@ public sealed class ClientIndexKeyValueStoreDecorator : IKeyValueStore, IIndexed
                     foreach (var key in keys)
                         _index.Remove(key);
                 }
+
+                PersistReadCache();
             }
             finally
             {
@@ -605,6 +615,7 @@ public sealed class ClientIndexKeyValueStoreDecorator : IKeyValueStore, IIndexed
                     _index.Clear();
                 }
                 _warmed = true;
+                PersistReadCache();
             }
             finally
             {
@@ -636,6 +647,7 @@ public sealed class ClientIndexKeyValueStoreDecorator : IKeyValueStore, IIndexed
                 lock (_indexLock)
                     _documents.Clear();
                 _warmed = false;
+                _readCache.Invalidate(_collectionName);
                 await LoadAsync();
                 _warmed = true;
             }
@@ -656,23 +668,34 @@ public sealed class ClientIndexKeyValueStoreDecorator : IKeyValueStore, IIndexed
         private async Task LoadAsync()
         {
             var loaded = new ConcurrentDictionary<string, T>(StringComparer.Ordinal);
-            var ids = EnumerateIds();
-            if (ids.Count > 0)
+            if (_readCache.TryLoad<T>(_collectionName, out var cached))
             {
-                var options = new ParallelOptions { MaxDegreeOfParallelism = LoadParallelism };
-                await Parallel.ForEachAsync(ids, options, async (id, _) =>
+                foreach (var pair in cached)
+                    loaded[pair.Key] = _clone(pair.Value);
+                _logger?.LogInformation("Warmed {Collection} from the read cache with {Count} documents", _collectionName, loaded.Count);
+            }
+            else
+            {
+                var ids = EnumerateIds();
+                if (ids.Count > 0)
                 {
-                    try
+                    var options = new ParallelOptions { MaxDegreeOfParallelism = LoadParallelism };
+                    await Parallel.ForEachAsync(ids, options, async (id, _) =>
                     {
-                        var document = await _inner.GetAsync<T>(_collectionName, id);
-                        if (document != null)
-                            loaded[id] = _clone(document);
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger?.LogError(ex, "Could not warm {Collection} {Id} into the in-memory index", _collectionName, id);
-                    }
-                });
+                        try
+                        {
+                            var document = await _inner.GetAsync<T>(_collectionName, id);
+                            if (document != null)
+                                loaded[id] = _clone(document);
+                        }
+                        catch (Exception ex)
+                        {
+                            _logger?.LogError(ex, "Could not warm {Collection} {Id} into the in-memory index", _collectionName, id);
+                        }
+                    });
+                }
+
+                PersistReadCache(loaded);
             }
 
             lock (_indexLock)
@@ -684,6 +707,30 @@ public sealed class ClientIndexKeyValueStoreDecorator : IKeyValueStore, IIndexed
 
             await LoadIndexAsync();
             _logger?.LogInformation("Warmed {Collection} index with {Count} documents", _collectionName, loaded.Count);
+        }
+
+        private void PersistReadCache(ConcurrentDictionary<string, T>? source = null)
+        {
+            try
+            {
+                Dictionary<string, T> snapshot;
+                if (source is not null)
+                {
+                    snapshot = source.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
+                }
+                else
+                {
+                    lock (_indexLock)
+                        snapshot = _documents.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
+                }
+
+                _readCache.Save(_collectionName, snapshot);
+            }
+            catch (Exception ex)
+            {
+                _readCache.Invalidate(_collectionName);
+                _logger?.LogWarning(ex, "Could not write the {Collection} read cache", _collectionName);
+            }
         }
 
         private async Task LoadIndexAsync()
@@ -704,7 +751,7 @@ public sealed class ClientIndexKeyValueStoreDecorator : IKeyValueStore, IIndexed
                 return new List<string>();
 
             return Directory.GetFiles(collectionPath, "*.json", SearchOption.AllDirectories)
-                .Where(path => !string.Equals(Path.GetFileName(path), "_index.json", StringComparison.OrdinalIgnoreCase))
+                .Where(path => !HotelDruid.Shared.StoreLayout.IsCollectionMetaFile(Path.GetFileName(path)))
                 .Select(path => Path.GetFileNameWithoutExtension(path))
                 .Where(id => !string.IsNullOrWhiteSpace(id))
                 .Distinct(StringComparer.Ordinal)
