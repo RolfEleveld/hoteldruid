@@ -406,7 +406,8 @@ public class ExportService : IExportService
                     ActualDepartureDate: storage.ActualDepartureDate,
                     ExpectedGuestCount: storage.ExpectedGuestCount,
                     TariffId: storage.TariffId,
-                    TariffTotalPrice: storage.TariffTotalPrice));
+                    TariffTotalPrice: storage.TariffTotalPrice,
+                    ClosureCategory: storage.ClosureCategory));
             }
 
             return bookings.ToArray();

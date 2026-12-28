@@ -1,0 +1,62 @@
+@using HotelDruid.Shared
+@inject IStringLocalizer<HotelDruid.Client.Localization.SharedResource> L
+
+@if (Buckets is null || Buckets.Count == 0)
+{
+    <div class="text-muted small">@L["Performance.Timeline.NoBuckets", "No nights in this range."]</div>
+}
+else
+{
+    <svg class="room-performance-stacked" viewBox="0 0 640 220" role="img" aria-label="@L["Performance.Timeline.Stacked", "Room nights by period"]">
+        <rect x="0" y="0" width="640" height="220" fill="#fff"></rect>
+        <line x1="40" y1="180" x2="620" y2="180" stroke="#ccc"></line>
+        @{
+            var max = Math.Max(1, Buckets.Max(b => b.OccupiedNights + b.MaintenanceNights + b.RenovationNights + b.IssueNights + b.VacantNights));
+            var width = Buckets.Count == 1 ? 40.0 : 560.0 / Buckets.Count;
+        }
+        @for (var i = 0; i < Buckets.Count; i++)
+        {
+            var bucket = Buckets[i];
+            var x = 44 + i * width;
+            var barWidth = Math.Max(6, width - 6);
+            var y = 180.0;
+            var occupiedH = 150.0 * bucket.OccupiedNights / max;
+            var maintH = 150.0 * bucket.MaintenanceNights / max;
+            var renoH = 150.0 * bucket.RenovationNights / max;
+            var issueH = 150.0 * bucket.IssueNights / max;
+            var vacantH = 150.0 * bucket.VacantNights / max;
+            y -= occupiedH;
+            <rect x="@x.ToString("0.##")" y="@y.ToString("0.##")" width="@barWidth.ToString("0.##")" height="@occupiedH.ToString("0.##")" fill="#0d6efd" class="room-performance-bar" data-bucket="@bucket.Label" @onclick="() => Select(bucket)">
+                <title>@bucket.Label · @L["Performance.Timeline.Occupied", "Occupied"] @bucket.OccupiedNights · @bucket.Revenue.ToString("N2")</title>
+            </rect>
+            y -= maintH;
+            <rect x="@x.ToString("0.##")" y="@y.ToString("0.##")" width="@barWidth.ToString("0.##")" height="@maintH.ToString("0.##")" fill="#ffc107" class="room-performance-bar" data-bucket="@bucket.Label" @onclick="() => Select(bucket)">
+                <title>@bucket.Label · @L["Performance.Timeline.Maintenance", "Maintenance"] @bucket.MaintenanceNights</title>
+            </rect>
+            y -= renoH;
+            <rect x="@x.ToString("0.##")" y="@y.ToString("0.##")" width="@barWidth.ToString("0.##")" height="@renoH.ToString("0.##")" fill="#fd7e14" class="room-performance-bar" data-bucket="@bucket.Label" @onclick="() => Select(bucket)">
+                <title>@bucket.Label · @L["Performance.Timeline.Renovation", "Renovation"] @bucket.RenovationNights</title>
+            </rect>
+            y -= issueH;
+            <rect x="@x.ToString("0.##")" y="@y.ToString("0.##")" width="@barWidth.ToString("0.##")" height="@issueH.ToString("0.##")" fill="#dc3545" class="room-performance-bar" data-bucket="@bucket.Label" @onclick="() => Select(bucket)">
+                <title>@bucket.Label · @L["Performance.Timeline.Issue", "Issue"] @bucket.IssueNights</title>
+            </rect>
+            y -= vacantH;
+            <rect x="@x.ToString("0.##")" y="@y.ToString("0.##")" width="@barWidth.ToString("0.##")" height="@vacantH.ToString("0.##")" fill="#dee2e6" class="room-performance-bar" data-bucket="@bucket.Label" @onclick="() => Select(bucket)">
+                <title>@bucket.Label · @L["Performance.Timeline.Vacant", "Vacant"] @bucket.VacantNights</title>
+            </rect>
+        }
+        <text x="48" y="16" font-size="11" fill="#0d6efd">@L["Performance.Timeline.Occupied", "Occupied"]</text>
+        <text x="120" y="16" font-size="11" fill="#b8860b">@L["Performance.Timeline.Maintenance", "Maintenance"]</text>
+        <text x="210" y="16" font-size="11" fill="#fd7e14">@L["Performance.Timeline.Renovation", "Renovation"]</text>
+        <text x="300" y="16" font-size="11" fill="#dc3545">@L["Performance.Timeline.Issue", "Issue"]</text>
+        <text x="360" y="16" font-size="11" fill="#6c757d">@L["Performance.Timeline.Vacant", "Vacant"]</text>
+    </svg>
+}
+
+@code {
+    [Parameter] public IReadOnlyList<RoomPerformanceBucketDto>? Buckets { get; set; }
+    [Parameter] public EventCallback<RoomPerformanceBucketDto> OnSelect { get; set; }
+
+    private Task Select(RoomPerformanceBucketDto bucket) => OnSelect.InvokeAsync(bucket);
+}

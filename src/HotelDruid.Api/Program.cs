@@ -2691,7 +2691,8 @@ BookingDto ToBookingDto(string id, BookingStorageModel s) => new(
     s.GuestFileReceipt,
     BookerId: s.BookerId,
     ConfirmationNumber: s.ConfirmationNumber,
-    ConfirmationCode: HotelDruid.Shared.ConfirmationCode.Format(s.ConfirmationNumber));
+    ConfirmationCode: HotelDruid.Shared.ConfirmationCode.Format(s.ConfirmationNumber),
+    ClosureCategory: s.ClosureCategory);
 
 async Task ResolveAndApplyTariffAsync(BookingStorageModel storage, ITariffResolutionService resolver)
 {
@@ -3119,7 +3120,8 @@ app.MapPost("/api/bookings", async (BookingDto request, IKeyValueStore store, IE
         ContinuedFromId = BlankToNull(request.ContinuedFromId),
         ContinuedToId = BlankToNull(request.ContinuedToId),
         EntryTime = request.EntryTime ?? DateTime.UtcNow,
-        ConfirmationNumber = request.ConfirmationNumber
+        ConfirmationNumber = request.ConfirmationNumber,
+        ClosureCategory = ClosureCategories.Store(request.ClosureCategory, request.Status)
     };
     await ResolveAndApplyTariffAsync(storage, resolver);
     string id;
@@ -3208,7 +3210,10 @@ app.MapPut("/api/bookings/{year:int}/{id}", async (int year, string id, BookingD
         IssuedReceiptNumber = b.IssuedReceiptNumber,
         GuestFileStatus = request.GuestFileStatus ?? b.GuestFileStatus,
         GuestFileReceipt = request.GuestFileReceipt ?? b.GuestFileReceipt,
-        ConfirmationNumber = b.ConfirmationNumber
+        ConfirmationNumber = b.ConfirmationNumber,
+        ClosureCategory = request.ClosureCategory is null
+            ? b.ClosureCategory
+            : ClosureCategories.Store(request.ClosureCategory, request.Status ?? b.Status)
     };
     await ResolveAndApplyTariffAsync(storage, resolver);
     try
@@ -4712,7 +4717,40 @@ static LedgerLineDto ToLedgerLineDto(LedgerEntry entry) => new(
 
 app.MapGet("/api/reports/performance", async (IKeyValueStore store, ILedgerRepository ledger) =>
     Results.Ok(await PerformanceReportBuilder.BuildAsync(store, ledger)))
+.HasRole(DeskRole.Administrator, DeskRole.Clerk, DeskRole.Reports)
 .WithName("PerformanceReport");
+
+app.MapGet("/api/reports/performance/rooms", async (
+    HttpRequest request,
+    IKeyValueStore store,
+    ILedgerRepository ledger,
+    ITariffContributionService contribution) =>
+{
+    DateOnly? from = DateOnly.TryParse(request.Query["from"], out var fromDate) ? fromDate : null;
+    DateOnly? to = DateOnly.TryParse(request.Query["to"], out var toDate) ? toDate : null;
+    var roomIdSpecified = request.Query.ContainsKey("roomIds") || request.Query.ContainsKey("roomId");
+    var roomIds = request.Query["roomIds"]
+        .Concat(request.Query["roomId"])
+        .SelectMany(value => (value ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        .Where(id => !string.IsNullOrWhiteSpace(id))
+        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .ToList();
+    if (roomIdSpecified && roomIds.Count == 0)
+        roomIds.Add("__none__");
+    var building = request.Query["building"].ToString();
+    var floor = request.Query["floor"].ToString();
+    var granularity = request.Query["granularity"].ToString();
+    var includeFinancials = IsAdministratorCaller(request.HttpContext);
+    var report = await RoomPerformanceTimelineBuilder.BuildAsync(
+        store, ledger, contribution, from, to, roomIds,
+        string.IsNullOrWhiteSpace(building) ? null : building,
+        string.IsNullOrWhiteSpace(floor) ? null : floor,
+        string.IsNullOrWhiteSpace(granularity) ? null : granularity,
+        includeFinancials);
+    return Results.Ok(report);
+})
+.HasRole(DeskRole.Administrator, DeskRole.Clerk, DeskRole.Reports)
+.WithName("RoomPerformanceTimeline");
 
 app.MapGet("/api/reports/desk/{key}", async (string key, DateOnly? date, IKeyValueStore store, ILedgerRepository ledger, ISystemConfigurationStore configurationStore) =>
 {
@@ -5154,3 +5192,15 @@ record BookingCheckInRequest(DateOnly? ActualArrivalDate, int? ActualGuestCount,
 record BookingCheckOutRequest(DateOnly? ActualDepartureDate, string? Status);
 record BookingNoShowRequest(string? Notes, string? Status);
 record RoomConditionWrite(string? Condition);
+
+static bool IsAdministratorCaller(HttpContext context)
+{
+    var configuration = context.RequestServices.GetRequiredService<IConfiguration>();
+    if (!DeskAccessGate.Enforced(configuration))
+        return true;
+    if (context.Items.TryGetValue(DeskAccessMiddleware.RolesItem, out var roles) && roles is IEnumerable<string> list)
+        return list.Contains(DeskAccess.Administrator, StringComparer.OrdinalIgnoreCase);
+    if (context.Items.TryGetValue(DeskAccessMiddleware.ResolvedItem, out var resolved) && resolved is ResolvedAccess access)
+        return access.IsAdministrator;
+    return false;
+}

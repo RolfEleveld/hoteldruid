@@ -580,6 +580,7 @@ public class CanonicalMapper : ICanonicalMapper
             new("expected_guest_count", "integer", true, "Guests expected at booking"),
             new("tariff_id", "string", true, "Tariff used for the stay"),
             new("tariff_total_price", "number", true, "Room charge stored on the booking"),
+            new("closure_category", "string", true, "Maintenance, Renovation, or Issue on a closed room"),
             new("blazorId", "string", true, "Store id of this row")
         };
 
@@ -602,6 +603,7 @@ public class CanonicalMapper : ICanonicalMapper
             ["expected_guest_count"] = b.ExpectedGuestCount,
             ["tariff_id"] = b.TariffId,
             ["tariff_total_price"] = b.TariffTotalPrice,
+            ["closure_category"] = b.ClosureCategory,
             ["blazorId"] = b.Id
         }).ToList();
 
@@ -635,6 +637,7 @@ public class CanonicalMapper : ICanonicalMapper
             var tariffId = GetFirstString(row, "tariff_id", "tariffId");
             var prepaidMethod = GetFirstString(row, "prepaid_method", "prepaidMethod");
             var tariffTotal = ParseDouble(GetFirstValue(row, "tariff_total_price", "tariffTotalPrice"));
+            var closureCategory = GetFirstString(row, "closure_category", "closureCategory", "ClosureCategory");
 
             results.Add(new BookingDto(
                 Id: id,
@@ -653,7 +656,8 @@ public class CanonicalMapper : ICanonicalMapper
                 ExpectedGuestCount: expectedGuestCount,
                 TariffId: tariffId,
                 TariffTotalPrice: tariffTotal,
-                BookerId: bookerId));
+                BookerId: bookerId,
+                ClosureCategory: closureCategory));
         }
 
         return results.ToArray();

@@ -107,7 +107,19 @@
                     </div>
                     <div class="panel-body flex-grow-1 overflow-auto">
                         <div class="row g-2">
-                            <div class="col-6"><label class="form-label">@L["bookings.status", "Status"]</label><input class="form-control" @bind="form.Status" /></div>
+                            <div class="col-6"><label class="form-label">@L["bookings.status", "Status"]</label><input class="form-control" data-testid="booking-status" @bind="form.Status" /></div>
+                            @if (IsMaintenanceStatus(form.Status))
+                            {
+                                <div class="col-6">
+                                    <label class="form-label">@L["bookings.closureCategory", "Closure category"]</label>
+                                    <select class="form-select" data-testid="booking-closure-category" @bind="form.ClosureCategory">
+                                        <option value="Maintenance">@L["bookings.closure.Maintenance", "Maintenance"]</option>
+                                        <option value="Renovation">@L["bookings.closure.Renovation", "Renovation"]</option>
+                                        <option value="Issue">@L["bookings.closure.Issue", "Issue"]</option>
+                                    </select>
+                                    <div class="form-text">@L["bookings.closureCategoryHint", "Details stay in the reservation notes."]</div>
+                                </div>
+                            }
                             @if (form.ArrivalDate.HasValue)
                             {
                                 <div class="col-12"><div class="form-text">@L["bookings.reportingYear", form.ArrivalDate.Value.Year]</div></div>
@@ -546,6 +558,11 @@
                         }
                         <dl class="booking-detail-grid">
                             <dt>@L["bookings.status", "Status"]</dt><dd>@selected.Status</dd>
+                            @if (IsMaintenanceStatus(selected.Status))
+                            {
+                                <dt>@L["bookings.closureCategory", "Closure category"]</dt>
+                                <dd data-testid="booking-closure-category-view">@ClosureLabel(selected.ClosureCategory)</dd>
+                            }
                             <dt>@L["bookings.arrivalDate", "Arrival Date"]</dt>
                             <dd><a href="@GetCalendarUrl(selected.ArrivalDate)">@FormatDate(selected.ArrivalDate)</a></dd>
                             <dt>@L["bookings.departureDate", "Departure Date"]</dt>
@@ -1207,6 +1224,7 @@
             ArrivalDate = selected.ArrivalDate,
             DepartureDate = selected.DepartureDate,
             Notes = selected.Notes,
+            ClosureCategory = string.IsNullOrWhiteSpace(selected.ClosureCategory) ? "Maintenance" : selected.ClosureCategory,
             Source = selected.Source,
             ExternalReference = selected.ExternalReference,
             GroupCode = selected.GroupCode,
@@ -1410,7 +1428,8 @@
             null,
             null,
             form.GroupName,
-            BookerId: string.IsNullOrWhiteSpace(form.BookerId) || string.Equals(form.BookerId, bookingClientId, StringComparison.OrdinalIgnoreCase) ? null : form.BookerId);
+            BookerId: string.IsNullOrWhiteSpace(form.BookerId) || string.Equals(form.BookerId, bookingClientId, StringComparison.OrdinalIgnoreCase) ? null : form.BookerId,
+            ClosureCategory: IsMaintenanceStatus(form.Status) ? (string.IsNullOrWhiteSpace(form.ClosureCategory) ? "Maintenance" : form.ClosureCategory) : form.ClosureCategory);
         try
         {
             if (isNew) await BookingApi.CreateAsync(dto);
@@ -2492,7 +2511,18 @@
          public string? GroupCode { get; set; }
          public string? GroupName { get; set; }
          public bool RoomFixed { get; set; }
+        public string? ClosureCategory { get; set; }
     }
+
+    private static bool IsMaintenanceStatus(string? status)
+        => string.Equals(status?.Trim(), "Maintenance", StringComparison.OrdinalIgnoreCase);
+
+    private string ClosureLabel(string? category) => ClosureCategories.Normalize(category) switch
+    {
+        "Renovation" => L["bookings.closure.Renovation", "Renovation"],
+        "Issue" => L["bookings.closure.Issue", "Issue"],
+        _ => L["bookings.closure.Maintenance", "Maintenance"]
+    };
 
     private class ClientFormModel
     {

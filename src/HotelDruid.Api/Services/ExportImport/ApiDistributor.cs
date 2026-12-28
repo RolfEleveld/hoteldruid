@@ -430,7 +430,8 @@ public class ApiDistributor : IApiDistributor
                     TariffId = Remap(booking.TariffId),
                     TariffTotalPrice = booking.TariffTotalPrice,
                     ConfirmationNumber = booking.ConfirmationNumber,
-                    EntryTime = booking.EntryTime
+                    EntryTime = booking.EntryTime,
+                    ClosureCategory = booking.ClosureCategory
                 };
 
                 var newId = await ImportBookingRowAsync(logicalKey, storage);

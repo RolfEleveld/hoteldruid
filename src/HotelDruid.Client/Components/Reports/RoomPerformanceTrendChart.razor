@@ -1,0 +1,62 @@
+@using HotelDruid.Shared
+@inject IStringLocalizer<HotelDruid.Client.Localization.SharedResource> L
+
+@if (Buckets is null || Buckets.Count == 0)
+{
+    <div class="text-muted small">@L["Performance.Timeline.NoBuckets", "No nights in this range."]</div>
+}
+else
+{
+    <svg class="room-performance-trend" viewBox="0 0 640 220" role="img" aria-label="@L["Performance.Timeline.Trends", "Revenue and occupancy trend"]">
+        <rect x="0" y="0" width="640" height="220" fill="#fff"></rect>
+        <line x1="40" y1="180" x2="620" y2="180" stroke="#ccc"></line>
+        <line x1="40" y1="20" x2="40" y2="180" stroke="#ccc"></line>
+        @Polyline(Buckets.Select(b => b.Revenue), "#0d6efd", RevenueMax)
+        @Polyline(Buckets.Select(b => b.Occupancy * 100m), "#198754", 100m)
+        @if (ShowFinancials)
+        {
+            @Polyline(Buckets.Select(b => b.DbI ?? 0), "#6f42c1", FinancialMax)
+            @Polyline(Buckets.Select(b => b.DbII ?? 0), "#d63384", FinancialMax)
+        }
+        <text x="48" y="16" font-size="11" fill="#0d6efd">@L["Performance.RoomRevenue", "Room revenue"]</text>
+        <text x="150" y="16" font-size="11" fill="#198754">@L["Performance.Occupancy", "Occupancy"]</text>
+        @if (ShowFinancials)
+        {
+            <text x="240" y="16" font-size="11" fill="#6f42c1">@L["Performance.Timeline.DbI", "DB I"]</text>
+            <text x="290" y="16" font-size="11" fill="#d63384">@L["Performance.Timeline.DbII", "DB II"]</text>
+        }
+    </svg>
+}
+
+@code {
+    [Parameter] public IReadOnlyList<RoomPerformanceBucketDto>? Buckets { get; set; }
+    [Parameter] public bool ShowFinancials { get; set; }
+
+    private decimal RevenueMax => Buckets is null || Buckets.Count == 0 ? 1 : Math.Max(1m, Buckets.Max(b => b.Revenue));
+    private decimal FinancialMax
+    {
+        get
+        {
+            if (Buckets is null || Buckets.Count == 0)
+                return 1;
+            var max = Buckets.Max(b => Math.Max(Math.Abs(b.DbI ?? 0), Math.Abs(b.DbII ?? 0)));
+            return Math.Max(1m, max);
+        }
+    }
+
+    private MarkupString Polyline(IEnumerable<decimal> values, string color, decimal max)
+    {
+        var list = values.ToList();
+        if (list.Count == 0)
+            return new MarkupString("");
+        if (max <= 0) max = 1;
+        var coords = new List<string>();
+        for (var i = 0; i < list.Count; i++)
+        {
+            var x = 40 + (list.Count == 1 ? 0 : i * 580.0 / (list.Count - 1));
+            var y = 180 - (double)(list[i] / max) * 150;
+            coords.Add($"{x:0.##},{y:0.##}");
+        }
+        return new MarkupString($"<polyline fill=\"none\" stroke=\"{color}\" stroke-width=\"2\" points=\"{string.Join(" ", coords)}\"></polyline>");
+    }
+}

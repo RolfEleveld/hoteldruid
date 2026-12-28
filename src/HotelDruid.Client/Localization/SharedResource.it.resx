@@ -1867,4 +1867,44 @@
   <data name="tariffs.coverage.n370" xml:space="preserve"><value>370 notti</value></data>
   <data name="tariffs.coverage.m18" xml:space="preserve"><value>18 mesi</value></data>
   <data name="tariffs.coverage.m24" xml:space="preserve"><value>24 mesi</value></data>
+  <data name="Performance.View.Overview" xml:space="preserve"><value>Panoramica</value></data>
+  <data name="Performance.View.RoomTimeline" xml:space="preserve"><value>Andamento camere</value></data>
+  <data name="Performance.Timeline.Building" xml:space="preserve"><value>Edificio</value></data>
+  <data name="Performance.Timeline.Floor" xml:space="preserve"><value>Piano</value></data>
+  <data name="Performance.Timeline.AllBuildings" xml:space="preserve"><value>Tutti gli edifici</value></data>
+  <data name="Performance.Timeline.AllFloors" xml:space="preserve"><value>Tutti i piani</value></data>
+  <data name="Performance.Timeline.SearchRooms" xml:space="preserve"><value>Cerca camere</value></data>
+  <data name="Performance.Timeline.From" xml:space="preserve"><value>Dal</value></data>
+  <data name="Performance.Timeline.To" xml:space="preserve"><value>Al</value></data>
+  <data name="Performance.Timeline.Granularity" xml:space="preserve"><value>Granularità</value></data>
+  <data name="Performance.Timeline.Day" xml:space="preserve"><value>Giorno</value></data>
+  <data name="Performance.Timeline.Week" xml:space="preserve"><value>Settimana</value></data>
+  <data name="Performance.Timeline.Month" xml:space="preserve"><value>Mese</value></data>
+  <data name="Performance.Timeline.SelectAll" xml:space="preserve"><value>Seleziona tutto</value></data>
+  <data name="Performance.Timeline.Clear" xml:space="preserve"><value>Svuota</value></data>
+  <data name="Performance.Timeline.OccupiedNights" xml:space="preserve"><value>Notti occupate</value></data>
+  <data name="Performance.Timeline.MaintenanceNights" xml:space="preserve"><value>Notti di manutenzione / ristrutturazione</value></data>
+  <data name="Performance.Timeline.RenovationNights" xml:space="preserve"><value>Notti di ristrutturazione</value></data>
+  <data name="Performance.Timeline.IssueNights" xml:space="preserve"><value>Notti di guasto</value></data>
+  <data name="Performance.Timeline.VacantNights" xml:space="preserve"><value>Notti libere</value></data>
+  <data name="Performance.Timeline.DbI" xml:space="preserve"><value>DB I</value></data>
+  <data name="Performance.Timeline.DbII" xml:space="preserve"><value>DB II</value></data>
+  <data name="Performance.Timeline.Stacked" xml:space="preserve"><value>Notti camera per periodo</value></data>
+  <data name="Performance.Timeline.Trends" xml:space="preserve"><value>Andamento ricavi e occupazione</value></data>
+  <data name="Performance.Timeline.Comparison" xml:space="preserve"><value>Camere selezionate</value></data>
+  <data name="Performance.Timeline.DrillDown" xml:space="preserve"><value>Soggiorni e chiusure</value></data>
+  <data name="Performance.Timeline.NoBuckets" xml:space="preserve"><value>Nessuna notte in questo intervallo.</value></data>
+  <data name="Performance.Timeline.Occupied" xml:space="preserve"><value>Occupata</value></data>
+  <data name="Performance.Timeline.Maintenance" xml:space="preserve"><value>Manutenzione</value></data>
+  <data name="Performance.Timeline.Renovation" xml:space="preserve"><value>Ristrutturazione</value></data>
+  <data name="Performance.Timeline.Issue" xml:space="preserve"><value>Guasto</value></data>
+  <data name="Performance.Timeline.Vacant" xml:space="preserve"><value>Libera</value></data>
+  <data name="Performance.Timeline.Notes" xml:space="preserve"><value>Descrizione della prenotazione</value></data>
+  <data name="Performance.Timeline.Kind" xml:space="preserve"><value>Tipo</value></data>
+  <data name="Performance.Timeline.MissingTariff" xml:space="preserve"><value>Questo soggiorno non ha tariffa, quindi il contributo è saltato.</value></data>
+  <data name="bookings.closureCategory" xml:space="preserve"><value>Categoria di chiusura</value></data>
+  <data name="bookings.closure.Maintenance" xml:space="preserve"><value>Manutenzione</value></data>
+  <data name="bookings.closure.Renovation" xml:space="preserve"><value>Ristrutturazione</value></data>
+  <data name="bookings.closure.Issue" xml:space="preserve"><value>Guasto</value></data>
+  <data name="bookings.closureCategoryHint" xml:space="preserve"><value>I dettagli restano nelle note della prenotazione.</value></data>
 </root>

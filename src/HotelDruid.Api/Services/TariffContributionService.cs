@@ -199,7 +199,7 @@ public sealed class TariffContributionService : ITariffContributionService
 
         var ov = request.TariffId is null ? null : ctx.Overrides.FirstOrDefault(o => string.Equals(o.Doc.TariffId, request.TariffId, StringComparison.OrdinalIgnoreCase)).Doc;
         var channelKey = request.ChannelKey ?? ov?.DefaultChannel ?? "Direct";
-        var profile = SelectProfile(ctx.Profiles.Select(p => (p.Id, p.Doc)).ToList(), stayDate, request.RoomId, ctx.RoomTypes);
+        var profile = TariffCostProfileLookup.Select(ctx.Profiles.Select(p => (p.Id, p.Doc)).ToList(), stayDate, request.RoomId, ctx.RoomTypes);
         var available = AvailableRoomNights(ctx, profile, stayDate);
         var allocated = TariffContributionMath.AllocatedFixed(profile);
         var channel = FindCommission(ctx.Commissions, channelKey);
@@ -639,7 +639,7 @@ public sealed class TariffContributionService : ITariffContributionService
             : EffectiveNightlyRate(tariff, ctx.Seasons.Where(s => s.Doc.TariffId == booking.TariffId).Select(s => s.Doc), arrival) * nights;
         var ov = ctx.Overrides.FirstOrDefault(o => string.Equals(o.Doc.TariffId, booking.TariffId, StringComparison.OrdinalIgnoreCase)).Doc;
         var channelKey = ChannelKeyFromSource(booking.Source) ?? ov?.DefaultChannel ?? "Direct";
-        var profile = SelectProfile(ctx.Profiles.Select(p => (p.Id, p.Doc)).ToList(), arrival, booking.RoomId, ctx.RoomTypes);
+        var profile = TariffCostProfileLookup.Select(ctx.Profiles.Select(p => (p.Id, p.Doc)).ToList(), arrival, booking.RoomId, ctx.RoomTypes);
         decimal? bookerComm = null, bookerDisc = null;
         if (!string.IsNullOrWhiteSpace(booking.BookerId))
         {
@@ -678,7 +678,7 @@ public sealed class TariffContributionService : ITariffContributionService
         if (assigned.Count == 0)
             assigned = ctx.Rooms.Select(r => r.Id).ToList();
 
-        var profile = SelectProfile(ctx.Profiles.Select(p => (p.Id, p.Doc)).ToList(), monthStart, assigned.FirstOrDefault(), ctx.RoomTypes);
+        var profile = TariffCostProfileLookup.Select(ctx.Profiles.Select(p => (p.Id, p.Doc)).ToList(), monthStart, assigned.FirstOrDefault(), ctx.RoomTypes);
         var target = TariffContributionMath.TargetOccupancy(profile);
         var available = 0;
         foreach (var roomId in assigned)
@@ -758,50 +758,31 @@ public sealed class TariffContributionService : ITariffContributionService
         return (decimal)unit;
     }
 
-    private static TariffCostProfileStorageModel? SelectProfile(
-        List<(string Id, TariffCostProfileStorageModel Doc)> profiles,
-        DateOnly day,
-        string? roomId,
-        List<(string Id, ChannelRoomType Doc)> roomTypes)
+    public async Task<IReadOnlyDictionary<string, TariffContributionBreakdownDto>> ContributionsForStaysAsync(
+        IReadOnlyList<(string Id, BookingStorageModel Booking)> stays)
     {
-        bool MatchesRoom(TariffCostProfileStorageModel p)
+        var result = new Dictionary<string, TariffContributionBreakdownDto>(StringComparer.OrdinalIgnoreCase);
+        if (stays.Count == 0)
+            return result;
+
+        var ctx = await LoadContextAsync();
+        var tariffs = new Dictionary<string, TariffStorageModel>(StringComparer.OrdinalIgnoreCase);
+        foreach (var stay in stays)
         {
-            if (!string.Equals(p.Scope, "RoomGroup", StringComparison.OrdinalIgnoreCase))
-                return true;
-            if (p.RoomIds is { Count: > 0 } && roomId is not null)
-                return p.RoomIds.Contains(roomId, StringComparer.OrdinalIgnoreCase);
-            if (!string.IsNullOrWhiteSpace(p.RoomGroupId) && roomId is not null)
+            if (string.IsNullOrWhiteSpace(stay.Booking.TariffId))
+                continue;
+            if (!tariffs.TryGetValue(stay.Booking.TariffId, out var tariff))
             {
-                var group = roomTypes.FirstOrDefault(g => string.Equals(g.Id, p.RoomGroupId, StringComparison.OrdinalIgnoreCase)
-                    || string.Equals(g.Doc.Id, p.RoomGroupId, StringComparison.OrdinalIgnoreCase));
-                return group.Doc?.RoomIds.Contains(roomId, StringComparer.OrdinalIgnoreCase) == true;
+                tariff = await _store.GetAsync<TariffStorageModel>("tariffs", stay.Booking.TariffId);
+                if (tariff is null)
+                    continue;
+                tariffs[stay.Booking.TariffId] = tariff;
             }
-            return string.IsNullOrWhiteSpace(roomId);
+
+            result[stay.Id] = await StayContributionAsync(ctx, tariff, stay.Booking);
         }
 
-        bool MatchesPeriod(TariffCostProfileStorageModel p)
-        {
-            if (string.Equals(p.PeriodKind, "Default", StringComparison.OrdinalIgnoreCase) || p.PeriodStart is null || p.PeriodEnd is null)
-                return string.Equals(p.PeriodKind, "Default", StringComparison.OrdinalIgnoreCase) || (p.PeriodStart is null && p.PeriodEnd is null);
-            return day >= p.PeriodStart && day <= p.PeriodEnd;
-        }
-
-        var datedRoom = profiles.Select(p => p.Doc).Where(p => MatchesRoom(p) && MatchesPeriod(p) && p.PeriodStart is not null
-            && string.Equals(p.Scope, "RoomGroup", StringComparison.OrdinalIgnoreCase)).ToList();
-        if (datedRoom.Count > 0)
-            return datedRoom[0];
-        var datedHotel = profiles.Select(p => p.Doc).Where(p => MatchesPeriod(p) && p.PeriodStart is not null
-            && !string.Equals(p.Scope, "RoomGroup", StringComparison.OrdinalIgnoreCase)).ToList();
-        if (datedHotel.Count > 0)
-            return datedHotel[0];
-        var roomDefault = profiles.Select(p => p.Doc).FirstOrDefault(p => MatchesRoom(p)
-            && string.Equals(p.Scope, "RoomGroup", StringComparison.OrdinalIgnoreCase)
-            && (p.PeriodStart is null || string.Equals(p.PeriodKind, "Default", StringComparison.OrdinalIgnoreCase)));
-        if (roomDefault is not null)
-            return roomDefault;
-        return profiles.Select(p => p.Doc).FirstOrDefault(p =>
-            !string.Equals(p.Scope, "RoomGroup", StringComparison.OrdinalIgnoreCase)
-            && (string.Equals(p.PeriodKind, "Default", StringComparison.OrdinalIgnoreCase) || p.PeriodStart is null));
+        return result;
     }
 
     private static int AvailableRoomNights(StayContext ctx, TariffCostProfileStorageModel? profile, DateOnly around)
