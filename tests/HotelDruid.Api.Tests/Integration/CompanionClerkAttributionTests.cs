@@ -85,8 +85,7 @@ public sealed class CompanionClerkAttributionTests : IAsyncLifetime
         var response = await _desk.PostAsJsonAsync("/api/rooms", new { Name = name, Capacity = 2, HasBeds = "S" }, Json);
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        return doc.RootElement.GetProperty("id").GetString()
-            ?? doc.RootElement.GetProperty("Id").GetString()!;
+        return ReadId(doc.RootElement);
     }
 
     private async Task<string> CreateGuestAsync(string lastName, string firstName)

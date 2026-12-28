@@ -67,7 +67,12 @@ public sealed class HotelClient(HttpClient http, IHttpContextAccessor? httpConte
         if (incoming is null)
             return;
 
-        CopyHeader(incoming, request, "Authorization");
+        // MCP presents a Bearer PAT. The hotel callback expects that secret as
+        // Basic, which is applied after this method. Copying the Bearer header
+        // would skip the conversion and drop the token scopes.
+        var pat = httpContextAccessor?.HttpContext?.Items[PatLimits.SecretItem] as string;
+        if (string.IsNullOrWhiteSpace(pat))
+            CopyHeader(incoming, request, "Authorization");
         CopyHeader(incoming, request, "Cookie");
         CopyHeader(incoming, request, DeskUserNames.HeaderName);
     }
