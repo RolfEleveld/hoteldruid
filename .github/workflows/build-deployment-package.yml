@@ -159,7 +159,8 @@ jobs:
           if-no-files-found: warn
 
   playwright:
-    runs-on: ubuntu-latest
+    # Playwright 1.57 does not install Chromium on ubuntu-26.04, which is the current ubuntu-latest image.
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
     timeout-minutes: 45
@@ -182,7 +183,10 @@ jobs:
             echo "playwright.ps1 was not found after the Release build."
             exit 1
           fi
-          pwsh "$script" install --with-deps chromium
+          if ! pwsh "$script" install --with-deps chromium; then
+            echo "Playwright --with-deps failed; installing Chromium without OS packages."
+            pwsh "$script" install chromium
+          fi
 
       - name: Run the booking-finance browser tests
         run: |

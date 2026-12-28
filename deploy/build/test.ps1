@@ -53,6 +53,10 @@ function Install-PlaywrightChromium([string]$Configuration) {
     $installArgs = @('install', 'chromium')
     if ($IsLinux) { $installArgs = @('install', '--with-deps', 'chromium') }
     & $playwrightScript.FullName @installArgs
+    if ($LASTEXITCODE -ne 0 -and $IsLinux) {
+        Write-Host "Playwright --with-deps failed; installing Chromium without OS packages." -ForegroundColor Yellow
+        & $playwrightScript.FullName install chromium
+    }
     if ($LASTEXITCODE -ne 0) { throw "Playwright Chromium install exited with code $LASTEXITCODE." }
 }
 

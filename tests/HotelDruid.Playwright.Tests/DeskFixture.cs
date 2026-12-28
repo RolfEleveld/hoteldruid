@@ -177,7 +177,7 @@ public sealed class DeskFixture : IAsyncLifetime
         {
             var exit = Microsoft.Playwright.Program.Main(["install", "chromium"]);
             if (exit != 0)
-                throw new InvalidOperationException("Playwright could not install Chromium. Exit code " + exit + ".");
+                throw new InvalidOperationException("Playwright could not install Chromium. Exit code " + exit + ". On Linux, run playwright.ps1 install --with-deps chromium.");
         }
     }
 
