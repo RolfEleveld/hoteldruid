@@ -136,9 +136,11 @@ public class ColdReadOptimizationTests : IAsyncLifetime
         await _store.UpdateAsync("clients", keep, new ClientStorageModel { LastName = "Keep", FirstName = "Updated" });
         await _store.DeleteAsync("clients", drop);
         var created = await _store.CreateAsync("clients", "New_3", new ClientStorageModel { LastName = "New", FirstName = "Three" });
+        Assert.False(File.Exists(CachePath("clients")));
 
         _store.Dispose();
-        _store = new ClientIndexKeyValueStoreDecorator(_fileStore, _tempDataRoot);
+        _tracking.Reset();
+        _store = new ClientIndexKeyValueStoreDecorator(_tracking, _tempDataRoot);
 
         var listed = await _store.ListAsync<ClientStorageModel>("clients");
         Assert.Equal(2, listed.Count);
@@ -148,6 +150,30 @@ public class ColdReadOptimizationTests : IAsyncLifetime
 
         var disk = await _fileStore.ListAsync<ClientStorageModel>("clients");
         Assert.Equal(disk.Count, listed.Count);
+        Assert.True(_tracking.ClientGetCount >= 2);
+        Assert.True(File.Exists(CachePath("clients")));
+    }
+
+    [Fact]
+    public async Task BulkUpdates_DoNotRewriteTheReadCacheOnEveryWrite()
+    {
+        var ids = await SeedGuestsAsync(8);
+        await _store.ListAsync<ClientStorageModel>("clients");
+        Assert.True(File.Exists(CachePath("clients")));
+
+        foreach (var id in ids)
+        {
+            await _store.UpdateAsync("clients", id, new ClientStorageModel
+            {
+                LastName = "Bulk",
+                FirstName = id
+            });
+        }
+
+        Assert.False(File.Exists(CachePath("clients")));
+        var listed = await _store.ListAsync<ClientStorageModel>("clients");
+        Assert.Equal(8, listed.Count);
+        Assert.All(listed, guest => Assert.Equal("Bulk", guest.LastName));
     }
 
     [Fact]

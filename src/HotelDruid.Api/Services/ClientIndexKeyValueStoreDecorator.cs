@@ -569,8 +569,6 @@ public sealed class ClientIndexKeyValueStoreDecorator : IKeyValueStore, IIndexed
                     else if (assignIdWhenMissing && !_index.Values.Contains(id, StringComparer.Ordinal))
                         _index[id] = id;
                 }
-
-                PersistReadCache();
             }
             finally
             {
@@ -595,8 +593,6 @@ public sealed class ClientIndexKeyValueStoreDecorator : IKeyValueStore, IIndexed
                     foreach (var key in keys)
                         _index.Remove(key);
                 }
-
-                PersistReadCache();
             }
             finally
             {
