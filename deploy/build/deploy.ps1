@@ -527,20 +527,15 @@ try {
 
     if (-not $SkipSmokeTest) {
         $smoke = Join-Path $PSScriptRoot 'scenario-test.ps1'
-        $smokeUrl = "https://localhost:$HttpsPort"
-        if ($PSVersionTable.PSVersion.Major -ge 7) {
-            & $smoke -BaseUrl $smokeUrl
+        # PowerShell 7 can skip the local HTTPS certificate. Windows PowerShell 5.1
+        # probes the HTTP health endpoint, which does not need that certificate.
+        $smokeUrl = if ($PSVersionTable.PSVersion.Major -ge 6) {
+            "https://localhost:$HttpsPort"
         }
         else {
-            $pwsh = Get-Command pwsh -ErrorAction SilentlyContinue
-            if (-not $pwsh) {
-                throw "scenario-test.ps1 needs PowerShell 7 (pwsh). Windows PowerShell 5.1 cannot skip the local certificate check."
-            }
-            & $pwsh.Source -NoProfile -File $smoke -BaseUrl $smokeUrl
-            if ($LASTEXITCODE -ne 0) {
-                throw "Post-deploy smoke test failed (exit $LASTEXITCODE)."
-            }
+            "http://127.0.0.1:$HttpPort"
         }
+        & $smoke -BaseUrl $smokeUrl
     }
 
     if ($OpenBrowser) {

@@ -35,6 +35,7 @@ public sealed class HotelClient(HttpClient http, IHttpContextAccessor? httpConte
             foreach (var header in headers)
                 request.Headers.TryAddWithoutValidation(header.Key, header.Value);
         }
+        ForwardCaller(request);
         if (httpContextAccessor?.HttpContext?.Items[PatLimits.SecretItem] is string pat
             && !string.IsNullOrWhiteSpace(pat)
             && !request.Headers.Contains("Authorization"))
@@ -54,6 +55,37 @@ public sealed class HotelClient(HttpClient http, IHttpContextAccessor? httpConte
             return null;
         using var document = JsonDocument.Parse(text);
         return document.RootElement.Clone();
+    }
+
+    /// <summary>
+    /// The desk companion calls the hotel on loopback. Copy the clerk who is
+    /// signed in, and the desk-name header, so payments and sales keep that name.
+    /// </summary>
+    private void ForwardCaller(HttpRequestMessage request)
+    {
+        var incoming = httpContextAccessor?.HttpContext?.Request;
+        if (incoming is null)
+            return;
+
+        // MCP presents a Bearer PAT. The hotel callback expects that secret as
+        // Basic, which is applied after this method. Copying the Bearer header
+        // would skip the conversion and drop the token scopes.
+        var pat = httpContextAccessor?.HttpContext?.Items[PatLimits.SecretItem] as string;
+        if (string.IsNullOrWhiteSpace(pat))
+            CopyHeader(incoming, request, "Authorization");
+        CopyHeader(incoming, request, "Cookie");
+        CopyHeader(incoming, request, DeskUserNames.HeaderName);
+    }
+
+    private static void CopyHeader(HttpRequest incoming, HttpRequestMessage request, string name)
+    {
+        if (request.Headers.Contains(name))
+            return;
+        if (!incoming.Headers.TryGetValue(name, out var values))
+            return;
+        var text = values.ToString();
+        if (!string.IsNullOrWhiteSpace(text))
+            request.Headers.TryAddWithoutValidation(name, text);
     }
 
     public Task<JsonElement?> GetAsync(string path, CancellationToken cancellationToken)

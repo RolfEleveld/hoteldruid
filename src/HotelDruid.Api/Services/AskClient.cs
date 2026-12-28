@@ -49,6 +49,7 @@ public sealed class AskClient
             + "What to attend to is today's arrivals, who is in house, and who leaves: call read_desk and do not change those stays. "
             + "When no stay is open and more than one guest matches, name each stay and ask which one. "
             + "After a check-in, the arrival form is the clerk's screen. If the guests on that form are not the number expected, say the stay is checked in and the form still needs those guests. The clerk fills the form. "
+            + "A stay with no price is saved and is not a finished reservation. Do not take money on it. "
             + (string.IsNullOrWhiteSpace(hints) ? "" : hints.Trim());
         return Transcript(system, history, userText).ToList();
     }

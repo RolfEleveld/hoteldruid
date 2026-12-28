@@ -787,11 +787,11 @@ public class LandingPageWidgetSelectorTests : BunitContext
         component.WaitForAssertion(() =>
         {
             var roomRows = RoomRows(component);
-            Assert.Equal(3, roomRows.Count);
+            Assert.Equal(2, roomRows.Count);
             var text = component.Markup;
-            Assert.Contains("Room 1", text);
-            Assert.Contains("Room 2", text);
+            Assert.DoesNotContain("Room 1", text);
             Assert.Contains("Room 3", text);
+            Assert.Contains("Room 5", text);
         });
     }
 
@@ -876,6 +876,99 @@ public class LandingPageWidgetSelectorTests : BunitContext
         {
             var roomRows = RoomRows(component);
             Assert.Equal(3, roomRows.Count);
+        });
+    }
+
+    [Fact]
+    public void RoomsWidget_HidesRoomsWithoutBeds_ByDefault()
+    {
+        using var localContext = new BunitContext();
+        localContext.Services.AddClientLocalizationTestSupport();
+
+        var roomApi = new Mock<IRoomApiService>();
+        roomApi.Setup(x => x.GetRoomsAsync()).ReturnsAsync(new List<RoomDto>
+        {
+            new("room-1", "Room 1", 2, 1, "A", 1, 0, false),
+            new("room-2", "Room 2", 2, 1, "A", 2, 0, true)
+        });
+        localContext.Services.AddScoped(_ => roomApi.Object);
+
+        var client = new HttpClient(new LandingPageMockHandler([]))
+        { BaseAddress = new Uri("http://localhost/") };
+        localContext.Services.AddScoped(_ => client);
+        localContext.JSInterop.Mode = JSRuntimeMode.Loose;
+
+        var component = localContext.Render<IndexPage>();
+
+        component.WaitForAssertion(() =>
+        {
+            var roomRows = RoomRows(component);
+            Assert.Single(roomRows);
+            Assert.Contains("Room 2", roomRows[0].TextContent);
+            Assert.DoesNotContain("Room 1", component.Markup);
+        });
+    }
+
+    [Fact]
+    public void RoomsWidget_ShowsFreeNights_AndFiltersByNightsAndPartySize()
+    {
+        using var localContext = new BunitContext();
+        localContext.Services.AddClientLocalizationTestSupport();
+
+        var roomApi = new Mock<IRoomApiService>();
+        roomApi.Setup(x => x.GetRoomsAsync()).ReturnsAsync(new List<RoomDto>
+        {
+            new("room-1", "Room 1", 2, 1, "A", 1, 0, true),
+            new("room-2", "Room 2", 4, 1, "A", 2, 0, true),
+            new("room-3", "Room 3", 2, 1, "A", 3, 0, true)
+        });
+        localContext.Services.AddScoped(_ => roomApi.Object);
+
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var client = new HttpClient(new LandingPageMockHandler(
+        [
+            new
+            {
+                id = "b-soon",
+                year = today.Year,
+                clientId = "client-1",
+                status = "Confirmed",
+                roomId = "room-1",
+                arrivalDate = today.AddDays(2).ToString("yyyy-MM-dd"),
+                departureDate = today.AddDays(4).ToString("yyyy-MM-dd")
+            }
+        ]))
+        { BaseAddress = new Uri("http://localhost/") };
+        localContext.Services.AddScoped(_ => client);
+        localContext.JSInterop.Mode = JSRuntimeMode.Loose;
+
+        var component = localContext.Render<IndexPage>();
+
+        component.WaitForAssertion(() =>
+        {
+            var rooms = FindWidget(component, "DashboardRooms.Title");
+            Assert.NotNull(rooms);
+            Assert.Contains("2", rooms!.TextContent);
+            Assert.Contains("Room 1", rooms.TextContent);
+            Assert.Contains("Room 2", rooms.TextContent);
+        });
+
+        component.Find("#rooms-min-free-nights").Change("3");
+        component.WaitForAssertion(() =>
+        {
+            var rooms = FindWidget(component, "DashboardRooms.Title")!;
+            Assert.DoesNotContain("Room 1", rooms.TextContent);
+            Assert.Contains("Room 2", rooms.TextContent);
+            Assert.Contains("Room 3", rooms.TextContent);
+        });
+
+        component.Find("#rooms-party-size").Change("3");
+        component.WaitForAssertion(() =>
+        {
+            var rooms = FindWidget(component, "DashboardRooms.Title")!;
+            Assert.DoesNotContain("Room 1", rooms.TextContent);
+            Assert.Contains("Room 2", rooms.TextContent);
+            Assert.DoesNotContain("Room 3", rooms.TextContent);
         });
     }
 

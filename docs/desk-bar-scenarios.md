@@ -226,14 +226,14 @@ Hotel Belvedere, hotel date 2026-11-28. Those stays have been written. Do not ta
 | Guest | Room | Used for | Leave them alone |
 | --- | --- | --- | --- |
 | Moreau, Camille `vsg37gtrxbdu3hmgtg7ic6ojim` | 202 | English arrival | Checked in, invoice 2026-00001, card CD20261128, cash deposit 40, minibar 8, newspaper 4 |
-| Murphy, Olivia `nfnzmd3pj3xunicinugjoby4pe` | 201 | Spanish arrival | Checked in, invoice 2026-00003, card ES20261128. The folio is wrong. The cash deposit was refused |
+| Murphy, Olivia `nfnzmd3pj3xunicinugjoby4pe` | 201 | Spanish arrival | Checked in, invoice 2026-00003, card ES20261128. That pass used a hotel whose later journals reused a day's sequence. Regenerate the demo before asking her deposit question again |
 | Murphy, Sean `6sjll5hdbdzepe5iglrsllz5mu` | 204 | Italian arrival | Checked in, invoice 2026-00004, card IT20261128 EUR 1171.05, minibar 8, cash deposit 40 |
 | Hofmann, Theo `hwfkdiuhe6lepk6amrqccc6aui` | 108 | Departure bill | Invoice 2026-00002. Still in house. Leaves 2026-11-29 |
 | Berg, Eva `r4qh5rvzdgvubciphtvka2xvtq` | 101 | English booking | 2026-12-10 to 2026-12-12, no price |
 | Costa, Ana `uwf63oztmixexlzimp7oxvp55m` | 102 | Spanish booking | 2026-12-15 to 2026-12-17, no price |
 | Visser, Bram `wfpuqjspymlenognsozziq3d3m` | 203 | Nobody yet | Still an arrival on 2026-11-28 |
 
-Olivia's stay still shows tariff EUR 271.46. The ledger shows room revenue 0, extras 12, a card payment of EUR 191.00 confirmation ES20261128, and amount due −179.00. Her transaction list also contains a desk sale whose booking id is Moreau's. Repair the folio before any new money question on her. The sequence files written by a demo load are the suspect: a later journal can reuse a sequence already used that day.
+A freshly generated Hotel Belvedere posts room revenue on each in-house stay, and each transaction list stays on that booking. The earlier Olivia folio was from a hotel whose later journal reused a sequence already used that day, so the day read hid the room charge and mixed another guest's sale onto her list. Encrypted snapshots are now decrypted when the next sequence is chosen, so a restore no longer reuses a number.
 
 On that pass, yesterday's arrivals were Paul Bauer, Klara Bauer, Theo Hofmann, Olivia Clarke, Marta Sánchez, and Lena Keller. Nobody left that day. Hofmann left the next day. Room 105 was not free for Luca Costa from 2026-12-15 to 2026-12-17, and nothing was booked. Paul and Klara Bauer both matched a payment sentence, and Paul's AMEX deposit of EUR 100, confirmation Ae2342AA, was left as it was.
 
@@ -259,9 +259,12 @@ The amounts are whatever the account read returns. The shape of the exchange is 
 
 ## Still open on the hotel
 
-1. **Unpriced reservation.** A new stay can be saved as confirmed when the rack rate is not on the room. The companion must say it is saved and is not finished, and the price on the booking must be empty.
-2. **Clerk name.** Payments, deposits, and desk sales have to carry the signed-in clerk as `CreatedBy`.
-3. **Olivia's folio.** Repair it before her Spanish deposit question is asked again.
-4. **Language.** Spanish and Italian change what is done. The reply follows the clerk. Until that is true, a pass in those languages still answers in English, and that is a miss.
-5. **Install check.** `deploy.ps1` fails its HTTPS probe on port 5001 under Windows PowerShell 5.1. The API can still be healthy on `http://127.0.0.1:5000/health`. The certificate in this setup is trusted for the current user only.
-6. **Available rooms.** Each room on the desk widget shows how many nights it is free, counted from the hotel date. Rooms without beds stay off that list unless the clerk asks to include them. The clerk can limit the list to rooms free for at least a chosen number of nights, and to rooms whose maximum occupancy is at least the party size.
+1. **Language.** Spanish and Italian change what is done. The reply follows the clerk. Until that is true, a pass in those languages still answers in English, and that is a miss.
+
+## Fixed on the hotel
+
+1. **Unpriced reservation.** A stay saved without a matching tariff keeps an empty price. `create_reservation` says the stay is saved and is not a finished reservation, and the question bar is told not to take money on it.
+2. **Clerk name.** The desk companion forwards the signed-in clerk on its loopback calls. Payments, deposits, and desk sales carry that name as `CreatedBy`.
+3. **Olivia's folio.** A freshly generated Hotel Belvedere gives each in-house stay its room revenue and only that stay's transactions. Encrypted ledger snapshots are decrypted before the next sequence is chosen.
+4. **Install check.** `deploy.ps1` and `scenario-test.ps1` run the post-install health check on Windows PowerShell 5.1 and on PowerShell 7. PowerShell 7 can skip the local HTTPS certificate. PowerShell 5.1 uses the HTTP health endpoint, and falls back to HTTP if the HTTPS probe fails.
+5. **Available rooms.** The desk widget hides rooms without beds unless the clerk includes them. Each room shows how many nights it is free from the hotel date. The clerk can limit the list to rooms free for at least a chosen number of nights, and to rooms whose maximum occupancy is at least the party size.
