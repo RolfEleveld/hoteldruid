@@ -1873,4 +1873,44 @@
   <data name="tariffs.coverage.n370" xml:space="preserve"><value>370 nights</value></data>
   <data name="tariffs.coverage.m18" xml:space="preserve"><value>18 months</value></data>
   <data name="tariffs.coverage.m24" xml:space="preserve"><value>24 months</value></data>
+  <data name="Performance.View.Overview" xml:space="preserve"><value>Overview</value></data>
+  <data name="Performance.View.RoomTimeline" xml:space="preserve"><value>Room timeline</value></data>
+  <data name="Performance.Timeline.Building" xml:space="preserve"><value>Building</value></data>
+  <data name="Performance.Timeline.Floor" xml:space="preserve"><value>Floor</value></data>
+  <data name="Performance.Timeline.AllBuildings" xml:space="preserve"><value>All buildings</value></data>
+  <data name="Performance.Timeline.AllFloors" xml:space="preserve"><value>All floors</value></data>
+  <data name="Performance.Timeline.SearchRooms" xml:space="preserve"><value>Search rooms</value></data>
+  <data name="Performance.Timeline.From" xml:space="preserve"><value>From</value></data>
+  <data name="Performance.Timeline.To" xml:space="preserve"><value>To</value></data>
+  <data name="Performance.Timeline.Granularity" xml:space="preserve"><value>Granularity</value></data>
+  <data name="Performance.Timeline.Day" xml:space="preserve"><value>Day</value></data>
+  <data name="Performance.Timeline.Week" xml:space="preserve"><value>Week</value></data>
+  <data name="Performance.Timeline.Month" xml:space="preserve"><value>Month</value></data>
+  <data name="Performance.Timeline.SelectAll" xml:space="preserve"><value>Select all</value></data>
+  <data name="Performance.Timeline.Clear" xml:space="preserve"><value>Clear</value></data>
+  <data name="Performance.Timeline.OccupiedNights" xml:space="preserve"><value>Occupied nights</value></data>
+  <data name="Performance.Timeline.MaintenanceNights" xml:space="preserve"><value>Maintenance / renovation nights</value></data>
+  <data name="Performance.Timeline.RenovationNights" xml:space="preserve"><value>Renovation nights</value></data>
+  <data name="Performance.Timeline.IssueNights" xml:space="preserve"><value>Issue downtime nights</value></data>
+  <data name="Performance.Timeline.VacantNights" xml:space="preserve"><value>Vacant nights</value></data>
+  <data name="Performance.Timeline.DbI" xml:space="preserve"><value>DB I</value></data>
+  <data name="Performance.Timeline.DbII" xml:space="preserve"><value>DB II</value></data>
+  <data name="Performance.Timeline.Stacked" xml:space="preserve"><value>Room nights by period</value></data>
+  <data name="Performance.Timeline.Trends" xml:space="preserve"><value>Revenue and occupancy trend</value></data>
+  <data name="Performance.Timeline.Comparison" xml:space="preserve"><value>Selected rooms</value></data>
+  <data name="Performance.Timeline.DrillDown" xml:space="preserve"><value>Stays and closures</value></data>
+  <data name="Performance.Timeline.NoBuckets" xml:space="preserve"><value>No nights in this range.</value></data>
+  <data name="Performance.Timeline.Occupied" xml:space="preserve"><value>Occupied</value></data>
+  <data name="Performance.Timeline.Maintenance" xml:space="preserve"><value>Maintenance</value></data>
+  <data name="Performance.Timeline.Renovation" xml:space="preserve"><value>Renovation</value></data>
+  <data name="Performance.Timeline.Issue" xml:space="preserve"><value>Issue</value></data>
+  <data name="Performance.Timeline.Vacant" xml:space="preserve"><value>Vacant</value></data>
+  <data name="Performance.Timeline.Notes" xml:space="preserve"><value>Reservation description</value></data>
+  <data name="Performance.Timeline.Kind" xml:space="preserve"><value>Kind</value></data>
+  <data name="Performance.Timeline.MissingTariff" xml:space="preserve"><value>No tariff on this stay, so contribution is skipped.</value></data>
+  <data name="bookings.closureCategory" xml:space="preserve"><value>Closure category</value></data>
+  <data name="bookings.closure.Maintenance" xml:space="preserve"><value>Maintenance</value></data>
+  <data name="bookings.closure.Renovation" xml:space="preserve"><value>Renovation</value></data>
+  <data name="bookings.closure.Issue" xml:space="preserve"><value>Issue</value></data>
+  <data name="bookings.closureCategoryHint" xml:space="preserve"><value>Details stay in the reservation notes.</value></data>
 </root>

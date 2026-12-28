@@ -624,7 +624,8 @@ public sealed partial class LinkHub
         booking.PreAuthReference, booking.PreAuthMethod, booking.SettlementDate, booking.DeletedAt, booking.TariffTotalPrice,
         booking.Source, booking.ExternalReference, booking.GroupCode, booking.RoomFixed, booking.ContinuedFromId,
         booking.ContinuedToId, booking.GroupName, booking.EntryTime, booking.PrintedInvoiceNumber, booking.IssuedInvoiceNumber,
-        booking.GuestFileStatus, booking.GuestFileReceipt, BookerId: booking.BookerId);
+        booking.GuestFileStatus, booking.GuestFileReceipt, BookerId: booking.BookerId,
+        ClosureCategory: booking.ClosureCategory);
 
     private static ClientFullDto ToClient(string id, ClientStorageModel guest) => new(
         id, guest.LastName, guest.FirstName, guest.Nickname, guest.Gender, guest.Title, guest.Language,

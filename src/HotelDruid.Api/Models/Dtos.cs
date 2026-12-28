@@ -454,6 +454,8 @@ public class BookingStorageModel
     public string? GuestFileReceipt { get; set; }
     /// <summary>Running confirmation number, unique in this hotel and never reused. Encoded as the Base58 XXX-XXX code.</summary>
     public long? ConfirmationNumber { get; set; }
+    /// <summary>Optional tag on a Maintenance booking: Maintenance, Renovation, or Issue. Empty legacy rows count as Maintenance. Details stay in Notes.</summary>
+    public string? ClosureCategory { get; set; }
 }
 
 public class StayGroupStorageModel

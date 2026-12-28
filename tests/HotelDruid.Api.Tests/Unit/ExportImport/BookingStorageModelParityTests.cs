@@ -67,6 +67,28 @@ public class BookingStorageModelParityTests
     }
 
     [Fact]
+    public void ClosureCategory_RoundTripsThroughCanonicalBookings()
+    {
+        var mapper = new CanonicalMapper(LoggingHelper.CreateLogger<CanonicalMapper>());
+        var booking = new BookingDto(
+            Id: "m1",
+            Year: 2026,
+            ClientId: "crew",
+            RoomId: "101",
+            ArrivalDate: new DateOnly(2026, 9, 1),
+            DepartureDate: new DateOnly(2026, 9, 4),
+            Status: "Maintenance",
+            Notes: "Rewire the floor",
+            ClosureCategory: "Renovation");
+
+        var canonical = mapper.ToCanonicalBookings([booking]);
+        Assert.Equal("Renovation", canonical.Rows[0]["closure_category"]);
+        var back = Assert.Single(mapper.FromCanonicalBookings(canonical));
+        Assert.Equal("Renovation", back.ClosureCategory);
+        Assert.Equal("Rewire the floor", back.Notes);
+    }
+
+    [Fact]
     public void ToCanonicalBookings_IncludesActualDepartureDate()
     {
         var mapper = new CanonicalMapper(LoggingHelper.CreateLogger<CanonicalMapper>());

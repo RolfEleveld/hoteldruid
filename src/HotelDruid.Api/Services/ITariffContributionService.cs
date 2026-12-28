@@ -25,4 +25,11 @@ public interface ITariffContributionService
     Task<List<TariffOverviewRowDto>> OverviewAsync(bool includeFinancials);
     Task<TariffRollForwardResultDto> RollForwardAsync(string tariffId, TariffRollForwardRequest request, bool allowCostCopy);
     Task DeleteOverridesForTariffAsync(string tariffId);
+
+    /// <summary>
+    /// DB I and DB II for each stay, using the same cost-profile lookup as tariff analytics.
+    /// A stay without a tariff is omitted so the caller can flag it.
+    /// </summary>
+    Task<IReadOnlyDictionary<string, TariffContributionBreakdownDto>> ContributionsForStaysAsync(
+        IReadOnlyList<(string Id, BookingStorageModel Booking)> stays);
 }

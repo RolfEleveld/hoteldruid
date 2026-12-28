@@ -30,7 +30,7 @@ public sealed class BookingService
             return false;
         if (string.IsNullOrWhiteSpace(booking.RoomId))
             return false;
-        if (Closed(booking.Status) || IsNoShow(booking.Status))
+        if (Closed(booking.Status) || IsNoShowStatus(booking.Status))
             return false;
         var arrival = booking.ArrivalDate ?? booking.ActualArrivalDate;
         var departure = booking.DepartureDate ?? booking.ActualDepartureDate;
@@ -457,7 +457,7 @@ public sealed class BookingService
         return rows;
     }
 
-    private static bool IsNoShow(string? status)
+    public static bool IsNoShowStatus(string? status)
         => status is not null && (
             status.Equals("NoShow", StringComparison.OrdinalIgnoreCase)
             || status.Equals("no-show", StringComparison.OrdinalIgnoreCase)

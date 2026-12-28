@@ -79,7 +79,9 @@ public record BookingDto(
     decimal? OpenDue = null,
     string? BookerId = null,
     long? ConfirmationNumber = null,
-    string? ConfirmationCode = null
+    string? ConfirmationCode = null,
+    /// <summary>Optional tag on a Maintenance booking: Maintenance, Renovation, or Issue. Empty legacy rows count as Maintenance.</summary>
+    string? ClosureCategory = null
 );
 
 /// <summary>A stay found by confirmation code. The QR holds the printed code for the guest.</summary>
