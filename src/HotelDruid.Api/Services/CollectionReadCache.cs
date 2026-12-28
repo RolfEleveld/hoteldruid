@@ -1,0 +1,134 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using HotelDruid.Shared;
+
+namespace HotelDruid.Api.Services;
+
+/// <summary>
+/// Derived read cache for a large collection. Individual entity files stay the
+/// source of truth. A missing, stale, or unreadable cache is ignored and rebuilt
+/// from those files.
+/// </summary>
+internal sealed class CollectionReadCache
+{
+    private readonly string _dataRoot;
+    private readonly SecurePath.SecurePathService? _secure;
+    private readonly JsonSerializerOptions _jsonOptions;
+
+    public CollectionReadCache(string dataRoot, SecurePath.SecurePathService? secure = null)
+    {
+        _dataRoot = dataRoot ?? throw new ArgumentNullException(nameof(dataRoot));
+        _secure = secure;
+        _jsonOptions = new JsonSerializerOptions
+        {
+            WriteIndented = false,
+            DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+            PropertyNameCaseInsensitive = true,
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+        };
+    }
+
+    public bool TryLoad<T>(string collectionName, out Dictionary<string, T> documents) where T : class
+    {
+        documents = new Dictionary<string, T>(StringComparer.Ordinal);
+        var collectionPath = CollectionPath(collectionName);
+        var cachePath = CachePath(collectionName);
+        if (!Directory.Exists(collectionPath) || !File.Exists(cachePath))
+            return false;
+
+        try
+        {
+            var stored = File.ReadAllText(cachePath);
+            var json = ReadStored(collectionName, stored);
+            var parsed = JsonSerializer.Deserialize<CacheFile<T>>(json, _jsonOptions);
+            if (parsed?.Documents is null || parsed.Version != 1)
+                return false;
+
+            var files = EnumerateDocumentFiles(collectionPath);
+            if (files.Count != parsed.Documents.Count || parsed.EntryCount != parsed.Documents.Count)
+                return false;
+
+            var cacheWritten = File.GetLastWriteTimeUtc(cachePath);
+            foreach (var file in files)
+            {
+                var id = Path.GetFileNameWithoutExtension(file);
+                if (string.IsNullOrWhiteSpace(id) || !parsed.Documents.TryGetValue(id, out var document) || document is null)
+                    return false;
+                if (File.GetLastWriteTimeUtc(file) > cacheWritten)
+                    return false;
+                documents[id] = document;
+            }
+
+            return documents.Count == files.Count;
+        }
+        catch (Exception)
+        {
+            documents.Clear();
+            return false;
+        }
+    }
+
+    public void Save<T>(string collectionName, IReadOnlyDictionary<string, T> documents) where T : class
+    {
+        var collectionPath = CollectionPath(collectionName);
+        Directory.CreateDirectory(collectionPath);
+        var cachePath = CachePath(collectionName);
+        var payload = new CacheFile<T>
+        {
+            Version = 1,
+            EntryCount = documents.Count,
+            Documents = new Dictionary<string, T>(documents, StringComparer.Ordinal)
+        };
+        var json = JsonSerializer.Serialize(payload, _jsonOptions);
+        var stored = WriteStored(collectionName, json);
+        var tempPath = cachePath + ".tmp";
+        File.WriteAllText(tempPath, stored);
+        File.Move(tempPath, cachePath, overwrite: true);
+    }
+
+    public void Invalidate(string collectionName)
+    {
+        var cachePath = CachePath(collectionName);
+        try
+        {
+            if (File.Exists(cachePath))
+                File.Delete(cachePath);
+        }
+        catch (IOException)
+        {
+        }
+        catch (UnauthorizedAccessException)
+        {
+        }
+    }
+
+    public static List<string> EnumerateDocumentFiles(string collectionPath)
+    {
+        if (!Directory.Exists(collectionPath))
+            return [];
+
+        return Directory.GetFiles(collectionPath, "*.json", SearchOption.AllDirectories)
+            .Where(path => !StoreLayout.IsCollectionMetaFile(Path.GetFileName(path)))
+            .OrderBy(path => path, StringComparer.Ordinal)
+            .ToList();
+    }
+
+    private string CollectionPath(string collectionName)
+        => Path.Combine(_dataRoot, "collections", collectionName);
+
+    private string CachePath(string collectionName)
+        => Path.Combine(CollectionPath(collectionName), StoreLayout.CacheFileName);
+
+    private string ReadStored(string collectionName, string stored)
+        => _secure is null ? stored : _secure.ReadStoredText(collectionName, stored);
+
+    private string WriteStored(string collectionName, string plain)
+        => _secure is null ? plain : _secure.WriteStoredText(collectionName, plain);
+
+    private sealed class CacheFile<T> where T : class
+    {
+        public int Version { get; set; }
+        public int EntryCount { get; set; }
+        public Dictionary<string, T>? Documents { get; set; }
+    }
+}

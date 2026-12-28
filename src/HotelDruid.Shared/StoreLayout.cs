@@ -7,6 +7,12 @@ namespace HotelDruid.Shared;
 public static class StoreLayout
 {
     public const int FeedPage = 10_000;
+    public const string IndexFileName = "_index.json";
+    public const string CacheFileName = "_cache.json";
+
+    public static bool IsCollectionMetaFile(string? fileName)
+        => string.Equals(fileName, IndexFileName, StringComparison.OrdinalIgnoreCase)
+           || string.Equals(fileName, CacheFileName, StringComparison.OrdinalIgnoreCase);
 
     public static string Shard(string id)
     {

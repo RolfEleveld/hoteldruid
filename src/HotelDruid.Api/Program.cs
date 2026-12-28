@@ -112,7 +112,8 @@ builder.Services.AddSingleton<IKeyValueStore>(sp =>
         store,
         resolvedDataRoot,
         guestIndexLogger,
-        sp.GetRequiredService<IListPayloadCache>());
+        sp.GetRequiredService<IListPayloadCache>(),
+        secure);
 
     return new ReplicatingKeyValueStore(store, sp.GetRequiredService<LinkHub>());
 });

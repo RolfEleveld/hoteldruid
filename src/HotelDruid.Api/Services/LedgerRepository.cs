@@ -31,6 +31,7 @@ public class LedgerRepository : ILedgerRepository, IDisposable
     private bool _disposed;
 
     private readonly HotelDruid.Api.Services.SecurePath.SecurePathService? _secure;
+    internal int SequenceFileReads { get; set; }
 
     public LedgerRepository(string dataRoot, ILogger<LedgerRepository> logger, HotelDruid.Api.Services.SecurePath.SecurePathService? secure = null)
     {
@@ -126,6 +127,9 @@ public class LedgerRepository : ILedgerRepository, IDisposable
         var entries = new List<LedgerEntry>();
         foreach (var file in GetSortedSeqFiles(partitionDir))
         {
+            if (TrySequenceFromFile(file, out var sequence) && sequence <= fromSequence)
+                continue;
+
             var entry = await ReadEntryAsync(file);
             if (entry is not null && entry.Sequence > fromSequence)
                 entries.Add(entry);
@@ -480,6 +484,15 @@ public class LedgerRepository : ILedgerRepository, IDisposable
         Directory.EnumerateFiles(partitionDir, $"{SeqFilePrefix}*{SeqFileSuffix}")
                  .OrderBy(f => f);
 
+    private static bool TrySequenceFromFile(string path, out int sequence)
+    {
+        sequence = 0;
+        var name = Path.GetFileNameWithoutExtension(path);
+        if (name.Length <= SeqFilePrefix.Length || !name.StartsWith(SeqFilePrefix, StringComparison.Ordinal))
+            return false;
+        return int.TryParse(name[SeqFilePrefix.Length..], out sequence);
+    }
+
     private int GetNextSequenceFromDisk(string partitionDir)
     {
         var highest = SnapshotSequence(partitionDir);
@@ -589,6 +602,7 @@ public class LedgerRepository : ILedgerRepository, IDisposable
     {
         try
         {
+            SequenceFileReads++;
             var json = await File.ReadAllTextAsync(filePath);
             if (_secure is not null)
                 json = _secure.ReadStoredText("ledger", json);

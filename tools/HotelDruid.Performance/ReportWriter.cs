@@ -20,7 +20,9 @@ static class ReportWriter
         if (resort.CatchUpMilliseconds >= 0)
             builder.AppendLine($"The building desks caught up to the publisher in {Format(resort.CatchUpMilliseconds)}.");
         builder.AppendLine();
-        builder.AppendLine("A lookup is the time until the whole list has arrived. The same list is then asked again on the running desk. A change is the save and the following read of that same record. On the resort, the later columns are how long a subscriber took to show a change made on the publisher. A screen time starts when the desk is already open, except Home, which includes opening the program.");
+        builder.AppendLine("A lookup is the time until the whole list has arrived. The first lookup is the cold read. The same list is then asked again on the running desk. A change is the save and the following read of that same record. On the resort, the later columns are how long a subscriber took to show a change made on the publisher. A screen time starts when the desk is already open, except Home, which includes opening the program.");
+        builder.AppendLine();
+        builder.AppendLine("Generated hotels keep every guest, stay charge, and ledger line in its own file. A derived collection cache and a daily ledger snapshot let the cold full lists avoid one file open per row. If those derived files are missing or stale, the desk reads the row files and writes the derived files again.");
         builder.AppendLine();
 
         var columns = Columns(local, resort);

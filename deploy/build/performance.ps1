@@ -9,7 +9,8 @@
   desk per building. The installed hotel is not stopped and its folder is not
   replaced. The numbers are written into Load-DemoHotel.md and Load-DemoResort.md.
   A copy of the updated documents is also written to artifacts\performance\summary.md,
-  next to the raw JSON measurements.
+  next to the raw JSON measurements. The first lookup of each list is the cold
+  read. The same lookup again is the warm read.
 
 .PARAMETER BelvedereOnly
   Measure Hotel Belvedere only. Demo Beachfront is not generated, its desks are

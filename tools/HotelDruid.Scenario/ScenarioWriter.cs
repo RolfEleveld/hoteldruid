@@ -85,7 +85,7 @@ public static class ScenarioWriter
         var root = Path.GetFullPath(dataRoot);
         var asOf = DateOnly.FromDateTime(DateTime.Today);
         var configPath = Directory.GetFiles(Path.Combine(root, "collections", "system_configuration"), "*.json")
-            .First(path => !path.EndsWith("_index.json", StringComparison.OrdinalIgnoreCase));
+            .First(path => !IsCollectionMetaFile(path));
         var config = JsonNode.Parse(File.ReadAllText(configPath))!.AsObject();
         var settings = config["settings"]!.AsObject();
         var currentEnd = DateOnly.Parse(settings["ScenarioEnd"]!.GetValue<string>(), CultureInfo.InvariantCulture);
@@ -206,7 +206,7 @@ public static class ScenarioWriter
         var tariffId = DocumentId(root, "tariffs");
         var cashId = DocumentId(root, "cash_registers");
         var houseGuestId = Directory.GetFiles(Path.Combine(root, "collections", "clients"), "*.json")
-            .Where(path => !path.EndsWith("_index.json", StringComparison.OrdinalIgnoreCase))
+            .Where(path => !IsCollectionMetaFile(path))
             .Select(path => (Path: path, Json: File.ReadAllText(path)))
             .Where(item => item.Json.Contains("\"lastName\": \"Maintenance\"", StringComparison.Ordinal))
             .Select(item => Path.GetFileNameWithoutExtension(item.Path))
@@ -396,7 +396,11 @@ public static class ScenarioWriter
                 entryCount = count
             });
             File.WriteAllText(Path.Combine(root, "collections", collection, "_index.json"), index.ToJsonString(Json));
+            WriteReadCache(Path.Combine(root, "collections", collection));
         }
+
+        AssignBookingConfirmationNumbers(root);
+        WriteReadCache(Path.Combine(root, "collections", "bookings"));
 
         var occupied = stays.Sum(stay => stay.Departure.DayNumber - stay.Arrival.DayNumber);
         var elapsed = (long)(DateTime.UtcNow - started).TotalMilliseconds;
@@ -613,7 +617,11 @@ public static class ScenarioWriter
                 entryCount = count
             });
             File.WriteAllText(Path.Combine(root, "collections", collection, "_index.json"), index.ToJsonString(Json));
+            WriteReadCache(Path.Combine(root, "collections", collection));
         }
+
+        AssignBookingConfirmationNumbers(root);
+        WriteReadCache(Path.Combine(root, "collections", "bookings"));
 
         var elapsed = (long)(DateTime.UtcNow - started).TotalMilliseconds;
         return new ScenarioResult(
@@ -669,7 +677,7 @@ public static class ScenarioWriter
     private static List<(string Id, string Name, string Floor, int Capacity)> LoadRooms(string root)
     {
         return Directory.GetFiles(Path.Combine(root, "collections", "rooms"), "*.json")
-            .Where(path => !path.EndsWith("_index.json", StringComparison.OrdinalIgnoreCase))
+            .Where(path => !IsCollectionMetaFile(path))
             .Select(path =>
             {
                 var room = JsonNode.Parse(File.ReadAllText(path))!;
@@ -688,7 +696,7 @@ public static class ScenarioWriter
         var taken = new HashSet<string>(StringComparer.Ordinal);
         foreach (var path in Directory.GetFiles(Path.Combine(root, "collections", "bookings"), "*.json"))
         {
-            if (path.EndsWith("_index.json", StringComparison.OrdinalIgnoreCase))
+            if (IsCollectionMetaFile(path))
                 continue;
             var booking = JsonNode.Parse(File.ReadAllText(path))!;
             var status = booking["status"]?.GetValue<string>();
@@ -710,10 +718,126 @@ public static class ScenarioWriter
         return taken;
     }
 
+    private static void AssignBookingConfirmationNumbers(string root)
+    {
+        var dir = Path.Combine(root, "collections", "bookings");
+        if (!Directory.Exists(dir))
+            return;
+
+        var rows = new List<(string Path, string Id, JsonObject Document, DateTime Sort)>();
+        foreach (var file in Directory.GetFiles(dir, "*.json", SearchOption.AllDirectories))
+        {
+            if (IsCollectionMetaFile(file))
+                continue;
+            var document = JsonNode.Parse(File.ReadAllText(file))!.AsObject();
+            rows.Add((file, Path.GetFileNameWithoutExtension(file), document, ConfirmationSortTime(document)));
+        }
+
+        rows.Sort((left, right) =>
+        {
+            var compared = left.Sort.CompareTo(right.Sort);
+            return compared != 0 ? compared : string.Compare(left.Id, right.Id, StringComparison.Ordinal);
+        });
+
+        long next = 1;
+        foreach (var row in rows)
+        {
+            var current = ReadConfirmationNumber(row.Document);
+            if (current > 0)
+            {
+                if (current >= next)
+                    next = current + 1;
+                continue;
+            }
+
+            row.Document["confirmationNumber"] = next++;
+            File.WriteAllText(row.Path, row.Document.ToJsonString(Json));
+        }
+
+        var seqDir = Path.Combine(root, "collections", "booking_confirmation_seq");
+        Directory.CreateDirectory(seqDir);
+        const string seqId = "seq";
+        File.WriteAllText(Path.Combine(seqDir, seqId + ".json"), JsonSerializer.Serialize(new { next }, Json));
+        File.WriteAllText(Path.Combine(seqDir, "_index.json"), JsonSerializer.Serialize(new Dictionary<string, string>
+        {
+            ["next"] = seqId,
+            ["_metadata"] = JsonSerializer.Serialize(new { version = "1", lastUpdated = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture), entryCount = 1 })
+        }, Json));
+        WriteReadCache(seqDir);
+    }
+
+    private static DateTime ConfirmationSortTime(JsonObject document)
+    {
+        if (TryReadDateTime(document, "entryTime", out var entry))
+            return entry;
+        if (TryReadDateTime(document, "arrivalDate", out var arrival))
+            return arrival;
+        return DateTime.MinValue;
+    }
+
+    private static bool TryReadDateTime(JsonObject document, string name, out DateTime value)
+    {
+        value = DateTime.MinValue;
+        var text = document[name]?.GetValue<string>();
+        if (string.IsNullOrWhiteSpace(text))
+            return false;
+        if (DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out value))
+            return true;
+        if (DateOnly.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.None, out var day))
+        {
+            value = day.ToDateTime(TimeOnly.MinValue);
+            return true;
+        }
+
+        return false;
+    }
+
+    private static long ReadConfirmationNumber(JsonObject document)
+    {
+        if (!document.TryGetPropertyValue("confirmationNumber", out var node) || node is not JsonValue value)
+            return 0;
+        if (value.TryGetValue<long>(out var number))
+            return number;
+        if (value.TryGetValue<int>(out var smaller))
+            return smaller;
+        return 0;
+    }
+
+    private static bool IsCollectionMetaFile(string path)
+    {
+        var name = Path.GetFileName(path);
+        return name.Equals("_index.json", StringComparison.OrdinalIgnoreCase)
+            || name.Equals("_cache.json", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static void WriteReadCache(string collectionDir)
+    {
+        if (!Directory.Exists(collectionDir))
+            return;
+
+        var documents = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+        foreach (var file in Directory.GetFiles(collectionDir, "*.json", SearchOption.AllDirectories))
+        {
+            if (IsCollectionMetaFile(file))
+                continue;
+            var id = Path.GetFileNameWithoutExtension(file);
+            if (string.IsNullOrWhiteSpace(id))
+                continue;
+            documents[id] = JsonSerializer.Deserialize<JsonElement>(File.ReadAllText(file));
+        }
+
+        File.WriteAllText(Path.Combine(collectionDir, "_cache.json"), JsonSerializer.Serialize(new
+        {
+            version = 1,
+            entryCount = documents.Count,
+            documents
+        }, Json));
+    }
+
     private static string DocumentId(string root, string collection)
     {
         var path = Directory.GetFiles(Path.Combine(root, "collections", collection), "*.json")
-            .First(file => !file.EndsWith("_index.json", StringComparison.OrdinalIgnoreCase));
+            .First(file => !IsCollectionMetaFile(file));
         return Path.GetFileNameWithoutExtension(path);
     }
 
@@ -1782,6 +1906,7 @@ public static class ScenarioWriter
 
         public void Flush()
         {
+            AssignBookingConfirmationNumbers(Root);
             foreach (var (collection, index) in _index)
             {
                 var withMeta = new Dictionary<string, string>(index, StringComparer.Ordinal)
@@ -1793,8 +1918,10 @@ public static class ScenarioWriter
                         entryCount = index.Count
                     })
                 };
-                var path = Path.Combine(Root, "collections", collection, "_index.json");
+                var collectionDir = Path.Combine(Root, "collections", collection);
+                var path = Path.Combine(collectionDir, "_index.json");
                 File.WriteAllText(path, JsonSerializer.Serialize(withMeta, Json));
+                ScenarioWriter.WriteReadCache(collectionDir);
             }
         }
     }
