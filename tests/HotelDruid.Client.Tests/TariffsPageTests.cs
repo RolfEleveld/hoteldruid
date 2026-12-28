@@ -3,6 +3,7 @@ using FluentAssertions;
 using HotelDruid.Client.Pages;
 using HotelDruid.Client.Services;
 using HotelDruid.Shared;
+using RoomDto = HotelDruid.Client.Services.RoomDto;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using Xunit;

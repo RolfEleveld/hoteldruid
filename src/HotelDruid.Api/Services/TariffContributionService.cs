@@ -197,7 +197,7 @@ public sealed class TariffContributionService : ITariffContributionService
         if (!request.RateIsPerStay && tariff?.PricePerPerson is > 0)
             quotedStay += (decimal)tariff.PricePerPerson.Value * nights * Math.Max(0, guests - 1);
 
-        var ov = request.TariffId is null ? null : ctx.Overrides.FirstOrDefault(o => string.Equals(o.Doc.TariffId, request.TariffId, StringComparison.OrdinalIgnoreCase))?.Doc;
+        var ov = request.TariffId is null ? null : ctx.Overrides.FirstOrDefault(o => string.Equals(o.Doc.TariffId, request.TariffId, StringComparison.OrdinalIgnoreCase)).Doc;
         var channelKey = request.ChannelKey ?? ov?.DefaultChannel ?? "Direct";
         var profile = SelectProfile(ctx.Profiles.Select(p => (p.Id, p.Doc)).ToList(), stayDate, request.RoomId, ctx.RoomTypes);
         var available = AvailableRoomNights(ctx, profile, stayDate);
@@ -232,7 +232,7 @@ public sealed class TariffContributionService : ITariffContributionService
 
         return breakdown with
         {
-            CostProfileId = profile is null ? null : ctx.Profiles.FirstOrDefault(p => ReferenceEquals(p.Doc, profile) || p.Doc == profile)?.Id,
+            CostProfileId = profile is null ? null : ctx.Profiles.FirstOrDefault(p => ReferenceEquals(p.Doc, profile) || p.Doc == profile).Id,
             ChannelKey = channelKey,
             ChannelComparison = comparison
         };
@@ -297,7 +297,7 @@ public sealed class TariffContributionService : ITariffContributionService
                 {
                     var channel = channels.FirstOrDefault(c => string.Equals(c.Id, set.Doc.ChannelId, StringComparison.OrdinalIgnoreCase)
                         || string.Equals(c.Doc.Id, set.Doc.ChannelId, StringComparison.OrdinalIgnoreCase));
-                    var channelName = channel?.Doc.Name ?? set.Doc.ChannelId;
+                    var channelName = channel.Doc?.Name ?? set.Doc.ChannelId;
                     channelLinks.Add(new TariffChannelLinkDto(set.Doc.ChannelId, channelName, offer.Id, offer.Doc.Name));
                 }
             }
@@ -637,7 +637,7 @@ public sealed class TariffContributionService : ITariffContributionService
         var quoted = booking.TariffTotalPrice is > 0
             ? (decimal)booking.TariffTotalPrice.Value
             : EffectiveNightlyRate(tariff, ctx.Seasons.Where(s => s.Doc.TariffId == booking.TariffId).Select(s => s.Doc), arrival) * nights;
-        var ov = ctx.Overrides.FirstOrDefault(o => string.Equals(o.Doc.TariffId, booking.TariffId, StringComparison.OrdinalIgnoreCase))?.Doc;
+        var ov = ctx.Overrides.FirstOrDefault(o => string.Equals(o.Doc.TariffId, booking.TariffId, StringComparison.OrdinalIgnoreCase)).Doc;
         var channelKey = ChannelKeyFromSource(booking.Source) ?? ov?.DefaultChannel ?? "Direct";
         var profile = SelectProfile(ctx.Profiles.Select(p => (p.Id, p.Doc)).ToList(), arrival, booking.RoomId, ctx.RoomTypes);
         decimal? bookerComm = null, bookerDisc = null;
@@ -695,7 +695,7 @@ public sealed class TariffContributionService : ITariffContributionService
             return (0, 0, 0);
 
         var nightly = EffectiveNightlyRate(tariff, ctx.Seasons.Where(s => s.Doc.TariffId == tariffId).Select(s => s.Doc), monthStart);
-        var ov = ctx.Overrides.FirstOrDefault(o => string.Equals(o.Doc.TariffId, tariffId, StringComparison.OrdinalIgnoreCase))?.Doc;
+        var ov = ctx.Overrides.FirstOrDefault(o => string.Equals(o.Doc.TariffId, tariffId, StringComparison.OrdinalIgnoreCase)).Doc;
         var channel = FindCommission(ctx.Commissions, ov?.DefaultChannel ?? "Direct");
         var stay = TariffContributionMath.Compute(new TariffContributionInputs(
             nightly, 1, 1, ctx.Tax, profile, ov, channel, null, null,
