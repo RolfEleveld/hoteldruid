@@ -5186,13 +5186,6 @@ HotelDruid.Channels.ChannelEndpoints.Map(
 UpdateEndpoints.Map(app);
 TariffManagementEndpoints.Map(app);
 
-app.Run();
-
-record BookingCheckInRequest(DateOnly? ActualArrivalDate, int? ActualGuestCount, string? Status);
-record BookingCheckOutRequest(DateOnly? ActualDepartureDate, string? Status);
-record BookingNoShowRequest(string? Notes, string? Status);
-record RoomConditionWrite(string? Condition);
-
 static bool IsAdministratorCaller(HttpContext context)
 {
     var configuration = context.RequestServices.GetRequiredService<IConfiguration>();
@@ -5204,3 +5197,10 @@ static bool IsAdministratorCaller(HttpContext context)
         return access.IsAdministrator;
     return false;
 }
+
+app.Run();
+
+record BookingCheckInRequest(DateOnly? ActualArrivalDate, int? ActualGuestCount, string? Status);
+record BookingCheckOutRequest(DateOnly? ActualDepartureDate, string? Status);
+record BookingNoShowRequest(string? Notes, string? Status);
+record RoomConditionWrite(string? Condition);

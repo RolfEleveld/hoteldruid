@@ -46,11 +46,11 @@ else
                 <title>@bucket.Label · @L["Performance.Timeline.Vacant", "Vacant"] @bucket.VacantNights</title>
             </rect>
         }
-        <text x="48" y="16" font-size="11" fill="#0d6efd">@L["Performance.Timeline.Occupied", "Occupied"]</text>
-        <text x="120" y="16" font-size="11" fill="#b8860b">@L["Performance.Timeline.Maintenance", "Maintenance"]</text>
-        <text x="210" y="16" font-size="11" fill="#fd7e14">@L["Performance.Timeline.Renovation", "Renovation"]</text>
-        <text x="300" y="16" font-size="11" fill="#dc3545">@L["Performance.Timeline.Issue", "Issue"]</text>
-        <text x="360" y="16" font-size="11" fill="#6c757d">@L["Performance.Timeline.Vacant", "Vacant"]</text>
+        @SvgLabel(48, "#0d6efd", L["Performance.Timeline.Occupied", "Occupied"])
+        @SvgLabel(120, "#b8860b", L["Performance.Timeline.Maintenance", "Maintenance"])
+        @SvgLabel(210, "#fd7e14", L["Performance.Timeline.Renovation", "Renovation"])
+        @SvgLabel(300, "#dc3545", L["Performance.Timeline.Issue", "Issue"])
+        @SvgLabel(360, "#6c757d", L["Performance.Timeline.Vacant", "Vacant"])
     </svg>
 }
 
@@ -59,4 +59,7 @@ else
     [Parameter] public EventCallback<RoomPerformanceBucketDto> OnSelect { get; set; }
 
     private Task Select(RoomPerformanceBucketDto bucket) => OnSelect.InvokeAsync(bucket);
+
+    private static MarkupString SvgLabel(int x, string color, string label) =>
+        new($"<text x=\"{x}\" y=\"16\" font-size=\"11\" fill=\"{color}\">{System.Net.WebUtility.HtmlEncode(label)}</text>");
 }
