@@ -31,6 +31,7 @@ static class Screens
             Locale = "en-US",
             ViewportSize = new ViewportSize { Width = 1440, Height = 900 }
         });
+        await context.AddInitScriptAsync("localStorage.setItem('hoteldruid.deskUser', 'Performance Desk');");
         var page = await context.NewPageAsync();
         page.SetDefaultTimeout(120_000);
         var opened = false;

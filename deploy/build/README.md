@@ -16,7 +16,7 @@ These scripts build, package, test, and install HotelDruid. Run them from the re
 - **package-desktop.ps1**: Builds `artifacts/HotelDruid-desktop.zip` from a Release publish under `artifacts/play`. It does not publish over `artifacts/api`. The GitHub build of `blazor` publishes that zip and `install.ps1`. On a desk computer: `iex (irm https://github.com/RolfEleveld/hoteldruid/releases/download/blazor-latest/install.ps1)`.
 - **package-selfcontained.ps1**: Builds `artifacts/HotelDruid-selfcontained-win-x64.zip` and `artifacts/HotelDruid-selfcontained-linux-x64.zip`. The runtime is inside each folder. Windows starts with `Start-HotelDruid.cmd`. Linux starts with `./start-hoteldruid.sh`. With no arguments both listen at `http://127.0.0.1:8080/` and keep the hotel in `data` beside the command. `-Port` and `-Data` start another hotel from that same program. It does not publish over `artifacts/api`. `-Runtime win-x64` or `-Runtime linux-x64` builds one of them. The Linux zip is glibc, not Alpine.
 - **manual.ps1**: Refresh the manual pictures from a running desk and write `docs/manual/HotelDruid.html` and `docs/manual/out/HotelDruid.epub`. Pictures listed in `docs/manual/images/hotel.txt` are left for the hotel.
-- **test.ps1**: Run all unit and integration tests, generate reports.
+- **test.ps1**: Run all unit, integration, and booking-finance Playwright tests, generate reports. GitHub Actions runs this script on `windows-latest` as `windows-test`.
 - **scenario-up.ps1**: Bring up a selected deployment scenario with admin-provided compose files.
 - **scenario-test.ps1**: Run health and optional auth-gate checks for a deployed scenario.
 - **scenario-down.ps1**: Tear down a scenario stack with optional volume/orphan cleanup.

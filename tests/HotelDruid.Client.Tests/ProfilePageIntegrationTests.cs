@@ -37,6 +37,20 @@ public class ProfilePageIntegrationTests : BunitContext
     }
 
     [Fact]
+    public void ProfilePage_OpenMode_ShowsTheNameInputWhenMeReturnsAnOpenProfile()
+    {
+        var component = Render<Profile>();
+
+        component.WaitForAssertion(() =>
+        {
+            var input = component.Find("[data-testid=profile-desk-name]");
+            input.GetAttribute("placeholder").Should().Be("profile.namePlaceholder");
+            component.Find("[data-testid=profile-name-required]").TextContent.Should().Contain("profile.nameRequired");
+            component.Markup.Should().Contain("administrator");
+        });
+    }
+
+    [Fact]
     public void ProfilePage_ShouldReadTheSavedDefaultBuildingFromLocalStorage()
     {
         storage.Local["hoteldruid.profile"] = """{"defaultBuilding":"B"}""";

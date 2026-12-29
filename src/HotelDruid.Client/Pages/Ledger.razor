@@ -13,10 +13,10 @@
         <div class="col-auto"><h5 class="mb-0">@L["ledger.title", "General ledger"]</h5></div>
         <div class="col-auto">
             <label class="me-1">@L["ledger.from", "From"]</label>
-            <input class="form-control d-inline-block" type="date" @bind="fromDate" style="width:150px" />
+            <input class="form-control d-inline-block" type="date" data-testid="ledger-from" @bind="fromDate" style="width:150px" />
             <label class="ms-2 me-1">@L["ledger.to", "To"]</label>
-            <input class="form-control d-inline-block" type="date" @bind="toDate" style="width:150px" />
-            <button class="btn btn-sm btn-outline-secondary ms-1" @onclick="Load">@L["common.load", "Load"]</button>
+            <input class="form-control d-inline-block" type="date" data-testid="ledger-to" @bind="toDate" style="width:150px" />
+            <button class="btn btn-sm btn-outline-secondary ms-1" data-testid="ledger-load" @onclick="Load">@L["common.load", "Load"]</button>
         </div>
     </div>
     <div class="row">
@@ -34,7 +34,7 @@
                 }
             </select>
             <label class="mt-2">@L["ledger.booking", "Booking reference"]</label>
-            <select class="form-select" @bind="BookingFilter" disabled="@unassignedOnly">
+            <select class="form-select" data-testid="ledger-booking" @bind="BookingFilter" disabled="@unassignedOnly">
                 <option value="">@L["ledger.allBookings", "All bookings"]</option>
                 @foreach (var booking in catalog.Bookings)
                 {
@@ -54,7 +54,7 @@
             }
             else
             {
-                <table class="table table-sm">
+                <table class="table table-sm" data-testid="ledger-table">
                     <thead>
                         <tr>
                             <th>@L["ledger.date", "Date"]</th>
@@ -68,7 +68,7 @@
                     </thead>
                     <tbody>
                         <Virtualize Items="VisibleLineList" Context="line" ItemSize="36" OverscanCount="12">
-                            <tr>
+                            <tr data-testid="ledger-line" data-entry-type="@line.EntryType" data-created-by="@line.CreatedBy">
                                 <td>@HotelTime.Display(line.Timestamp, HotelClock.ZoneId).ToString("yyyy-MM-dd")</td>
                                 <td>@line.AccountCode <small class="text-muted">@line.EntryType</small></td>
                                 <td>

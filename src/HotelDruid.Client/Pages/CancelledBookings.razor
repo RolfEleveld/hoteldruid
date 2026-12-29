@@ -26,6 +26,7 @@
                     @foreach (var r in records)
                     {
                         <li class="list-group-item list-group-item-action @(selected?.Id == r.Id ? "active" : "")"
+                            data-testid="cancelled-booking-item" data-guest="@GetClientDisplayName(r.ClientId)"
                             style="cursor:pointer" @onclick="() => SelectRecord(r)">
                             <div class="fw-bold">@r.Year — @GetClientDisplayName(r.ClientId)</div>
                             <small>@r.ArrivalDate → @r.DepartureDate | Cancelled: @r.CancelledAt</small>

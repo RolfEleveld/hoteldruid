@@ -85,6 +85,10 @@ public sealed class LinkStatus
     public long Cursor { get; set; }
     /// <summary>When this subscriber last received a feed page that contained records for it.</summary>
     public DateTimeOffset? LastDataAt { get; set; }
+    /// <summary>True while this subscriber is inside a sync or a background poll.</summary>
+    public bool SubscriberBusy { get; set; }
+    /// <summary>When the background subscriber loop last finished a poll. The next poll waits <c>PollSeconds</c>.</summary>
+    public DateTimeOffset? LastCycleFinishedAt { get; set; }
     public string? LastError { get; set; }
     public List<LinkConflict> Conflicts { get; set; } = new();
     /// <summary>off, sending, or sent. Sending means this desk is still offering records it already had.</summary>

@@ -6,6 +6,7 @@
 @inject IRoomApiService RoomApi
 @inject IStringLocalizer<SharedResource> L
 @inject HttpClient Http
+@inject NavigationManager Navigation
 @using HotelDruid.Shared
 
 <PageTitle>@L["profile.title"]</PageTitle>
@@ -39,12 +40,13 @@
                     }
                 </div>
             }
-            else
+            @if (!DeskUser.FromIdentity)
             {
-                <div class="mb-3">
+                <div class="mb-3 mt-3">
                     <label class="form-label" for="desk-name">@L["DeskUser.Label"]</label>
-                    <input id="desk-name" class="form-control" style="max-width: 24rem" @bind="draft" @bind:event="oninput" />
+                    <input id="desk-name" class="form-control" style="max-width: 24rem" data-testid="profile-desk-name" placeholder="@L["profile.namePlaceholder"]" @bind="draft" @bind:event="oninput" />
                     <div class="form-text">@L["profile.help"]</div>
+                    <div class="form-text" data-testid="profile-name-required">@L["profile.nameRequired"]</div>
                 </div>
                 @if (!string.IsNullOrWhiteSpace(error))
                 {
@@ -52,9 +54,9 @@
                 }
                 else if (saved)
                 {
-                    <div class="alert alert-success py-2">@L["common.saved"]</div>
+                    <div class="alert alert-success py-2" data-testid="profile-saved">@L["common.saved"]</div>
                 }
-                <button class="btn btn-primary" @onclick="SaveAsync">@L["common.save"]</button>
+                <button class="btn btn-primary" data-testid="profile-save" @onclick="SaveAsync">@L["common.save"]</button>
             }
 
             <div class="mt-4">
@@ -178,6 +180,9 @@
 </div>
 
 @code {
+    [SupplyParameterFromQuery(Name = "returnUrl")]
+    public string? ReturnUrl { get; set; }
+
     private string draft = string.Empty;
     private string? error;
     private bool saved;
@@ -225,15 +230,24 @@
         error = null;
         saved = false;
         var entered = draft.Trim();
+        if (entered.Length == 0)
+        {
+            error = L["profile.nameRequired"];
+            return;
+        }
+
         await DeskUser.SetNameAsync(draft);
         draft = DeskUser.Name ?? string.Empty;
-        if (entered.Length > 0 && DeskUser.Name is null)
+        if (DeskUser.Name is null)
         {
             error = L["profile.invalid"];
             return;
         }
 
         saved = true;
+        var next = DeskNameGate.LocalReturnUrl(ReturnUrl);
+        if (!string.IsNullOrWhiteSpace(ReturnUrl))
+            Navigation.NavigateTo(next, replace: true);
     }
 
     private async Task SaveBuildingAsync()

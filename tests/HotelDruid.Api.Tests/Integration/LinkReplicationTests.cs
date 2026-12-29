@@ -21,9 +21,9 @@ public class LinkReplicationTests : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        _publisher = await HotelNode.Start(18771);
-        _north = await HotelNode.Start(18772);
-        _east = await HotelNode.Start(18773);
+        _publisher = await HotelNode.Start();
+        _north = await HotelNode.Start();
+        _east = await HotelNode.Start();
         _nodes.Add(_publisher);
         _nodes.Add(_north);
         _nodes.Add(_east);
@@ -251,7 +251,28 @@ public sealed class HotelNode : IAsyncDisposable
         Http = new HttpClient { BaseAddress = new Uri(url), Timeout = TimeSpan.FromSeconds(30) };
     }
 
+    public static Task<HotelNode> Start() => Start(FreePort());
+
     public static async Task<HotelNode> Start(int port)
+    {
+        Exception? last = null;
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            var chosen = port == 0 ? FreePort() : port;
+            try
+            {
+                return await StartOnce(chosen);
+            }
+            catch (Exception ex) when (port == 0)
+            {
+                last = ex;
+            }
+        }
+
+        throw new InvalidOperationException("The hotel did not start on a free loopback port.", last);
+    }
+
+    private static async Task<HotelNode> StartOnce(int port)
     {
         var root = Path.Combine(Path.GetTempPath(), "hoteldruid-link-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
@@ -274,8 +295,25 @@ public sealed class HotelNode : IAsyncDisposable
         process.ErrorDataReceived += (_, args) => node.Remember(args.Data);
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
-        await node.WaitUntilReady();
-        return node;
+        try
+        {
+            await node.WaitUntilReady();
+            return node;
+        }
+        catch
+        {
+            await node.DisposeAsync();
+            throw;
+        }
+    }
+
+    private static int FreePort()
+    {
+        var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((System.Net.IPEndPoint)listener.LocalEndpoint).Port;
+        listener.Stop();
+        return port;
     }
 
     public async ValueTask DisposeAsync()

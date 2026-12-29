@@ -136,7 +136,7 @@ jobs:
               --filter "FullyQualifiedName~LinkStandbyTests|FullyQualifiedName~LinkFeedStatusTests"
           done
 
-      - name: Note the browser tests that this runner does not execute
+      - name: Note the tests this job runs
         if: always()
         run: |
           {
@@ -144,7 +144,7 @@ jobs:
             echo
             echo 'This job runs the xUnit projects: API, client, manager, MCP, PAT, channels, hosted channel agent, and migration.'
             echo
-            echo 'Playwright browser tests in `tests/HotelDruid.Client.Tests/Playwright` are not compiled into the client test project (`Compile Remove` in the csproj). They need a browser, a running desk, and unfinished booking-finance steps, so this runner does not execute them.'
+            echo 'The booking-finance Playwright tests run in the `playwright` job against a published desk with a temporary file-based data folder.'
             echo
             echo 'The MCP live probe `LiveHotelProbe.Against_the_running_hotel` returns immediately unless `HOTELDRUID_MCP_LIVE=1`. CI leaves that unset, so the probe does not call a live hotel.'
           } >> "$GITHUB_STEP_SUMMARY"
@@ -155,6 +155,100 @@ jobs:
         with:
           name: hoteldruid-test-results-${{ github.run_number }}
           path: artifacts/test-results/
+          retention-days: 14
+          if-no-files-found: warn
+
+  playwright:
+    # Playwright 1.57 does not install Chromium on ubuntu-26.04, which is the current ubuntu-latest image.
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install the .NET SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Build the Playwright test project
+        run: dotnet build tests/HotelDruid.Playwright.Tests/HotelDruid.Playwright.Tests.csproj -c Release --nologo
+
+      - name: Install Playwright Chromium
+        run: |
+          script=$(find tests/HotelDruid.Playwright.Tests/bin/Release -name playwright.ps1 | head -n 1)
+          if [ -z "$script" ]; then
+            echo "playwright.ps1 was not found after the Release build."
+            exit 1
+          fi
+          if ! pwsh "$script" install --with-deps chromium; then
+            echo "Playwright --with-deps failed; installing Chromium without OS packages."
+            pwsh "$script" install chromium
+          fi
+
+      - name: Run the booking-finance browser tests
+        run: |
+          mkdir -p artifacts/test-results artifacts/playwright
+          export MSBUILDDISABLENODEREUSE=1
+          export DOTNET_CLI_TELEMETRY_OPTOUT=1
+          dotnet test tests/HotelDruid.Playwright.Tests/HotelDruid.Playwright.Tests.csproj -c Release --nologo --no-build \
+            --logger "trx;LogFileName=HotelDruid.Playwright.Tests.trx" \
+            --results-directory artifacts/test-results
+          dotnet build-server shutdown || true
+
+      - name: Upload the Playwright test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: hoteldruid-playwright-results-${{ github.run_number }}
+          path: artifacts/test-results/
+          retention-days: 14
+          if-no-files-found: warn
+
+      - name: Upload Playwright traces and screenshots
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: hoteldruid-playwright-artifacts-${{ github.run_number }}
+          path: artifacts/playwright/
+          retention-days: 14
+          if-no-files-found: warn
+
+  windows-test:
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    timeout-minutes: 60
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install the .NET SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Run the Windows test script
+        shell: pwsh
+        run: pwsh ./deploy/build/test.ps1
+
+      - name: Upload the Windows test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: hoteldruid-windows-test-results-${{ github.run_number }}
+          path: artifacts/test-results/
+          retention-days: 14
+          if-no-files-found: warn
+
+      - name: Upload Windows Playwright traces and screenshots
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: hoteldruid-windows-playwright-artifacts-${{ github.run_number }}
+          path: artifacts/playwright/
           retention-days: 14
           if-no-files-found: warn
 
@@ -219,7 +313,7 @@ jobs:
 
   publish-release:
     if: github.event_name != 'pull_request'
-    needs: [build-deployment-package, container, test]
+    needs: [build-deployment-package, container, test, playwright, windows-test]
     runs-on: windows-latest
     permissions:
       contents: write

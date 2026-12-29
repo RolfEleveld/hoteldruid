@@ -30,13 +30,13 @@
                     <h3 class="panel-title">@L["bookings.title", "Bookings"]</h3>
                 </div>
                 <div class="panel-body flex-grow-1 overflow-auto">
-                    <button class="btn btn-success btn-sm w-100 mb-3" @onclick="NewRecord">
+                    <button class="btn btn-success btn-sm w-100 mb-3" data-testid="booking-new" @onclick="NewRecord">
                         <span class="bi bi-plus"></span> @L["bookings.new", "New"]
                     </button>
                     <div class="d-flex gap-1 mb-3">
-                        <input class="form-control form-control-sm" type="date" @bind="rangeFrom" aria-label="@L["bookings.stayFrom"]" />
-                        <input class="form-control form-control-sm" type="date" @bind="rangeTo" aria-label="@L["bookings.stayTo"]" />
-                        <button class="btn btn-sm btn-outline-secondary" @onclick="ApplyFilter">@L["bookings.load", "Load"]</button>
+                        <input class="form-control form-control-sm" type="date" data-testid="booking-range-from" @bind="rangeFrom" aria-label="@L["bookings.stayFrom"]" />
+                        <input class="form-control form-control-sm" type="date" data-testid="booking-range-to" @bind="rangeTo" aria-label="@L["bookings.stayTo"]" />
+                        <button class="btn btn-sm btn-outline-secondary" data-testid="booking-range-load" @onclick="ApplyFilter">@L["bookings.load", "Load"]</button>
                     </div>
                     <div class="mb-3">
                         <input type="text" class="form-control form-control-sm" @bind="listFilter" @bind:event="oninput"
@@ -72,6 +72,7 @@
                             @foreach (var r in FilteredRecords)
                             {
                                 <button type="button" class="list-group-item list-group-item-action @(selected?.Id == r.Id ? "active" : "")"
+                                        data-testid="booking-list-item" data-booking-id="@r.Id" data-guest="@GetClientDisplayName(r.ClientId)"
                                         @onclick="() => SelectRecordAndEdit(r)">
                                     <div class="fw-semibold">@GetClientDisplayName(r.ClientId)</div>
                                     <small class="text-muted">@DescribeBooking(r)@StatusSuffix(r)</small>
@@ -102,7 +103,7 @@
                         </div>
                         @if (!string.IsNullOrEmpty(errorMsg))
                         {
-                            <div class="alert alert-danger alert-sm mt-2 mb-0">@errorMsg</div>
+                            <div class="alert alert-danger alert-sm mt-2 mb-0" data-testid="booking-error">@errorMsg</div>
                         }
                     </div>
                     <div class="panel-body flex-grow-1 overflow-auto">
@@ -124,11 +125,11 @@
                             {
                                 <div class="col-12"><div class="form-text">@L["bookings.reportingYear", form.ArrivalDate.Value.Year]</div></div>
                             }
-                            <div class="col-6"><label class="form-label">@L["bookings.arrivalDate", "Arrival Date"]</label><input class="form-control" type="date" @bind="form.ArrivalDate" @bind:after="RefreshTariffPreviewAsync" /></div>
-                            <div class="col-6"><label class="form-label">@L["bookings.departureDate", "Departure Date"]</label><input class="form-control" type="date" @bind="form.DepartureDate" @bind:after="RefreshTariffPreviewAsync" /></div>
+                            <div class="col-6"><label class="form-label">@L["bookings.arrivalDate", "Arrival Date"]</label><input class="form-control" type="date" data-testid="booking-arrival" @bind="form.ArrivalDate" @bind:after="RefreshTariffPreviewAsync" /></div>
+                            <div class="col-6"><label class="form-label">@L["bookings.departureDate", "Departure Date"]</label><input class="form-control" type="date" data-testid="booking-departure" @bind="form.DepartureDate" @bind:after="RefreshTariffPreviewAsync" /></div>
                             <div class="col-6"><label class="form-label">@L["bookings.actualArrivalDateOptional", "Actual Arrival Date (optional)"]</label><input class="form-control" type="date" @bind="form.ActualArrivalDate" /></div>
                             <div class="col-6"><label class="form-label">@L["bookings.actualDepartureDateOptional", "Actual Checkout Date (optional)"]</label><input class="form-control" type="date" @bind="form.ActualDepartureDate" /></div>
-                            <div class="col-6"><label class="form-label">@L["bookings.expectedGuestCount", "Expected Guests"]</label><input class="form-control" type="number" min="1" @bind="form.ExpectedGuestCount" @bind:event="oninput" @bind:after="RefreshTariffPreviewAsync" /></div>
+                            <div class="col-6"><label class="form-label">@L["bookings.expectedGuestCount", "Expected Guests"]</label><input class="form-control" type="number" min="1" data-testid="booking-expected-guests" @bind="form.ExpectedGuestCount" @bind:event="oninput" @bind:after="RefreshTariffPreviewAsync" /></div>
                             <div class="col-6"><label class="form-label">@L["bookings.actualGuestCount", "Guests On Arrival"]</label><input class="form-control" type="number" min="1" @bind="form.ActualGuestCount" @bind:event="oninput" @bind:after="RefreshTariffPreviewAsync" /></div>
                              <div class="col-6"><label class="form-label">@L["bookings.prepaidAmount", "Prepaid Amount"]</label><input class="form-control" type="number" min="0" step="0.01" @bind="form.PrepaidAmount" @bind:event="oninput" /></div>
                              <div class="col-6"><label class="form-label">@L["bookings.prepaidMethod", "Prepaid Method"]</label><input class="form-control" @bind="form.PrepaidMethod" placeholder="@L["bookings.prepaidMethodPlaceholder", "cash, card, bank, ota..."]" /></div>
@@ -137,7 +138,7 @@
                              <div class="col-6"><label class="form-label">@L["bookings.preAuthMethod", "Guarantee Method"]</label><input class="form-control" @bind="form.PreAuthMethod" placeholder="@L["bookings.preAuthMethodPlaceholder", "credit-card, ota, agreement..."]" /></div>
                              <div class="col-6">
                                  <label class="form-label">@L["bookingFinance.totalDue", "Total due"]</label>
-                                <button type="button" class="form-control text-start" @onclick="OpenFinance" disabled="@(selected is null || isNew)">
+                                <button type="button" class="form-control text-start" data-testid="booking-total-due" @onclick="OpenFinance" disabled="@(selected is null || isNew)">
                                     @FormatMoney(GetDisplayedTotalDue())
                                 </button>
                                 <div class="form-text">@BalanceLine()</div>
@@ -149,7 +150,7 @@
                                     <TakeMoney Year="selected.Year" BookingId="@selected.Id" OpenDue="GetDisplayedTotalDue()" OnRecorded="MoneyTakenAsync" />
                                 </div>
                             }
-                             <div class="col-12"><label class="form-label">@L["bookings.notes", "Notes"]</label><input class="form-control" @bind="form.Notes" /></div>
+                             <div class="col-12"><label class="form-label">@L["bookings.notes", "Notes"]</label><input class="form-control" data-testid="booking-notes" @bind="form.Notes" /></div>
                              <div class="col-6"><label class="form-label">@L["bookings.source", "Source"]</label><input class="form-control" @bind="form.Source" placeholder="@L["bookings.sourcePlaceholder", "desk, phone, email, homepage, Booking.com"]" /></div>
                              <div class="col-6"><label class="form-label">@L["bookings.externalReference", "External reference"]</label><input class="form-control" @bind="form.ExternalReference" /></div>
                              <div class="col-6">
@@ -236,14 +237,14 @@
                             }
                             else
                             {
-                            <div class="col-12"><input class="form-control" value="@roomSearch" placeholder="@L["bookings.roomSearchPlaceholder", "Type room name or ID"]" @oninput="OnRoomSearchChanged" /></div>
+                            <div class="col-12"><input class="form-control" data-testid="booking-room-search" value="@roomSearch" placeholder="@L["bookings.roomSearchPlaceholder", "Type room name or ID"]" @oninput="OnRoomSearchChanged" /></div>
                             @if (roomMatches.Count > 0)
                             {
                                 <div class="col-12">
                                     <div class="list-group">
                                         @foreach (var room in roomMatches)
                                         {
-                                            <button type="button" class="list-group-item list-group-item-action" @onclick="() => SelectRoom(room)">
+                                            <button type="button" class="list-group-item list-group-item-action" data-testid="booking-room-match" data-room-id="@room.Id" @onclick="() => SelectRoom(room)">
                                                 <div class="fw-semibold">@GetRoomDisplayName(room.Id)</div>
                                                 <small class="text-muted">@L["rooms.capacityLabel", "Capacity"]: @room.Capacity</small>
                                             </button>
@@ -254,7 +255,7 @@
                             @if (selectedRoom is not null)
                             {
                                 <div class="col-12">
-                                    <div class="border rounded p-2 bg-light-subtle">
+                                    <div class="border rounded p-2 bg-light-subtle" data-testid="booking-selected-room">
                                         <div class="d-flex justify-content-between align-items-center">
                                             <button type="button" class="btn btn-link p-0 text-start" @onclick="() => GoToRoom(selectedRoom.Id)">
                                                 <div class="fw-semibold">@GetRoomDisplayName(selectedRoom.Id)</div>
@@ -281,7 +282,7 @@
                                 {
                                     @if (previewTariff.DailySegments is not null && previewTariff.DailySegments.Count > 1)
                                     {
-                                        <div class="border rounded p-2 bg-light-subtle small">
+                                        <div class="border rounded p-2 bg-light-subtle small" data-testid="booking-tariff-preview">
                                             <div class="fw-semibold mb-1">@previewTariff.TariffName — Daily breakdown</div>
                                             <table class="table table-sm mb-0">
                                                 <thead>
@@ -306,7 +307,7 @@
                                     }
                                     else
                                     {
-                                        <div class="border rounded p-2 bg-light-subtle">
+                                        <div class="border rounded p-2 bg-light-subtle" data-testid="booking-tariff-preview">
                                             <button type="button" class="btn btn-link p-0 text-start" @onclick="() => GoToTariff(previewTariff.TariffId)">
                                                 <div class="fw-semibold">@previewTariff.TariffName</div>
                                                 <small class="text-muted">@previewTariff.Nights @L["bookings.nightsLabel", "night(s)"] · @previewTariff.TotalPrice.ToString("0.00")</small>
@@ -328,7 +329,7 @@
                                     && form.DepartureDate.HasValue
                                     && form.DepartureDate.Value > form.ArrivalDate.Value)
                                 {
-                                    <div class="text-muted small">@L["bookings.tariffNoneAssigned", "No tariff is assigned to this room for these dates."]</div>
+                                    <div class="text-muted small" data-testid="booking-tariff-none">@L["bookings.tariffNoneAssigned", "No tariff is assigned to this room for these dates."]</div>
                                 }
                                 else
                                 {
@@ -338,7 +339,7 @@
 
                             <div class="col-12 mt-2"><h6 class="text-muted mb-1">@L["bookings.clientSearchLabel", "Find existing client"]</h6></div>
                             <div class="col-12">
-                                <input class="form-control" value="@clientSearch"
+                                <input class="form-control" data-testid="booking-client-search" value="@clientSearch"
                                        placeholder="@L["bookings.clientSearchPlaceholder", "Type last name, first name, email, phone, or ID"]"
                                        @oninput="OnClientSearchChanged" />
                             </div>
@@ -348,7 +349,7 @@
                                     <div class="list-group">
                                         @foreach (var client in clientMatches)
                                         {
-                                            <button type="button" class="list-group-item list-group-item-action" @onclick="() => SelectClient(client)">
+                                            <button type="button" class="list-group-item list-group-item-action" data-testid="booking-client-match" @onclick="() => SelectClient(client)">
                                                 <div class="fw-semibold">@ClientDisplayName(client)</div>
                                                 <small class="text-muted">@client.Email @client.Phone @client.City</small>
                                             </button>
@@ -359,7 +360,7 @@
                             @if (selectedClient is not null)
                             {
                                 <div class="col-12">
-                                    <div class="border rounded p-2 bg-light-subtle">
+                                    <div class="border rounded p-2 bg-light-subtle" data-testid="booking-selected-client">
                                         <div class="d-flex justify-content-between align-items-center">
                                             <button type="button" class="btn btn-link p-0 text-start" @onclick="() => GoToClient(selectedClient.Id)">
                                                 <div class="fw-semibold">@ClientDisplayName(selectedClient)</div>
@@ -446,7 +447,7 @@
                     </div>
                     <div class="panel-footer">
                         <div class="btn-group w-100" role="group">
-                            <button class="btn btn-primary flex-grow-1" @onclick="Save">@L["common.save", "Save"]</button>
+                            <button class="btn btn-primary flex-grow-1" data-testid="booking-save" @onclick="Save">@L["common.save", "Save"]</button>
                             <button class="btn btn-secondary flex-grow-1" @onclick="Cancel">@L["common.cancel", "Cancel"]</button>
                             @if (selected is not null && !isNew && !string.IsNullOrWhiteSpace(selected.Id))
                             {
@@ -456,13 +457,13 @@
                             }
                             @if (CanMarkArrivedSelected)
                             {
-                                <button class="btn btn-info flex-grow-1" @onclick="CheckInSelected">@L["Dashboard.Reservations.Menu.Arrived", "Arrived"]</button>
-                                <button class="btn btn-warning flex-grow-1" @onclick="MarkNoShowSelected">@L["bookings.markNoShow", "Mark No-Show"]</button>
-                                <button class="btn btn-outline-danger flex-grow-1" @onclick="CancelBooking">@L["bookings.cancelBooking", "Cancel Booking"]</button>
+                                <button class="btn btn-info flex-grow-1" data-testid="booking-check-in" @onclick="CheckInSelected">@L["Dashboard.Reservations.Menu.Arrived", "Arrived"]</button>
+                                <button class="btn btn-warning flex-grow-1" data-testid="booking-no-show" @onclick="MarkNoShowSelected">@L["bookings.markNoShow", "Mark No-Show"]</button>
+                                <button class="btn btn-outline-danger flex-grow-1" data-testid="booking-cancel" @onclick="CancelBooking">@L["bookings.cancelBooking", "Cancel Booking"]</button>
                             }
                             else if (CanCheckOutSelected)
                             {
-                                <button class="btn btn-dark flex-grow-1" @onclick="CheckOutSelected">@L["bookings.checkOut", "Check Out"]</button>
+                                <button class="btn btn-dark flex-grow-1" data-testid="booking-check-out" @onclick="CheckOutSelected">@L["bookings.checkOut", "Check Out"]</button>
                             }
                         </div>
                     </div>
@@ -557,7 +558,7 @@
                                                Cancel="CloseMove" />
                         }
                         <dl class="booking-detail-grid">
-                            <dt>@L["bookings.status", "Status"]</dt><dd>@selected.Status</dd>
+                            <dt>@L["bookings.status", "Status"]</dt><dd data-testid="booking-status-view">@selected.Status</dd>
                             @if (IsMaintenanceStatus(selected.Status))
                             {
                                 <dt>@L["bookings.closureCategory", "Closure category"]</dt>
@@ -589,7 +590,7 @@
                             <dd>
                                 @if (!string.IsNullOrWhiteSpace(selected.Id))
                                 {
-                                    <a href="@GetFinanceUrl(selected)">@FormatMoney(GetDisplayedTotalDue())</a>
+                                    <a href="@GetFinanceUrl(selected)" data-testid="booking-detail-total-due">@FormatMoney(GetDisplayedTotalDue())</a>
                                 }
                                 else
                                 {

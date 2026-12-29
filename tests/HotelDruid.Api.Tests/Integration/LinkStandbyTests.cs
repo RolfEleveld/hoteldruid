@@ -14,14 +14,14 @@ public class LinkStandbyTests
     [Fact]
     public async Task A_hot_standby_keeps_the_feed_and_takes_over_through_the_api()
     {
-        await using var publisher = await HotelNode.Start(18801);
-        await using var standby = await HotelNode.Start(18802);
-        await using var desk = await HotelNode.Start(18803);
+        await using var publisher = await HotelNode.Start();
+        await using var standby = await HotelNode.Start();
+        await using var desk = await HotelNode.Start();
         await Save(publisher, Settings("publisher", "publisher", "", false));
         await Save(standby, Settings("subscriber", "standby", publisher.Url, false));
         await Save(desk, Settings("subscriber", "desk", publisher.Url, false));
 
-        var today = DateOnly.FromDateTime(DateTime.Now);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var room = await CreateRoom(publisher, "East-1", "East");
         var guest = await CreateClient(publisher, "Verdi");
         await CreateStay(publisher, room, guest, today.AddDays(1), today.AddDays(4));
@@ -39,8 +39,7 @@ public class LinkStandbyTests
         Assert.Equal(HttpStatusCode.BadRequest, early.StatusCode);
         Assert.Equal("subscriber", (await Status(standby)).Role);
 
-        await Sync(standby);
-        var ready = await Status(standby);
+        var ready = await WaitUntilCaughtUp(standby);
         Assert.True(ready.Standby);
         Assert.Equal(ready.UpstreamHead, ready.Head);
         Assert.Equal(ready.Head, ready.Cursor);
@@ -96,6 +95,21 @@ public class LinkStandbyTests
         var response = await node.Http.PostAsync("/api/link/sync", JsonContent.Create(new { }));
         var body = await response.Content.ReadAsStringAsync();
         Assert.True(response.IsSuccessStatusCode, body);
+    }
+
+    private static async Task<LinkStatus> WaitUntilCaughtUp(HotelNode node)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(15);
+        LinkStatus status = await Status(node);
+        while (DateTime.UtcNow < deadline)
+        {
+            await Sync(node);
+            status = await Status(node);
+            if (status.Standby && status.Head > 0 && status.Head == status.Cursor && status.UpstreamHead == status.Head)
+                return status;
+        }
+
+        return status;
     }
 
     private static async Task<LinkStatus> Status(HotelNode node)

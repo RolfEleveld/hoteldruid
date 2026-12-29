@@ -13,8 +13,8 @@ public class LinkHistoryTests
     [Fact]
     public async Task Existing_records_move_once_when_the_desk_asks_to_send_history()
     {
-        await using var publisher = await HotelNode.Start(18791);
-        await using var desk = await HotelNode.Start(18792);
+        await using var publisher = await HotelNode.Start();
+        await using var desk = await HotelNode.Start();
         await Save(publisher, Settings("publisher", "publisher", ""));
 
         var roomId = await CreateRoom(desk);

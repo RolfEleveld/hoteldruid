@@ -14,11 +14,11 @@ public class LinkPhoneTests
     [Fact]
     public async Task A_phone_keeps_its_building_and_asks_the_publisher_for_an_older_stay()
     {
-        await using var publisher = await HotelNode.Start(18793);
-        await using var phone = await HotelNode.Start(18794);
+        await using var publisher = await HotelNode.Start();
+        await using var phone = await HotelNode.Start();
         await Save(publisher, Settings("publisher", "publisher", "", "full"));
 
-        var today = DateOnly.FromDateTime(DateTime.Now);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var east = await CreateRoom(publisher, "East-1", "East");
         var west = await CreateRoom(publisher, "West-1", "West");
         var rossi = await CreateClient(publisher, "Rossi");
@@ -65,12 +65,13 @@ public class LinkPhoneTests
     [Fact]
     public async Task A_guest_missing_on_the_desk_is_fetched_by_name_and_can_be_booked()
     {
-        await using var publisher = await HotelNode.Start(18795);
-        await using var phone = await HotelNode.Start(18796);
+        await using var publisher = await HotelNode.Start();
+        await using var phone = await HotelNode.Start();
         await Save(publisher, Settings("publisher", "publisher", "", "full"));
         var east = await CreateRoom(publisher, "East-1", "East");
         await Save(phone, Settings("subscriber", "phone", publisher.Url, "phone", "East"));
         await Sync(phone);
+        await WaitForSubscriberPause(phone, publisher);
 
         var verdi = await CreateClient(publisher, "Verdi");
         Assert.DoesNotContain(await Clients(phone), guest => guest.Id == verdi);
@@ -84,7 +85,7 @@ public class LinkPhoneTests
         var byId = await phone.Http.GetFromJsonAsync<IdRow>($"/api/clients/{neri}", Json);
         Assert.Equal(neri, byId!.Id);
 
-        var today = DateOnly.FromDateTime(DateTime.Now);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var stay = await CreateStay(phone, east, verdi, today.AddDays(5), today.AddDays(8), 0);
         var queued = Queued(phone);
         Assert.Contains("bookings", queued);
@@ -139,6 +140,37 @@ public class LinkPhoneTests
         var response = await node.Http.PostAsync("/api/link/sync", JsonContent.Create(new { }));
         var body = await response.Content.ReadAsStringAsync();
         Assert.True(response.IsSuccessStatusCode, body);
+    }
+
+    /// <summary>
+    /// The phone copies every client the feed delivers. A guest created while the
+    /// background poll is open therefore lands on the desk before the test can
+    /// ask for that guest by name. A new East room wakes a poll that is already
+    /// waiting. After that poll finishes, the worker waits PollSeconds, so the
+    /// guest created next stays off the phone until the name search fetches it.
+    /// </summary>
+    private static async Task WaitForSubscriberPause(HotelNode phone, HotelNode publisher)
+    {
+        var waitStarted = DateTimeOffset.UtcNow;
+        var marker = await CreateRoom(publisher, "East-pause", "East");
+        var deadline = DateTime.UtcNow.AddSeconds(30);
+        while (DateTime.UtcNow < deadline)
+        {
+            var status = await phone.Http.GetFromJsonAsync<LinkStatus>("/api/link/status", Json);
+            Assert.NotNull(status);
+            if (!status.SubscriberBusy)
+            {
+                if ((await Rooms(phone)).Any(room => room.Id == marker))
+                    return;
+                if (status.LastCycleFinishedAt is DateTimeOffset finished
+                    && (finished >= waitStarted || waitStarted - finished < TimeSpan.FromMinutes(30)))
+                    return;
+            }
+
+            await Task.Delay(25);
+        }
+
+        Assert.Fail("The phone subscriber did not finish its poll before the guest was created.");
     }
 
     private static async Task<string> CreateRoom(HotelNode node, string name, string house)

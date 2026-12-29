@@ -33,8 +33,32 @@ $testProjects = @(
     'tests/HotelDruid.Mcp.Tests/HotelDruid.Mcp.Tests.csproj',
     'tests/HotelDruid.Pat.Tests/HotelDruid.Pat.Tests.csproj',
     'tests/HotelDruid.Channels.Tests/HotelDruid.Channels.Tests.csproj',
-    'tests/HotelDruid.Channels.Host.Tests/HotelDruid.Channels.Host.Tests.csproj'
+    'tests/HotelDruid.Channels.Host.Tests/HotelDruid.Channels.Host.Tests.csproj',
+    'tests/HotelDruid.Playwright.Tests/HotelDruid.Playwright.Tests.csproj'
 )
+
+function Install-PlaywrightChromium([string]$Configuration) {
+    $playwrightProject = 'tests/HotelDruid.Playwright.Tests/HotelDruid.Playwright.Tests.csproj'
+    Write-Host "Installing Playwright Chromium for the booking-finance browser tests..." -ForegroundColor Cyan
+    dotnet build $playwrightProject -c $Configuration --nologo
+    if ($LASTEXITCODE -ne 0) { throw "dotnet build failed for $playwrightProject (exit $LASTEXITCODE)" }
+
+    $playwrightScript = Get-ChildItem -Path (Join-Path $repoRoot 'tests/HotelDruid.Playwright.Tests/bin') -Recurse -Filter 'playwright.ps1' |
+        Where-Object { $_.Directory.Name -eq 'net10.0' -and $_.FullName -match [regex]::Escape([string]$Configuration) } |
+        Select-Object -First 1
+    if (-not $playwrightScript) {
+        throw "playwright.ps1 was not found under tests/HotelDruid.Playwright.Tests/bin."
+    }
+
+    $installArgs = @('install', 'chromium')
+    if ($IsLinux -eq $true) { $installArgs = @('install', '--with-deps', 'chromium') }
+    & $playwrightScript.FullName @installArgs
+    if ($LASTEXITCODE -ne 0 -and $IsLinux -eq $true) {
+        Write-Host "Playwright --with-deps failed; installing Chromium without OS packages." -ForegroundColor Yellow
+        & $playwrightScript.FullName install chromium
+    }
+    if ($LASTEXITCODE -ne 0) { throw "Playwright Chromium install exited with code $LASTEXITCODE." }
+}
 
 if ($Clean) {
     Write-Host "Cleaning previous test outputs..." -ForegroundColor Cyan
@@ -50,12 +74,15 @@ if ($Clean) {
     } finally { Pop-Location }
 }
 
+Install-PlaywrightChromium $Configuration
+
 foreach ($proj in $testProjects) {
+    $projectName = [System.IO.Path]::GetFileNameWithoutExtension((Split-Path $proj -Leaf))
     $testArgs = @(
         'test',
         $proj,
         '-c', $Configuration,
-        '--logger', "trx;LogFileName=$artifactDir/$(Split-Path $proj -Leaf).trx",
+        '--logger', "trx;LogFileName=$projectName.trx",
         '--results-directory', $artifactDir
     )
 
@@ -66,6 +93,8 @@ foreach ($proj in $testProjects) {
     dotnet @testArgs
     if ($LASTEXITCODE -ne 0) { throw "dotnet test failed for $proj (exit $LASTEXITCODE)" }
 }
+
+dotnet build-server shutdown | Out-Null
 
 if ($RunSmoke) {
     Write-Host "Running smoke tests against $SmokeBaseUrl..." -ForegroundColor Cyan

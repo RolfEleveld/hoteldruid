@@ -816,6 +816,7 @@ public static class ScenarioWriter
             return;
 
         var documents = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+        var files = new Dictionary<string, object>(StringComparer.Ordinal);
         foreach (var file in Directory.GetFiles(collectionDir, "*.json", SearchOption.AllDirectories))
         {
             if (IsCollectionMetaFile(file))
@@ -824,13 +825,16 @@ public static class ScenarioWriter
             if (string.IsNullOrWhiteSpace(id))
                 continue;
             documents[id] = JsonSerializer.Deserialize<JsonElement>(File.ReadAllText(file));
+            var info = new FileInfo(file);
+            files[id] = new { length = info.Length, writeTicks = info.LastWriteTimeUtc.Ticks };
         }
 
         File.WriteAllText(Path.Combine(collectionDir, "_cache.json"), JsonSerializer.Serialize(new
         {
-            version = 1,
+            version = 2,
             entryCount = documents.Count,
-            documents
+            documents,
+            files
         }, Json));
     }
 
