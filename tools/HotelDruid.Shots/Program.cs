@@ -76,6 +76,7 @@ static class Program
             ViewportSize = new ViewportSize { Width = Width, Height = Height },
             DeviceScaleFactor = 1
         });
+        await context.AddInitScriptAsync("localStorage.setItem('hoteldruid.deskUser', 'Shot Desk');");
         var page = await context.NewPageAsync();
 
         foreach (var shot in Pages)
