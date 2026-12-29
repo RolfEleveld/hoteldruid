@@ -98,8 +98,8 @@ public class ColdReadOptimizationTests : IAsyncLifetime
         await _store.ListAsync<ClientStorageModel>("clients");
         var cachePath = CachePath("clients");
         var cached = await File.ReadAllBytesAsync(cachePath);
-        var guestPath = Directory.GetFiles(Path.Combine(_tempDataRoot, "collections", "clients"), "*.json")
-            .Single(path => !StoreLayout.IsCollectionMetaFile(Path.GetFileName(path)) && Path.GetFileNameWithoutExtension(path) == ids[1]);
+        var guestPath = StoreLayout.DocumentPath(Path.Combine(_tempDataRoot, "collections", "clients"), ids[1]);
+        Assert.True(File.Exists(guestPath));
         var cacheWritten = File.GetLastWriteTimeUtc(cachePath);
 
         await _fileStore.UpdateAsync("clients", ids[1], new ClientStorageModel

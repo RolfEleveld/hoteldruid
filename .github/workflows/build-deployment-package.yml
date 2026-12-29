@@ -133,7 +133,7 @@ jobs:
           for i in $(seq 1 20); do
             echo "Flake check $i/20"
             dotnet test tests/HotelDruid.Api.Tests/HotelDruid.Api.Tests.csproj -c Release --nologo --no-restore \
-              --filter "FullyQualifiedName~ColdReadOptimizationTests|FullyQualifiedName~LinkStandbyTests|FullyQualifiedName~LinkFeedStatusTests"
+              --filter "FullyQualifiedName~ColdReadOptimizationTests|FullyQualifiedName~LinkStandbyTests|FullyQualifiedName~LinkFeedStatusTests|FullyQualifiedName~CachedKeyValueStoreComparisonTests|FullyQualifiedName~StayIndexKeyValueStoreDecoratorTests"
           done
 
       - name: Note the tests this job runs
@@ -240,7 +240,7 @@ jobs:
           foreach ($i in 1..20) {
             Write-Host "Flake check $i/20"
             dotnet test tests/HotelDruid.Api.Tests/HotelDruid.Api.Tests.csproj -c Debug --nologo --no-restore `
-              --filter "FullyQualifiedName~ColdReadOptimizationTests|FullyQualifiedName~LinkStandbyTests|FullyQualifiedName~LinkFeedStatusTests"
+              --filter "FullyQualifiedName~ColdReadOptimizationTests|FullyQualifiedName~LinkStandbyTests|FullyQualifiedName~LinkFeedStatusTests|FullyQualifiedName~CachedKeyValueStoreComparisonTests|FullyQualifiedName~StayIndexKeyValueStoreDecoratorTests"
             if ($LASTEXITCODE -ne 0) { throw "Flake check $i failed (exit $LASTEXITCODE)" }
           }
 

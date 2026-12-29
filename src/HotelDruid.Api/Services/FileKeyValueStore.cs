@@ -74,7 +74,7 @@ public class FileKeyValueStore : IKeyValueStore, IDisposable
 
         try
         {
-            var json = ReadStored(collectionName, await File.ReadAllTextAsync(filePath));
+            var json = ReadStored(collectionName, await ReadSharedAsync(filePath));
             var document = JsonSerializer.Deserialize<T>(json, _jsonOptions);
             return document;
         }
@@ -123,7 +123,7 @@ public class FileKeyValueStore : IKeyValueStore, IDisposable
         {
             try
             {
-                var json = ReadStored(collectionName, await File.ReadAllTextAsync(file));
+                var json = ReadStored(collectionName, await ReadSharedAsync(file));
                 var document = JsonSerializer.Deserialize<T>(json, _jsonOptions);
                 if (document != null)
                     documents.Add(document);
@@ -387,7 +387,7 @@ public class FileKeyValueStore : IKeyValueStore, IDisposable
             {
                 try
                 {
-                    var json = ReadStored(collectionName, await File.ReadAllTextAsync(file));
+                    var json = ReadStored(collectionName, await ReadSharedAsync(file));
                     
                     // Try to extract 'name' field from JSON for index mapping
                     using (var doc = JsonDocument.Parse(json))
@@ -445,7 +445,7 @@ public class FileKeyValueStore : IKeyValueStore, IDisposable
 
         try
         {
-            var json = ReadStored(collectionName, await File.ReadAllTextAsync(indexPath));
+            var json = ReadStored(collectionName, await ReadSharedAsync(indexPath));
             var index = JsonSerializer.Deserialize<Dictionary<string, string>>(json, _jsonOptions) 
                 ?? new Dictionary<string, string>();
             
@@ -496,11 +496,8 @@ public class FileKeyValueStore : IKeyValueStore, IDisposable
         
         try
         {
-            // Write to temp file
             await File.WriteAllTextAsync(tempPath, WriteStored(filePath, content));
-            
-            // Atomic rename (OS guarantees atomicity)
-            File.Move(tempPath, filePath, overwrite: true);
+            await MoveIntoPlaceAsync(tempPath, filePath);
         }
         catch (Exception ex)
         {
@@ -511,6 +508,33 @@ public class FileKeyValueStore : IKeyValueStore, IDisposable
             catch { /* ignore cleanup errors */ }
             
             throw;
+        }
+    }
+
+    private static async Task<string> ReadSharedAsync(string path)
+    {
+        await using var stream = new FileStream(
+            path,
+            FileMode.Open,
+            FileAccess.Read,
+            FileShare.ReadWrite | FileShare.Delete);
+        using var reader = new StreamReader(stream);
+        return await reader.ReadToEndAsync();
+    }
+
+    private static async Task MoveIntoPlaceAsync(string tempPath, string filePath)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                File.Move(tempPath, filePath, overwrite: true);
+                return;
+            }
+            catch (Exception ex) when ((ex is IOException or UnauthorizedAccessException) && attempt < 40)
+            {
+                await Task.Delay(15);
+            }
         }
     }
 

@@ -38,7 +38,7 @@ internal sealed class CollectionReadCache
 
         try
         {
-            var stored = File.ReadAllText(cachePath);
+            var stored = ReadShared(cachePath);
             var json = ReadStored(collectionName, stored);
             var parsed = JsonSerializer.Deserialize<CacheFile<T>>(json, _jsonOptions);
             if (parsed?.Documents is null || parsed.Version != 2)
@@ -85,7 +85,7 @@ internal sealed class CollectionReadCache
         var stored = WriteStored(collectionName, json);
         var tempPath = cachePath + ".tmp";
         File.WriteAllText(tempPath, stored);
-        File.Move(tempPath, cachePath, overwrite: true);
+        MoveIntoPlace(tempPath, cachePath);
     }
 
     public void Invalidate(string collectionName)
@@ -113,6 +113,29 @@ internal sealed class CollectionReadCache
             .Where(path => !StoreLayout.IsCollectionMetaFile(Path.GetFileName(path)))
             .OrderBy(path => path, StringComparer.Ordinal)
             .ToList();
+    }
+
+    private static string ReadShared(string path)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd();
+    }
+
+    private static void MoveIntoPlace(string tempPath, string cachePath)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                File.Move(tempPath, cachePath, overwrite: true);
+                return;
+            }
+            catch (Exception ex) when ((ex is IOException or UnauthorizedAccessException) && attempt < 40)
+            {
+                Thread.Sleep(15);
+            }
+        }
     }
 
     private string CollectionPath(string collectionName)
