@@ -38,6 +38,7 @@ public sealed partial class LinkHub
     private readonly Queue<DateTimeOffset> _received = new();
     private TaskCompletionSource<long> _pulse = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private DateTimeOffset? _lastContact;
+    private DateTimeOffset? _lastCycleFinished;
     private string? _lastError;
 
     public LinkHub(LinkSettingsStore settings, LinkJournal journal, IServiceProvider services, ILogger<LinkHub> logger)
@@ -295,6 +296,7 @@ public sealed partial class LinkHub
         }
         finally
         {
+            _lastCycleFinished = DateTimeOffset.UtcNow;
             _subscriberGate.Release();
         }
     }
@@ -336,6 +338,8 @@ public sealed partial class LinkHub
             Head = await _journal.HeadAsync(),
             Cursor = await _journal.ReadCursorAsync(),
             LastDataAt = await _journal.ReadLastDataAsync(),
+            SubscriberBusy = _subscriberGate.CurrentCount == 0,
+            LastCycleFinishedAt = _lastCycleFinished,
             LastError = _lastError,
             Conflicts = await _journal.ReadConflictsAsync(),
             History = HistoryTone(settings, history),

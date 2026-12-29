@@ -71,6 +71,7 @@ public class LinkPhoneTests
         var east = await CreateRoom(publisher, "East-1", "East");
         await Save(phone, Settings("subscriber", "phone", publisher.Url, "phone", "East"));
         await Sync(phone);
+        await WaitForSubscriberPause(phone, publisher);
 
         var verdi = await CreateClient(publisher, "Verdi");
         Assert.DoesNotContain(await Clients(phone), guest => guest.Id == verdi);
@@ -139,6 +140,37 @@ public class LinkPhoneTests
         var response = await node.Http.PostAsync("/api/link/sync", JsonContent.Create(new { }));
         var body = await response.Content.ReadAsStringAsync();
         Assert.True(response.IsSuccessStatusCode, body);
+    }
+
+    /// <summary>
+    /// The phone copies every client the feed delivers. A guest created while the
+    /// background poll is open therefore lands on the desk before the test can
+    /// ask for that guest by name. A new East room wakes a poll that is already
+    /// waiting. After that poll finishes, the worker waits PollSeconds, so the
+    /// guest created next stays off the phone until the name search fetches it.
+    /// </summary>
+    private static async Task WaitForSubscriberPause(HotelNode phone, HotelNode publisher)
+    {
+        var waitStarted = DateTimeOffset.UtcNow;
+        var marker = await CreateRoom(publisher, "East-pause", "East");
+        var deadline = DateTime.UtcNow.AddSeconds(30);
+        while (DateTime.UtcNow < deadline)
+        {
+            var status = await phone.Http.GetFromJsonAsync<LinkStatus>("/api/link/status", Json);
+            Assert.NotNull(status);
+            if (!status.SubscriberBusy)
+            {
+                if ((await Rooms(phone)).Any(room => room.Id == marker))
+                    return;
+                if (status.LastCycleFinishedAt is DateTimeOffset finished
+                    && (finished >= waitStarted || waitStarted - finished < TimeSpan.FromMinutes(30)))
+                    return;
+            }
+
+            await Task.Delay(25);
+        }
+
+        Assert.Fail("The phone subscriber did not finish its poll before the guest was created.");
     }
 
     private static async Task<string> CreateRoom(HotelNode node, string name, string house)
