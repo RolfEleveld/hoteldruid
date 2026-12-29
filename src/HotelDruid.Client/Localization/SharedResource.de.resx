@@ -235,6 +235,8 @@
   <data name="profile.roles" xml:space="preserve"><value>Hotelrollen</value></data>
   <data name="profile.signInOut" xml:space="preserve"><value>Abmelden oder anmelden</value></data>
   <data name="profile.invalid" xml:space="preserve"><value>Dieser Name kann nicht gespeichert werden. Verwenden Sie Buchstaben, Ziffern, Leerzeichen, Apostrophe, Punkte oder Bindestriche.</value></data>
+  <data name="profile.namePlaceholder" xml:space="preserve"><value>Panoramix</value></data>
+  <data name="profile.nameRequired" xml:space="preserve"><value>Dieser Name ist für Buchungen im Hauptbuch erforderlich.</value></data>
   <data name="ledger.recordedBy" xml:space="preserve"><value>Erfasst von</value></data>
   <data name="Nav.Toggle" xml:space="preserve"><value>Navigationsmenü</value></data>
   <data name="Nav.Home" xml:space="preserve"><value>Start</value></data>

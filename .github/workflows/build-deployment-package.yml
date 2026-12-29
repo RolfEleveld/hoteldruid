@@ -191,9 +191,12 @@ jobs:
       - name: Run the booking-finance browser tests
         run: |
           mkdir -p artifacts/test-results artifacts/playwright
+          export MSBUILDDISABLENODEREUSE=1
+          export DOTNET_CLI_TELEMETRY_OPTOUT=1
           dotnet test tests/HotelDruid.Playwright.Tests/HotelDruid.Playwright.Tests.csproj -c Release --nologo --no-build \
             --logger "trx;LogFileName=HotelDruid.Playwright.Tests.trx" \
             --results-directory artifacts/test-results
+          dotnet build-server shutdown || true
 
       - name: Upload the Playwright test results
         if: always()

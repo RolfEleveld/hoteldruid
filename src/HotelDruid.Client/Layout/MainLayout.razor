@@ -135,7 +135,7 @@
     <div class="page-body">
         <main>
             <article class="content px-4">
-                @if (clockReady && pageAllowed)
+                @if (clockReady && deskNameReady && pageAllowed && DeskNameAllowed)
                 {
                     @Body
                 }
@@ -161,6 +161,7 @@
     private bool isNavOpen;
     private bool identityIsFront;
     private bool clockReady;
+    private bool deskNameReady;
     private string? accountUrl;
     private bool askEnabled;
     private string askText = "";
@@ -221,8 +222,22 @@
         var askTask = LoadAskAsync();
         var identityTask = LoadIdentityFrontAsync();
         await Task.WhenAll(statusTask, hotelNameTask, askTask, identityTask);
+        deskNameReady = true;
+        EnsureDeskName();
         _ = WatchBadgeAsync(stopping);
         await InvokeAsync(StateHasChanged);
+    }
+
+    private bool DeskNameAllowed
+        => !DeskNameGate.NeedsName(DeskUser.FromIdentity, DeskUser.Name) || DeskNameGate.IsExempt(PagePath());
+
+    private void EnsureDeskName()
+    {
+        if (!deskNameReady || DeskNameAllowed)
+            return;
+
+        var current = Navigation.ToBaseRelativePath(Navigation.Uri);
+        Navigation.NavigateTo(DeskNameGate.ProfileHref(current), replace: true);
     }
 
     private async Task LoadStatusAsync()
@@ -430,6 +445,7 @@
 
     private void OnDeskUserChanged()
     {
+        EnsureDeskName();
         _ = InvokeAsync(StateHasChanged);
     }
 
@@ -448,6 +464,7 @@
     private void OnLocationChanged(object? sender, LocationChangedEventArgs args)
     {
         pageAllowed = Can(PagePath());
+        EnsureDeskName();
         _ = InvokeAsync(StateHasChanged);
     }
 

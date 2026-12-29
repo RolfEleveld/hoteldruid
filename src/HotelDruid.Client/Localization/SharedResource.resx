@@ -235,6 +235,8 @@
   <data name="profile.roles" xml:space="preserve"><value>Hotel roles</value></data>
   <data name="profile.signInOut" xml:space="preserve"><value>Sign out or sign in</value></data>
   <data name="profile.invalid" xml:space="preserve"><value>That name cannot be stored. Use letters, digits, spaces, apostrophes, dots, or hyphens.</value></data>
+  <data name="profile.namePlaceholder" xml:space="preserve"><value>Panoramix</value></data>
+  <data name="profile.nameRequired" xml:space="preserve"><value>This name is required for ledger entries.</value></data>
   <data name="ledger.recordedBy" xml:space="preserve"><value>Recorded by</value></data>
   <data name="Nav.Toggle" xml:space="preserve"><value>Navigation menu</value></data>
   <data name="Nav.Home" xml:space="preserve"><value>Home</value></data>

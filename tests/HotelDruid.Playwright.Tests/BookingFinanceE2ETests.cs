@@ -129,7 +129,7 @@ public sealed class BookingFinanceE2ETests
             const string clerk = "E2E Clerk";
             var stay = await SeedAsync();
             var desk = new DeskBrowser(_desk, page);
-            await desk.SetClerkAsync(clerk);
+            await desk.RequireProfileNameAsync("/bookings", clerk);
 
             var booking = await CreateStayAsync(page, stay);
             await desk.OpenFinanceAsync(booking);
@@ -210,6 +210,11 @@ public sealed class BookingFinanceE2ETests
             Snapshots = true,
             Sources = true
         });
+        if (!string.Equals(name, nameof(Ledger_ShowsStayChargeAndClerkOnPayment), StringComparison.Ordinal))
+        {
+            await context.AddInitScriptAsync("localStorage.setItem('hoteldruid.deskUser', 'E2E Desk');");
+        }
+
         var page = await context.NewPageAsync();
         try
         {

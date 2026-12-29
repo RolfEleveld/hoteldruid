@@ -93,6 +93,8 @@ foreach ($proj in $testProjects) {
     if ($LASTEXITCODE -ne 0) { throw "dotnet test failed for $proj (exit $LASTEXITCODE)" }
 }
 
+dotnet build-server shutdown | Out-Null
+
 if ($RunSmoke) {
     Write-Host "Running smoke tests against $SmokeBaseUrl..." -ForegroundColor Cyan
     & (Join-Path $PSScriptRoot 'scenario-test.ps1') -BaseUrl $SmokeBaseUrl

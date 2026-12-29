@@ -46,7 +46,7 @@ Sign-in stays with the identity provider. Watching the channel stays with a SIEM
 
 The identity provider proves who a caller is. HotelDruid decides what that caller may do.
 
-When no identity provider is configured, the desk stays open and every caller is an administrator. When a provider is configured, a guarded API call needs a proven identity. OpenID Connect covers Keycloak, Azure AD / Microsoft Entra ID, and LDAP through Keycloak federation or an OIDC bridge. On localhost Windows, `Identity:Provider=windows` accepts the Windows account. The hotel stores that caller in `collections/access_principals` under issuer `windows-local`.
+When no identity provider is configured, the desk stays open and every caller is an administrator. The desk still asks for a name on Profile before any other page opens, and that name is written on ledger entries. When a provider is configured, a guarded API call needs a proven identity, and the signed-in name is used instead. OpenID Connect covers Keycloak, Azure AD / Microsoft Entra ID, and LDAP through Keycloak federation or an OIDC bridge. On localhost Windows, `Identity:Provider=windows` accepts the Windows account. The hotel stores that caller in `collections/access_principals` under issuer `windows-local`.
 
 HotelDruid keeps every role in its own store. Token roles, groups, and identity-provider admin APIs are not used. A new caller is recorded even when the API answers `403`. The Access page lists callers by last seen, newest first, and an administrator assigns `administrator`, `clerk`, `room-service`, `reports`, or `messages` there.
 

@@ -71,8 +71,9 @@ public sealed class DeskFixture : IAsyncLifetime
         Directory.CreateDirectory(clientOut);
         Directory.CreateDirectory(apiOut);
 
-        await RunAsync("dotnet", $"publish \"{Path.Combine(RepoRoot, "src", "HotelDruid.Client", "HotelDruid.Client.csproj")}\" -c Release -o \"{clientOut}\" --nologo", RepoRoot);
-        await RunAsync("dotnet", $"publish \"{Path.Combine(RepoRoot, "src", "HotelDruid.Api", "HotelDruid.Api.csproj")}\" -c Release -o \"{apiOut}\" --nologo", RepoRoot);
+        await RunAsync("dotnet", $"publish \"{Path.Combine(RepoRoot, "src", "HotelDruid.Client", "HotelDruid.Client.csproj")}\" -c Release -o \"{clientOut}\" --nologo --disable-build-servers -nodeReuse:false -p:UseSharedCompilation=false", RepoRoot);
+        await RunAsync("dotnet", $"publish \"{Path.Combine(RepoRoot, "src", "HotelDruid.Api", "HotelDruid.Api.csproj")}\" -c Release -o \"{apiOut}\" --nologo --disable-build-servers -nodeReuse:false -p:UseSharedCompilation=false", RepoRoot);
+        await RunAsync("dotnet", "build-server shutdown", RepoRoot);
 
         var python = FindPython();
         var linker = Path.Combine(RepoRoot, "deploy", "build", "docker", "link-assets.py");
@@ -108,6 +109,8 @@ public sealed class DeskFixture : IAsyncLifetime
         start.Environment["ASPNETCORE_ENVIRONMENT"] = "Development";
         start.Environment["Logging__LogLevel__Default"] = "Warning";
         start.Environment["Logging__LogLevel__Microsoft.AspNetCore"] = "Warning";
+        start.Environment["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1";
+        start.Environment["MSBUILDDISABLENODEREUSE"] = "1";
 
         _process = new Process { StartInfo = start, EnableRaisingEvents = true };
         _process.OutputDataReceived += (_, e) => { if (e.Data is not null) lock (_log) _log.AppendLine(e.Data); };
@@ -155,6 +158,15 @@ public sealed class DeskFixture : IAsyncLifetime
                 _process.Kill(entireProcessTree: true);
                 _process.WaitForExit(10_000);
             }
+
+            try
+            {
+                _process.CancelOutputRead();
+                _process.CancelErrorRead();
+            }
+            catch (InvalidOperationException)
+            {
+            }
         }
         catch (InvalidOperationException)
         {
@@ -183,6 +195,7 @@ public sealed class DeskFixture : IAsyncLifetime
 
     private static async Task RunAsync(string fileName, string arguments, string workingDirectory)
     {
+        var logPath = Path.Combine(Path.GetTempPath(), "hoteldruid-playwright-cmd-" + Guid.NewGuid().ToString("N") + ".log");
         var start = new ProcessStartInfo
         {
             FileName = fileName,
@@ -192,13 +205,26 @@ public sealed class DeskFixture : IAsyncLifetime
             RedirectStandardOutput = true,
             RedirectStandardError = true
         };
+        start.Environment["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1";
+        start.Environment["MSBUILDDISABLENODEREUSE"] = "1";
+        start.Environment["DOTNET_SKIP_FIRST_TIME_EXPERIENCE"] = "1";
+
         using var process = Process.Start(start) ?? throw new InvalidOperationException(fileName + " did not start.");
         var stdout = process.StandardOutput.ReadToEndAsync();
         var stderr = process.StandardError.ReadToEndAsync();
         await process.WaitForExitAsync();
-        var output = (await stdout) + (await stderr);
+        var output = await ReadCompletedAsync(stdout) + await ReadCompletedAsync(stderr);
+        await File.WriteAllTextAsync(logPath, output);
+        try { File.Delete(logPath); } catch (IOException) { }
+
         if (process.ExitCode != 0)
             throw new InvalidOperationException($"{fileName} {arguments} exited with {process.ExitCode}.\n{output}");
+    }
+
+    private static async Task<string> ReadCompletedAsync(Task<string> read)
+    {
+        var finished = await Task.WhenAny(read, Task.Delay(TimeSpan.FromSeconds(15)));
+        return finished == read ? await read : "";
     }
 
     private static string FindRepoRoot()

@@ -23,16 +23,19 @@ public sealed class DeskBrowser
         await Page.Locator(".landing-hero, .bookings-manager, .container-fluid, h5, h1").First.WaitForAsync();
     }
 
-    public async Task SetClerkAsync(string name)
+    public async Task RequireProfileNameAsync(string originalPath, string name)
     {
-        await OpenAsync("/profile");
-        await Page.GetByTestId("desk-header-name").WaitForAsync();
-        // An open desk answers /api/me, and Profile then hides the name field.
-        // The desk keeps the clerk label in browser storage under hoteldruid.deskUser.
-        await Page.EvaluateAsync(
-            "clerk => localStorage.setItem('hoteldruid.deskUser', clerk)",
-            name);
-        await Page.ReloadAsync(new PageReloadOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
+        var url = _desk.BaseUrl.TrimEnd('/') + originalPath;
+        await Page.GotoAsync(url, new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded, Timeout = 120_000 });
+        await Page.WaitForURLAsync("**/profile**", new PageWaitForURLOptions { Timeout = 60_000 });
+        var input = Page.GetByTestId("profile-desk-name");
+        await input.WaitForAsync();
+        await Assertions.Expect(input).ToHaveAttributeAsync("placeholder", "Panoramix");
+        await Assertions.Expect(input).ToHaveValueAsync("");
+        await input.FillAsync(name);
+        await Page.GetByTestId("profile-save").ClickAsync();
+        var expected = originalPath.Split('?', '#')[0];
+        await Page.WaitForURLAsync("**" + expected + "**", new PageWaitForURLOptions { Timeout = 60_000 });
         await Assertions.Expect(Page.GetByTestId("desk-header-name")).ToContainTextAsync(name);
     }
 

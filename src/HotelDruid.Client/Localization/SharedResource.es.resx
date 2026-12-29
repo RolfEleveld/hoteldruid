@@ -302,6 +302,8 @@
   <data name="profile.roles" xml:space="preserve"><value>Roles del hotel</value></data>
   <data name="profile.signInOut" xml:space="preserve"><value>Cerrar sesión o iniciar sesión</value></data>
   <data name="profile.invalid" xml:space="preserve"><value>Ese nombre no se puede guardar. Usa letras, dígitos, espacios, apóstrofos, puntos o guiones.</value></data>
+  <data name="profile.namePlaceholder" xml:space="preserve"><value>Panoramix</value></data>
+  <data name="profile.nameRequired" xml:space="preserve"><value>Este nombre es obligatorio para los asientos del libro mayor.</value></data>
   <data name="ledger.recordedBy" xml:space="preserve"><value>Registrado por</value></data>
   <data name="Nav.Toggle" xml:space="preserve"><value>Menú de navegación</value></data>
   <data name="Nav.Home" xml:space="preserve"><value>Inicio</value></data>
