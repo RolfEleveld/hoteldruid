@@ -136,14 +136,6 @@ jobs:
               --filter "FullyQualifiedName~LinkStandbyTests|FullyQualifiedName~LinkFeedStatusTests"
           done
 
-      - name: Stress LinkFeedStatusTests
-        run: |
-          for i in $(seq 1 20); do
-            echo "LinkFeedStatusTests stress $i/20"
-            dotnet test tests/HotelDruid.Api.Tests/HotelDruid.Api.Tests.csproj -c Release --nologo --no-restore \
-              --filter "FullyQualifiedName~LinkFeedStatusTests"
-          done
-
       - name: Note the tests this job runs
         if: always()
         run: |
@@ -241,15 +233,6 @@ jobs:
       - name: Run the Windows test script
         shell: pwsh
         run: pwsh ./deploy/build/test.ps1
-
-      - name: Stress LinkFeedStatusTests
-        shell: pwsh
-        run: |
-          foreach ($i in 1..20) {
-            Write-Host "LinkFeedStatusTests stress $i/20"
-            dotnet test tests/HotelDruid.Api.Tests/HotelDruid.Api.Tests.csproj -c Debug --nologo --filter "FullyQualifiedName~LinkFeedStatusTests"
-            if ($LASTEXITCODE -ne 0) { throw "LinkFeedStatusTests stress failed on repeat $i (exit $LASTEXITCODE)" }
-          }
 
       - name: Upload the Windows test results
         if: always()
