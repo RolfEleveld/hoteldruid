@@ -216,6 +216,42 @@ jobs:
           retention-days: 14
           if-no-files-found: warn
 
+  windows-test:
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    timeout-minutes: 60
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install the .NET SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Run the Windows test script
+        shell: pwsh
+        run: pwsh ./deploy/build/test.ps1
+
+      - name: Upload the Windows test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: hoteldruid-windows-test-results-${{ github.run_number }}
+          path: artifacts/test-results/
+          retention-days: 14
+          if-no-files-found: warn
+
+      - name: Upload Windows Playwright traces and screenshots
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: hoteldruid-windows-playwright-artifacts-${{ github.run_number }}
+          path: artifacts/playwright/
+          retention-days: 14
+          if-no-files-found: warn
+
   container:
     runs-on: ubuntu-latest
     permissions:
@@ -277,7 +313,7 @@ jobs:
 
   publish-release:
     if: github.event_name != 'pull_request'
-    needs: [build-deployment-package, container, test, playwright]
+    needs: [build-deployment-package, container, test, playwright, windows-test]
     runs-on: windows-latest
     permissions:
       contents: write

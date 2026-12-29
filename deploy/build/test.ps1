@@ -51,9 +51,9 @@ function Install-PlaywrightChromium([string]$Configuration) {
     }
 
     $installArgs = @('install', 'chromium')
-    if ($IsLinux) { $installArgs = @('install', '--with-deps', 'chromium') }
+    if ($IsLinux -eq $true) { $installArgs = @('install', '--with-deps', 'chromium') }
     & $playwrightScript.FullName @installArgs
-    if ($LASTEXITCODE -ne 0 -and $IsLinux) {
+    if ($LASTEXITCODE -ne 0 -and $IsLinux -eq $true) {
         Write-Host "Playwright --with-deps failed; installing Chromium without OS packages." -ForegroundColor Yellow
         & $playwrightScript.FullName install chromium
     }
@@ -77,11 +77,12 @@ if ($Clean) {
 Install-PlaywrightChromium $Configuration
 
 foreach ($proj in $testProjects) {
+    $projectName = [System.IO.Path]::GetFileNameWithoutExtension((Split-Path $proj -Leaf))
     $testArgs = @(
         'test',
         $proj,
         '-c', $Configuration,
-        '--logger', "trx;LogFileName=$artifactDir/$(Split-Path $proj -Leaf).trx",
+        '--logger', "trx;LogFileName=$projectName.trx",
         '--results-directory', $artifactDir
     )
 

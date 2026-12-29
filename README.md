@@ -250,6 +250,7 @@ The GitHub Actions run also keeps these artifacts for 14 days.
 - `hoteldruid-container-<run>` is the hotel image as a file. `docker load -i hoteldruid-container.tar` loads it. The same image is published to `ghcr.io/<owner>/hoteldruid:blazor` on a push, which is the address a host uses. The scenarios that add Keycloak or the proxy are in [deploy/container](deploy/container/README.md).
 - `hoteldruid-performance-<run>` is the Hotel Belvedere timing. A manual run can also time Demo Beachfront. These files stay for 30 days.
 - `hoteldruid-playwright-results-<run>` is the booking-finance browser test report. A failed run also keeps traces and screenshots in `hoteldruid-playwright-artifacts-<run>`.
+- `hoteldruid-windows-test-results-<run>` is the Windows `deploy/build/test.ps1` report. A failed run also keeps traces and screenshots in `hoteldruid-windows-playwright-artifacts-<run>`.
 
 ## Todo
 

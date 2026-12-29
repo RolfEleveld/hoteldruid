@@ -39,10 +39,7 @@ public sealed class DeskFixture : IAsyncLifetime
         DataRoot = Path.Combine(Path.GetTempPath(), "hoteldruid-playwright-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(DataRoot);
 
-        var port = FreePort();
-        BaseUrl = $"http://127.0.0.1:{port}";
-        StartDesk(Path.Combine(deskRoot, "api", "HotelDruid.Api.dll"), DataRoot, BaseUrl);
-        await WaitForDeskAsync();
+        await StartDeskOnFreePortAsync(Path.Combine(deskRoot, "api", "HotelDruid.Api.dll"), DataRoot);
 
         Http = new HttpClient { BaseAddress = new Uri(BaseUrl), Timeout = TimeSpan.FromSeconds(30) };
         Api = new DeskApi(Http);
@@ -66,8 +63,7 @@ public sealed class DeskFixture : IAsyncLifetime
     {
         var clientOut = Path.Combine(deskRoot, "client");
         var apiOut = Path.Combine(deskRoot, "api");
-        if (Directory.Exists(deskRoot))
-            Directory.Delete(deskRoot, recursive: true);
+        DeleteDirectory(deskRoot);
         Directory.CreateDirectory(clientOut);
         Directory.CreateDirectory(apiOut);
 
@@ -80,14 +76,39 @@ public sealed class DeskFixture : IAsyncLifetime
         await RunAsync(python, $"\"{linker}\" \"{clientOut}\"", RepoRoot);
 
         var wwwroot = Path.Combine(apiOut, "wwwroot");
-        if (Directory.Exists(wwwroot))
-            Directory.Delete(wwwroot, recursive: true);
+        DeleteDirectory(wwwroot);
         CopyDirectory(Path.Combine(clientOut, "wwwroot"), wwwroot);
 
         if (!File.Exists(Path.Combine(wwwroot, "index.html")))
             throw new InvalidOperationException("The published desk is missing index.html.");
         if (!File.Exists(Path.Combine(wwwroot, "_framework", "dotnet.js")))
             throw new InvalidOperationException("The published desk is missing _framework/dotnet.js.");
+    }
+
+    private async Task StartDeskOnFreePortAsync(string dll, string dataRoot)
+    {
+        Exception? last = null;
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            var port = FreePort();
+            BaseUrl = $"http://127.0.0.1:{port}";
+            try
+            {
+                StartDesk(dll, dataRoot, BaseUrl);
+                await WaitForDeskAsync();
+                return;
+            }
+            catch (Exception ex)
+            {
+                last = ex;
+                var exited = _process is { HasExited: true };
+                StopDesk();
+                if (!exited)
+                    throw;
+            }
+        }
+
+        throw new InvalidOperationException("The desk did not start on a free loopback port.", last);
     }
 
     private void StartDesk(string dll, string dataRoot, string url)
@@ -101,6 +122,7 @@ public sealed class DeskFixture : IAsyncLifetime
             Arguments = $"exec \"{dll}\"",
             WorkingDirectory = Path.GetDirectoryName(dll)!,
             UseShellExecute = false,
+            CreateNoWindow = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true
         };
@@ -202,6 +224,7 @@ public sealed class DeskFixture : IAsyncLifetime
             Arguments = arguments,
             WorkingDirectory = workingDirectory,
             UseShellExecute = false,
+            CreateNoWindow = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true
         };
@@ -242,7 +265,10 @@ public sealed class DeskFixture : IAsyncLifetime
 
     private static string FindPython()
     {
-        foreach (var name in new[] { "python3", "python" })
+        var names = OperatingSystem.IsWindows()
+            ? new[] { "python", "python3" }
+            : new[] { "python3", "python" };
+        foreach (var name in names)
         {
             try
             {
@@ -251,12 +277,20 @@ public sealed class DeskFixture : IAsyncLifetime
                     FileName = name,
                     Arguments = "--version",
                     UseShellExecute = false,
+                    CreateNoWindow = true,
                     RedirectStandardOutput = true,
                     RedirectStandardError = true
                 };
                 using var process = Process.Start(start);
-                process?.WaitForExit(5_000);
-                if (process is { ExitCode: 0 })
+                if (process is null)
+                    continue;
+                if (!process.WaitForExit(5_000))
+                {
+                    try { process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
+                    continue;
+                }
+
+                if (process.ExitCode == 0)
                     return name;
             }
             catch (Exception)
@@ -270,6 +304,14 @@ public sealed class DeskFixture : IAsyncLifetime
     private static int FreePort()
     {
         var listener = new TcpListener(IPAddress.Loopback, 0);
+        try
+        {
+            listener.Server.ExclusiveAddressUse = false;
+        }
+        catch (SocketException)
+        {
+        }
+
         listener.Start();
         var port = ((IPEndPoint)listener.LocalEndpoint).Port;
         listener.Stop();
@@ -280,21 +322,39 @@ public sealed class DeskFixture : IAsyncLifetime
     {
         Directory.CreateDirectory(destination);
         foreach (var directory in Directory.GetDirectories(source, "*", SearchOption.AllDirectories))
-            Directory.CreateDirectory(directory.Replace(source, destination));
+            Directory.CreateDirectory(Path.Combine(destination, Path.GetRelativePath(source, directory)));
         foreach (var file in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
-            File.Copy(file, file.Replace(source, destination), overwrite: true);
+        {
+            var dest = Path.Combine(destination, Path.GetRelativePath(source, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
+            File.Copy(file, dest, overwrite: true);
+        }
     }
 
-    private static void TryDelete(string path)
+    private static void TryDelete(string path) => DeleteDirectory(path, throwOnFailure: false);
+
+    private static void DeleteDirectory(string path, bool throwOnFailure = true)
     {
-        try
+        if (string.IsNullOrWhiteSpace(path) || !Directory.Exists(path))
+            return;
+
+        Exception? last = null;
+        for (var attempt = 0; attempt < 8; attempt++)
         {
-            if (Directory.Exists(path))
+            try
+            {
                 Directory.Delete(path, recursive: true);
+                return;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                last = ex;
+                Thread.Sleep(250);
+            }
         }
-        catch (IOException)
-        {
-        }
+
+        if (throwOnFailure)
+            throw new IOException("Could not delete " + path + ".", last);
     }
 
     private string SnapshotLog()
