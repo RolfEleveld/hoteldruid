@@ -128,12 +128,12 @@ jobs:
           done
           exit "$failed"
 
-      - name: Repeat the link tests that used to flake
+      - name: Repeat the cache and link tests that used to flake
         run: |
-          for i in $(seq 1 10); do
-            echo "Link flake check $i/10"
+          for i in $(seq 1 20); do
+            echo "Flake check $i/20"
             dotnet test tests/HotelDruid.Api.Tests/HotelDruid.Api.Tests.csproj -c Release --nologo --no-restore \
-              --filter "FullyQualifiedName~LinkStandbyTests|FullyQualifiedName~LinkFeedStatusTests"
+              --filter "FullyQualifiedName~ColdReadOptimizationTests|FullyQualifiedName~LinkStandbyTests|FullyQualifiedName~LinkFeedStatusTests"
           done
 
       - name: Note the tests this job runs
@@ -233,6 +233,16 @@ jobs:
       - name: Run the Windows test script
         shell: pwsh
         run: pwsh ./deploy/build/test.ps1
+
+      - name: Repeat the cache and link tests that used to flake
+        shell: pwsh
+        run: |
+          foreach ($i in 1..20) {
+            Write-Host "Flake check $i/20"
+            dotnet test tests/HotelDruid.Api.Tests/HotelDruid.Api.Tests.csproj -c Debug --nologo --no-restore `
+              --filter "FullyQualifiedName~ColdReadOptimizationTests|FullyQualifiedName~LinkStandbyTests|FullyQualifiedName~LinkFeedStatusTests"
+            if ($LASTEXITCODE -ne 0) { throw "Flake check $i failed (exit $LASTEXITCODE)" }
+          }
 
       - name: Upload the Windows test results
         if: always()

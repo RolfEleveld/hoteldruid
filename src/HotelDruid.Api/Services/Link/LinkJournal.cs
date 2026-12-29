@@ -140,11 +140,19 @@ public sealed class LinkJournal
 
     public async Task<long> ReadCursorAsync()
     {
-        var path = Path.Combine(_root, "cursor.txt");
-        if (!File.Exists(path))
-            return 0;
-        var text = await File.ReadAllTextAsync(path);
-        return long.TryParse(text.Trim(), out var seq) ? seq : 0;
+        await _gate.WaitAsync();
+        try
+        {
+            var path = Path.Combine(_root, "cursor.txt");
+            if (!File.Exists(path))
+                return 0;
+            var text = await File.ReadAllTextAsync(path);
+            return long.TryParse(text.Trim(), out var seq) ? seq : 0;
+        }
+        finally
+        {
+            _gate.Release();
+        }
     }
 
     public async Task WriteCursorAsync(long seq)

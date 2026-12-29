@@ -14,11 +14,11 @@ public class LinkPhoneTests
     [Fact]
     public async Task A_phone_keeps_its_building_and_asks_the_publisher_for_an_older_stay()
     {
-        await using var publisher = await HotelNode.Start(18793);
-        await using var phone = await HotelNode.Start(18794);
+        await using var publisher = await HotelNode.Start();
+        await using var phone = await HotelNode.Start();
         await Save(publisher, Settings("publisher", "publisher", "", "full"));
 
-        var today = DateOnly.FromDateTime(DateTime.Now);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var east = await CreateRoom(publisher, "East-1", "East");
         var west = await CreateRoom(publisher, "West-1", "West");
         var rossi = await CreateClient(publisher, "Rossi");
@@ -65,8 +65,8 @@ public class LinkPhoneTests
     [Fact]
     public async Task A_guest_missing_on_the_desk_is_fetched_by_name_and_can_be_booked()
     {
-        await using var publisher = await HotelNode.Start(18795);
-        await using var phone = await HotelNode.Start(18796);
+        await using var publisher = await HotelNode.Start();
+        await using var phone = await HotelNode.Start();
         await Save(publisher, Settings("publisher", "publisher", "", "full"));
         var east = await CreateRoom(publisher, "East-1", "East");
         await Save(phone, Settings("subscriber", "phone", publisher.Url, "phone", "East"));
@@ -84,7 +84,7 @@ public class LinkPhoneTests
         var byId = await phone.Http.GetFromJsonAsync<IdRow>($"/api/clients/{neri}", Json);
         Assert.Equal(neri, byId!.Id);
 
-        var today = DateOnly.FromDateTime(DateTime.Now);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var stay = await CreateStay(phone, east, verdi, today.AddDays(5), today.AddDays(8), 0);
         var queued = Queued(phone);
         Assert.Contains("bookings", queued);

@@ -1022,6 +1022,7 @@ public static class ResortWriter
                 return;
 
             var documents = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+            var files = new Dictionary<string, object>(StringComparer.Ordinal);
             foreach (var file in Directory.GetFiles(collectionDir, "*.json", SearchOption.AllDirectories))
             {
                 if (StoreLayout.IsCollectionMetaFile(Path.GetFileName(file)))
@@ -1030,13 +1031,16 @@ public static class ResortWriter
                 if (string.IsNullOrWhiteSpace(id))
                     continue;
                 documents[id] = JsonSerializer.Deserialize<JsonElement>(File.ReadAllText(file));
+                var info = new FileInfo(file);
+                files[id] = new { length = info.Length, writeTicks = info.LastWriteTimeUtc.Ticks };
             }
 
             var payload = new
             {
-                version = 1,
+                version = 2,
                 entryCount = documents.Count,
-                documents
+                documents,
+                files
             };
             File.WriteAllText(Path.Combine(collectionDir, StoreLayout.CacheFileName), JsonSerializer.Serialize(payload, DocJson));
         }

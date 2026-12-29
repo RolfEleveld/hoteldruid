@@ -79,6 +79,7 @@ public class ColdReadOptimizationTests : IAsyncLifetime
         await SeedGuestsAsync(5);
         await _store.ListAsync<ClientStorageModel>("clients");
         File.Delete(CachePath("clients"));
+        Assert.False(File.Exists(CachePath("clients")));
 
         _store.Dispose();
         _tracking.Reset();
@@ -88,6 +89,36 @@ public class ColdReadOptimizationTests : IAsyncLifetime
         Assert.Equal(5, listed.Count);
         Assert.True(_tracking.ClientGetCount >= 5);
         Assert.True(File.Exists(CachePath("clients")));
+    }
+
+    [Fact]
+    public async Task Cache_IsIgnoredWhenAFileStampNoLongerMatches()
+    {
+        var ids = await SeedGuestsAsync(3);
+        await _store.ListAsync<ClientStorageModel>("clients");
+        var cachePath = CachePath("clients");
+        var cached = await File.ReadAllBytesAsync(cachePath);
+        var guestPath = Directory.GetFiles(Path.Combine(_tempDataRoot, "collections", "clients"), "*.json")
+            .Single(path => !StoreLayout.IsCollectionMetaFile(Path.GetFileName(path)) && Path.GetFileNameWithoutExtension(path) == ids[1]);
+        var cacheWritten = File.GetLastWriteTimeUtc(cachePath);
+
+        await _fileStore.UpdateAsync("clients", ids[1], new ClientStorageModel
+        {
+            LastName = "Changed",
+            FirstName = "SameTick"
+        });
+        await File.WriteAllBytesAsync(cachePath, cached);
+        File.SetLastWriteTimeUtc(guestPath, cacheWritten);
+        File.SetLastWriteTimeUtc(cachePath, cacheWritten);
+
+        _store.Dispose();
+        _tracking.Reset();
+        _store = new ClientIndexKeyValueStoreDecorator(_tracking, _tempDataRoot);
+
+        var listed = await _store.ListAsync<ClientStorageModel>("clients");
+        Assert.Equal(3, listed.Count);
+        Assert.Contains(listed, guest => guest.LastName == "Changed" && guest.FirstName == "SameTick");
+        Assert.True(_tracking.ClientGetCount >= 3);
     }
 
     [Fact]
@@ -365,23 +396,25 @@ public class ColdReadOptimizationTests : IAsyncLifetime
     private sealed class TrackingStore : IKeyValueStore
     {
         private readonly IKeyValueStore _inner;
-        public int ClientGetCount { get; private set; }
-        public int CostGetCount { get; private set; }
+        private int _clientGets;
+        private int _costGets;
+        public int ClientGetCount => _clientGets;
+        public int CostGetCount => _costGets;
 
         public TrackingStore(IKeyValueStore inner) => _inner = inner;
 
         public void Reset()
         {
-            ClientGetCount = 0;
-            CostGetCount = 0;
+            _clientGets = 0;
+            _costGets = 0;
         }
 
         public Task<T?> GetAsync<T>(string collectionName, string id) where T : class
         {
             if (collectionName == "clients")
-                ClientGetCount++;
+                Interlocked.Increment(ref _clientGets);
             if (collectionName == "booking_costs")
-                CostGetCount++;
+                Interlocked.Increment(ref _costGets);
             return _inner.GetAsync<T>(collectionName, id);
         }
 

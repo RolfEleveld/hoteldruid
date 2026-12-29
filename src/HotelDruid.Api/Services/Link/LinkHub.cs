@@ -175,7 +175,15 @@ public sealed partial class LinkHub
 
     public async Task RewindStandbyAsync()
     {
-        await _journal.WriteCursorAsync(0);
+        await _subscriberGate.WaitAsync();
+        try
+        {
+            await _journal.WriteCursorAsync(0);
+        }
+        finally
+        {
+            _subscriberGate.Release();
+        }
     }
 
     public async Task PromoteAsync()
@@ -396,6 +404,7 @@ public sealed partial class LinkHub
 
     private async Task PullAsync(LinkSettings settings, int waitSeconds, CancellationToken cancellationToken)
     {
+        settings = await _settings.ReadAsync();
         var cursor = await _journal.ReadCursorAsync();
         var houses = string.Join(',', settings.Houses);
         var path = $"/api/link/feed?after={cursor}&houses={Uri.EscapeDataString(houses)}&node={Uri.EscapeDataString(settings.NodeId)}&view={Uri.EscapeDataString(settings.View)}&wait={waitSeconds}";
@@ -415,9 +424,42 @@ public sealed partial class LinkHub
 
         if (!settings.Standby && page.Covered > cursor)
             await _journal.WriteCursorAsync(page.Covered);
+        if (settings.Standby)
+            await CatchUpStandbyAsync(settings, cancellationToken);
         if (page.Entries.Count > 0)
             await _journal.NoteDataAsync();
         await HeartbeatAsync(settings, cancellationToken);
+    }
+
+    private async Task CatchUpStandbyAsync(LinkSettings settings, CancellationToken cancellationToken)
+    {
+        for (var attempt = 0; attempt < 8; attempt++)
+        {
+            var head = await _journal.HeadAsync();
+            var cursor = await _journal.ReadCursorAsync();
+            var upstream = await _journal.ReadUpstreamAsync();
+            if (cursor >= head && cursor >= upstream)
+                return;
+
+            var houses = string.Join(',', settings.Houses);
+            var path = $"/api/link/feed?after={cursor}&houses={Uri.EscapeDataString(houses)}&node={Uri.EscapeDataString(settings.NodeId)}&view={Uri.EscapeDataString(settings.View)}&wait=0";
+            var page = await GetAsync<LinkFeedPage>(settings, path, cancellationToken) ?? new LinkFeedPage();
+            await _journal.NoteUpstreamAsync(page.Head);
+            var moved = false;
+            foreach (var entry in page.Entries.OrderBy(item => item.Seq))
+            {
+                if (entry.Seq <= cursor)
+                    continue;
+                await _journal.MirrorAsync(entry);
+                await ProcessAsync(entry, settings);
+                cursor = entry.Seq;
+                await _journal.WriteCursorAsync(cursor);
+                moved = true;
+            }
+
+            if (!moved)
+                return;
+        }
     }
 
     private async Task HeartbeatAsync(LinkSettings settings, CancellationToken cancellationToken)

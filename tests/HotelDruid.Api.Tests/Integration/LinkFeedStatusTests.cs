@@ -13,9 +13,9 @@ public class LinkFeedStatusTests
     [Fact]
     public async Task The_desk_page_shows_who_is_connected_and_where_they_are_in_the_feed()
     {
-        await using var publisher = await HotelNode.Start(18797);
-        await using var north = await HotelNode.Start(18798);
-        await using var east = await HotelNode.Start(18799);
+        await using var publisher = await HotelNode.Start();
+        await using var north = await HotelNode.Start();
+        await using var east = await HotelNode.Start();
         await Save(publisher, Settings("publisher", "publisher", ""));
         await Save(north, Settings("subscriber", "north", publisher.Url));
         await Save(east, Settings("subscriber", "east", publisher.Url));
@@ -24,7 +24,7 @@ public class LinkFeedStatusTests
         Assert.Empty(before.Subscribers);
         Assert.Null((await Status(north)).LastDataAt);
 
-        var today = DateOnly.FromDateTime(DateTime.Now);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var room = await CreateRoom(publisher, "East-1", "East");
         var guest = await CreateClient(publisher, "Verdi");
         await CreateStay(publisher, room, guest, today.AddDays(1), today.AddDays(4), 0);
