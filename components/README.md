@@ -1,6 +1,6 @@
 # Components
 
-HotelDruid keeps the hotel in `src/`. Optional work lives here.
+HotelDruid keeps the hotel in `src/` as individual files. There is no database. Optional work lives here.
 
 | Folder | What it holds |
 | --- | --- |

@@ -1,14 +1,14 @@
-# HotelDruid Blazor Migration - System Architecture
+# HotelDruid System Architecture
 
-**Date**: 2026-02-15  
-**Status**: Design - Ready for Implementation  
-**Version**: 1.0
+**Date**: 2026-12-29  
+**Status**: Implemented on the `blazor` branch  
+**Version**: 4.10.12
 
 ---
 
 ## Executive Summary
 
-This document defines the architectural decisions for migrating HotelDruid from a PHP/MySQL monolith to a Blazor WASM frontend with an ASP.NET Core API backend, backed by a file-based key-value store with immutable ledger tracking.
+This document records the architectural decisions for HotelDruid: a Blazor WASM desk, an ASP.NET Core API, and a file-based key-value store with immutable ledger tracking. HotelDruid uses only individual files for storage and never a database.
 
 **Key Principles:**
 - Explicit data storage (no computed defaults)
@@ -66,37 +66,28 @@ More than one desk does not add a lock across machines. Each process still locks
 **Why Base32:**
 - 32 uniqueness per 5 bits (A-Z, 2-7)
 - URL-safe (RFC 4648)
-- Compact: 22 characters per GUID
+- Compact: 26 characters per GUID
 - No special escaping needed
 
-**Implementation:**
-```csharp
-public static string GenerateId()
-{
-    var guid = Guid.NewGuid();
-    return Convert.ToBase64String(guid.ToByteArray())
-        .Replace("+", "-")
-        .Replace("/", "_")
-        .TrimEnd('=')
-        .Substring(0, 22);
-}
-```
+**Implementation:** `IdGenerator.GenerateId` encodes the 16 GUID bytes as RFC 4648 base32 and stores the result in lowercase. `IdGenerator.IsValidId` accepts exactly 26 characters from `a-z` and `2-7`.
 
 **Example IDs:**
-- `a1b2c3d4e5f6g7h8i9j0k1` (22 chars, unique, URL-safe)
+- `a1b2c3d4e5f6g7h8i9j0k1lmno` (26 chars, unique, URL-safe)
 
 ---
 
 ## 3. Storage Model: Two Layers
+
+HotelDruid uses only individual files for storage and never a database. Each collection is a folder of JSON files under the data root.
 
 ### Layer 1: Mutable State (Current Configuration)
 
 **Collections** (directories under `data/collections/`):
 - `rooms/` — current room definitions
 - `tariffs/` — current room-rate tariffs
-- `guests/` — current guest records
-- `templates/` — contract and email templates
-- `settings/` — application configuration
+- `clients/` — current guest records
+- `contract_templates/` — contract and email templates
+- `system_configuration/` — application configuration
 - `bookings/` — current booking state
 
 **Structure:**
@@ -105,8 +96,9 @@ data/
   collections/
     rooms/
       _index.json                      ← Human-readable mapping
-      a1b2c3d4e5f6g7h8i9j0k1l2.json   ← GUID-base32 data file
-      b2c3d4e5f6g7h8i9j0k1l2m3.json
+      _cache.json                      ← Derived v2 read cache
+      a1b2c3d4e5f6g7h8i9j0k1lmno.json  ← GUID-base32 data file
+      b2c3d4e5f6g7h8i9j0k1lmnopq.json
 ```
 
 **Index file** (`_index.json`):
@@ -117,9 +109,9 @@ data/
     "lastRebuilt": "2025-12-14T10:00:00Z",
     "collectionName": "rooms"
   },
-  "Room-1": "a1b2c3d4e5f6g7h8i9j0k1l2",
-  "Room-2": "b2c3d4e5f6g7h8i9j0k1l2m3",
-  "Standard-Double": "c3d4e5f6g7h8i9j0k1l2m3n4"
+  "Room-1": "a1b2c3d4e5f6g7h8i9j0k1lmno",
+  "Room-2": "b2c3d4e5f6g7h8i9j0k1lmnopq",
+  "Standard-Double": "c3d4e5f6g7h8i9j0k1lmnopqr"
 }
 ```
 
@@ -129,10 +121,10 @@ data/
 - ✅ Can be **rebuilt on-demand** by scanning data files (self-healing)
 - ✅ Updated atomically whenever a new asset is created/renamed
 
-**Data file** (e.g., `a1b2c3d4e5f6g7h8i9j0k1l2.json`):
+**Data file** (e.g., `a1b2c3d4e5f6g7h8i9j0k1lmno.json`):
 ```json
 {
-  "id": "a1b2c3d4e5f6g7h8i9j0k1l2",
+  "id": "a1b2c3d4e5f6g7h8i9j0k1lmno",
   "name": "Room-1",
   "capacity": 2,
   "pricePerNight": 50,
@@ -203,6 +195,8 @@ data/
 - ✅ **Self-documenting**: Full context captured (rates, guest info, charges at time of transaction)
 - ✅ **Efficient**: Load snapshot + apply N sequences instead of 10K+ entries
 
+A large collection also keeps a derived `_cache.json` (version 2) beside the entity files. The cache stores the documents and a stamp of each file's length and write time. A cold list read uses that cache when the stamps still match. A missing, stale, or unreadable cache is rebuilt from the individual files. Those files stay the source of truth. A ledger day keeps `_snapshot.json` beside the `_seq_*.json` lines. A cold day read loads the snapshot and then the later sequence files.
+
 ---
 
 ## 4. Explicit Data Storage (No Computed Defaults)
@@ -222,7 +216,7 @@ data/
 ```json
 // ✅ CORRECT: Store what was explicitly set
 {
-  "id": "a1b2c3d4e5f6g7h8i9j0k1l2",
+  "id": "a1b2c3d4e5f6g7h8i9j0k1lmno",
   "name": "Room-1",
   "capacity": 2,
   "pricePerNight": 50,      // ← Explicit even if it matches config default
@@ -232,7 +226,7 @@ data/
 
 // ❌ WRONG: Don't omit defaults and apply them at read time
 {
-  "id": "a1b2c3d4e5f6g7h8i9j0k1l2",
+  "id": "a1b2c3d4e5f6g7h8i9j0k1lmno",
   "name": "Room-1",
   "capacity": 2
   // Missing pricePerNight — will be filled later (bad!)
@@ -271,7 +265,7 @@ public class Room
 **Storage Shape** (`rooms/{id}.json`):
 ```json
 {
-  "id": "a1b2c3d4e5f6g7h8i9j0k1l2",
+  "id": "a1b2c3d4e5f6g7h8i9j0k1lmno",
   "name": "Room-1",
   "capacity": 2,
   "roomType": "Standard",
@@ -288,8 +282,8 @@ public class Room
     "version": "1",
     "lastRebuilt": "2025-12-14T10:00:00Z"
   },
-  "Room-1": "a1b2c3d4e5f6g7h8i9j0k1l2",
-  "Room-2": "b2c3d4e5f6g7h8i9j0k1l2m3"
+  "Room-1": "a1b2c3d4e5f6g7h8i9j0k1lmno",
+  "Room-2": "b2c3d4e5f6g7h8i9j0k1lmnopq"
 }
 ```
 
@@ -398,6 +392,12 @@ graph TD
     F[HotelDruid.Api.Tests]
     G[HotelDruid.Client.Tests]
     H[HotelDruid.Migration.Tests]
+    MT[HotelDruid.Manager.Tests]
+    MCP[HotelDruid.Mcp.Tests]
+    PT[HotelDruid.Pat.Tests]
+    CT[HotelDruid.Channels.Tests]
+    HT[HotelDruid.Channels.Host.Tests]
+    PW[HotelDruid.Playwright.Tests]
   end
   A --> B
   A --> C
@@ -420,6 +420,12 @@ graph TD
   A --> F
   A --> G
   A --> H
+  A --> MT
+  A --> MCP
+  A --> PT
+  A --> CT
+  A --> HT
+  A --> PW
   B --> D
   B --> CH
   B --> SS
@@ -437,9 +443,15 @@ graph TD
   F --> B
   G --> C
   H --> E
+  MT --> M
+  MCP --> B
+  PT --> P
+  CT --> CH
+  HT --> HO
+  PW --> B
 ```
 
-The project map above is the solution layout. Channel connectors live in `components/channels`. Secure storage and TLS live in `components/extensions`. The component and connectivity map, including optional add-ons and TLS, is in [17.1 Component and connectivity map](#171-component-and-connectivity-map).
+The project map above is the solution layout. `HotelDruid.slnx` lists the `src`, `components`, and `tests` projects. `HotelDruid.Migration`, `HotelDruid.Migration.Tests`, and the other tools sit beside that solution. Channel connectors live in `components/channels`. Secure storage and TLS live in `components/extensions`. The component and connectivity map, including optional add-ons and TLS, is in [17.1 Component and connectivity map](#171-component-and-connectivity-map).
 
 ---
 
@@ -658,6 +670,8 @@ The per-booking transaction list is `BookingTransactionProjection`, not a reposi
 
 ### Phase 2: API Endpoints
 
+These room routes shipped. The current API also serves bookings, clients, tariffs, the ledger, export, import, and the other desk collections.
+
 **Deliverable**: REST endpoints for rooms
 
 **Endpoints:**
@@ -676,6 +690,8 @@ The per-booking transaction list is `BookingTransactionProjection`, not a reposi
 ---
 
 ### Phase 3: Blazor UI
+
+The Blazor desk shipped. Home, reservations, rooms, calendar, ledger, and the other pages are the current UI.
 
 **Deliverable**: Room list and management UI
 
@@ -703,13 +719,14 @@ The per-booking transaction list is `BookingTransactionProjection`, not a reposi
 
 ## 14. Current File Store Structure for Core Entities
 
-This section reflects the currently implemented on-disk layout in the API.
+This section reflects the currently implemented on-disk layout in the API. HotelDruid uses only individual files for storage and never a database.
 
 ### 14.1 Standard Collection Storage
 
 All mutable entities are persisted under `dataRoot/collections/{collectionName}` with:
 - one `_index.json` for human key to internal id lookup
 - one `{id}.json` file per document (id is GUID-base32, 26 chars)
+- one derived `_cache.json` (version 2) for a cold list read of a large collection. The entity files stay the source of truth. A missing or stale cache is rebuilt from those files. A large hotel may also shard document files into two-character folders.
 
 ```mermaid
 flowchart TB
@@ -722,6 +739,7 @@ flowchart TB
   C --> CB[cancelled_bookings]
 
   R --> RI[_index.json name to id]
+  R --> RC[_cache.json v2 derived]
   R --> RF[id.json RoomStorageModel]
 
   B --> BI[_index.json key year_guid to id]
@@ -737,6 +755,8 @@ flowchart TB
   CB --> CBF[id.json CancelledBookingStorageModel]
 
   DR --> LG[ledger year/month/day]
+  LG --> LS[_snapshot.json]
+  LG --> LQ[_seq_NNN.json]
   DR --> BIDX[bookings/bookingId]
   BIDX --> LIDX[_ledger_index.json]
 ```
@@ -806,22 +826,32 @@ await SaveIndexAsync(collectionName, index);
 
 ## 15. API Caching Layers and Invalidation
 
-The API currently uses three cache layers, each with different scope and invalidation semantics.
+The API currently uses these cache layers, each with different scope and invalidation semantics. The hotel still lives in individual files. These caches are derived copies.
 
 ### 15.1 Cache Layers Summary
 
-1. Endpoint query cache (Phase 3)
+1. Endpoint query cache
 - Scope: API response-building queries (for example list bookings by year, list rooms)
 - Keying: endpoint-specific cache key string
 - Invalidation: tag-based (`InvalidateTag("rooms")`, `InvalidateTag("bookings")`)
 - TTL: configurable (`EndpointQueryCacheTtlSeconds`)
 
-2. Key-value in-memory cache (Phase 1)
+2. Key-value in-memory cache
 - Scope: index and document objects per collection in process memory
 - Invalidation: collection invalidation on create/update/delete/rebuild/delete-collection
 - Bounds: collection count cap and expiration
 
-3. Cross-instance version invalidation (Phase 2)
+3. Derived `_cache.json` v2
+- Scope: a cold list read of a large collection, before the in-memory copy is warm
+- Contents: documents plus a stamp of each entity file's length and write time
+- Invalidation: a write deletes the cache. A missing, stale, or unreadable cache is rebuilt from the individual files
+
+4. Ledger `_snapshot.json`
+- Scope: a cold read of one ledger day
+- Contents: the consolidated lines up to `sequenceAt`
+- Read path: load the snapshot, then apply later `_seq_*.json` files
+
+5. Cross-instance version invalidation
 - Scope: coherence across multiple API processes using same data root
 - Mechanism: shared version-stamp files under `.cache-invalidation`
 - Effect: stale in-process entries are dropped on next read check
@@ -1217,27 +1247,31 @@ flowchart LR
 | Manager to API | Local | Health, stage, switch |
 
 **Scalability notes:**
-- Run multiple API replicas behind a reverse proxy/ingress.
+- One hotel is one API process and one data folder of individual files. Several hotels on one computer are one process each.
+- Multi-instance replicas of the same hotel would need distributed locking or a message queue. Hotel link is the current way to share one hotel across desks: one publisher keeps the order.
 - Keep identity and TLS termination outside application code.
-- Persist data on durable volumes and plan for backup/restore workflows.
+- Persist the data folder on a durable volume and plan for backup/restore workflows.
 - Add health checks and readiness probes at proxy and API layers.
 
 ---
 
-## 18. Getting Started
+## 18. Build, tests, and CI
 
-**Next Steps:**
-1. Create `src/HotelDruid.Services/` project
-2. Implement `FileKeyValueStore` with unit tests
-3. Implement `IRoomRepository` with unit tests
-4. Create `/api/rooms` endpoints
-5. Wire Blazor UI to API
+The store, repositories, room routes, and Blazor desk are in the current tree. `FileKeyValueStore` lives in `src/HotelDruid.Api`.
 
-**Testing Strategy:**
-- Unit tests for concurrency (multiple threads)
-- Integration tests for file I/O
-- HTTP client tests for API endpoints
-- Manual testing with Postman
+Build with `./deploy/build/build.ps1`. Run the tests with `./deploy/build/test.ps1`.
+
+GitHub Actions workflow **Build and Publish Deployment Package** on a push or pull request to `blazor`:
+
+- `build-deployment-package` on `windows-latest` builds the package and the CycloneDX SBOM files
+- `test` on `ubuntu-latest` runs API, Client, Manager, MCP, PAT, Channels, Channels.Host, and Migration
+- `playwright` on `ubuntu-24.04` runs `HotelDruid.Playwright.Tests`
+- `windows-test` on `windows-latest` runs `./deploy/build/test.ps1`, including Playwright
+- `container` builds the hotel and hosted-agent images
+- `performance` times Hotel Belvedere. A manual run can add Demo Beachfront
+- `publish-release` runs on a push after the other jobs
+
+On `blazor` the per-project counts are API 834, Client 209, Manager 21, MCP 13, PAT 5, Channels 40, Channels.Host 77, Migration 26, Playwright 7.
 
 ---
 
@@ -1247,7 +1281,7 @@ This section documents the latest implemented behavior for first-run setup, syst
 
 ### 19.1 Configuration Persistence Model
 
-- Configuration is persisted in the same file-backed object store pattern as other entities.
+- Configuration is persisted in the same file-backed object store pattern as other entities. HotelDruid uses only individual files for storage and never a database.
 - Collection: `system_configuration`
 - Logical singleton key: `system`
 - Runtime store abstraction: `ISystemConfigurationStore`
@@ -1258,8 +1292,10 @@ Configuration API endpoints:
 - `DELETE /api/system/configuration`
 
 Export/import integration:
+- Export writes a ZIP package. `PackageBuilder` records file storage in the export metadata (`DatabaseType` is `Files`).
 - Export includes a canonical `system_configuration` table when configuration exists.
 - Import can ingest `system_configuration` and persist it into the configured data store.
+- Desk languages are English, Spanish, Italian, and German.
 
 ### 19.2 Setup State Detection and Admin Gating
 
@@ -1333,17 +1369,22 @@ Implemented regression tests cover:
 - non-healed invalid-entity paths returning `404`
 
 
-## 20. Future Considerations
+## 20. Roadmap
 
-**Scalability Options** (when/if needed):
-- Multi-instance deployment — would need distributed locking or message queue
-- Cloud migration — ledger + snapshots make this natural
+Export/import ZIP packages and desk languages (en, es, it, de) have shipped. `PackageBuilder` writes the canonical package and records file storage in the export metadata. The desk replies in English, Spanish, Italian, and German.
 
-**Features** (Phases 2+):
-- Export/import ZIP packages (canonical format)
-- i18n (en, es, it, de)
-- Advanced billing logic
-- Integration APIs
+Current order:
+
+1. Advanced billing
+2. Integration APIs
+3. Container/cloud deployment. Multi-instance would need distributed locking or a message queue. The ledger and snapshots make a cloud move natural. CI shows Linux is faster for the file-heavy store: API tests take 4m35s on Linux versus 7m32s on Windows, which favours Linux containers.
+
+The e-ink calendar display is an extension/add-on, not core.
+
+Parked:
+
+- OTA partner certification and live onboarding for Booking.com, Google Hotels, Expedia, and Airbnb. Dry-run stays on.
+- Card payments as an add-on. OTA payment-detail exchange stays locked off.
 
 ---
 
@@ -1353,7 +1394,7 @@ For electronic processing, the industry-standard SBOM formats are:
 - **SPDX** — broadly used for license and compliance exchange
 - **CycloneDX** — broadly used for application security and dependency analysis
 
-For this project, **CycloneDX JSON** is a practical format to embed in documentation because it is both machine-readable and easy to inspect in a fenced code block. The canonical SBOM should still be generated as a build artifact in CI/CD; the embedded example below is an architecture-level snapshot of the current solution structure and direct dependencies.
+`./deploy/build/build.ps1` already generates the canonical CycloneDX files with `dotnet CycloneDX`: `artifacts/sbom/HotelDruid.Api.sbom.cdx.json` and `artifacts/sbom/HotelDruid.Client.sbom.cdx.json`. The **Build and Publish Deployment Package** workflow uploads those files as `hoteldruid-sbom-<run>` and includes them in the `blazor-latest` release. Those generated artifacts are the source of truth. The embedded example below is an architecture-level snapshot of the current product version, the SDK in `global.json`, the solution projects, and the direct NuGet package references.
 
 ### 21.1 Embedded CycloneDX Example
 
@@ -1362,14 +1403,14 @@ For this project, **CycloneDX JSON** is a practical format to embed in documenta
   "bomFormat": "CycloneDX",
   "specVersion": "1.6",
   "version": 1,
-  "serialNumber": "urn:uuid:4d4d7d56-2d69-4d6f-bf70-eef0ea7d7d0b",
+  "serialNumber": "urn:uuid:8c2a1f0e-6b47-4d91-9a3c-2e5f7b8d4a10",
   "metadata": {
-    "timestamp": "2026-05-23T00:00:00Z",
+    "timestamp": "2026-12-29T00:00:00Z",
     "component": {
       "type": "application",
       "name": "HotelDruid",
       "version": "4.10.12",
-      "description": "Blazor WebAssembly frontend with ASP.NET Core API backend for hotel management.",
+      "description": "Blazor WebAssembly frontend with ASP.NET Core API backend for hotel management. Storage is individual files, never a database.",
       "components": [
         {
           "type": "framework",
@@ -1433,6 +1474,222 @@ For this project, **CycloneDX JSON** is a practical format to embed in documenta
       ]
     },
     {
+      "type": "application",
+      "bom-ref": "pkg:generic/hoteldruid.manager@4.10.12",
+      "name": "HotelDruid.Manager",
+      "version": "4.10.12",
+      "purl": "pkg:generic/hoteldruid.manager@4.10.12",
+      "properties": [
+        {
+          "name": "targetFramework",
+          "value": "net10.0"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:generic/hoteldruid.pat@4.10.12",
+      "name": "HotelDruid.Pat",
+      "version": "4.10.12",
+      "purl": "pkg:generic/hoteldruid.pat@4.10.12",
+      "properties": [
+        {
+          "name": "targetFramework",
+          "value": "net10.0"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:generic/hoteldruid.channels@4.10.12",
+      "name": "HotelDruid.Channels",
+      "version": "4.10.12",
+      "purl": "pkg:generic/hoteldruid.channels@4.10.12",
+      "properties": [
+        {
+          "name": "targetFramework",
+          "value": "net10.0"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "pkg:generic/hoteldruid.channels.agent@4.10.12",
+      "name": "HotelDruid.Channels.Agent",
+      "version": "4.10.12",
+      "purl": "pkg:generic/hoteldruid.channels.agent@4.10.12",
+      "properties": [
+        {
+          "name": "targetFramework",
+          "value": "net10.0"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:generic/hoteldruid.channels.host.core@4.10.12",
+      "name": "HotelDruid.Channels.Host.Core",
+      "version": "4.10.12",
+      "purl": "pkg:generic/hoteldruid.channels.host.core@4.10.12",
+      "properties": [
+        {
+          "name": "targetFramework",
+          "value": "net10.0"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:generic/hoteldruid.channels.otaxml@4.10.12",
+      "name": "HotelDruid.Channels.OtaXml",
+      "version": "4.10.12",
+      "purl": "pkg:generic/hoteldruid.channels.otaxml@4.10.12",
+      "properties": [
+        {
+          "name": "targetFramework",
+          "value": "net10.0"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:generic/hoteldruid.channels.bookingcom@4.10.12",
+      "name": "HotelDruid.Channels.BookingCom",
+      "version": "4.10.12",
+      "purl": "pkg:generic/hoteldruid.channels.bookingcom@4.10.12",
+      "properties": [
+        {
+          "name": "targetFramework",
+          "value": "net10.0"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:generic/hoteldruid.channels.google@4.10.12",
+      "name": "HotelDruid.Channels.Google",
+      "version": "4.10.12",
+      "purl": "pkg:generic/hoteldruid.channels.google@4.10.12",
+      "properties": [
+        {
+          "name": "targetFramework",
+          "value": "net10.0"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:generic/hoteldruid.channels.expedia@4.10.12",
+      "name": "HotelDruid.Channels.Expedia",
+      "version": "4.10.12",
+      "purl": "pkg:generic/hoteldruid.channels.expedia@4.10.12",
+      "properties": [
+        {
+          "name": "targetFramework",
+          "value": "net10.0"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:generic/hoteldruid.channels.airbnb@4.10.12",
+      "name": "HotelDruid.Channels.Airbnb",
+      "version": "4.10.12",
+      "purl": "pkg:generic/hoteldruid.channels.airbnb@4.10.12",
+      "properties": [
+        {
+          "name": "targetFramework",
+          "value": "net10.0"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:generic/hoteldruid.channels.website@4.10.12",
+      "name": "HotelDruid.Channels.Website",
+      "version": "4.10.12",
+      "purl": "pkg:generic/hoteldruid.channels.website@4.10.12",
+      "properties": [
+        {
+          "name": "targetFramework",
+          "value": "net10.0"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "pkg:generic/hoteldruid.channels.host@4.10.12",
+      "name": "HotelDruid.Channels.Host",
+      "version": "4.10.12",
+      "purl": "pkg:generic/hoteldruid.channels.host@4.10.12",
+      "properties": [
+        {
+          "name": "targetFramework",
+          "value": "net10.0"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:generic/hoteldruid.extensions.securestorage@4.10.12",
+      "name": "HotelDruid.Extensions.SecureStorage",
+      "version": "4.10.12",
+      "purl": "pkg:generic/hoteldruid.extensions.securestorage@4.10.12",
+      "properties": [
+        {
+          "name": "targetFramework",
+          "value": "net10.0"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:generic/hoteldruid.extensions.tls@4.10.12",
+      "name": "HotelDruid.Extensions.Tls",
+      "version": "4.10.12",
+      "purl": "pkg:generic/hoteldruid.extensions.tls@4.10.12",
+      "properties": [
+        {
+          "name": "targetFramework",
+          "value": "net10.0"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "pkg:generic/hoteldruid.migration@4.10.12",
+      "name": "HotelDruid.Migration",
+      "version": "4.10.12",
+      "purl": "pkg:generic/hoteldruid.migration@4.10.12",
+      "properties": [
+        {
+          "name": "targetFramework",
+          "value": "net10.0"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.AspNetCore.Authentication.JwtBearer@10.0.16",
+      "name": "Microsoft.AspNetCore.Authentication.JwtBearer",
+      "version": "10.0.16",
+      "purl": "pkg:nuget/Microsoft.AspNetCore.Authentication.JwtBearer@10.0.16"
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.AspNetCore.Authentication.Negotiate@10.0.16",
+      "name": "Microsoft.AspNetCore.Authentication.Negotiate",
+      "version": "10.0.16",
+      "purl": "pkg:nuget/Microsoft.AspNetCore.Authentication.Negotiate@10.0.16"
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.Bcl.Cryptography@10.0.16",
+      "name": "Microsoft.Bcl.Cryptography",
+      "version": "10.0.16",
+      "purl": "pkg:nuget/Microsoft.Bcl.Cryptography@10.0.16"
+    },
+    {
       "type": "library",
       "bom-ref": "pkg:nuget/Microsoft.AspNetCore.OpenApi@10.0.16",
       "name": "Microsoft.AspNetCore.OpenApi",
@@ -1441,10 +1698,38 @@ For this project, **CycloneDX JSON** is a practical format to embed in documenta
     },
     {
       "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.OpenApi@2.13.1",
+      "name": "Microsoft.OpenApi",
+      "version": "2.13.1",
+      "purl": "pkg:nuget/Microsoft.OpenApi@2.13.1"
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/ModelContextProtocol.AspNetCore@2.4.1",
+      "name": "ModelContextProtocol.AspNetCore",
+      "version": "2.4.1",
+      "purl": "pkg:nuget/ModelContextProtocol.AspNetCore@2.4.1"
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/QRCoder@1.9.0",
+      "name": "QRCoder",
+      "version": "1.9.0",
+      "purl": "pkg:nuget/QRCoder@1.9.0"
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:nuget/Microsoft.AspNetCore.Components.WebAssembly@10.0.16",
       "name": "Microsoft.AspNetCore.Components.WebAssembly",
       "version": "10.0.16",
       "purl": "pkg:nuget/Microsoft.AspNetCore.Components.WebAssembly@10.0.16"
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.AspNetCore.Components.WebAssembly.Authentication@10.0.16",
+      "name": "Microsoft.AspNetCore.Components.WebAssembly.Authentication",
+      "version": "10.0.16",
+      "purl": "pkg:nuget/Microsoft.AspNetCore.Components.WebAssembly.Authentication@10.0.16"
     },
     {
       "type": "library",
@@ -1459,6 +1744,27 @@ For this project, **CycloneDX JSON** is a practical format to embed in documenta
       "name": "Microsoft.Extensions.Localization",
       "version": "10.0.16",
       "purl": "pkg:nuget/Microsoft.Extensions.Localization@10.0.16"
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/MySqlConnector@3.0.0",
+      "name": "MySqlConnector",
+      "version": "3.0.0",
+      "purl": "pkg:nuget/MySqlConnector@3.0.0"
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/Microsoft.Data.Sqlite@10.0.16",
+      "name": "Microsoft.Data.Sqlite",
+      "version": "10.0.16",
+      "purl": "pkg:nuget/Microsoft.Data.Sqlite@10.0.16"
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:nuget/System.CommandLine@2.0.16",
+      "name": "System.CommandLine",
+      "version": "2.0.16",
+      "purl": "pkg:nuget/System.CommandLine@2.0.16"
     }
   ],
   "dependencies": [
@@ -1466,7 +1772,17 @@ For this project, **CycloneDX JSON** is a practical format to embed in documenta
       "ref": "pkg:generic/hoteldruid.api@4.10.12",
       "dependsOn": [
         "pkg:generic/hoteldruid.shared@4.10.12",
-        "pkg:nuget/Microsoft.AspNetCore.OpenApi@10.0.16"
+        "pkg:generic/hoteldruid.pat@4.10.12",
+        "pkg:generic/hoteldruid.channels@4.10.12",
+        "pkg:generic/hoteldruid.extensions.securestorage@4.10.12",
+        "pkg:generic/hoteldruid.extensions.tls@4.10.12",
+        "pkg:nuget/Microsoft.AspNetCore.Authentication.JwtBearer@10.0.16",
+        "pkg:nuget/Microsoft.AspNetCore.Authentication.Negotiate@10.0.16",
+        "pkg:nuget/Microsoft.Bcl.Cryptography@10.0.16",
+        "pkg:nuget/Microsoft.AspNetCore.OpenApi@10.0.16",
+        "pkg:nuget/Microsoft.OpenApi@2.13.1",
+        "pkg:nuget/ModelContextProtocol.AspNetCore@2.4.1",
+        "pkg:nuget/QRCoder@1.9.0"
       ]
     },
     {
@@ -1474,6 +1790,7 @@ For this project, **CycloneDX JSON** is a practical format to embed in documenta
       "dependsOn": [
         "pkg:generic/hoteldruid.shared@4.10.12",
         "pkg:nuget/Microsoft.AspNetCore.Components.WebAssembly@10.0.16",
+        "pkg:nuget/Microsoft.AspNetCore.Components.WebAssembly.Authentication@10.0.16",
         "pkg:nuget/Microsoft.AspNetCore.Components.WebAssembly.DevServer@10.0.16",
         "pkg:nuget/Microsoft.Extensions.Localization@10.0.16"
       ]
@@ -1481,6 +1798,108 @@ For this project, **CycloneDX JSON** is a practical format to embed in documenta
     {
       "ref": "pkg:generic/hoteldruid.shared@4.10.12",
       "dependsOn": []
+    },
+    {
+      "ref": "pkg:generic/hoteldruid.manager@4.10.12",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:generic/hoteldruid.pat@4.10.12",
+      "dependsOn": [
+        "pkg:generic/hoteldruid.shared@4.10.12"
+      ]
+    },
+    {
+      "ref": "pkg:generic/hoteldruid.channels@4.10.12",
+      "dependsOn": [
+        "pkg:generic/hoteldruid.shared@4.10.12"
+      ]
+    },
+    {
+      "ref": "pkg:generic/hoteldruid.channels.agent@4.10.12",
+      "dependsOn": [
+        "pkg:generic/hoteldruid.channels@4.10.12"
+      ]
+    },
+    {
+      "ref": "pkg:generic/hoteldruid.channels.host.core@4.10.12",
+      "dependsOn": [
+        "pkg:generic/hoteldruid.channels@4.10.12"
+      ]
+    },
+    {
+      "ref": "pkg:generic/hoteldruid.channels.otaxml@4.10.12",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:generic/hoteldruid.channels.bookingcom@4.10.12",
+      "dependsOn": [
+        "pkg:generic/hoteldruid.channels@4.10.12",
+        "pkg:generic/hoteldruid.channels.host.core@4.10.12",
+        "pkg:generic/hoteldruid.channels.otaxml@4.10.12"
+      ]
+    },
+    {
+      "ref": "pkg:generic/hoteldruid.channels.google@4.10.12",
+      "dependsOn": [
+        "pkg:generic/hoteldruid.channels@4.10.12",
+        "pkg:generic/hoteldruid.channels.host.core@4.10.12",
+        "pkg:generic/hoteldruid.channels.otaxml@4.10.12"
+      ]
+    },
+    {
+      "ref": "pkg:generic/hoteldruid.channels.expedia@4.10.12",
+      "dependsOn": [
+        "pkg:generic/hoteldruid.channels@4.10.12",
+        "pkg:generic/hoteldruid.channels.host.core@4.10.12",
+        "pkg:generic/hoteldruid.channels.otaxml@4.10.12"
+      ]
+    },
+    {
+      "ref": "pkg:generic/hoteldruid.channels.airbnb@4.10.12",
+      "dependsOn": [
+        "pkg:generic/hoteldruid.channels@4.10.12",
+        "pkg:generic/hoteldruid.channels.host.core@4.10.12"
+      ]
+    },
+    {
+      "ref": "pkg:generic/hoteldruid.channels.website@4.10.12",
+      "dependsOn": [
+        "pkg:generic/hoteldruid.channels@4.10.12",
+        "pkg:generic/hoteldruid.channels.host.core@4.10.12"
+      ]
+    },
+    {
+      "ref": "pkg:generic/hoteldruid.channels.host@4.10.12",
+      "dependsOn": [
+        "pkg:generic/hoteldruid.channels@4.10.12",
+        "pkg:generic/hoteldruid.channels.host.core@4.10.12",
+        "pkg:generic/hoteldruid.channels.otaxml@4.10.12",
+        "pkg:generic/hoteldruid.channels.bookingcom@4.10.12",
+        "pkg:generic/hoteldruid.channels.google@4.10.12",
+        "pkg:generic/hoteldruid.channels.expedia@4.10.12",
+        "pkg:generic/hoteldruid.channels.airbnb@4.10.12",
+        "pkg:generic/hoteldruid.channels.website@4.10.12"
+      ]
+    },
+    {
+      "ref": "pkg:generic/hoteldruid.extensions.securestorage@4.10.12",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:generic/hoteldruid.extensions.tls@4.10.12",
+      "dependsOn": [
+        "pkg:generic/hoteldruid.extensions.securestorage@4.10.12"
+      ]
+    },
+    {
+      "ref": "pkg:generic/hoteldruid.migration@4.10.12",
+      "dependsOn": [
+        "pkg:generic/hoteldruid.shared@4.10.12",
+        "pkg:nuget/MySqlConnector@3.0.0",
+        "pkg:nuget/Microsoft.Data.Sqlite@10.0.16",
+        "pkg:nuget/System.CommandLine@2.0.16"
+      ]
     }
   ]
 }
@@ -1488,7 +1907,7 @@ For this project, **CycloneDX JSON** is a practical format to embed in documenta
 
 ### 21.2 Architectural Guidance
 
-- Keep the authoritative SBOM as a generated file published with build artifacts, not only as documentation text.
+- Keep the authoritative SBOM as the generated CI artifact, not only as documentation text.
 - Regenerate the SBOM whenever package references, target frameworks, base container images, or deployable components change.
 - If license and compliance exchange becomes the primary requirement, emit an SPDX document in addition to CycloneDX.
 
@@ -1517,7 +1936,7 @@ Saving setup writes a zero-amount journal, entry type `chart_of_accounts`, with 
 
 Base checks live with the API tests: balanced journals and filters in `LedgerApiTests`, stay and checkout and point-of-sale journals in `Layer4ApiTests`, the per-booking ledger index in `BookingLedgerHistoryTests`, and PHP money import in `PhpPackageImportTests`.
 
-What remains is a per-room timeline that separates revenue earned per night, maintenance and renovation, and issue-driven downtime, so room profitability and utilization can be read over time. The hotel manual is `docs/manual`. `deploy/build/manual.ps1` refreshes its pictures from a running desk and writes the HTML guide and the epub.
+The per-room timeline is `GET /api/reports/performance/rooms` and the desk page `/reports/performance`. It separates revenue earned per night, maintenance and renovation, and issue-driven downtime, so room profitability and utilization can be read over time. The hotel manual is `docs/manual`. `deploy/build/manual.ps1` refreshes its pictures from a running desk and writes the HTML guide and the epub.
 
 ### How a stay is classified
 
@@ -1630,17 +2049,17 @@ Access is the list of callers who signed in or tried to, newest first, with the 
 
 `Shared/NavMenu.razor` was an unused English-only menu and has been removed. `/home` was the unused Blazor template page and has been removed. The unused `/years` maintenance page and `/api/years` are gone; years now grow from the stays themselves. PHP `anni` tables are ignored on import. The desk home is `/`.
 
-Resource keys used by the screens exist in English, Italian, and Spanish. A number of one-off buttons on the older maintenance pages are still literal English (`Add User`, `Change Password`, `Settle & Close Folio`, `Remove from Archive`, `Mark Read`, and similar). Load and Edit on those pages use the shared resource keys.
+Resource keys used by the screens exist in English, Italian, Spanish, and German. A number of one-off buttons on the older maintenance pages are still literal English (`Add User`, `Change Password`, `Settle & Close Folio`, `Remove from Archive`, `Mark Read`, and similar). Load and Edit on those pages use the shared resource keys.
 
 ## 25. Backup and logs
 
-The desk backup is a scheduled call to `POST /api/export/create`, then a download of that zip. The task is `HotelDruid Backup`. It runs as the Windows user who configured it, and only while that user is signed in, so the destination can be a OneDrive folder or a network share. The service account writes the working zip under `C:\ProgramData\HotelDruid\exports` and does not need rights to the destination. How to set the folder, the time, and the retention, and which log files to prune, is the Deploy chapter of [docs/manual](docs/manual/chapters/01-deploy.md).
+The hotel backup is the data folder of individual files. There is no database. The desk backup is a scheduled call to `POST /api/export/create`, then a download of that zip. The task is `HotelDruid Backup`. It runs as the Windows user who configured it, and only while that user is signed in, so the destination can be a OneDrive folder or a network share. The service account writes the working zip under `C:\ProgramData\HotelDruid\exports` and does not need rights to the destination. How to set the folder, the time, and the retention, and which log files to prune, is the Deploy chapter of [docs/manual](docs/manual/chapters/01-deploy.md).
 
 Application logs are written to the process console. When `HOTELDRUID_LOGDIR` is set, the same lines are also one file per calendar day, `api-yyyyMMdd.log`, in that directory. On the installed desk the console is redirected to `api-startup.log`. A container group has no log directory, so `az container logs` is the console. Each export attempt appends one line to `backup.log`.
 
 ## 26. Hotel link
 
-One hotel is one data root. The link stays off until Hotel link is saved, and nothing is written under `link/` until then. The procedures, the conflict table, the size of a first connection, and both fallbacks are [docs/link-replication.md](docs/link-replication.md).
+One hotel is one data root of individual files. There is no database. The link stays off until Hotel link is saved, and nothing is written under `link/` until then. The procedures, the conflict table, the size of a first connection, and both fallbacks are [docs/link-replication.md](docs/link-replication.md).
 
 ### Desks
 
@@ -1666,7 +2085,7 @@ The replacement continues the same sequence. Desks keep the publisher name. The 
 
 ## 27. Add-ons
 
-The hotel is a desk, one booking path, and a file store. An add-on is a separate project the API loads. It stays off until Setup turns it on. It adds a capability the desk does not provide: a machine credential, or a public sales path that still writes the same stay book.
+The hotel is a desk, one booking path, and a file store of individual files. There is no database. An add-on is a separate project the API loads. It stays off until Setup turns it on. It adds a capability the desk does not provide: a machine credential, or a public sales path that still writes the same stay book.
 
 ```mermaid
 flowchart LR
@@ -1741,7 +2160,7 @@ The hotel website is its own sales channel. The website widget component serves 
 
 ### Storage keys and the export key
 
-Work in progress. Storage keys and the export key are separate.
+Storage keys and the export key are separate. Hotel files stay individual files. There is no database.
 
 The operating system holds the storage keys. Each collection folder, and the ledger folder, has its own 32-byte key under `<data>.keys/storage/`. The hotel service account can read those files. On Linux the key folder is mode `700` and each key file is mode `600`. On Windows the folder can also be marked encrypted, and BitLocker or LUKS can encrypt the disk under the files. A vault may hold the same keys. The desk and the API do not return a storage key.
 

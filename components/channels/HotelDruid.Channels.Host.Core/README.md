@@ -1,6 +1,6 @@
 # HotelDruid.Channels.Host.Core
 
-Shared hosted-agent store, options, hotel id rule, quote builder, and sample-connector file shape. Booking.com, Google, Expedia, Airbnb, the hotel website, and a custom API all use this component.
+Shared hosted-agent store, options, hotel id rule, quote builder, and sample-connector file shape. Booking.com, Google, Expedia, Airbnb, the hotel website, and a custom API all use this component. The hosted store is individual files. There is no database.
 
 See [components/README.md](../../README.md).
 

@@ -1,6 +1,6 @@
 # Deploy
 
-Everything used to put HotelDruid on a computer is in this folder.
+Everything used to put HotelDruid on a computer is in this folder. The hotel keeps its records as individual files in the data folder. There is no database.
 
 | Folder | What it is |
 | --- | --- |

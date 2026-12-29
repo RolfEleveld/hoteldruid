@@ -7,15 +7,16 @@ HotelDruid is these projects.
 | [HotelDruid.Client](HotelDruid.Client) | Blazor WebAssembly desk. The browser downloads this and calls the API. |
 | [HotelDruid.Api](HotelDruid.Api) | ASP.NET Core API. It stores the hotel as files and serves the desk. |
 | [HotelDruid.Shared](HotelDruid.Shared) | Contracts used by both. |
+| [HotelDruid.Manager](HotelDruid.Manager) | Local health, stage, and update helper beside the API. |
 | [HotelDruid.Pat](HotelDruid.Pat) | Personal access token add-on. The API loads it. Tokens stay in the hotel data folder. |
 
 Channel components and extensions live in [components](../components/README.md). The hotel API stays here and loads those projects.
 
-The API is the program that a desk install and a container both run. The client is copied into the API `wwwroot` by the build. A PHP MySQL or SQLite database is loaded by [tools/HotelDruid.Migration](../tools/HotelDruid.Migration/README.md). The steps are in [Import a PHP hotel](../docs/import-from-php.md).
+The API is the program that a desk install and a container both run. The client is copied into the API `wwwroot` by the build. HotelDruid uses only individual files for storage and never a database. A PHP MySQL or SQLite database is loaded by [tools/HotelDruid.Migration](../tools/HotelDruid.Migration/README.md). The steps are in [Import a PHP hotel](../docs/import-from-php.md).
 
 ## Configuration
 
-System configuration is stored in the same file store as the other hotel records.
+System configuration is stored in the same individual files as the other hotel records. There is no database.
 
 - `GET /api/system/configuration`
 - `PUT /api/system/configuration`

@@ -1,6 +1,6 @@
 # HotelDruid Migration Tool
 
-Reads a legacy HotelDruid (PHP) MySQL or SQLite database and loads it into the Blazor desk. The host steps are in [docs/import-from-php.md](../../docs/import-from-php.md). PostgreSQL is not a reader.
+Reads a legacy HotelDruid (PHP) MySQL or SQLite database and loads it into the Blazor desk. The current hotel then keeps that data as individual files. There is no database. The host steps are in [docs/import-from-php.md](../../docs/import-from-php.md). PostgreSQL is not a reader.
 
 ## Modes
 

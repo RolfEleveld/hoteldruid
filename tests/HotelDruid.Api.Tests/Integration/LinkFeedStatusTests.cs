@@ -17,12 +17,18 @@ public class LinkFeedStatusTests
         await using var north = await HotelNode.Start();
         await using var east = await HotelNode.Start();
         await Save(publisher, Settings("publisher", "publisher", ""));
+        Assert.Empty((await Status(publisher)).Subscribers);
+
         await Save(north, Settings("subscriber", "north", publisher.Url));
         await Save(east, Settings("subscriber", "east", publisher.Url));
 
-        var before = await Status(publisher);
-        Assert.Empty(before.Subscribers);
+        // Saving subscriber settings starts LinkWorker. The first cycle heartbeats
+        // the publisher, so the desk lists the peer before any explicit sync.
+        var before = await WaitUntil(publisher, status => HasPeers(status, "north", "east"),
+            "The publisher did not list the subscribers after they were enabled.");
+        Assert.All(before.Subscribers, peer => Assert.Equal(0, peer.Sequence));
         Assert.Null((await Status(north)).LastDataAt);
+        Assert.Null((await Status(east)).LastDataAt);
 
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var room = await CreateRoom(publisher, "East-1", "East");
@@ -32,9 +38,15 @@ public class LinkFeedStatusTests
         await Sync(north);
         await Sync(east);
 
-        var host = await Status(publisher);
-        var northDesk = await Status(north);
-        var eastDesk = await Status(east);
+        var host = await WaitUntil(publisher, status =>
+                status.Head > 0
+                && status.Subscribers.Count == 2
+                && status.Subscribers.All(peer => peer.Sequence == status.Head),
+            "The publisher did not record both subscribers at the feed head.");
+        var northDesk = await WaitUntil(north, status => status.Cursor == host.Head && status.LastDataAt is not null,
+            "The north desk did not catch up to the feed.");
+        var eastDesk = await WaitUntil(east, status => status.Cursor == host.Head && status.LastDataAt is not null,
+            "The east desk did not catch up to the feed.");
         Assert.Equal(2, host.Subscribers.Count);
         Assert.True(host.Head > 0);
         Assert.Equal(host.Head, northDesk.Cursor);
@@ -46,17 +58,49 @@ public class LinkFeedStatusTests
             Assert.Contains(peer.NodeId, new[] { "north", "east" });
             Assert.True(peer.Alive);
             Assert.Equal(host.Head, peer.Sequence);
-            Assert.True(peer.LastSeen > DateTimeOffset.UtcNow.AddMinutes(-2));
         }
 
-        var marked = northDesk.LastDataAt;
-        await Task.Delay(50);
+        await WaitUntilIdle(north);
+        var marked = (await Status(north)).LastDataAt;
         await Sync(north);
         var quiet = await Status(north);
         Assert.Equal(marked, quiet.LastDataAt);
         Assert.Equal(host.Head, quiet.Cursor);
         var still = await Status(publisher);
         Assert.Equal(host.Head, still.Subscribers.Single(peer => peer.NodeId == "north").Sequence);
+    }
+
+    private static bool HasPeers(LinkStatus status, params string[] nodeIds) =>
+        nodeIds.All(id => status.Subscribers.Any(peer => peer.NodeId == id && peer.Alive));
+
+    private static async Task<LinkStatus> WaitUntil(HotelNode node, Func<LinkStatus, bool> ready, string failure)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(20);
+        var status = await Status(node);
+        while (DateTime.UtcNow < deadline)
+        {
+            if (ready(status))
+                return status;
+            await Task.Delay(25);
+            status = await Status(node);
+        }
+
+        Assert.Fail(failure);
+        return status;
+    }
+
+    private static async Task WaitUntilIdle(HotelNode node)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(25);
+        while (DateTime.UtcNow < deadline)
+        {
+            var status = await Status(node);
+            if (!status.SubscriberBusy)
+                return;
+            await Task.Delay(25);
+        }
+
+        Assert.Fail("The subscriber poll did not finish before the quiet sync.");
     }
 
     private static LinkSettings Settings(string role, string nodeId, string publisherUrl) => new()

@@ -1,6 +1,6 @@
 # HotelDruid.Extensions.SecureStorage
 
-Secure storage extension. Storage keys stay outside the data folder. Hotel files and export packages use this cipher.
+Secure storage extension. Storage keys stay outside the data folder. Hotel files and export packages use this cipher. The hotel stays individual files. There is no database.
 
 TLS depends on this extension. See [components/README.md](../../README.md).
 
