@@ -1,10 +1,10 @@
 # HotelDruid
 
-HotelDruid 4.10.12 is updated work from the original HotelDruid. The desk is Blazor. The hotel is an ASP.NET program. The people at the desk use a browser. The hotel itself is a set of files on that computer.
+HotelDruid 4.10.12 is updated work from the original HotelDruid. The desk is Blazor. The hotel is an ASP.NET program. The people at the desk use a browser. The hotel itself is a set of individual files on that computer. There is no database.
 
 ## Description
 
-The desk is a Blazor WebAssembly client. The program behind it is an ASP.NET Core API. Both are .NET. The API keeps the rooms, the stays, the guests, and the ledger in a file store. Guests, stays, stay charges, stay guests, and ledger lines stay in memory after the first read. A write clears that copy. A desk install and a container run that same API. The client is served from it.
+The desk is a Blazor WebAssembly client. The program behind it is an ASP.NET Core API. Both are .NET. The API keeps the rooms, the stays, the guests, and the ledger in individual files. There is no database. Guests, stays, stay charges, stay guests, and ledger lines stay in memory after the first read. A write clears that copy. A desk install and a container run that same API. The client is served from it.
 
 One hotel is one data folder and one listen port. Several hotels on one computer are one process each, each with its own folder and its own port. The commands are in [Port and data folder](#port-and-data-folder). The same steps, for one desk and for several hotels, are in [deploy/README.md](deploy/README.md).
 
@@ -34,7 +34,7 @@ The ledger is the money posted to the hotel.
 
 ## Architecture
 
-One hotel is one data root on one machine. A large hotel keeps new files in smaller folders. The link is off until **Hotel link** is saved, and that hotel then behaves as a single desk.
+One hotel is one data root of individual files on one machine. There is no database. A large hotel keeps new files in smaller folders. The link is off until **Hotel link** is saved, and that hotel then behaves as a single desk.
 
 A chain has one publisher. Every other desk is a subscriber and calls the publisher over HTTP. The publisher does not call back. Bodies are gzip JSON. The shared secret is the header `X-HotelDruid-Link`. A subscriber pushes its own saves and holds one feed request open; a new record ends that request. The place marker is a sequence number, `after={seq}`, kept in `link/cursor.txt`. It is not a timestamp.
 
@@ -221,15 +221,15 @@ The picture guide for the desk is [docs/manual](docs/manual/README.md). Open [Ho
 
 | Path | What it is |
 | --- | --- |
-| [src](src/README.md) | The client, the API, the shared contracts, and the PAT and channel add-ons. |
+| [src](src/README.md) | The client, the API, the shared contracts, the Manager, and the PAT add-on. |
 | [deploy](deploy/README.md) | Build scripts, the container, the winget manifest, and the port and data folder for one hotel or several on one machine. |
 | [docs](docs/README.md) | The hotel manual and the notes for people who host the program. |
-| [tests](tests) | API, client, migration, and booking-finance Playwright tests. Run them with `./deploy/build/test.ps1`. |
+| [tests](tests) | API, Client, Manager, MCP, PAT, Channels, Channels.Host, Migration, and booking-finance Playwright tests. Run them with `./deploy/build/test.ps1`. |
 | [tools/HotelDruid.Migration](tools/HotelDruid.Migration/README.md) | Read a PHP HotelDruid MySQL or SQLite database into a running desk. The steps are in [Import a PHP hotel](docs/import-from-php.md). |
 
 ## CI artefacts
 
-A push or a pull request to `blazor` runs [the build](.github/workflows/build-deployment-package.yml), which calls `./deploy/build/build.ps1`. The same run times Hotel Belvedere. The numbers are on the job summary.
+A push or a pull request to `blazor` runs [the build](.github/workflows/build-deployment-package.yml), which calls `./deploy/build/build.ps1`. The jobs are `build-deployment-package`, `test` (Linux), `playwright`, `windows-test`, `container`, `performance`, and `publish-release` on a push. The same run times Hotel Belvedere. The numbers are on the job summary.
 
 A push also updates the `blazor-latest` release:
 
@@ -251,6 +251,8 @@ The GitHub Actions run also keeps these artifacts for 14 days.
 - `hoteldruid-performance-<run>` is the Hotel Belvedere timing. A manual run can also time Demo Beachfront. These files stay for 30 days.
 - `hoteldruid-playwright-results-<run>` is the booking-finance browser test report. A failed run also keeps traces and screenshots in `hoteldruid-playwright-artifacts-<run>`.
 - `hoteldruid-windows-test-results-<run>` is the Windows `deploy/build/test.ps1` report. A failed run also keeps traces and screenshots in `hoteldruid-windows-playwright-artifacts-<run>`.
+- `hoteldruid-sbom-<run>` is the CycloneDX SBOM from `build.ps1`: `HotelDruid.Api.sbom.cdx.json` and `HotelDruid.Client.sbom.cdx.json`. Those files are the source of truth.
+- `hoteldruid-test-results-<run>` is the Linux xUnit report.
 
 ## Todo
 

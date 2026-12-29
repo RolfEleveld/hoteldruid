@@ -1,6 +1,6 @@
 # HotelDruid.Pat
 
-Personal access token add-on. The hotel API loads it. A token is limited by its scopes and by the owner's current roles.
+Personal access token add-on. The hotel API loads it. A token is limited by its scopes and by the owner's current roles. Token hashes stay in the hotel data folder as individual files. There is no database.
 
 This add-on stays off until an administrator turns it on in Setup. The channel agent can sign in with a token when PAT is allowed.
 
