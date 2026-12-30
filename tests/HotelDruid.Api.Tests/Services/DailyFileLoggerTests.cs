@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using HotelDruid.Api.Services;
+using Microsoft.Extensions.Logging;
 
 namespace HotelDruid.Api.Tests.Services;
 
