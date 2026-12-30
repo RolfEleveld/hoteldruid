@@ -1,7 +1,6 @@
 @page "/"
 @using System.Net.Http.Json
 @using System.Text.Json
-@using HotelDruid.Shared
 @using HotelDruid.Shared.Configuration
 @using Microsoft.Extensions.Localization
 @using HotelDruid.Client.Localization
@@ -2787,10 +2786,10 @@
         return;
       }
 
-      var preview = await Http.GetFromJsonAsync<PolicyPreviewDto>($"/api/bookings/{booking.Year}/{booking.Id}/policy-preview?eventName=NoShow");
+      var preview = await Http.GetFromJsonAsync<HotelDruid.Shared.PolicyPreviewDto>($"/api/bookings/{booking.Year}/{booking.Id}/policy-preview?eventName=NoShow");
       if (preview?.LateArrivalEligible == true && string.Equals(preview.Outcome, "LateArrivalWindow", StringComparison.OrdinalIgnoreCase))
       {
-        var late = await Http.PostAsJsonAsync($"/api/bookings/{booking.Year}/{booking.Id}/late-arrival", new PolicyApplyRequest(StayPolicyEvent.LateArrival, "Late arrival from the desk"));
+        var late = await Http.PostAsJsonAsync($"/api/bookings/{booking.Year}/{booking.Id}/late-arrival", new HotelDruid.Shared.PolicyApplyRequest(HotelDruid.Shared.StayPolicyEvent.LateArrival, "Late arrival from the desk"));
         if (!late.IsSuccessStatusCode)
         {
           GoToBooking(booking.Id, booking.Year, edit: true);
@@ -2835,7 +2834,7 @@
         return;
       }
 
-      var preview = await Http.GetFromJsonAsync<PolicyPreviewDto>($"/api/bookings/{booking.Year}/{booking.Id}/policy-preview?eventName=Cancel");
+      var preview = await Http.GetFromJsonAsync<HotelDruid.Shared.PolicyPreviewDto>($"/api/bookings/{booking.Year}/{booking.Id}/policy-preview?eventName=Cancel");
       if (preview is not null && !await JS.InvokeAsync<bool>("confirm", string.Format(L["policy.confirmCancel", "Cancel this room? The snapshotted policy charges {0}."], preview.PenaltyAmount.ToString("0.00"))))
         return;
 

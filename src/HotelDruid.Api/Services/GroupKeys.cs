@@ -18,7 +18,6 @@ public static class GroupKeys
 
     public static bool IsDeskSource(string? source)
         => source is "desk" or "phone" or "email" or "homepage";
-    }
 
     public static bool Matches(BookingStorageModel booking, string groupKey)
         => string.Equals(For(booking), groupKey, StringComparison.OrdinalIgnoreCase);
