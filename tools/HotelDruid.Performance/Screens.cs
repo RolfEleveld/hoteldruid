@@ -121,6 +121,78 @@ static class Screens
         return results;
     }
 
+    public static async Task<int> RepeatRoomChangeAsync(string baseUrl, int attempts)
+    {
+        var passed = 0;
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions { Headless = true });
+        for (var attempt = 1; attempt <= attempts; attempt++)
+        {
+            await using var context = await browser.NewContextAsync(new BrowserNewContextOptions
+            {
+                Locale = "en-US",
+                ViewportSize = new ViewportSize { Width = 1440, Height = 900 }
+            });
+            await context.AddInitScriptAsync("localStorage.setItem('hoteldruid.deskUser', 'Performance Desk');");
+            var tracePath = Environment.GetEnvironmentVariable("HOTELDRUID_PERF_TRACE");
+            var tracing = !string.IsNullOrWhiteSpace(tracePath);
+            if (tracing)
+            {
+                await context.Tracing.StartAsync(new TracingStartOptions
+                {
+                    Screenshots = true,
+                    Snapshots = true,
+                    Sources = true
+                });
+            }
+
+            var page = await context.NewPageAsync();
+            page.SetDefaultTimeout(120_000);
+            var ok = false;
+            try
+            {
+                await page.GotoAsync(baseUrl.TrimEnd('/') + "/", new PageGotoOptions
+                {
+                    WaitUntil = WaitUntilState.DOMContentLoaded,
+                    Timeout = 180_000
+                });
+                await page.WaitForSelectorAsync(".landing-hero", new PageWaitForSelectorOptions { Timeout = 180_000 });
+                await OpenSectionAsync(page, "rooms");
+                await page.WaitForSelectorAsync(".rooms-manager button.list-group-item", new PageWaitForSelectorOptions { Timeout = 180_000 });
+                var (milliseconds, validated, error) = await ChangeRoomAsync(page);
+                ok = validated && error is null;
+                Console.WriteLine($"  rooms repeat {attempt}/{attempts}: {(ok ? "pass" : "fail")} {milliseconds} ms {error}");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"  rooms repeat {attempt}/{attempts}: fail {ex.Message}");
+            }
+
+            if (tracing)
+            {
+                if (!ok && !string.IsNullOrWhiteSpace(tracePath))
+                {
+                    var directory = Path.GetDirectoryName(tracePath);
+                    if (!string.IsNullOrWhiteSpace(directory))
+                        Directory.CreateDirectory(directory);
+                    var failedTrace = Path.Combine(directory ?? ".", $"rooms-repeat-{attempt}.zip");
+                    await context.Tracing.StopAsync(new TracingStopOptions { Path = failedTrace });
+                    Console.WriteLine($"  rooms repeat trace: {failedTrace}");
+                }
+                else
+                {
+                    await context.Tracing.StopAsync();
+                }
+            }
+
+            if (ok)
+                passed++;
+        }
+
+        Console.WriteLine($"  rooms repeat pass rate: {passed}/{attempts}");
+        return passed;
+    }
+
     static async Task OpenSectionAsync(IPage page, string href)
     {
         await page.Locator("button.app-nav-toggle").ClickAsync();

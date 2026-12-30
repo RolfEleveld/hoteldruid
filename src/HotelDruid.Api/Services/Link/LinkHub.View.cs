@@ -33,6 +33,9 @@ public sealed partial class LinkHub
         await _journal.ResetViewAsync();
         lock (_keepCacheGate)
             _keepBookings = null;
+        _services.GetService<IListPayloadCache>()?.InvalidateTag("bookings");
+        _services.GetService<IListPayloadCache>()?.InvalidateTag("rooms");
+        _services.GetService<IListPayloadCache>()?.InvalidateTag("clients");
         if (saved.View == "full" && string.Equals(previous.View, "phone", StringComparison.OrdinalIgnoreCase))
             await _journal.WriteCursorAsync(0);
     }
@@ -357,6 +360,8 @@ public sealed partial class LinkHub
 
             _services.GetService<IEndpointQueryCache>()?.InvalidateTag("bookings");
             _services.GetService<IEndpointQueryCache>()?.InvalidateTag("rooms");
+            _services.GetService<IListPayloadCache>()?.InvalidateTag("bookings");
+            _services.GetService<IListPayloadCache>()?.InvalidateTag("rooms");
         }
         finally
         {

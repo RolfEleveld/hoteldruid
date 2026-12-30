@@ -240,7 +240,8 @@ try {
         'measure', '--out', $localJson,
         '--desk', "belvedere=$belvedereUrl",
         '--screen', 'belvedere',
-        '--changes'
+        '--changes',
+        '--rooms-repeat', '20'
     )
     Remove-Item Env:HOTELDRUID_PERF_TRACE -ErrorAction SilentlyContinue
     foreach ($process in $started) {

@@ -252,8 +252,10 @@ public sealed partial class LinkHub
             await HeartbeatAsync(settings, cancellationToken);
             await PushDueAsync(settings, cancellationToken);
             await OfferHistoryAsync(settings, cancellationToken);
+            settings = await _settings.ReadAsync();
             await PreparePhoneAsync(settings, cancellationToken);
             await PullAsync(settings, waitSeconds: 0, cancellationToken);
+            settings = await _settings.ReadAsync();
             await TrimPhoneAsync(settings, cancellationToken);
             _lastContact = DateTimeOffset.UtcNow;
             _lastError = null;
@@ -282,9 +284,11 @@ public sealed partial class LinkHub
             await HeartbeatAsync(settings, cancellationToken);
             await PushDueAsync(settings, cancellationToken);
             await OfferHistoryAsync(settings, cancellationToken);
+            settings = await _settings.ReadAsync();
             await PreparePhoneAsync(settings, cancellationToken);
             var wait = HistoryBusy ? 0 : Math.Min(20, Math.Max(1, settings.PollSeconds));
             await PullAsync(settings, wait, cancellationToken);
+            settings = await _settings.ReadAsync();
             await TrimPhoneAsync(settings, cancellationToken);
             _lastContact = DateTimeOffset.UtcNow;
             _lastError = null;
@@ -411,8 +415,18 @@ public sealed partial class LinkHub
         settings = await _settings.ReadAsync();
         var cursor = await _journal.ReadCursorAsync();
         var houses = string.Join(',', settings.Houses);
+        var requestedView = settings.View;
         var path = $"/api/link/feed?after={cursor}&houses={Uri.EscapeDataString(houses)}&node={Uri.EscapeDataString(settings.NodeId)}&view={Uri.EscapeDataString(settings.View)}&wait={waitSeconds}";
         var page = await GetAsync<LinkFeedPage>(settings, path, cancellationToken) ?? new LinkFeedPage();
+        var current = await _settings.ReadAsync();
+        if (!string.Equals(current.View, requestedView, StringComparison.OrdinalIgnoreCase)
+            || !current.Houses.ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(settings.Houses))
+        {
+            // The desk changed view while this poll was open. Applying that page
+            // would put stays back that the new view does not keep.
+            return;
+        }
+
         Note(_received, page.Entries.Count);
         await _journal.NoteUpstreamAsync(page.Head);
         foreach (var entry in page.Entries.OrderBy(item => item.Seq))

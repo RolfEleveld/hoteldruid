@@ -41,6 +41,7 @@ static class Program
         var catchUp = false;
         var changes = false;
         var catchUpHours = 24;
+        var roomsRepeat = 0;
         for (var i = 0; i < args.Length; i++)
         {
             string Next() => i + 1 < args.Length ? args[++i] : throw new InvalidOperationException($"Missing value for {args[i]}");
@@ -58,6 +59,7 @@ static class Program
                 case "--catch-up": catchUp = true; break;
                 case "--changes": changes = true; break;
                 case "--catch-up-hours": catchUpHours = int.Parse(Next()); break;
+                case "--rooms-repeat": roomsRepeat = int.Parse(Next()); break;
                 default: throw new InvalidOperationException($"Unknown argument {args[i]}.");
             }
         }
@@ -104,6 +106,18 @@ static class Program
 
             if (changes)
                 await ChangesAsync(http, desks, report);
+
+            if (roomsRepeat > 0)
+            {
+                var desk = desks[0];
+                Console.WriteLine($"Rooms repeat {desk.Name}");
+                var passed = await Screens.RepeatRoomChangeAsync(desk.Url, roomsRepeat);
+                if (passed != roomsRepeat)
+                {
+                    report.Passed = false;
+                    report.Checks.Add($"Rooms repeat passed {passed} of {roomsRepeat}.");
+                }
+            }
 
             foreach (var desk in desks.Where(desk => screens.Contains(desk.Name)))
             {

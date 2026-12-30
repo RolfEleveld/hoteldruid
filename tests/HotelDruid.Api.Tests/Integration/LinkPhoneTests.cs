@@ -14,6 +14,12 @@ public class LinkPhoneTests
     [Fact]
     public async Task A_phone_keeps_its_building_and_asks_the_publisher_for_an_older_stay()
     {
+        for (var attempt = 1; attempt <= 20; attempt++)
+            await PhoneKeepsItsBuildingAndAsksForAnOlderStay();
+    }
+
+    private static async Task PhoneKeepsItsBuildingAndAsksForAnOlderStay()
+    {
         await using var publisher = await HotelNode.Start();
         await using var phone = await HotelNode.Start();
         await Save(publisher, Settings("publisher", "publisher", "", "full"));
