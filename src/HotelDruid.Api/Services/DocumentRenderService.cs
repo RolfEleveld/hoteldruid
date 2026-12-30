@@ -178,6 +178,32 @@ public sealed class DocumentRenderService : IDocumentRenderService
             ClientNation = client?.Nation ?? string.Empty,
             ClientTaxCode = client?.TaxCode ?? string.Empty,
             ClientVatNumber = client?.VatNumber ?? string.Empty,
+            PayerName = FormatFullName(client?.Title, client?.FirstName, client?.LastName),
+            PayerStreet = client?.Street ?? string.Empty,
+            PayerStreetNumber = client?.StreetNumber ?? string.Empty,
+            PayerPostalCode = client?.PostalCode ?? string.Empty,
+            PayerCity = client?.City ?? string.Empty,
+            PayerRegion = client?.Region ?? string.Empty,
+            PayerCountry = client?.Nation ?? string.Empty,
+            PayerVatNumber = client?.VatNumber ?? string.Empty,
+            PayerTaxCode = client?.TaxCode ?? string.Empty,
+            PayerCodiceFiscale = client?.TaxCode ?? string.Empty,
+            PayerNif = client?.TaxCode ?? string.Empty,
+            InvoicePeriodStart = booking.ArrivalDate?.ToString("yyyy-MM-dd") ?? string.Empty,
+            InvoicePeriodEnd = booking.DepartureDate?.ToString("yyyy-MM-dd") ?? string.Empty,
+            InvoiceServicePeriod = (booking.ArrivalDate?.ToString("yyyy-MM-dd") ?? "") + " – " + (booking.DepartureDate?.ToString("yyyy-MM-dd") ?? ""),
+            InvoiceIssueDate = today.ToString("yyyy-MM-dd"),
+            InvoiceDocumentType = templateType switch
+            {
+                "fattura" => "Fattura",
+                "factura" => "Factura",
+                "rechnung" => "Rechnung",
+                "ricevuta" => "Ricevuta",
+                "recibo" => "Recibo",
+                "quittung" => "Quittung",
+                "receipt" => "Receipt",
+                _ => "Invoice"
+            },
             ClientGender = client?.Gender ?? string.Empty,
             ClientDateOfBirth = client?.DateOfBirth?.ToString("yyyy-MM-dd") ?? string.Empty,
             ClientNationality = client?.Nationality ?? string.Empty,
@@ -429,7 +455,7 @@ public sealed class DocumentRenderService : IDocumentRenderService
             };
         });
 
-        // Then substitute scalar tokens
+        result = ApplyOptionalBlocks(result, field => ScalarValue(ctx, field));
         result = ApplyScalarTokens(result, ctx);
         return result;
     }
@@ -511,6 +537,7 @@ public sealed class DocumentRenderService : IDocumentRenderService
             .Replace("{{Invoice.RefundsTotal}}", Encode(ctx.InvoiceRefundsTotal))
             .Replace("{{Invoice.DepositsHeld}}", Encode(ctx.InvoiceDepositsHeld))
             .Replace("{{Invoice.TotalDue}}", Encode(ctx.InvoiceTotalDue))
+            .Replace("{{Invoice.DeliverTo}}", ctx.DeliverToHtml)
             .Replace("{{Room.Name}}", Encode(ctx.RoomName))
             .Replace("{{Room.Floor}}", Encode(ctx.RoomFloor))
             .Replace("{{Room.HouseNumber}}", Encode(ctx.RoomHouseNumber))
@@ -518,6 +545,28 @@ public sealed class DocumentRenderService : IDocumentRenderService
             // Financial
             .Replace("{{Invoice.TotalAmount}}", Encode(ctx.InvoiceTotalAmount))
             .Replace("{{Invoice.Currency}}", Encode(ctx.InvoiceCurrency))
+            .Replace("{{Invoice.DocumentType}}", Encode(ctx.InvoiceDocumentType))
+            .Replace("{{Invoice.State}}", Encode(ctx.InvoiceState))
+            .Replace("{{Invoice.IssueDate}}", Encode(ctx.InvoiceIssueDate))
+            .Replace("{{Invoice.PeriodStart}}", Encode(ctx.InvoicePeriodStart))
+            .Replace("{{Invoice.PeriodEnd}}", Encode(ctx.InvoicePeriodEnd))
+            .Replace("{{Invoice.ServicePeriod}}", Encode(ctx.InvoiceServicePeriod))
+            .Replace("{{Invoice.RelatedNumber}}", Encode(ctx.InvoiceRelatedNumber))
+            .Replace("{{Payer.Kind}}", Encode(ctx.PayerKind))
+            .Replace("{{Payer.Name}}", Encode(ctx.PayerName))
+            .Replace("{{Payer.Street}}", Encode(ctx.PayerStreet))
+            .Replace("{{Payer.StreetNumber}}", Encode(ctx.PayerStreetNumber))
+            .Replace("{{Payer.PostalCode}}", Encode(ctx.PayerPostalCode))
+            .Replace("{{Payer.City}}", Encode(ctx.PayerCity))
+            .Replace("{{Payer.Region}}", Encode(ctx.PayerRegion))
+            .Replace("{{Payer.Country}}", Encode(ctx.PayerCountry))
+            .Replace("{{Payer.VatNumber}}", Encode(ctx.PayerVatNumber))
+            .Replace("{{Payer.TaxCode}}", Encode(ctx.PayerTaxCode))
+            .Replace("{{Payer.CodiceFiscale}}", Encode(ctx.PayerCodiceFiscale))
+            .Replace("{{Payer.SdiCode}}", Encode(ctx.PayerSdiCode))
+            .Replace("{{Payer.Pec}}", Encode(ctx.PayerPec))
+            .Replace("{{Payer.Nif}}", Encode(ctx.PayerNif))
+            .Replace("{{Booker.Name}}", Encode(ctx.BookerName))
             .Replace("{{Tax.Notice}}", Encode(ctx.TaxNotice))
             .Replace("{{Tax.NoticeDe}}", Encode(ctx.TaxNoticeDe))
             // Meta
@@ -553,13 +602,48 @@ public sealed class DocumentRenderService : IDocumentRenderService
             .Replace("{{Cost.Amount}}", Encode(c.Amount))
             .Replace("{{Cost.TariffId}}", Encode(c.TariffId));
 
+    private static readonly System.Text.RegularExpressions.Regex OptionalPattern = new(
+        @"<!--\s*IF:(?<field>[\w.]+)\s*-->(?<body>.*?)<!--\s*ENDIF:\k<field>\s*-->",
+        System.Text.RegularExpressions.RegexOptions.Singleline | System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    private static string ApplyOptionalBlocks(string html, Func<string, string> valueOf)
+        => OptionalPattern.Replace(html, match =>
+            string.IsNullOrWhiteSpace(valueOf(match.Groups["field"].Value)) ? string.Empty : match.Groups["body"].Value);
+
+    private static string ScalarValue(DocumentContext ctx, string field) => field switch
+    {
+        "Invoice.RelatedNumber" => ctx.InvoiceRelatedNumber,
+        "Invoice.State" => ctx.InvoiceState,
+        "Invoice.PrepaidAmount" => ctx.InvoicePrepaidAmount,
+        "Payer.Kind" => ctx.PayerKind,
+        "Payer.VatNumber" => ctx.PayerVatNumber,
+        "Payer.TaxCode" => ctx.PayerTaxCode,
+        "Payer.CodiceFiscale" => ctx.PayerCodiceFiscale,
+        "Payer.SdiCode" => ctx.PayerSdiCode,
+        "Payer.Pec" => ctx.PayerPec,
+        "Payer.Nif" => ctx.PayerNif,
+        "Payer.Street" => ctx.PayerStreet,
+        "Booker.Name" => ctx.BookerName,
+        "Invoice.DeliverTo" => ctx.DeliverToHtml,
+        "Client.TaxCode" => ctx.ClientTaxCode,
+        "Client.VatNumber" => ctx.ClientVatNumber,
+        _ => "set"
+    };
+
     private static string ExpandTaxTokens(string body, TaxContextRow row) =>
-        body
+        ApplyOptionalBlocks(body, field => field switch
+        {
+            "Tax.ExemptionReason" => row.ExemptionReason,
+            "Tax.Category" => row.Category,
+            _ => "set"
+        })
             .Replace("{{Tax.Label}}", Encode(row.Label))
             .Replace("{{Tax.Rate}}", Encode(row.Rate))
             .Replace("{{Tax.Net}}", Encode(row.Net))
             .Replace("{{Tax.Tax}}", Encode(row.Tax))
-            .Replace("{{Tax.Gross}}", Encode(row.Gross));
+            .Replace("{{Tax.Gross}}", Encode(row.Gross))
+            .Replace("{{Tax.Category}}", Encode(row.Category))
+            .Replace("{{Tax.ExemptionReason}}", Encode(row.ExemptionReason));
 
     private static string ExpandTaxLineTokens(string body, TaxLineContextRow row) =>
         body

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="de">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -54,7 +54,7 @@
   </div>
 
   <h1>Rechnung</h1>
-  <div class="meta">Datum: {{Document.Today}} &nbsp;|&nbsp; Buchung: <strong>{{Booking.Reference}}</strong></div>
+  <div class="meta">Datum: {{Document.Today}} &nbsp;|&nbsp; Rechnung {{Invoice.Number}} &nbsp;|&nbsp; Buchung: <strong>{{Booking.Reference}}</strong></div>
 
   <div class="address-block">
     <div>
@@ -76,6 +76,7 @@
       Status: {{Booking.Status}}
     </div>
   </div>
+  {{Invoice.DeliverTo}}
 
   <h2>Weitere Gäste</h2>
   <table>

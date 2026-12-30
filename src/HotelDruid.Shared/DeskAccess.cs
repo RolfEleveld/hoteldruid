@@ -133,6 +133,9 @@ public static class DeskAccess
         if (IsUnder(value, "/api/messages"))
             return DeskRoleMask.Clerk;
 
+        if (IsUnder(value, "/api/billing"))
+            return DeskRoleMask.Administrator;
+
         if (IsUnder(value, "/api/access") || value == "/api/role-confirmations")
             return DeskRoleMask.Administrator;
 

@@ -175,6 +175,30 @@ public class ApiDistributor : IApiDistributor
                         if (configResult.Success) totalImported += configResult.ImportedCount;
                         else if (configResult.ErrorMessage != null) errors.Add(new ImportError(normalizedTable, configResult.ErrorMessage));
                         break;
+                    case "billing_payers":
+                        var payerResult = await ImportStoredAsync<BillingPayerStorage>("billing_payers", tableData, rememberId: true);
+                        results[normalizedTable] = payerResult;
+                        if (payerResult.Success) totalImported += payerResult.ImportedCount;
+                        else if (payerResult.ErrorMessage != null) errors.Add(new ImportError(normalizedTable, payerResult.ErrorMessage));
+                        break;
+                    case "billing_documents":
+                        var billingDocResult = await ImportBillingKeepIdAsync<BillingDocumentStorage>("billing_documents", tableData);
+                        results[normalizedTable] = billingDocResult;
+                        if (billingDocResult.Success) totalImported += billingDocResult.ImportedCount;
+                        else if (billingDocResult.ErrorMessage != null) errors.Add(new ImportError(normalizedTable, billingDocResult.ErrorMessage));
+                        break;
+                    case "billing_issued":
+                        var issuedResult = await ImportBillingKeepIdAsync<BillingIssuedSnapshotStorage>("billing_issued", tableData);
+                        results[normalizedTable] = issuedResult;
+                        if (issuedResult.Success) totalImported += issuedResult.ImportedCount;
+                        else if (issuedResult.ErrorMessage != null) errors.Add(new ImportError(normalizedTable, issuedResult.ErrorMessage));
+                        break;
+                    case "billing_sequences":
+                        var sequenceResult = await ImportStoredAsync<BillingSequenceStorage>("billing_sequences", tableData, rememberId: true);
+                        results[normalizedTable] = sequenceResult;
+                        if (sequenceResult.Success) totalImported += sequenceResult.ImportedCount;
+                        else if (sequenceResult.ErrorMessage != null) errors.Add(new ImportError(normalizedTable, sequenceResult.ErrorMessage));
+                        break;
 
                     default:
                         _logger.LogInformation("Skipping table {TableName}; it is not one of the Blazor books.", sourceTableName);
@@ -431,7 +455,15 @@ public class ApiDistributor : IApiDistributor
                     TariffTotalPrice = booking.TariffTotalPrice,
                     ConfirmationNumber = booking.ConfirmationNumber,
                     EntryTime = booking.EntryTime,
-                    ClosureCategory = booking.ClosureCategory
+                    ClosureCategory = booking.ClosureCategory,
+                    BillingPayerIds = booking.BillingPayerIds,
+                    DefaultBillingPayerId = booking.DefaultBillingPayerId,
+                    BillingParties = booking.BillingParties?.Select(party => new BookingPartyStorage
+                    {
+                        Role = party.Role,
+                        ClientId = party.ClientId,
+                        PayerId = party.PayerId
+                    }).ToList()
                 };
 
                 var newId = await ImportBookingRowAsync(logicalKey, storage);
@@ -502,8 +534,30 @@ public class ApiDistributor : IApiDistributor
         "bookings" or "cancelled_bookings" => 3,
         "booking_costs" or "booking_guests" or "expenses" => 4,
         "ledger_entries" => 5,
-        _ => 6
+        "billing_payers" or "billing_sequences" => 6,
+        "billing_documents" or "billing_issued" => 7,
+        _ => 8
     };
+
+    private async Task<TableImportResult> ImportBillingKeepIdAsync<T>(string collection, CanonicalData data) where T : class
+    {
+        var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+        var imported = 0;
+        foreach (var row in data.Rows)
+        {
+            var id = Text(row, "blazorId") ?? Text(row, "id") ?? Text(row, "documentId");
+            if (string.IsNullOrWhiteSpace(id))
+                continue;
+            var model = JsonSerializer.Deserialize<T>(JsonSerializer.Serialize(row), options);
+            if (model is null)
+                continue;
+            var indexKey = Text(row, "indexName") ?? id;
+            await _store.PutAsync(collection, id, model, indexKey);
+            imported++;
+        }
+
+        return new TableImportResult(collection, imported, true);
+    }
 
     private async Task<TableImportResult> ImportStoredAsync<T>(
         string collection,

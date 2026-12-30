@@ -28,6 +28,10 @@ namespace HotelDruid.Shared.Configuration
         /// <summary>Each encrypted backup gets its own salt. The export key stays the same.</summary>
         public bool ExportSaltPerBackup { get; set; } = true;
         public Dictionary<string, int>? InvoiceSequence { get; set; }
+        /// <summary>Optional prefix printed in front of a billing document number.</summary>
+        public string? BillingNumberPrefix { get; set; }
+        /// <summary>Number pattern. Tokens: {prefix}, {year}, {sequence:00000}, {type}, {property}. Empty keeps 2026-00042.</summary>
+        public string? BillingNumberFormat { get; set; }
         /// <summary>Receipts take a number of their own. Invoices already do. Off leaves a receipt without that number.</summary>
         public bool NumberReceipts { get; set; }
         /// <summary>A guest with a VAT number can be given an EN 16931 invoice beside the paper bill.</summary>

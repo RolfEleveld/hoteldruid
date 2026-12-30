@@ -53,29 +53,39 @@
     </div>
   </div>
 
-  <h1>Fattura</h1>
-  <div class="meta">Data: {{Document.Today}} &nbsp;|&nbsp; Fattura {{Invoice.Number}} &nbsp;|&nbsp; Prenotazione: <strong>{{Booking.Reference}}</strong></div>
+  <h1>{{Invoice.DocumentType}}</h1>
+  <div class="meta">Data: {{Invoice.IssueDate}} &nbsp;|&nbsp; Fattura {{Invoice.Number}} &nbsp;|&nbsp; Prenotazione: <strong>{{Booking.Reference}}</strong></div>
 
   <div class="address-block">
     <div>
       <strong>Intestatario</strong>
-      {{Client.FullName}}<br>
-      {{Client.Street}} {{Client.StreetNumber}}<br>
-      {{Client.PostalCode}} {{Client.City}}, {{Client.Region}}<br>
-      {{Client.Nation}}<br>
-      Codice fiscale: {{Client.TaxCode}}<br>
-      P. IVA: {{Client.VatNumber}}
+      {{Payer.Name}}<br>
+      {{Payer.Street}} {{Payer.StreetNumber}}<br>
+      {{Payer.PostalCode}} {{Payer.City}}, {{Payer.Region}}<br>
+      {{Payer.Country}}<br>
+      <!-- IF:Payer.Kind -->{{Payer.Kind}}<br><!-- ENDIF:Payer.Kind -->
+      <!-- IF:Payer.TaxCode -->{{Payer.TaxCode}}<br><!-- ENDIF:Payer.TaxCode -->
+      <!-- IF:Payer.VatNumber -->P. IVA: {{Payer.VatNumber}}<br><!-- ENDIF:Payer.VatNumber -->
+      <!-- IF:Payer.CodiceFiscale -->{{Payer.CodiceFiscale}}<br><!-- ENDIF:Payer.CodiceFiscale -->
+      <!-- IF:Payer.SdiCode -->SDI: {{Payer.SdiCode}}<br><!-- ENDIF:Payer.SdiCode -->
+      <!-- IF:Payer.Pec -->{{Payer.Pec}}<br><!-- ENDIF:Payer.Pec -->
+      <!-- IF:Payer.Nif -->NIF: {{Payer.Nif}}<br><!-- ENDIF:Payer.Nif -->
+      <!-- IF:Booker.Name -->Prenotante: {{Booker.Name}}<br><!-- ENDIF:Booker.Name -->
+      <!-- IF:Invoice.RelatedNumber -->Documento collegato: {{Invoice.RelatedNumber}}<br><!-- ENDIF:Invoice.RelatedNumber -->
+      <!-- IF:Invoice.State -->Stato: {{Invoice.State}}<br><!-- ENDIF:Invoice.State -->
     </div>
     <div>
       <strong>Soggiorno</strong>
       Camera: {{Room.Name}}<br>
       Arrivo: {{Booking.ArrivalDate}}<br>
       Partenza: {{Booking.DepartureDate}}<br>
+      Periodo: {{Invoice.ServicePeriod}}<br>
       Notti: {{Booking.Nights}}<br>
       Persone: {{Room.Capacity}}<br>
       Status: {{Booking.Status}}
     </div>
   </div>
+  {{Invoice.DeliverTo}}
 
   <h2>Altri ospiti</h2>
   <table>
@@ -147,6 +157,7 @@
     <tr><td class="label">Pagamenti</td><td class="right">{{Invoice.PaymentsTotal}} {{Invoice.Currency}}</td></tr>
     <tr><td class="label">Rimborsi</td><td class="right">{{Invoice.RefundsTotal}} {{Invoice.Currency}}</td></tr>
     <tr><td class="label">Acconto</td><td class="right">{{Invoice.DepositsHeld}} {{Invoice.Currency}}</td></tr>
+    <tr><td class="label">Già pagato</td><td class="right">{{Invoice.PrepaidAmount}} {{Invoice.Currency}}</td></tr>
     <tr class="balance-row"><td>Da pagare</td><td class="right">{{Invoice.TotalDue}} {{Invoice.Currency}}</td></tr>
   </table>
 
@@ -155,6 +166,7 @@
     <thead>
       <tr>
         <th>Imposta</th>
+        <th>Categoria</th>
         <th class="right">Aliquota</th>
         <th class="right">Netto</th>
         <th class="right">Steuer</th>
@@ -165,11 +177,17 @@
 <!-- FOREACH:Taxes -->
       <tr>
         <td>{{Tax.Label}}</td>
+        <td>{{Tax.Category}}</td>
         <td class="right">{{Tax.Rate}}</td>
         <td class="right">{{Tax.Net}}</td>
         <td class="right">{{Tax.Tax}}</td>
         <td class="right">{{Tax.Gross}}</td>
       </tr>
+      <!-- IF:Tax.ExemptionReason -->
+      <tr>
+        <td colspan="6">Motivo esenzione: {{Tax.ExemptionReason}}</td>
+      </tr>
+      <!-- ENDIF:Tax.ExemptionReason -->
 <!-- ENDFOREACH:Taxes -->
     </tbody>
   </table>

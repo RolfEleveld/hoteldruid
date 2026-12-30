@@ -1909,4 +1909,26 @@
   <data name="bookings.closure.Renovation" xml:space="preserve"><value>Ristrutturazione</value></data>
   <data name="bookings.closure.Issue" xml:space="preserve"><value>Guasto</value></data>
   <data name="bookings.closureCategoryHint" xml:space="preserve"><value>I dettagli restano nelle note della prenotazione.</value></data>
+  <data name="billing.title" xml:space="preserve"><value>Fatturazione</value></data>
+  <data name="billing.empty" xml:space="preserve"><value>Questa prenotazione non ha ancora documenti di fatturazione.</value></data>
+  <data name="billing.issue" xml:space="preserve"><value>Emetti fattura</value></data>
+  <data name="billing.confirmIssue" xml:space="preserve"><value>Emettere questa fattura? Il documento emesso non può essere modificato.</value></data>
+  <data name="billing.issueFailed" xml:space="preserve"><value>Non è stato possibile emettere la fattura.</value></data>
+  <data name="billing.unnumbered" xml:space="preserve"><value>Bozza</value></data>
+  <data name="billing.type.invoice" xml:space="preserve"><value>Fattura</value></data>
+  <data name="billing.type.creditNote" xml:space="preserve"><value>Nota di credito</value></data>
+  <data name="billing.type.prepayment" xml:space="preserve"><value>Fattura di acconto</value></data>
+  <data name="billing.type.final" xml:space="preserve"><value>Fattura finale</value></data>
+  <data name="billing.state.draft" xml:space="preserve"><value>Bozza</value></data>
+  <data name="billing.state.issued" xml:space="preserve"><value>Emessa</value></data>
+  <data name="billing.state.credited" xml:space="preserve"><value>Stornata</value></data>
+  <data name="billing.state.partiallyCredited" xml:space="preserve"><value>Parzialmente stornata</value></data>
+  <data name="billing.parties" xml:space="preserve"><value>Parti della prenotazione</value></data>
+  <data name="billing.role.guest" xml:space="preserve"><value>Ospite</value></data>
+  <data name="billing.role.booker" xml:space="preserve"><value>Prenotante</value></data>
+  <data name="billing.role.payer" xml:space="preserve"><value>Pagatore</value></data>
+  <data name="billing.role.invoiceRecipient" xml:space="preserve"><value>Destinatario fattura</value></data>
+  <data name="billing.party.guest" xml:space="preserve"><value>Ospite principale</value></data>
+  <data name="billing.party.save" xml:space="preserve"><value>Salva le parti</value></data>
+  <data name="billing.party.saved" xml:space="preserve"><value>Parti salvate</value></data>
 </root>

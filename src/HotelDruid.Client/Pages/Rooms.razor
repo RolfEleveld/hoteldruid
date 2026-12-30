@@ -534,6 +534,8 @@
     private bool canManageRooms = true;
     private bool canHousekeep = true;
     private bool isSaved = true;
+    private RoomEditModel? savedRoom;
+    private int editEpoch;
     private string? lastError;
     private string? lastWarning;
     private string statusMessage = string.Empty;
@@ -631,10 +633,18 @@
         autoSaveTimer = new System.Timers.Timer(1500);
         autoSaveTimer.Elapsed += async (s, e) =>
         {
-            if (hasUnsavedChanges && selectedRoom != null && !isSaving)
+            var epoch = editEpoch;
+            await InvokeAsync(async () =>
             {
+                if (epoch != editEpoch || !hasUnsavedChanges || selectedRoom is null || isSaving)
+                    return;
+                if (editModel is not null && savedRoom is not null && SameRoom(editModel, savedRoom))
+                {
+                    MarkSaved();
+                    return;
+                }
                 await SaveRoom();
-            }
+            });
         };
         autoSaveTimer.AutoReset = false;
     }
@@ -790,19 +800,24 @@
     {
         selectedRoom = room;
         editModel = RoomEditModel.FromDto(room);
+        savedRoom = RoomEditModel.FromDto(room);
+        editEpoch++;
         isSaved = true;
         hasUnsavedChanges = false;
         lastError = null;
         lastWarning = null;
         ClearAutoSaveTimer();
         selectedTariffId = null;
-        await LoadRoomTariffAssignments();
+        var epoch = editEpoch;
+        await LoadRoomTariffAssignments(epoch);
     }
 
     private void AddNewRoom()
     {
         selectedRoom = null;
         editModel = new RoomEditModel();
+        savedRoom = null;
+        editEpoch++;
         isSaved = false;
         hasUnsavedChanges = false;
         lastError = null;
@@ -823,10 +838,14 @@
         allTariffs = await TariffApi.GetTariffsAsync();
     }
 
-    private async Task LoadRoomTariffAssignments()
+    private async Task LoadRoomTariffAssignments(int epoch)
     {
         if (selectedRoom?.Id is null) { roomTariffAssignments = new(); return; }
-        roomTariffAssignments = await TariffAssignmentApi.GetAssignmentsAsync(targetId: selectedRoom.Id);
+        var roomId = selectedRoom.Id;
+        var assignments = await TariffAssignmentApi.GetAssignmentsAsync(targetId: roomId);
+        if (epoch != editEpoch || !string.Equals(selectedRoom?.Id, roomId, StringComparison.OrdinalIgnoreCase))
+            return;
+        roomTariffAssignments = assignments;
     }
 
     private bool IsTariffAssignedToRoom(string? tariffId)
@@ -852,7 +871,7 @@
             }
         }
 
-        await LoadRoomTariffAssignments();
+        await LoadRoomTariffAssignments(editEpoch);
     }
 
     private void SelectTariffLine(TariffServices.TariffDto tariff)
@@ -943,12 +962,40 @@
 
     private void OnFieldChanged()
     {
+        if (editModel is not null && savedRoom is not null && SameRoom(editModel, savedRoom))
+        {
+            MarkSaved();
+            return;
+        }
+
+        editEpoch++;
         isSaved = false;
         hasUnsavedChanges = true;
         statusMessage = L["common.unsaved", "Unsaved changes"];
         autoSaveTimer?.Stop();
         autoSaveTimer?.Start();
     }
+
+    private void MarkSaved()
+    {
+        isSaved = true;
+        hasUnsavedChanges = false;
+        statusMessage = L["common.saved", "Saved"];
+        ClearAutoSaveTimer();
+    }
+
+    private static bool SameRoom(RoomEditModel left, RoomEditModel right)
+        => string.Equals(left.Id, right.Id, StringComparison.Ordinal)
+            && string.Equals(left.Name, right.Name, StringComparison.Ordinal)
+            && left.Capacity == right.Capacity
+            && string.Equals(left.FloorNumber ?? "", right.FloorNumber ?? "", StringComparison.Ordinal)
+            && string.Equals(left.HouseNumber ?? "", right.HouseNumber ?? "", StringComparison.Ordinal)
+            && left.Priority == right.Priority
+            && left.SecondaryPriority == right.SecondaryPriority
+            && string.Equals(left.HasBeds ?? "", right.HasBeds ?? "", StringComparison.Ordinal)
+            && string.Equals(left.NeighboringRooms ?? "", right.NeighboringRooms ?? "", StringComparison.Ordinal)
+            && string.Equals(left.Comments ?? "", right.Comments ?? "", StringComparison.Ordinal)
+            && string.Equals(left.Condition ?? "", right.Condition ?? "", StringComparison.Ordinal);
 
     private void ClearAutoSaveTimer()
     {
@@ -979,6 +1026,8 @@
         lastError = null;
         lastWarning = null;
         hasUnsavedChanges = false;
+        ClearAutoSaveTimer();
+        var epoch = editEpoch;
 
         try
         {
@@ -1006,10 +1055,15 @@
                 if (result is not null)
                 {
                     selectedRoom = result;
-                    editModel = RoomEditModel.FromDto(result);
-                    isSaved = true;
-                    statusMessage = L["common.saved", "Saved"];
+                    savedRoom = RoomEditModel.FromDto(result);
+                    if (epoch == editEpoch)
+                    {
+                        editModel = RoomEditModel.FromDto(result);
+                        MarkSaved();
+                    }
                     await LoadRooms();
+                    if (epoch == editEpoch && editModel is not null && savedRoom is not null && SameRoom(editModel, savedRoom))
+                        MarkSaved();
                 }
             }
             else
@@ -1054,6 +1108,8 @@
             Comments = editModel.Comments,
             Condition = editModel.Condition
         };
+        savedRoom = null;
+        editEpoch++;
         isSaved = false;
     }
 

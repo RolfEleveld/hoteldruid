@@ -1,0 +1,185 @@
+using HotelDruid.Api.Models;
+using HotelDruid.Shared;
+
+namespace HotelDruid.Api.Services;
+
+public static class BillingEndpoints
+{
+    public static void Map(WebApplication app)
+    {
+        app.MapPost("/api/billing/payers", async (BillingPayerWriteDto request, BillingService billing) =>
+        {
+            try { return Results.Created("/api/billing/payers", await billing.CreatePayerAsync(request)); }
+            catch (BillingException ex) { return Error(ex); }
+        }).HasRole(DeskRole.Administrator).WithName("CreateBillingPayer");
+
+        app.MapGet("/api/billing/payers", async (BillingService billing) =>
+            Results.Ok(await billing.ListPayersAsync()))
+            .HasRole(DeskRole.Administrator).WithName("ListBillingPayers");
+
+        app.MapGet("/api/billing/payers/{id}", async (string id, BillingService billing) =>
+        {
+            var payer = await billing.GetPayerAsync(id);
+            return payer is null ? Results.NotFound() : Results.Ok(payer);
+        }).HasRole(DeskRole.Administrator).WithName("GetBillingPayer");
+
+        app.MapGet("/api/billing/bookings/{year:int}/{id}/parties", async (int year, string id, BillingService billing) =>
+        {
+            try { return Results.Ok(await billing.GetBookingPartiesAsync(id, year)); }
+            catch (BillingException ex) { return Error(ex); }
+        }).HasRole(DeskRole.Administrator).WithName("GetBookingParties");
+
+        app.MapPut("/api/billing/bookings/{year:int}/{id}/parties", async (int year, string id, BookingPartiesDto request, BillingService billing) =>
+        {
+            try { return Results.Ok(await billing.SaveBookingPartiesAsync(id, year, request)); }
+            catch (BillingException ex) { return Error(ex); }
+        }).HasRole(DeskRole.Administrator).WithName("SaveBookingParties");
+
+        app.MapPut("/api/billing/bookings/{year:int}/{id}/payers", async (int year, string id, BookingBillingLinkDto link, BillingService billing, IKeyValueStore store) =>
+        {
+            var booking = await store.GetAsync<BookingStorageModel>("bookings", id);
+            if (booking is null || booking.Year != year) return Results.NotFound();
+            await billing.LinkBookingPayersAsync(id, link);
+            return Results.NoContent();
+        }).HasRole(DeskRole.Administrator).WithName("LinkBookingPayers");
+
+        app.MapPost("/api/billing/documents/draft", async (BillingDraftRequest request, BillingService billing) =>
+        {
+            try
+            {
+                if (!string.IsNullOrWhiteSpace(request.BookingId) && request.Year > 0)
+                    await billing.MigrateBookingAsync(request.BookingId, request.Year);
+                var created = await billing.CreateDraftFromFolioAsync(request);
+                return Results.Created($"/api/billing/documents/{created.Id}", created);
+            }
+            catch (BillingException ex) { return Error(ex); }
+        }).HasRole(DeskRole.Administrator).WithName("CreateBillingDraft");
+
+        app.MapGet("/api/billing/documents", async (string? bookingId, int? year, BillingService billing) =>
+        {
+            if (!string.IsNullOrWhiteSpace(bookingId) && year is > 0)
+                await billing.MigrateBookingAsync(bookingId, year.Value);
+            return Results.Ok(await billing.ListDocumentsAsync(bookingId, year));
+        }).HasRole(DeskRole.Administrator).WithName("ListBillingDocuments");
+
+        app.MapGet("/api/billing/documents/{id}", async (string id, BillingService billing) =>
+        {
+            var document = await billing.GetDocumentAsync(id);
+            return document is null ? Results.NotFound() : Results.Ok(document);
+        }).HasRole(DeskRole.Administrator).WithName("GetBillingDocument");
+
+        app.MapPut("/api/billing/documents/{id}", async (string id, BillingDocumentDto request, BillingService billing) =>
+        {
+            try
+            {
+                await billing.RejectIssuedEditAsync(id);
+                var incoming = new BillingDocumentStorage
+                {
+                    PayerId = request.PayerId,
+                    RelatedDocumentId = request.RelatedDocumentId,
+                    RelationType = request.RelationType,
+                    Currency = request.Currency,
+                    ExchangeRate = request.ExchangeRate,
+                    Lines = request.Lines?.Select(line => new BillingLineStorage
+                    {
+                        Description = line.Description,
+                        Quantity = line.Quantity,
+                        UnitAmount = line.UnitAmount,
+                        Net = line.Net,
+                        Tax = line.Tax,
+                        Gross = line.Gross,
+                        TaxCategory = line.TaxCategory,
+                        TaxRate = line.TaxRate,
+                        ExemptionReason = line.ExemptionReason,
+                        CityTax = line.CityTax,
+                        BaseNet = line.BaseNet,
+                        BaseTax = line.BaseTax,
+                        BaseGross = line.BaseGross
+                    }).ToList() ?? []
+                };
+                return Results.Ok(await billing.UpdateDraftAsync(id, incoming));
+            }
+            catch (BillingException ex) { return Error(ex); }
+        }).HasRole(DeskRole.Administrator).WithName("UpdateBillingDraft");
+
+        app.MapPost("/api/billing/documents/{id}/issue", async (string id, BillingIssueRequest? request, BillingService billing) =>
+        {
+            try
+            {
+                await billing.EnsureMigratedAsync();
+                return Results.Ok(await billing.IssueAsync(id, request));
+            }
+            catch (BillingException ex) { return Error(ex); }
+        }).HasRole(DeskRole.Administrator).WithName("IssueBillingDocument");
+
+        app.MapGet("/api/billing/documents/{id}/render", async (
+            string id,
+            string? format,
+            BillingService billing,
+            IDocumentRenderService renderer,
+            IKeyValueStore store) =>
+        {
+            var document = await billing.GetDocumentAsync(id);
+            if (document is null) return Results.NotFound();
+            if (string.IsNullOrWhiteSpace(document.BookingId) || document.Year <= 0)
+                return Results.BadRequest(new { error = "The document is not tied to a booking." });
+
+            var templateType = BillingService.TemplateFor(document.Payer?.Language, document.Type);
+            var context = await renderer.BuildContextAsync(document.BookingId, document.Year, templateType);
+            if (context is null) return Results.NotFound();
+            var booking = await store.GetAsync<BookingStorageModel>("bookings", document.BookingId);
+            string? bookerName = null;
+            var bookerId = booking?.BookerId;
+            if (string.IsNullOrWhiteSpace(bookerId) && booking is not null)
+                bookerId = BookingParties.Find(BookingParties.Resolve(booking), BookingPartyRole.Booker)?.ClientId;
+            if (!string.IsNullOrWhiteSpace(bookerId))
+            {
+                var booker = await store.GetAsync<ClientStorageModel>("clients", bookerId);
+                if (booker is not null)
+                    bookerName = string.Join(" ", new[] { booker.FirstName, booker.LastName }.Where(part => !string.IsNullOrWhiteSpace(part)));
+            }
+            string? relatedNumber = null;
+            if (!string.IsNullOrWhiteSpace(document.RelatedDocumentId))
+                relatedNumber = (await billing.GetDocumentAsync(document.RelatedDocumentId))?.Number ?? document.RelatedDocumentId;
+            context = BillingRender.Overlay(context, document, bookerName, relatedNumber);
+
+            if (string.Equals(format, "einvoice", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!BillingDocumentState.IsIssuedFamily(document.State))
+                    return Results.Conflict(new { error = "EN 16931 export reads the issued snapshot." });
+                var snapshot = await billing.GetIssuedSnapshotAsync(id);
+                if (snapshot is null)
+                    return Results.NotFound();
+                var xml = En16931Invoice.Write(snapshot);
+                var xmlName = $"invoice-{(string.IsNullOrWhiteSpace(snapshot.Number) ? id : snapshot.Number)}.xml";
+                return Results.File(System.Text.Encoding.UTF8.GetBytes(xml), "application/xml", xmlName);
+            }
+
+            var sanitized = templateType;
+            var key = $"{sanitized}_1";
+            var templateIdx = await store.GetIndexAsync("contract_templates");
+            if (!templateIdx.TryGetValue(key, out var templateGuid)) return Results.NotFound();
+            var template = await store.GetAsync<ContractTemplateStorageModel>("contract_templates", templateGuid);
+            if (template is null) return Results.NotFound();
+
+            var html = renderer.RenderHtml(template.Content ?? string.Empty, context);
+            var docFormat = (format?.ToLowerInvariant()) switch
+            {
+                "print" => DocumentFormat.Print,
+                "doc" => DocumentFormat.Doc,
+                "eml" => DocumentFormat.Eml,
+                _ => DocumentFormat.Html
+            };
+            var (content, contentType, filename) = renderer.ApplyFormat(html, context, docFormat);
+            var bytes = System.Text.Encoding.UTF8.GetBytes(content);
+            if (docFormat is DocumentFormat.Print or DocumentFormat.Html)
+                return Results.File(bytes, contentType);
+            return Results.File(bytes, contentType, filename);
+        }).HasRole(DeskRole.Administrator).WithName("RenderBillingDocument");
+    }
+
+    private static IResult Error(BillingException ex)
+        => ex.StatusCode == 404 ? Results.NotFound(new { error = ex.Message })
+            : ex.StatusCode == 409 ? Results.Conflict(new { error = ex.Message })
+            : Results.BadRequest(new { error = ex.Message });
+}

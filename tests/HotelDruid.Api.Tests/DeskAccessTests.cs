@@ -42,6 +42,9 @@ public class DeskAccessTests
     [InlineData("/api/me", "GET", DeskAccess.Clerk, true)]
     [InlineData("/api/access/principals", "GET", DeskAccess.Clerk, false)]
     [InlineData("/api/access/principals", "GET", DeskAccess.Administrator, true)]
+    [InlineData("/api/billing/documents", "GET", DeskAccess.Clerk, false)]
+    [InlineData("/api/billing/documents", "POST", DeskAccess.Clerk, false)]
+    [InlineData("/api/billing/documents", "GET", DeskAccess.Administrator, true)]
     public void Folder_follows_the_role(string path, string method, string role, bool allowed)
     {
         Assert.Equal(allowed, DeskAccess.Allows(path, method, [role]));

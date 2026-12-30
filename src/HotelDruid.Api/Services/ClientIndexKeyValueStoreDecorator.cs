@@ -394,7 +394,15 @@ public sealed class ClientIndexKeyValueStoreDecorator : IKeyValueStore, IIndexed
             GuestFileStatus = source.GuestFileStatus,
             GuestFileReceipt = source.GuestFileReceipt,
             ConfirmationNumber = source.ConfirmationNumber,
-            ClosureCategory = source.ClosureCategory
+            ClosureCategory = source.ClosureCategory,
+            BillingPayerIds = source.BillingPayerIds is null ? null : [.. source.BillingPayerIds],
+            DefaultBillingPayerId = source.DefaultBillingPayerId,
+            BillingParties = source.BillingParties is null ? null : source.BillingParties.Select(party => new BookingPartyStorage
+            {
+                Role = party.Role,
+                ClientId = party.ClientId,
+                PayerId = party.PayerId
+            }).ToList()
         };
     }
 

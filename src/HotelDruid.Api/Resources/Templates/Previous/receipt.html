@@ -40,7 +40,7 @@
   </div>
 
   <h1>Payment Receipt</h1>
-  <div class="meta">Date: {{Document.Today}} &nbsp;|&nbsp; Booking: <strong>{{Booking.Reference}}</strong></div>
+  <div class="meta">Date: {{Document.Today}} &nbsp;|&nbsp; Booking: <strong>{{Booking.Reference}}</strong>{{Receipt.Number}}</div>
 
   <table>
     <tr><td class="label">Guest</td><td class="value">{{Client.FullName}}</td></tr>
@@ -69,11 +69,31 @@
 
   <table class="register">
     <tr><td class="label">Stay</td><td class="value">{{Invoice.TotalAmount}} {{Invoice.Currency}}</td></tr>
-    <tr><td class="label">Prepaid amount</td><td class="value">{{Invoice.PrepaidAmount}} {{Invoice.Currency}}</td></tr>
     <tr><td class="label">Payments</td><td class="value">{{Invoice.PaymentsTotal}} {{Invoice.Currency}}</td></tr>
     <tr><td class="label">Refunds</td><td class="value">{{Invoice.RefundsTotal}} {{Invoice.Currency}}</td></tr>
     <tr><td class="label">Deposits held</td><td class="value">{{Invoice.DepositsHeld}} {{Invoice.Currency}}</td></tr>
     <tr class="due"><td class="label">Total due</td><td class="value">{{Invoice.TotalDue}} {{Invoice.Currency}}</td></tr>
+  </table>
+
+  <p style="font-size:9pt;">{{Tax.Notice}}</p>
+  <table>
+    <thead><tr><th>Tax</th><th style="text-align:right;">Rate</th><th style="text-align:right;">Tax</th></tr></thead>
+    <tbody>
+<!-- FOREACH:Taxes -->
+      <tr>
+        <td>{{Tax.Label}}</td>
+        <td style="text-align:right;">{{Tax.Rate}}</td>
+        <td style="text-align:right;">{{Tax.Tax}}</td>
+      </tr>
+<!-- ENDFOREACH:Taxes -->
+<!-- FOREACH:TaxLines -->
+      <tr>
+        <td>{{TaxLine.Label}}</td>
+        <td></td>
+        <td style="text-align:right;">{{TaxLine.Amount}}</td>
+      </tr>
+<!-- ENDFOREACH:TaxLines -->
+    </tbody>
   </table>
 
   <div class="qr">

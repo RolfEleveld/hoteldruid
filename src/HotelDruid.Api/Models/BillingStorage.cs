@@ -1,0 +1,160 @@
+namespace HotelDruid.Api.Models;
+
+public sealed class BillingPayerStorage
+{
+    public string? Kind { get; set; }
+    public string? ClientId { get; set; }
+    public string? ChannelCode { get; set; }
+    public string? Name { get; set; }
+    public string? Street { get; set; }
+    public string? StreetNumber { get; set; }
+    public string? PostalCode { get; set; }
+    public string? City { get; set; }
+    public string? Region { get; set; }
+    public string? Country { get; set; }
+    public string? VatNumber { get; set; }
+    public string? TaxId { get; set; }
+    public string? CodiceFiscale { get; set; }
+    public string? SdiCode { get; set; }
+    public string? Pec { get; set; }
+    public string? Nif { get; set; }
+    public string? Language { get; set; }
+    public string? Currency { get; set; }
+}
+
+public sealed class BillingLineStorage
+{
+    public string? Description { get; set; }
+    public decimal Quantity { get; set; } = 1;
+    public decimal UnitAmount { get; set; }
+    public decimal Net { get; set; }
+    public decimal Tax { get; set; }
+    public decimal Gross { get; set; }
+    public string? TaxCategory { get; set; }
+    public decimal TaxRate { get; set; }
+    public string? ExemptionReason { get; set; }
+    public bool CityTax { get; set; }
+    public decimal BaseNet { get; set; }
+    public decimal BaseTax { get; set; }
+    public decimal BaseGross { get; set; }
+}
+
+public sealed class BillingTaxBreakdownStorage
+{
+    public string? TaxCategory { get; set; }
+    public decimal TaxRate { get; set; }
+    public decimal Net { get; set; }
+    public decimal Tax { get; set; }
+    public decimal Gross { get; set; }
+    public string? ExemptionReason { get; set; }
+    public bool CityTax { get; set; }
+    public decimal BaseNet { get; set; }
+    public decimal BaseTax { get; set; }
+    public decimal BaseGross { get; set; }
+}
+
+public sealed class BillingPartySnapshotStorage
+{
+    public string? Name { get; set; }
+    public string? Street { get; set; }
+    public string? StreetNumber { get; set; }
+    public string? PostalCode { get; set; }
+    public string? City { get; set; }
+    public string? Region { get; set; }
+    public string? Country { get; set; }
+    public string? VatNumber { get; set; }
+    public string? TaxId { get; set; }
+    public string? CodiceFiscale { get; set; }
+    public string? SdiCode { get; set; }
+    public string? Pec { get; set; }
+    public string? Nif { get; set; }
+    public string? Language { get; set; }
+    public string? Email { get; set; }
+    public string? Kind { get; set; }
+}
+
+/// <summary>Working copy of a billing document. Issued copies keep the header; the frozen figures live in billing_issued.</summary>
+public sealed class BillingDocumentStorage
+{
+    public string? Type { get; set; }
+    public string? State { get; set; }
+    public string? BookingId { get; set; }
+    public int Year { get; set; }
+    public string? FolioId { get; set; }
+    public string? PropertyId { get; set; }
+    public int FiscalYear { get; set; }
+    public string? PayerId { get; set; }
+    public string? Number { get; set; }
+    public string? RelatedDocumentId { get; set; }
+    public string? RelationType { get; set; }
+    public string? Currency { get; set; }
+    public string? BaseCurrency { get; set; }
+    public decimal ExchangeRate { get; set; } = 1;
+    public int CurrencyDecimals { get; set; } = 2;
+    public decimal NetTotal { get; set; }
+    public decimal TaxTotal { get; set; }
+    public decimal CityTaxTotal { get; set; }
+    public decimal GrossTotal { get; set; }
+    public decimal BaseNetTotal { get; set; }
+    public decimal BaseTaxTotal { get; set; }
+    public decimal BaseGrossTotal { get; set; }
+    public DateTime CreatedUtc { get; set; }
+    public DateTime? IssuedUtc { get; set; }
+    public string? IssuedBy { get; set; }
+    public string? IdempotencyKey { get; set; }
+    public BillingPartySnapshotStorage? Payer { get; set; }
+    public BillingPartySnapshotStorage? Seller { get; set; }
+    public List<BillingLineStorage> Lines { get; set; } = [];
+    public List<BillingTaxBreakdownStorage> TaxBreakdown { get; set; } = [];
+    public decimal PrepaidAmount { get; set; }
+    public DateOnly? ArrivalDate { get; set; }
+    public DateOnly? DepartureDate { get; set; }
+    public bool PayerExplicit { get; set; }
+    public BillingPartySnapshotStorage? InvoiceRecipient { get; set; }
+}
+
+/// <summary>Immutable issued snapshot. Written once. Later reads never rebuild it from the live folio.</summary>
+public sealed class BillingIssuedSnapshotStorage
+{
+    public string? DocumentId { get; set; }
+    public string? Type { get; set; }
+    public string? Number { get; set; }
+    public string? BookingId { get; set; }
+    public int Year { get; set; }
+    public string? FolioId { get; set; }
+    public string? PropertyId { get; set; }
+    public int FiscalYear { get; set; }
+    public string? RelatedDocumentId { get; set; }
+    public string? RelationType { get; set; }
+    public string? Currency { get; set; }
+    public string? BaseCurrency { get; set; }
+    public decimal ExchangeRate { get; set; } = 1;
+    public int CurrencyDecimals { get; set; } = 2;
+    public decimal NetTotal { get; set; }
+    public decimal TaxTotal { get; set; }
+    public decimal CityTaxTotal { get; set; }
+    public decimal GrossTotal { get; set; }
+    public decimal BaseNetTotal { get; set; }
+    public decimal BaseTaxTotal { get; set; }
+    public decimal BaseGrossTotal { get; set; }
+    public DateTime IssuedUtc { get; set; }
+    public string? IssuedBy { get; set; }
+    public BillingPartySnapshotStorage? Payer { get; set; }
+    public BillingPartySnapshotStorage? Seller { get; set; }
+    public List<BillingLineStorage> Lines { get; set; } = [];
+    public List<BillingTaxBreakdownStorage> TaxBreakdown { get; set; } = [];
+    public decimal PrepaidAmount { get; set; }
+    public DateOnly? ArrivalDate { get; set; }
+    public DateOnly? DepartureDate { get; set; }
+    public BillingPartySnapshotStorage? InvoiceRecipient { get; set; }
+}
+
+public sealed class BillingSequenceStorage
+{
+    public string? PropertyId { get; set; }
+    public string? DocumentType { get; set; }
+    public int FiscalYear { get; set; }
+    public int Last { get; set; }
+    public string? Prefix { get; set; }
+    public string? Format { get; set; }
+}

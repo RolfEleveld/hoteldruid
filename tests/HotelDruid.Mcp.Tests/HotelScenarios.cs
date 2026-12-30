@@ -222,8 +222,8 @@ public sealed class HotelScenarios(HotelFixture hotel)
         {
             "attach_guest", "cancel_reservation", "change_reservation", "check_in", "check_out",
             "confirm_channel_request", "confirm_inbox_booking", "create_reservation", "decline_inbox_booking",
-            "find_availability", "find_booking_by_confirmation", "issue_document",
-            "list_channel_bookings", "list_channels", "list_inbox", "list_messages",
+            "find_availability", "find_booking_by_confirmation", "issue_billing_invoice", "issue_document",
+            "list_billing_documents", "list_channel_bookings", "list_channels", "list_inbox", "list_messages",
             "mark_message_relayed", "mark_no_show", "move_room", "process_channel_inbox",
             "queue_message", "read_booking", "read_booking_account", "read_channel", "read_desk", "read_guest",
             "read_hotel", "read_ledger", "read_night", "read_registration", "read_report",

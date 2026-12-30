@@ -33,6 +33,9 @@ public sealed partial class LinkHub
         await _journal.ResetViewAsync();
         lock (_keepCacheGate)
             _keepBookings = null;
+        _services.GetService<IListPayloadCache>()?.InvalidateTag("bookings");
+        _services.GetService<IListPayloadCache>()?.InvalidateTag("rooms");
+        _services.GetService<IListPayloadCache>()?.InvalidateTag("clients");
         if (saved.View == "full" && string.Equals(previous.View, "phone", StringComparison.OrdinalIgnoreCase))
             await _journal.WriteCursorAsync(0);
     }
@@ -357,6 +360,8 @@ public sealed partial class LinkHub
 
             _services.GetService<IEndpointQueryCache>()?.InvalidateTag("bookings");
             _services.GetService<IEndpointQueryCache>()?.InvalidateTag("rooms");
+            _services.GetService<IListPayloadCache>()?.InvalidateTag("bookings");
+            _services.GetService<IListPayloadCache>()?.InvalidateTag("rooms");
         }
         finally
         {
@@ -625,7 +630,10 @@ public sealed partial class LinkHub
         booking.Source, booking.ExternalReference, booking.GroupCode, booking.RoomFixed, booking.ContinuedFromId,
         booking.ContinuedToId, booking.GroupName, booking.EntryTime, booking.PrintedInvoiceNumber, booking.IssuedInvoiceNumber,
         booking.GuestFileStatus, booking.GuestFileReceipt, BookerId: booking.BookerId,
-        ClosureCategory: booking.ClosureCategory);
+        ClosureCategory: booking.ClosureCategory,
+        BillingParties: booking.BillingParties?.Select(party => new BookingPartyDto(party.Role, party.ClientId, party.PayerId)).ToList(),
+        BillingPayerIds: booking.BillingPayerIds,
+        DefaultBillingPayerId: booking.DefaultBillingPayerId);
 
     private static ClientFullDto ToClient(string id, ClientStorageModel guest) => new(
         id, guest.LastName, guest.FirstName, guest.Nickname, guest.Gender, guest.Title, guest.Language,

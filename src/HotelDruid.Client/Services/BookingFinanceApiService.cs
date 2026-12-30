@@ -14,6 +14,12 @@ public interface IBookingFinanceApiService
     string GetDocumentUrl(int year, string bookingId, string documentType, string format = "print");
     Task<bool> TryOpenDocumentAsync(int year, string bookingId, string documentType);
     Task<bool> QueueDocumentAsync(int year, string bookingId, string documentType);
+    Task<List<BillingDocumentDto>> ListBillingDocumentsAsync(int year, string bookingId);
+    Task<BillingDocumentDto?> CreateBillingDraftAsync(int year, string bookingId);
+    Task<BillingDocumentDto?> IssueBillingDocumentAsync(string documentId, string? createdBy = null);
+    Task<BookingPartiesDto?> GetBookingPartiesAsync(int year, string bookingId);
+    Task<BookingPartiesDto?> SaveBookingPartiesAsync(int year, string bookingId, BookingPartiesDto parties);
+    Task<List<BillingPayerDto>> ListBillingPayersAsync();
 }
 
 public class BookingFinanceApiService : IBookingFinanceApiService
@@ -106,5 +112,47 @@ public class BookingFinanceApiService : IBookingFinanceApiService
         {
             return false;
         }
+    }
+
+    public async Task<List<BillingDocumentDto>> ListBillingDocumentsAsync(int year, string bookingId)
+    {
+        var response = await _httpClient.GetAsync($"/api/billing/documents?bookingId={Uri.EscapeDataString(bookingId)}&year={year}");
+        if (!response.IsSuccessStatusCode) return [];
+        return await response.Content.ReadFromJsonAsync<List<BillingDocumentDto>>(JsonOptions) ?? [];
+    }
+
+    public async Task<BillingDocumentDto?> CreateBillingDraftAsync(int year, string bookingId)
+    {
+        var response = await _httpClient.PostAsJsonAsync("/api/billing/documents/draft", new BillingDraftRequest(bookingId, year, Type: BillingDocumentType.Invoice), JsonOptions);
+        if (!response.IsSuccessStatusCode) return null;
+        return await response.Content.ReadFromJsonAsync<BillingDocumentDto>(JsonOptions);
+    }
+
+    public async Task<BillingDocumentDto?> IssueBillingDocumentAsync(string documentId, string? createdBy = null)
+    {
+        var response = await _httpClient.PostAsJsonAsync($"/api/billing/documents/{Uri.EscapeDataString(documentId)}/issue", new BillingIssueRequest(documentId, createdBy), JsonOptions);
+        if (!response.IsSuccessStatusCode) return null;
+        return await response.Content.ReadFromJsonAsync<BillingDocumentDto>(JsonOptions);
+    }
+
+    public async Task<BookingPartiesDto?> GetBookingPartiesAsync(int year, string bookingId)
+    {
+        var response = await _httpClient.GetAsync($"/api/billing/bookings/{year}/{Uri.EscapeDataString(bookingId)}/parties");
+        if (!response.IsSuccessStatusCode) return null;
+        return await response.Content.ReadFromJsonAsync<BookingPartiesDto>(JsonOptions);
+    }
+
+    public async Task<BookingPartiesDto?> SaveBookingPartiesAsync(int year, string bookingId, BookingPartiesDto parties)
+    {
+        var response = await _httpClient.PutAsJsonAsync($"/api/billing/bookings/{year}/{Uri.EscapeDataString(bookingId)}/parties", parties, JsonOptions);
+        if (!response.IsSuccessStatusCode) return null;
+        return await response.Content.ReadFromJsonAsync<BookingPartiesDto>(JsonOptions);
+    }
+
+    public async Task<List<BillingPayerDto>> ListBillingPayersAsync()
+    {
+        var response = await _httpClient.GetAsync("/api/billing/payers");
+        if (!response.IsSuccessStatusCode) return [];
+        return await response.Content.ReadFromJsonAsync<List<BillingPayerDto>>(JsonOptions) ?? [];
     }
 }

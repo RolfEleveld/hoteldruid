@@ -82,11 +82,15 @@ function Start-Desk([string]$Dll, [string]$DataRoot, [string]$Url, [string]$LogP
     $psi.UseShellExecute = $false
     $psi.RedirectStandardOutput = $true
     $psi.RedirectStandardError = $true
+    $hotelLogDir = Join-Path (Split-Path $LogPath) ([IO.Path]::GetFileNameWithoutExtension($LogPath))
+    New-Item -ItemType Directory -Path $hotelLogDir -Force | Out-Null
     $psi.EnvironmentVariables['HOTELDRUID_DATAROOT'] = $DataRoot
+    $psi.EnvironmentVariables['HOTELDRUID_LOGDIR'] = $hotelLogDir
     $psi.EnvironmentVariables['ASPNETCORE_URLS'] = $Url
     $psi.EnvironmentVariables['ASPNETCORE_ENVIRONMENT'] = 'Development'
     $psi.EnvironmentVariables['Logging__LogLevel__Default'] = 'Warning'
     $psi.EnvironmentVariables['Logging__LogLevel__Microsoft.AspNetCore'] = 'Warning'
+    $psi.EnvironmentVariables['Logging__LogLevel__HotelDruid'] = 'Information'
     $process = New-Object System.Diagnostics.Process
     $process.StartInfo = $psi
     $process.EnableRaisingEvents = $true
@@ -229,12 +233,16 @@ try {
     Write-Host "Starting Belvedere at $belvedereUrl" -ForegroundColor Cyan
     $started += Start-Desk $dll $belvedereRoot $belvedereUrl (Join-Path $logDir 'belvedere.log')
     Wait-Desk $belvedereUrl
+    $traceDir = Join-Path $reportDir 'traces'
+    New-Item -ItemType Directory -Path $traceDir -Force | Out-Null
+    $env:HOTELDRUID_PERF_TRACE = Join-Path $traceDir 'belvedere.zip'
     Invoke-Measure @(
         'measure', '--out', $localJson,
         '--desk', "belvedere=$belvedereUrl",
         '--screen', 'belvedere',
         '--changes'
     )
+    Remove-Item Env:HOTELDRUID_PERF_TRACE -ErrorAction SilentlyContinue
     foreach ($process in $started) {
         if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue }
     }
@@ -268,6 +276,7 @@ try {
     $started += Start-Desk $dll $publisher.dataRoot $publisher.url (Join-Path $logDir 'publisher.log')
     Wait-Desk $publisher.url
     $publisherJson = Join-Path $reportDir 'publisher.json'
+    $env:HOTELDRUID_PERF_TRACE = Join-Path $reportDir 'traces\publisher.zip'
     Invoke-Measure @(
         'measure', '--out', $publisherJson,
         '--desk', "publisher=$($publisher.url)",
@@ -286,7 +295,9 @@ try {
         Wait-Desk $desk.url
     }
     $subscriberArgs += @('--screen', 'north', '--screen', 'dune', '--catch-up-hours', '72')
+    $env:HOTELDRUID_PERF_TRACE = Join-Path $reportDir 'traces\subscribers.zip'
     Invoke-Measure $subscriberArgs -ContinueOnFailure
+    Remove-Item Env:HOTELDRUID_PERF_TRACE -ErrorAction SilentlyContinue
 
     & dotnet run --project $tool -c Release --no-build --no-launch-profile -- report `
         --hotel $hotelMd `

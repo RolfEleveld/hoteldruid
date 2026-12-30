@@ -970,7 +970,10 @@ GET /api/documents/render/{type}/{number}?bookingId={id}&year={year}&format={for
 | `Booking` | `BookingStorageModel` | `Booking.Id`, `Booking.ArrivalDate`, `Booking.DepartureDate`, `Booking.Nights`, `Booking.Status`, `Booking.Notes`, `Booking.ConfirmationCode`, `Booking.ConfirmationQrCode` |
 | `Client` | `ClientStorageModel` | `Client.FullName`, `Client.LastName`, `Client.FirstName`, `Client.Title`, `Client.Email`, `Client.Phone`, `Client.Street`, `Client.StreetNumber`, `Client.City`, `Client.PostalCode`, `Client.Nation`, `Client.TaxCode`, `Client.VatNumber` |
 | `Room` | `RoomStorageModel` | `Room.Name`, `Room.Floor`, `Room.HouseNumber`, `Room.Capacity` |
-| `Invoice` | Computed from costs | `Invoice.TotalAmount`, `Invoice.Currency` |
+| `Invoice` | Computed from costs, or from the issued billing snapshot | `Invoice.TotalAmount`, `Invoice.Currency`, `Invoice.DocumentType`, `Invoice.State`, `Invoice.IssueDate`, `Invoice.ServicePeriod`, `Invoice.PeriodStart`, `Invoice.PeriodEnd`, `Invoice.PrepaidAmount`, `Invoice.TotalDue`, `Invoice.RelatedNumber`, `Invoice.DeliverTo` |
+| `Payer` | Billing payer snapshot. `Client.*` stays as an alias for older custom templates | `Payer.Kind`, `Payer.Name`, `Payer.Street`, `Payer.StreetNumber`, `Payer.PostalCode`, `Payer.City`, `Payer.Region`, `Payer.Country`, `Payer.VatNumber`, `Payer.TaxCode`, `Payer.CodiceFiscale`, `Payer.SdiCode`, `Payer.Pec`, `Payer.Nif` |
+| `Booker` | Booking booker | `Booker.Name` |
+| `Tax` (FOREACH) | Tax breakdown, one row per category and rate | `Tax.Label`, `Tax.Category`, `Tax.Rate`, `Tax.Net`, `Tax.Tax`, `Tax.Gross`, `Tax.ExemptionReason` |
 | `Document` | Runtime meta | `Document.Today`, `Document.TemplateType` |
 | `Guest` (FOREACH) | `BookingGuestStorageModel` + `ClientStorageModel` | `Guest.GuestNumber`, `Guest.FullName`, `Guest.Email`, `Guest.Phone`, `Guest.Nationality`, `Guest.DateOfBirth` |
 | `Cost` (FOREACH) | `BookingCostStorageModel` | `Cost.Description`, `Cost.Amount`, `Cost.TariffId` |
@@ -1375,9 +1378,36 @@ Export/import ZIP packages and desk languages (en, es, it, de) have shipped. `Pa
 
 Current order:
 
-1. Advanced billing
+1. Advanced billing, in stacked steps. Each step is its own change on top of the last.
+   1. Foundation (this step): payers, document lifecycle, gap-free numbering, tax breakdown, issued snapshots, ledger stamp, Admin API, desk Billing view.
+   2. Credit notes and cancellation invoices, using `relatedDocumentId` and relation type.
+   3. Split and group folios. The foundation already stores `FolioId` (today the booking id).
+   4. Company and agency debtor accounts with receivables.
+   5. Prepayment and deposit invoices, then final invoices that settle them.
+   6. Dunning on open issued documents.
+   7. Country output: Swiss QR-bill, Italian FatturaPA/SDI, German XRechnung/ZUGFeRD, Spanish Verifactu/Facturae, on top of the existing EN 16931 file.
 2. Integration APIs
 3. Container/cloud deployment. Multi-instance would need distributed locking or a message queue. The ledger and snapshots make a cloud move natural. CI shows Linux is faster for the file-heavy store: API tests take 4m35s on Linux versus 7m32s on Windows, which favours Linux containers.
+
+### 20.1 Billing foundation
+
+Storage stays individual files. Payers live in `billing_payers`, drafts and headers in `billing_documents`, frozen issued copies in `billing_issued`, and gap-free counters in `billing_sequences`. Collections keep `_index.json`, `_cache.json` v2, and atomic writes. Ledger days still use `_snapshot.json` plus `_seq_NNN.json`.
+
+A payer is Guest, Company, TravelAgency, or Channel. Guest and company rows reuse `clients` (name, address, VAT, tax code). Extra ids for later country files are stored now: Italian codice fiscale, SDI code and PEC, Spanish NIF. A booking may list payer ids. The folio defaults to the guest.
+
+A booking can also store a party map. Each entry has one role — Guest, Booker, Payer, or InvoiceRecipient, and a later role can use its own name — and points at one client or one payer. The same client or payer may hold several roles. When the map is absent, the main guest holds every known role, so existing booking files stay unchanged. A draft invoice takes its payer from the Payer role and falls back to the guest. The party map is the source of truth: switching the payer back to a client clears the old default payer id. A draft that was not given an explicit payer is resolved again from the current Payer role when it is issued. Issue freezes that payer on the snapshot. A later party change does not rewrite an issued document. When the invoice recipient differs from the payer, the printed invoice shows a deliver-to block and the CII file carries that party as ShipToTradeParty. The buyer stays the payer.
+
+The amount already applied is the booking prepaid amount plus desk payments and deposits, net of refunds. A `booking_prepaid` ledger posting is not added again on top of `PrepaidAmount`. Issue snapshots that applied amount as TotalPrepaidAmount, and the printed invoice uses the same figure. A later payment does not rewrite the issued document.
+
+Documents are Invoice, CreditNote, PrepaymentInvoice, and FinalInvoice. States run Draft → Issued, then Credited or PartiallyCredited. This step issues Invoice. The other types are modelled and rejected at issue. An issued document writes its own snapshot file and cannot be edited. Corrections use `relatedDocumentId` and a relation type.
+
+`InvoiceSeries` still prints `2026-00042` and still writes `InvoiceSequence`. Billing issue takes the next number from a locked sequence file keyed by document type, property (room house / building, otherwise `hotel`), and fiscal year. Prefix and format are configurable. After a crash the next allocate reads issued snapshots so a taken number is not reused. Existing printed numbers and series migrate after the hotel is listening. The scan reads the in-memory booking index and opens a stay only when it already has a printed or issued number, so a large hotel can still save a room while that scan runs.
+
+Lines carry their own tax category, rate, and exemption reason. The tax breakdown groups by category and rate. City tax is a municipal levy, not VAT. EN 16931 category O cannot appear on an invoice that also has standard-rated lines (BR-O-11 to BR-O-14), so the export writes city tax as category E, rate 0, with the exemption reason that the levy is collected for the local authority and is not subject to VAT. The stored line still marks the levy as city tax and keeps it outside the VAT breakdown used by the desk. Grand total is the tax basis plus VAT, and that basis includes the city-tax lines, so €100 including VAT plus €2.50 city tax exports both GrandTotal and, when nothing is prepaid, DuePayable as 102.50. A prepaid amount is snapshotted on issue and subtracted for DuePayable. The delivery date is the departure date, and the billing period runs from check-in to check-out. Those stay dates are snapshotted on issue. Amounts keep document currency, hotel base currency, and a rate. Rounding uses the currency minor units, away from zero.
+
+Issuing posts a balanced guest-ledger stamp through `IFinancialPostingService`, with clerk attribution, source `billing-document`, and the document id as the idempotency key. Stay totals and amount due stay the same because the stamp debits and credits the guest ledger. A retry does not post again.
+
+`/api/billing` is Administrator. The booking finance desk lists documents, edits the party roles, and issues an invoice after confirmation. Render uses `DocumentRenderService` in the payer language. EN 16931 reads the issued snapshot.
 
 The e-ink calendar display is an extension/add-on, not core.
 

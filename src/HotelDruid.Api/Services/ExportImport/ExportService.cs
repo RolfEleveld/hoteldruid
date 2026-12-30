@@ -143,6 +143,10 @@ public class ExportService : IExportService
             var bookingGuests = await CollectDocumentsAsync("booking_guests");
             var expenses = await CollectDocumentsAsync("expenses");
             var cancelled = await CollectDocumentsAsync("cancelled_bookings");
+            var billingPayers = await CollectDocumentsAsync("billing_payers");
+            var billingDocuments = await CollectDocumentsAsync("billing_documents");
+            var billingIssued = await CollectDocumentsAsync("billing_issued");
+            var billingSequences = await CollectDocumentsAsync("billing_sequences");
             var ledgerRows = await CollectLedgerAsync();
 
             _logger.LogInformation("Collected {RoomCount} rooms, {AssetCount} assets, {WhCount} warehouses, {InvCount} inventory rows, {BookingCount} bookings, {ClientCount} clients, {LedgerCount} ledger lines",
@@ -167,6 +171,10 @@ public class ExportService : IExportService
                 ["booking_costs"] = bookingCosts,
                 ["cancelled_bookings"] = cancelled,
                 ["expenses"] = expenses,
+                ["billing_payers"] = billingPayers,
+                ["billing_documents"] = billingDocuments,
+                ["billing_issued"] = billingIssued,
+                ["billing_sequences"] = billingSequences,
                 ["ledger_entries"] = ledgerRows
             };
 
@@ -407,7 +415,10 @@ public class ExportService : IExportService
                     ExpectedGuestCount: storage.ExpectedGuestCount,
                     TariffId: storage.TariffId,
                     TariffTotalPrice: storage.TariffTotalPrice,
-                    ClosureCategory: storage.ClosureCategory));
+                    ClosureCategory: storage.ClosureCategory,
+                    BillingParties: storage.BillingParties?.Select(party => new HotelDruid.Shared.BookingPartyDto(party.Role, party.ClientId, party.PayerId)).ToList(),
+                    BillingPayerIds: storage.BillingPayerIds,
+                    DefaultBillingPayerId: storage.DefaultBillingPayerId));
             }
 
             return bookings.ToArray();
@@ -431,7 +442,10 @@ public class ExportService : IExportService
             new("accountingStandard", "string", true, "Chart of accounts standard"),
             new("accountCodes", "object", true, "Account codes for the six ledger buckets"),
             new("adminEmails", "array", true, "Configured administrator emails"),
-            new("settings", "object", true, "Additional settings dictionary")
+            new("settings", "object", true, "Additional settings dictionary"),
+            new("invoiceSequence", "object", true, "Yearly invoice and receipt series"),
+            new("billingNumberPrefix", "string", true, "Optional billing number prefix"),
+            new("billingNumberFormat", "string", true, "Billing number pattern")
         };
 
         var rows = configurations.Select(c => new Dictionary<string, object?>
@@ -444,7 +458,12 @@ public class ExportService : IExportService
             ["accountingStandard"] = c.AccountingStandard,
             ["accountCodes"] = c.AccountCodes,
             ["adminEmails"] = c.AdminEmails,
-            ["settings"] = c.Settings
+            ["settings"] = c.Settings,
+            ["invoiceSequence"] = c.InvoiceSequence,
+            ["billingNumberPrefix"] = c.BillingNumberPrefix,
+            ["billingNumberFormat"] = c.BillingNumberFormat,
+            ["numberReceipts"] = c.NumberReceipts,
+            ["businessEInvoice"] = c.BusinessEInvoice
         }).ToList();
 
         return new CanonicalData(

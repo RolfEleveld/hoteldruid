@@ -70,6 +70,29 @@ public sealed class DocumentContext
     public string InvoiceRefundsTotal { get; init; } = string.Empty;
     public string InvoiceDepositsHeld { get; init; } = string.Empty;
     public string InvoiceTotalDue { get; init; } = string.Empty;
+    public string DeliverToHtml { get; init; } = string.Empty;
+    public string InvoiceDocumentType { get; init; } = string.Empty;
+    public string InvoiceState { get; init; } = string.Empty;
+    public string InvoiceIssueDate { get; init; } = string.Empty;
+    public string InvoicePeriodStart { get; init; } = string.Empty;
+    public string InvoicePeriodEnd { get; init; } = string.Empty;
+    public string InvoiceServicePeriod { get; init; } = string.Empty;
+    public string InvoiceRelatedNumber { get; init; } = string.Empty;
+    public string PayerKind { get; init; } = string.Empty;
+    public string PayerName { get; init; } = string.Empty;
+    public string PayerStreet { get; init; } = string.Empty;
+    public string PayerStreetNumber { get; init; } = string.Empty;
+    public string PayerPostalCode { get; init; } = string.Empty;
+    public string PayerCity { get; init; } = string.Empty;
+    public string PayerRegion { get; init; } = string.Empty;
+    public string PayerCountry { get; init; } = string.Empty;
+    public string PayerVatNumber { get; init; } = string.Empty;
+    public string PayerTaxCode { get; init; } = string.Empty;
+    public string PayerCodiceFiscale { get; init; } = string.Empty;
+    public string PayerSdiCode { get; init; } = string.Empty;
+    public string PayerPec { get; init; } = string.Empty;
+    public string PayerNif { get; init; } = string.Empty;
+    public string BookerName { get; init; } = string.Empty;
     public string TaxNotice { get; init; } = string.Empty;
     public string TaxNoticeDe { get; init; } = string.Empty;
 
@@ -113,6 +136,8 @@ public sealed class TaxContextRow
     public string Net { get; init; } = string.Empty;
     public string Tax { get; init; } = string.Empty;
     public string Gross { get; init; } = string.Empty;
+    public string Category { get; init; } = string.Empty;
+    public string ExemptionReason { get; init; } = string.Empty;
 }
 
 public sealed class TaxLineContextRow
