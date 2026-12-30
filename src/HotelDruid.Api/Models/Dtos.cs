@@ -471,6 +471,7 @@ public class BookingStorageModel
     public string? CancellationPolicySource { get; set; }
     /// <summary>Penalty kept after cancel, no-show, or late arrival.</summary>
     public decimal? PolicyPenaltyAmount { get; set; }
+    public decimal PolicyCityTaxCredit { get; set; }
     /// <summary>Cancel, NoShow, or LateArrival once a policy outcome is stored.</summary>
     public string? PolicyOutcome { get; set; }
     /// <summary>Administrator override of the computed penalty, when one was logged.</summary>

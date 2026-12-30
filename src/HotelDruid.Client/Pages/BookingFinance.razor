@@ -179,7 +179,7 @@
                                 <button type="button" class="btn btn-outline-primary btn-sm mt-2" data-testid="billing-issue" @onclick="() => confirmIssue = true">@L["billing.issue", "Issue invoice"]</button>
                                 @if (!string.IsNullOrWhiteSpace(booking?.GroupCode) || !string.IsNullOrWhiteSpace(booking?.ExternalReference))
                                 {
-                                    <button type="button" class="btn btn-outline-primary btn-sm mt-2 ms-2" data-testid="billing-group-issue" @onclick="IssueGroupInvoiceAsync" disabled="@isSaving">@L["billing.groupIssue", "Issue group invoice"]</button>
+                                    <button type="button" class="btn btn-outline-primary btn-sm mt-2 ms-2" data-testid="billing-group-issue" @onclick="IssueGroupInvoiceAsync" disabled="@(isSaving || groupInvoiceIssued)">@L["billing.groupIssue", "Issue group invoice"]</button>
                                 }
                                 @if (billingDocuments?.Any(document => string.Equals(document.Type, BillingDocumentType.Invoice, StringComparison.OrdinalIgnoreCase) && BillingDocumentState.IsIssuedFamily(document.State)) == true)
                                 {
@@ -353,6 +353,7 @@
     private string? entryDescription;
     private string errorMsg = string.Empty;
     private bool isSaving;
+    private bool groupInvoiceIssued;
 
     private List<BookingDto> FilteredBookings
     {
@@ -463,6 +464,11 @@
         summary = await FinanceApi.GetSummaryAsync(booking.Year, booking.Id);
         transactions = await FinanceApi.ListTransactionsAsync(booking.Year, booking.Id);
         billingDocuments = await FinanceApi.ListBillingDocumentsAsync(booking.Year, booking.Id);
+        groupInvoiceIssued = billingDocuments?.Any(document =>
+            string.Equals(document.Type, BillingDocumentType.Invoice, StringComparison.OrdinalIgnoreCase)
+            && BillingDocumentState.IsIssuedFamily(document.State)
+            && !string.IsNullOrWhiteSpace(document.GroupKey)
+            && !string.Equals(document.State, BillingDocumentState.Credited, StringComparison.OrdinalIgnoreCase)) == true;
         bookingParties = await FinanceApi.GetBookingPartiesAsync(booking.Year, booking.Id);
         groupFolio = string.IsNullOrWhiteSpace(booking.GroupCode) && string.IsNullOrWhiteSpace(booking.ExternalReference)
             ? null

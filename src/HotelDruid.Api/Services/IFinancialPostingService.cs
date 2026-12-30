@@ -56,12 +56,41 @@ public class FinancialPostingService : IFinancialPostingService
     private readonly ILedgerRepository _ledger;
     private readonly IBookingLedgerIndexRepository? _bookingIndex;
     private readonly IHttpContextAccessor? _httpContextAccessor;
+    private readonly IKeyValueStore? _store;
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, SemaphoreSlim> _keyGates = new(StringComparer.Ordinal);
 
-    public FinancialPostingService(ILedgerRepository ledger, IBookingLedgerIndexRepository? bookingIndex = null, IHttpContextAccessor? httpContextAccessor = null)
+    public FinancialPostingService(ILedgerRepository ledger, IBookingLedgerIndexRepository? bookingIndex = null, IHttpContextAccessor? httpContextAccessor = null, IKeyValueStore? store = null)
     {
         _ledger = ledger;
         _bookingIndex = bookingIndex;
         _httpContextAccessor = httpContextAccessor;
+        _store = store;
+    }
+
+    private async Task<bool> AlreadyPostedAsync(string? sourceType, string? sourceId, string entryType, string? bookingId, string? description, decimal amount)
+    {
+        if (_store is null)
+            return false;
+        var key = LedgerPostingKey.For(sourceType, sourceId, entryType, bookingId, description, amount);
+        if (key.Contains("|-|", StringComparison.Ordinal) && string.IsNullOrWhiteSpace(sourceId))
+            return false;
+        return await _store.ExistsAsync(LedgerPostingKey.Collection, LedgerPostingKey.StoreId(key));
+    }
+
+    private async Task RememberAsync(string? sourceType, string? sourceId, string entryType, string? bookingId, string? journalId, string? description, decimal amount)
+    {
+        if (_store is null || string.IsNullOrWhiteSpace(sourceId))
+            return;
+        var key = LedgerPostingKey.For(sourceType, sourceId, entryType, bookingId, description, amount);
+        var id = LedgerPostingKey.StoreId(key);
+        if (await _store.ExistsAsync(LedgerPostingKey.Collection, id))
+            return;
+        await _store.PutAsync(LedgerPostingKey.Collection, id, new LedgerPostingKeyStorage
+        {
+            Key = key,
+            JournalId = journalId,
+            PostedUtc = DateTime.UtcNow
+        }, indexKey: id);
     }
 
     public async Task<LedgerEntry> PostBalancedAsync(
@@ -86,6 +115,9 @@ public class FinancialPostingService : IFinancialPostingService
     {
         if (amount == 0) throw new ArgumentException("Amount must be non-zero");
 
+        if (await AlreadyPostedAsync(sourceType, sourceId, entryType, bookingId, description, Math.Abs(amount)))
+            return new LedgerEntry { EntryType = entryType, SourceType = sourceType, SourceId = sourceId, BookingId = bookingId };
+
         if (string.IsNullOrWhiteSpace(createdBy))
             createdBy = RequestActor.KnownName(_httpContextAccessor?.HttpContext);
 
@@ -109,6 +141,7 @@ public class FinancialPostingService : IFinancialPostingService
             await _bookingIndex.AppendIfPresentAsync(bookingId, ids);
         }
 
+        await RememberAsync(sourceType, sourceId, entryType, bookingId, journalId, description, Math.Abs(amount));
         return debitEntry;
     }
 
@@ -134,6 +167,8 @@ public class FinancialPostingService : IFinancialPostingService
         var (guest, net, tax) = StayTax.Split(quoted, rate, inclusive);
         if (guest == 0)
             return 0m;
+        if (await AlreadyPostedAsync(sourceType, sourceId, entryType, bookingId, description, guest))
+            return guest;
         if (tax == 0 || string.IsNullOrWhiteSpace(outputTaxAccount))
         {
             await PostBalancedAsync(date, entryType, description, guest, debitAccount, debitGroup, revenueAccount, revenueGroup, bookingId, cashRegisterId, payerName, sourceType, sourceId, createdBy);
@@ -153,6 +188,7 @@ public class FinancialPostingService : IFinancialPostingService
             lines.Add(Line(journalId, when, entryType, description, bookingId, cashRegisterId, payerName, sourceType, sourceId, createdBy, null, revenueAccount, revenueGroup, 0, net));
         lines.Add(Line(journalId, when, entryType, description, bookingId, cashRegisterId, payerName, sourceType, sourceId, createdBy, null, outputTaxAccount, "liability", 0, tax));
         await AppendAsync(when, bookingId, lines);
+        await RememberAsync(sourceType, sourceId, entryType, bookingId, journalId, description, guest);
         return guest;
     }
 
@@ -178,6 +214,8 @@ public class FinancialPostingService : IFinancialPostingService
         var (guest, net, tax) = StayTax.Split(quoted, rate, inclusive);
         if (guest == 0)
             return 0m;
+        if (await AlreadyPostedAsync(sourceType, sourceId, entryType, bookingId, description, guest))
+            return guest;
         if (tax == 0 || string.IsNullOrWhiteSpace(outputTaxAccount))
         {
             await PostBalancedAsync(date, entryType, description, guest, revenueAccount, revenueGroup, creditAccount, creditGroup, bookingId, cashRegisterId, payerName, sourceType, sourceId, createdBy);
@@ -195,6 +233,7 @@ public class FinancialPostingService : IFinancialPostingService
         lines.Add(Line(journalId, when, entryType, description, bookingId, cashRegisterId, payerName, sourceType, sourceId, createdBy, null, outputTaxAccount, "liability", tax, 0));
         lines.Add(Line(journalId, when, entryType, description, bookingId, cashRegisterId, payerName, sourceType, sourceId, createdBy, null, creditAccount, creditGroup, 0, guest));
         await AppendAsync(when, bookingId, lines);
+        await RememberAsync(sourceType, sourceId, entryType, bookingId, journalId, description, guest);
         return guest;
     }
 
@@ -337,7 +376,8 @@ public class FinancialPostingService : IFinancialPostingService
         decimal credit,
         string? printedInvoiceNumber = null,
         string? method = null,
-        string? reference = null) => new()
+        string? reference = null,
+        decimal eventAmount = 0) => new()
     {
         JournalId = journalId,
         Timestamp = when,
@@ -358,6 +398,8 @@ public class FinancialPostingService : IFinancialPostingService
         Method = string.IsNullOrWhiteSpace(method) ? null : method.Trim(),
         Reference = string.IsNullOrWhiteSpace(reference) ? null : reference.Trim(),
         Status = "posted",
-        PrintedInvoiceNumber = string.IsNullOrWhiteSpace(printedInvoiceNumber) ? null : printedInvoiceNumber.Trim()
+        PrintedInvoiceNumber = string.IsNullOrWhiteSpace(printedInvoiceNumber) ? null : printedInvoiceNumber.Trim(),
+        ChargeKind = LedgerChargeKind.FromEntryType(entryType),
+        IdempotencyKey = LedgerPostingKey.For(sourceType, sourceId, entryType, bookingId, description, eventAmount != 0 ? eventAmount : (debit != 0 ? debit : credit))
     };
 }

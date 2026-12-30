@@ -1271,7 +1271,7 @@ TariffStorageModel FromTariffRequest(TariffDto request) => new()
     ArrivalDaysMask = request.ArrivalDaysMask ?? request.WeekdaysMask,
     MaxNights = request.MaxNights,
     RateUnit = TariffRules.NormalizeRateUnit(request.RateUnit),
-    CancellationPolicy = request.CancellationPolicy,
+    CancellationPolicy = request.CancellationPolicy ?? CancellationPolicyEvaluator.PropertyDefault(),
     IsActive = request.IsActive,
     TargetType = string.IsNullOrWhiteSpace(request.TargetType) ? "Room" : request.TargetType,
     CreatedAt = request.CreatedAt ?? DateTime.UtcNow
@@ -1285,7 +1285,7 @@ app.MapPost("/api/tariffs", async (TariffDto request, IKeyValueStore store) =>
     var storage = FromTariffRequest(request);
     var id = await store.CreateAsync("tariffs", Guid.NewGuid().ToString("N"), storage);
     return Results.Created($"/api/tariffs/{id}", ToTariffDto(id, storage));
-}).WithName("CreateTariff");
+}).HasRole(DeskRole.Administrator).WithName("CreateTariff");
 
 app.MapGet("/api/tariffs/{id}", async (string id, IKeyValueStore store) =>
 {
@@ -1316,7 +1316,7 @@ app.MapPut("/api/tariffs/{id}", async (string id, TariffDto request, IKeyValueSt
     var storage = FromTariffRequest(request);
     await store.UpdateAsync("tariffs", id, storage);
     return Results.Ok(ToTariffDto(id, storage));
-}).WithName("UpdateTariff");
+}).HasRole(DeskRole.Administrator).WithName("UpdateTariff");
 
 app.MapDelete("/api/tariffs/{id}", async (string id, IKeyValueStore store) =>
 {

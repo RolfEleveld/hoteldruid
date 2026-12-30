@@ -62,9 +62,8 @@ public sealed class CancellationPolicyService
             }
         }
 
-        var config = await _configStore.GetAsync() ?? new SystemConfiguration();
-        booking.CancellationPolicy = CancellationPolicyEvaluator.Normalize(config.CancellationPolicy);
-        booking.CancellationPolicySource = "property";
+        booking.CancellationPolicy = CancellationPolicyEvaluator.PropertyDefault();
+        booking.CancellationPolicySource = "tariff-default";
         booking.OriginalStayAmount ??= booking.TariffTotalPrice;
     }
 
@@ -91,6 +90,8 @@ public sealed class CancellationPolicyService
         var eventName = string.IsNullOrWhiteSpace(request.Event) ? StayPolicyEvent.Cancel : request.Event.Trim();
         var preview = await PreviewAsync(bookingId, year, eventName);
         var booking = await LoadAsync(bookingId, year);
+        if (string.Equals(booking.PolicyOutcome, eventName, StringComparison.OrdinalIgnoreCase) && booking.PolicyPenaltyAmount is not null)
+            return preview with { PenaltyAmount = booking.PolicyPenaltyAmount.Value, RefundAmount = Math.Max(0, preview.StayAmount - booking.PolicyPenaltyAmount.Value) };
         var penalty = preview.PenaltyAmount;
         if (request.OverrideAmount is not null)
         {
@@ -129,11 +130,14 @@ public sealed class CancellationPolicyService
             return preview with { PenaltyAmount = penalty, RefundAmount = Math.Max(0, preview.StayAmount - penalty) };
         }
 
+        var invoiced = await HasIssuedInvoiceAsync(bookingId, booking.Year);
         await AdjustStayChargeAsync(bookingId, booking, penalty, eventName);
+        await AdjustCityTaxAsync(bookingId, booking, eventName);
         booking.PolicyOutcome = eventName;
         booking.PolicyPenaltyAmount = penalty;
         await _store.UpdateAsync("bookings", bookingId, booking);
-        await CreditIfInvoicedAsync(bookingId, booking, preview.StayAmount, penalty, actor);
+        if (invoiced)
+            await CreditIfInvoicedAsync(bookingId, booking, preview.StayAmount, penalty, actor);
         await _commissions.RefreshForBookingAsync(bookingId, booking);
         return preview with { PenaltyAmount = penalty, RefundAmount = Math.Max(0, preview.StayAmount - penalty) };
     }
@@ -176,12 +180,52 @@ public sealed class CancellationPolicyService
         if (issued?.Id is null)
             return;
 
-        var credit = Math.Max(0, stay - penalty);
+        var credit = Math.Max(0, stay - penalty) + booking.PolicyCityTaxCredit;
         if (credit <= 0)
             return;
 
-        var draft = await _billing.CreateCreditNoteAsync(issued.Id, new BillingCreditRequest(Full: false, Amount: credit, Reason: booking.PolicyOutcome));
+        var stayCredit = Math.Max(0, stay - penalty);
+        var full = stayCredit + booking.PolicyCityTaxCredit + 0.009m >= issued.GrossTotal;
+        var draft = await _billing.CreateCreditNoteAsync(issued.Id, new BillingCreditRequest(
+            Full: full,
+            Amount: stayCredit,
+            Reason: booking.PolicyOutcome,
+            CityTaxAmount: booking.PolicyCityTaxCredit));
         await _billing.IssueAsync(draft.Id!, new BillingIssueRequest(draft.Id, actor));
+    }
+
+    private async Task<bool> HasIssuedInvoiceAsync(string bookingId, int year)
+        => (await _billing.ListDocumentsAsync(bookingId, year)).Any(row =>
+            string.Equals(row.Type, BillingDocumentType.Invoice, StringComparison.OrdinalIgnoreCase)
+            && BillingDocumentState.IsIssuedFamily(row.State));
+
+    private async Task AdjustCityTaxAsync(string bookingId, BookingStorageModel booking, string eventName)
+    {
+        if (string.Equals(eventName, StayPolicyEvent.LateArrival, StringComparison.OrdinalIgnoreCase))
+            return;
+
+        var lines = await _ledger.GetEntriesForBookingAsync(bookingId, DateTime.MinValue, DateTime.MaxValue);
+        var chart = await _charts.CurrentAsync();
+        var posted = lines.Where(line => string.Equals(line.AccountCode, chart.CityTax, StringComparison.OrdinalIgnoreCase))
+            .Sum(line => line.Credit - line.Debit);
+        if (posted <= 0)
+            return;
+
+        var config = await _configStore.GetAsync() ?? new SystemConfiguration();
+        await _posting.PostBalancedAsync(
+            _clock.UtcNow,
+            "booking_city_tax_credit",
+            eventName + " city tax",
+            posted,
+            chart.CityTax,
+            "liability",
+            chart.GuestLedger,
+            "asset",
+            bookingId: bookingId,
+            sourceType: "booking-policy-city-tax",
+            sourceId: bookingId + "-" + eventName);
+        booking.PolicyCityTaxCredit = posted;
+        _ = config;
     }
 
     private async Task<BookingStorageModel> LoadAsync(string bookingId, int year)

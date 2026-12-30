@@ -44,12 +44,13 @@ public sealed partial class BillingService
         }
         else if (request.Full || request.Amount is null)
         {
-            lines = snapshot.Lines.Select(CloneLine).ToList();
+            lines = BillingCreditMath.Full(snapshot.Lines);
         }
         else
         {
             var amount = Math.Min(remaining, Math.Max(0, request.Amount.Value));
-            lines = ScaleLines(snapshot.Lines, snapshot.GrossTotal, amount, snapshot.Currency ?? "EUR");
+            var cityCredit = Math.Max(0, request.CityTaxAmount ?? 0);
+            lines = BillingCreditMath.Partial(snapshot.Lines, amount, cityCredit, snapshot.Currency ?? "EUR");
         }
 
         var document = new BillingDocumentStorage
@@ -116,11 +117,7 @@ public sealed partial class BillingService
         if (members.Count == 0)
             throw new BillingException("No rooms belong to this group.", 404);
 
-        foreach (var member in members)
-        {
-            if (await HasOpenIndividualInvoiceAsync(member.Id, member.Booking.Year))
-                throw new BillingException("A room on this group already has an issued invoice. Credit that invoice first.", 409);
-        }
+        await AssertGroupInvoiceAllowedAsync(groupKey, members);
 
         var lead = members.FirstOrDefault(row => string.Equals(row.Id, folio.LeadBookingId, StringComparison.OrdinalIgnoreCase));
         if (lead.Booking is null)
@@ -148,7 +145,9 @@ public sealed partial class BillingService
             var dates = (member.Booking.ArrivalDate?.ToString("yyyy-MM-dd") ?? "") + "–" + (member.Booking.DepartureDate?.ToString("yyyy-MM-dd") ?? "");
             foreach (var line in built.Lines)
             {
-                var extra = !line.CityTax && !IsStayLine(line.Description);
+                if (string.Equals(line.ChargeKind, LedgerChargeKind.Commission, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                var extra = string.Equals(line.ChargeKind, LedgerChargeKind.Extra, StringComparison.OrdinalIgnoreCase);
                 if (extra && extrasToGuest)
                     continue;
                 line.Description = room + " · " + guest + " · " + dates + " · " + (line.Description ?? "Stay");
@@ -221,6 +220,8 @@ public sealed partial class BillingService
         stored.InvoiceRecipient = related.InvoiceRecipient;
         if (stored.Lines.Count == 0)
             throw new BillingException("The credit note has nothing to credit.");
+
+        await AssertCreditAllowedAsync(stored);
 
         var config = await _configStore.GetAsync() ?? new SystemConfiguration();
         var allocated = await _sequences.AllocateAsync(
@@ -348,11 +349,14 @@ public sealed partial class BillingService
 
     private static void KeepGuestExtrasOnly(BillingDocumentStorage document)
     {
-        document.Lines = document.Lines.Where(line => !line.CityTax && !IsStayLine(line.Description)).ToList();
+        document.Lines = document.Lines.Where(line => string.Equals(line.ChargeKind, LedgerChargeKind.Extra, StringComparison.OrdinalIgnoreCase)).ToList();
         BillingTax.StampTotals(document);
     }
 
     private async Task<bool> HasIssuedGroupInvoiceAsync(string bookingId)
+        => await FindOpenGroupInvoiceAsync(bookingId) is not null;
+
+    private async Task<BillingDocumentStorage?> FindOpenGroupInvoiceAsync(string bookingId)
     {
         foreach (var id in (await _store.GetIndexAsync(DocumentCollection)).Values.Distinct(StringComparer.Ordinal))
         {
@@ -363,12 +367,71 @@ public sealed partial class BillingService
                 continue;
             if (!BillingDocumentState.IsIssuedFamily(stored.State))
                 continue;
+            if (string.Equals(stored.State, BillingDocumentState.Credited, StringComparison.OrdinalIgnoreCase))
+                continue;
             if (stored.BookingIds?.Contains(bookingId, StringComparer.OrdinalIgnoreCase) == true)
-                return true;
+                return stored;
         }
 
-        return false;
+        return null;
     }
+
+    private async Task AssertGroupInvoiceAllowedAsync(string groupKey, List<(string Id, BookingStorageModel Booking)> members, string? exceptDocumentId = null)
+    {
+        foreach (var member in members)
+        {
+            if (await HasOpenIndividualInvoiceAsync(member.Id, member.Booking.Year))
+                throw new BillingException("A room on this group already has an issued invoice. Credit that invoice first.", 409);
+            var open = await FindOpenGroupInvoiceAsync(member.Id);
+            if (open is null)
+                continue;
+            if (exceptDocumentId is not null && await SameIssuedDocumentAsync(open, exceptDocumentId))
+                continue;
+            throw new BillingException("This group already has an issued invoice. Credit it before issuing another.", 409);
+        }
+    }
+
+    private async Task<bool> SameIssuedDocumentAsync(BillingDocumentStorage open, string documentId)
+    {
+        var current = await _store.GetAsync<BillingDocumentStorage>(DocumentCollection, documentId);
+        return current is not null
+            && string.Equals(current.GroupKey, open.GroupKey, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(current.State, BillingDocumentState.Draft, StringComparison.OrdinalIgnoreCase) == false
+            && string.Equals(open.Number, current.Number, StringComparison.Ordinal);
+    }
+
+    private async Task AssertCreditAllowedAsync(BillingDocumentStorage credit)
+    {
+        var related = await _store.GetAsync<BillingDocumentStorage>(DocumentCollection, credit.RelatedDocumentId!)
+            ?? throw new BillingException("The related invoice is not issued.", 409);
+        var snapshot = await GetIssuedSnapshotAsync(credit.RelatedDocumentId!)
+            ?? throw new BillingException("Issued snapshot not found.", 404);
+        var issuedCredits = 0m;
+        foreach (var id in (await _store.GetIndexAsync(DocumentCollection)).Values.Distinct(StringComparer.Ordinal))
+        {
+            if (string.Equals(id, credit.RelatedDocumentId, StringComparison.OrdinalIgnoreCase))
+                continue;
+            var row = await _store.GetAsync<BillingDocumentStorage>(DocumentCollection, id);
+            if (row is null || !string.Equals(row.Type, BillingDocumentType.CreditNote, StringComparison.OrdinalIgnoreCase))
+                continue;
+            if (!BillingDocumentState.IsIssuedFamily(row.State))
+                continue;
+            if (!string.Equals(row.RelatedDocumentId, credit.RelatedDocumentId, StringComparison.OrdinalIgnoreCase))
+                continue;
+            var issued = await GetIssuedSnapshotAsync(id);
+            issuedCredits += issued?.GrossTotal ?? row.GrossTotal;
+        }
+
+        var remaining = snapshot.GrossTotal - issuedCredits;
+        if (credit.GrossTotal - remaining > 0.009m)
+            throw new BillingException("The credit note is larger than the amount still open on the invoice.", 409);
+        _ = related;
+    }
+
+    private readonly ConcurrentDictionary<string, SemaphoreSlim> _issueGates = new(StringComparer.OrdinalIgnoreCase);
+
+    private SemaphoreSlim IssueGate(string propertyId)
+        => _issueGates.GetOrAdd(propertyId, _ => new SemaphoreSlim(1, 1));
 
     private async Task<bool> HasOpenIndividualInvoiceAsync(string bookingId, int year)
     {

@@ -2,6 +2,8 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using HotelDruid.Api.Services;
+using HotelDruid.Api.Tests.Services;
+using Microsoft.Extensions.DependencyInjection;
 using HotelDruid.Shared;
 using HotelDruid.Shared.Configuration;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -75,6 +77,7 @@ public sealed class GroupBillingApiTests : IAsyncLifetime
         var guestDraft = await (await _client.PostAsJsonAsync("/api/billing/documents/draft", new BillingDraftRequest(first.Id, first.Year))).Content.ReadFromJsonAsync<BillingDocumentDto>(Json);
         Assert.Contains(guestDraft!.Lines!, line => (line.Description ?? "").Contains("Minibar", StringComparison.OrdinalIgnoreCase) || guestDraft.GrossTotal > 0);
         _ = second;
+        await BillingInvariants.AssertAsync(_factory.Services);
     }
 
     [Fact]
@@ -89,6 +92,7 @@ public sealed class GroupBillingApiTests : IAsyncLifetime
         Assert.True(draft!.GrossTotal > 0);
         _ = first;
         _ = second;
+        await BillingInvariants.AssertAsync(_factory.Services);
     }
 
     [Fact]
@@ -108,6 +112,9 @@ public sealed class GroupBillingApiTests : IAsyncLifetime
 
         var draft = await (await _client.PostAsJsonAsync("/api/billing/groups/invoice", new GroupInvoiceRequest(GroupCode: "cancel-group"))).Content.ReadFromJsonAsync<BillingDocumentDto>(Json);
         Assert.Contains(draft!.BookingIds!, id => id == keep.Id);
+        var stay = draft.Lines!.Where(line => !line.CityTax).Sum(line => line.Gross);
+        Assert.Equal(300m, stay);
+        await BillingInvariants.AssertAsync(_factory.Services);
     }
 
     [Fact]
@@ -123,6 +130,7 @@ public sealed class GroupBillingApiTests : IAsyncLifetime
 
         var docs = await _client.GetFromJsonAsync<List<BillingDocumentDto>>($"/api/billing/documents?bookingId={stay.Id}&year={stay.Year}", Json);
         Assert.Contains(docs!, row => row.Type == BillingDocumentType.CreditNote && row.RelatedDocumentId == issued!.Id);
+        await BillingInvariants.AssertAsync(_factory.Services);
     }
 
     [Fact]
@@ -137,6 +145,80 @@ public sealed class GroupBillingApiTests : IAsyncLifetime
         Assert.True(late.IsSuccessStatusCode, await late.Content.ReadAsStringAsync());
         var booking = await _client.GetFromJsonAsync<BookingDto>($"/api/bookings/{stay.Year}/{stay.Id}", Json);
         Assert.Equal("LateArrival", booking!.Status);
+        await BillingInvariants.AssertAsync(_factory.Services);
+    }
+
+    [Fact]
+    public async Task Scenario_matrix_keeps_exact_amounts_and_the_books_balanced()
+    {
+        var save = await _client.PutAsJsonAsync("/api/system/configuration", new SystemConfiguration
+        {
+            DefaultCurrency = "EUR",
+            DefaultYear = FixedToday.Year,
+            TimeZoneId = "UTC",
+            Settings = new Dictionary<string, string>
+            {
+                ["TaxRateStay"] = "10",
+                ["TaxPricing"] = "Inclusive",
+                ["CityTaxBasis"] = "RoomNight",
+                ["CityTaxAmount"] = "2.50"
+            }
+        });
+        Assert.True(save.IsSuccessStatusCode, await save.Content.ReadAsStringAsync());
+
+        var arrival = FixedToday.AddDays(5);
+        var departure = arrival.AddDays(2);
+        var keep = await SeedRoomAsync("MA", "matrix-group", arrival, departure);
+        var drop = await SeedRoomAsync("MB", "matrix-group", arrival, departure);
+
+        var invoice = await (await _client.PostAsJsonAsync("/api/billing/documents/draft", new BillingDraftRequest(drop.Id, drop.Year))).Content.ReadFromJsonAsync<BillingDocumentDto>(Json);
+        var issued = await (await _client.PostAsJsonAsync($"/api/billing/documents/{invoice!.Id}/issue", new BillingIssueRequest(invoice.Id))).Content.ReadFromJsonAsync<BillingDocumentDto>(Json);
+        Assert.Equal(205m, issued!.GrossTotal);
+        Assert.Equal(18.18m, issued.TaxTotal);
+
+        var firstCredit = await (await _client.PostAsJsonAsync($"/api/billing/documents/{issued.Id}/credit", new BillingCreditRequest(Full: true))).Content.ReadFromJsonAsync<BillingDocumentDto>(Json);
+        var secondCredit = await (await _client.PostAsJsonAsync($"/api/billing/documents/{issued.Id}/credit", new BillingCreditRequest(Full: true))).Content.ReadFromJsonAsync<BillingDocumentDto>(Json);
+        var issuedCredit = await _client.PostAsJsonAsync($"/api/billing/documents/{firstCredit!.Id}/issue", new BillingIssueRequest(firstCredit.Id));
+        Assert.True(issuedCredit.IsSuccessStatusCode, await issuedCredit.Content.ReadAsStringAsync());
+        var credited = await issuedCredit.Content.ReadFromJsonAsync<BillingDocumentDto>(Json);
+        Assert.Equal(205m, credited!.GrossTotal);
+        Assert.Equal(18.18m, credited.TaxTotal);
+        var over = await _client.PostAsJsonAsync($"/api/billing/documents/{secondCredit!.Id}/issue", new BillingIssueRequest(secondCredit.Id));
+        Assert.Equal(HttpStatusCode.Conflict, over.StatusCode);
+
+        var groupKeep = await SeedRoomAsync("MC", "matrix-open", arrival, departure);
+        var groupDrop = await SeedRoomAsync("MD", "matrix-open", arrival, departure);
+        var cancel = await _client.PostAsync($"/api/bookings/{groupDrop.Year}/{groupDrop.Id}/cancel", null);
+        Assert.True(cancel.IsSuccessStatusCode, await cancel.Content.ReadAsStringAsync());
+        var groupDraftResponse = await _client.PostAsJsonAsync("/api/billing/groups/invoice", new GroupInvoiceRequest(GroupCode: "matrix-open"));
+        Assert.True(groupDraftResponse.IsSuccessStatusCode, await groupDraftResponse.Content.ReadAsStringAsync());
+        var groupDraft = await groupDraftResponse.Content.ReadFromJsonAsync<BillingDocumentDto>(Json);
+        var stayLines = groupDraft!.Lines!.Where(line => !line.CityTax).Sum(line => line.Gross);
+        Assert.Equal(300m, stayLines);
+        var groupIssuedResponse = await _client.PostAsJsonAsync($"/api/billing/documents/{groupDraft.Id}/issue", new BillingIssueRequest(groupDraft.Id));
+        Assert.True(groupIssuedResponse.IsSuccessStatusCode, await groupIssuedResponse.Content.ReadAsStringAsync());
+        var again = await _client.PostAsJsonAsync("/api/billing/groups/invoice", new GroupInvoiceRequest(GroupCode: "matrix-open"));
+        Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
+
+        var invoiced = await SeedRoomAsync("ME", arrival: arrival, departure: departure);
+        var roomInvoice = await (await _client.PostAsJsonAsync("/api/billing/documents/draft", new BillingDraftRequest(invoiced.Id, invoiced.Year))).Content.ReadFromJsonAsync<BillingDocumentDto>(Json);
+        await _client.PostAsJsonAsync($"/api/billing/documents/{roomInvoice!.Id}/issue", new BillingIssueRequest(roomInvoice.Id));
+        var ledger = _factory.Services.GetRequiredService<ILedgerRepository>();
+        var before = (await ledger.GetEntriesForBookingAsync(invoiced.Id!, DateTime.MinValue, DateTime.MaxValue))
+            .Count(line => string.Equals(line.EntryType, "booking_policy_adjustment", StringComparison.OrdinalIgnoreCase));
+        var lateCancel = await _client.PostAsync($"/api/bookings/{invoiced.Year}/{invoiced.Id}/cancel", null);
+        Assert.True(lateCancel.IsSuccessStatusCode, await lateCancel.Content.ReadAsStringAsync());
+        var after = await ledger.GetEntriesForBookingAsync(invoiced.Id!, DateTime.MinValue, DateTime.MaxValue);
+        var adjustments = after.Count(line => string.Equals(line.EntryType, "booking_policy_adjustment", StringComparison.OrdinalIgnoreCase));
+        var creditReversals = after.Count(line => string.Equals(line.EntryType, "billing_credit_note", StringComparison.OrdinalIgnoreCase));
+        Assert.True(adjustments > before);
+        Assert.Equal(0, creditReversals);
+        var relieved = after.Where(line => string.Equals(line.EntryType, "booking_policy_adjustment", StringComparison.OrdinalIgnoreCase)).Sum(line => line.Debit);
+        Assert.Equal(100m, relieved);
+
+        await BillingInvariants.AssertAsync(_factory.Services);
+        _ = keep;
+        _ = groupKeep;
     }
 
     private async Task<BookingDto> SeedRoomAsync(string suffix, string? group = null, DateOnly? arrival = null, DateOnly? departure = null, string? source = null, string? reference = null)

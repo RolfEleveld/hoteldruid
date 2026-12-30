@@ -113,7 +113,8 @@ public record BillingLineDto(
     bool CityTax = false,
     decimal BaseNet = 0,
     decimal BaseTax = 0,
-    decimal BaseGross = 0);
+    decimal BaseGross = 0,
+    string? ChargeKind = null);
 
 public record BillingTaxBreakdownDto(
     string? TaxCategory = null,

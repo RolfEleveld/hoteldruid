@@ -37,6 +37,7 @@ public sealed class BillingLineStorage
     public decimal BaseNet { get; set; }
     public decimal BaseTax { get; set; }
     public decimal BaseGross { get; set; }
+    public string? ChargeKind { get; set; }
 }
 
 public sealed class BillingTaxBreakdownStorage

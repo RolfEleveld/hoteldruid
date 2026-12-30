@@ -1,8 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using HotelDruid.Api.Tests.Services;
 using HotelDruid.Shared;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace HotelDruid.Api.Tests.Integration;
 
@@ -24,12 +26,13 @@ public sealed class BillingApiTests : IAsyncLifetime
         return Task.CompletedTask;
     }
 
-    public Task DisposeAsync()
+    public async Task DisposeAsync()
     {
+        if (_factory is not null)
+            await BillingInvariants.AssertAsync(_factory.Services);
         _client.Dispose();
         _factory.Dispose();
         try { Directory.Delete(_root, recursive: true); } catch { }
-        return Task.CompletedTask;
     }
 
     [Fact]

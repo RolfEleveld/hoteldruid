@@ -116,7 +116,8 @@ public record BillingCreditRequest(
     bool Full = true,
     decimal? Amount = null,
     string? Reason = null,
-    List<BillingLineDto>? Lines = null);
+    List<BillingLineDto>? Lines = null,
+    decimal? CityTaxAmount = null);
 
 public record ChannelCommissionDto(
     string? Id = null,
