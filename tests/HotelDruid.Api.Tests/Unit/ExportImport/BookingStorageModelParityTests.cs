@@ -14,7 +14,6 @@ namespace HotelDruid.Api.Tests.Unit.ExportImport;
 public class BookingStorageModelParityTests
 {
     [Fact]
-    [Fact]
     public void Party_roles_survive_the_canonical_booking_round_trip()
     {
         var mapper = new CanonicalMapper(LoggingHelper.CreateLogger<CanonicalMapper>());
