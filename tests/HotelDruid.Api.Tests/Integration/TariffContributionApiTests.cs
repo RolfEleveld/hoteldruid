@@ -390,6 +390,30 @@ public class TariffContributionAuthApiTests
         created.EnsureSuccessStatusCode();
         var tariff = await created.Content.ReadFromJsonAsync<JsonElement>();
         var id = tariff.GetProperty("Id").GetString() ?? tariff.GetProperty("id").GetString();
+        var clerkPolicy = await clerk.PutAsJsonAsync($"/api/tariffs/{id}", new
+        {
+            Id = id,
+            Name = "Clerk tariff",
+            ApplicabilityMode = "AnyDay",
+            PricePerNight = 70,
+            IsActive = true,
+            TargetType = "Room",
+            Priority = 0,
+            CancellationPolicy = new { FreeCancelDays = 1 }
+        });
+        Assert.Equal(HttpStatusCode.Forbidden, clerkPolicy.StatusCode);
+        var adminPolicy = await admin.PutAsJsonAsync($"/api/tariffs/{id}", new
+        {
+            Id = id,
+            Name = "Clerk tariff",
+            ApplicabilityMode = "AnyDay",
+            PricePerNight = 70,
+            IsActive = true,
+            TargetType = "Room",
+            Priority = 0,
+            CancellationPolicy = new { FreeCancelDays = 10 }
+        });
+        Assert.Equal(HttpStatusCode.OK, adminPolicy.StatusCode);
         var analytics = await clerk.GetAsync($"/api/tariffs/{id}/analytics");
         Assert.Equal(HttpStatusCode.Forbidden, analytics.StatusCode);
         var coverage = await clerk.GetAsync($"/api/tariffs/{id}/coverage");

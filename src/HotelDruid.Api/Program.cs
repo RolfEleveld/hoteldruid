@@ -1271,21 +1271,28 @@ TariffStorageModel FromTariffRequest(TariffDto request) => new()
     ArrivalDaysMask = request.ArrivalDaysMask ?? request.WeekdaysMask,
     MaxNights = request.MaxNights,
     RateUnit = TariffRules.NormalizeRateUnit(request.RateUnit),
-    CancellationPolicy = request.CancellationPolicy ?? CancellationPolicyEvaluator.PropertyDefault(),
+    CancellationPolicy = request.CancellationPolicy is null
+        ? CancellationPolicyEvaluator.PropertyDefault()
+        : CancellationPolicyEvaluator.Normalize(request.CancellationPolicy),
     IsActive = request.IsActive,
     TargetType = string.IsNullOrWhiteSpace(request.TargetType) ? "Room" : request.TargetType,
     CreatedAt = request.CreatedAt ?? DateTime.UtcNow
 };
 
-app.MapPost("/api/tariffs", async (TariffDto request, IKeyValueStore store) =>
+app.MapPost("/api/tariffs", async (TariffDto request, IKeyValueStore store, HttpContext http) =>
 {
     if (string.IsNullOrWhiteSpace(request.Name))
         return Results.BadRequest(new { error = "Tariff name is required" });
+    if (!IsAdministratorCaller(http) && request.CancellationPolicy is not null
+        && !SamePolicy(request.CancellationPolicy, CancellationPolicyEvaluator.PropertyDefault()))
+        return Results.Json(new { error = "Only an administrator can set a tariff cancellation policy." }, statusCode: 403);
 
     var storage = FromTariffRequest(request);
+    if (!IsAdministratorCaller(http))
+        storage.CancellationPolicy = CancellationPolicyEvaluator.PropertyDefault();
     var id = await store.CreateAsync("tariffs", Guid.NewGuid().ToString("N"), storage);
     return Results.Created($"/api/tariffs/{id}", ToTariffDto(id, storage));
-}).HasRole(DeskRole.Administrator).WithName("CreateTariff");
+}).WithName("CreateTariff");
 
 app.MapGet("/api/tariffs/{id}", async (string id, IKeyValueStore store) =>
 {
@@ -1307,16 +1314,24 @@ app.MapGet("/api/tariffs", async (IKeyValueStore store) =>
     return Results.Ok(list.OrderByDescending(t => t.Priority).ThenBy(t => t.Name, StringComparer.OrdinalIgnoreCase));
 }).WithName("ListTariffs");
 
-app.MapPut("/api/tariffs/{id}", async (string id, TariffDto request, IKeyValueStore store) =>
+app.MapPut("/api/tariffs/{id}", async (string id, TariffDto request, IKeyValueStore store, HttpContext http) =>
 {
-    var exists = await store.ExistsAsync("tariffs", id);
-    if (!exists) return Results.NotFound();
+    var existing = await store.GetAsync<TariffStorageModel>("tariffs", id);
+    if (existing is null) return Results.NotFound();
     if (string.IsNullOrWhiteSpace(request.Name)) return Results.BadRequest(new { error = "Tariff name is required" });
 
     var storage = FromTariffRequest(request);
+    if (!IsAdministratorCaller(http))
+    {
+        if (request.CancellationPolicy is not null
+            && !SamePolicy(request.CancellationPolicy, existing.CancellationPolicy ?? CancellationPolicyEvaluator.PropertyDefault()))
+            return Results.Json(new { error = "Only an administrator can change a tariff cancellation policy." }, statusCode: 403);
+        storage.CancellationPolicy = existing.CancellationPolicy ?? CancellationPolicyEvaluator.PropertyDefault();
+    }
+    storage.CreatedAt = existing.CreatedAt;
     await store.UpdateAsync("tariffs", id, storage);
     return Results.Ok(ToTariffDto(id, storage));
-}).HasRole(DeskRole.Administrator).WithName("UpdateTariff");
+}).WithName("UpdateTariff");
 
 app.MapDelete("/api/tariffs/{id}", async (string id, IKeyValueStore store) =>
 {
@@ -5253,6 +5268,10 @@ HotelDruid.Channels.ChannelEndpoints.Map(
 UpdateEndpoints.Map(app);
 TariffManagementEndpoints.Map(app);
 BillingEndpoints.Map(app);
+
+static bool SamePolicy(CancellationPolicyDto left, CancellationPolicyDto right)
+    => System.Text.Json.JsonSerializer.Serialize(CancellationPolicyEvaluator.Normalize(left))
+        == System.Text.Json.JsonSerializer.Serialize(CancellationPolicyEvaluator.Normalize(right));
 
 static bool IsAdministratorCaller(HttpContext context)
 {
