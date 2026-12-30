@@ -305,6 +305,12 @@ public sealed class BillingService
 
     public async Task MigrateBookingAsync(string bookingId, int year, BookingStorageModel? booking = null)
     {
+        booking ??= await _store.GetAsync<BookingStorageModel>("bookings", bookingId);
+        if (booking is null || booking.Year != year)
+            return;
+        if (string.IsNullOrWhiteSpace(booking.IssuedInvoiceNumber) && string.IsNullOrWhiteSpace(booking.PrintedInvoiceNumber))
+            return;
+
         if (MigrationEntered is not null)
             await MigrationEntered(bookingId);
 
