@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using HotelDruid.Api.Models;
 using HotelDruid.Shared;
 using HotelDruid.Shared.Configuration;
