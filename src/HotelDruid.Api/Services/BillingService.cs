@@ -849,7 +849,8 @@ public sealed class BillingService
         SdiCode = payer.SdiCode,
         Pec = payer.Pec,
         Nif = payer.Nif,
-        Language = NormalizeLanguage(payer.Language)
+        Language = NormalizeLanguage(payer.Language),
+        Kind = payer.Kind
     };
 
     private static BillingPayerDto ToPayerDto(string id, BillingPayerStorage stored) => new(
@@ -858,7 +859,7 @@ public sealed class BillingService
         stored.CodiceFiscale, stored.SdiCode, stored.Pec, stored.Nif, stored.Language, stored.Currency);
 
     private static BillingPartySnapshotDto? ToPartyDto(BillingPartySnapshotStorage? stored)
-        => stored is null ? null : new(stored.Name, stored.Street, stored.StreetNumber, stored.PostalCode, stored.City, stored.Region, stored.Country, stored.VatNumber, stored.TaxId, stored.CodiceFiscale, stored.SdiCode, stored.Pec, stored.Nif, stored.Language, stored.Email);
+        => stored is null ? null : new(stored.Name, stored.Street, stored.StreetNumber, stored.PostalCode, stored.City, stored.Region, stored.Country, stored.VatNumber, stored.TaxId, stored.CodiceFiscale, stored.SdiCode, stored.Pec, stored.Nif, stored.Language, stored.Email, stored.Kind);
 
     private static BillingLineDto ToLineDto(BillingLineStorage line) => new(
         line.Description, line.Quantity, line.UnitAmount, line.Net, line.Tax, line.Gross, line.TaxCategory, line.TaxRate, line.ExemptionReason, line.CityTax, line.BaseNet, line.BaseTax, line.BaseGross);

@@ -45,10 +45,12 @@
   <table>
     <tr><td class="label">Ospite</td><td class="value">{{Client.FullName}}</td></tr>
     <tr><td class="label">Camera</td><td class="value">{{Room.Name}}</td></tr>
-    <tr><td class="label">Soggiorno</td><td class="value">{{Booking.ArrivalDate}} – {{Booking.DepartureDate}}</td></tr>
+    <tr><td class="label">Soggiorno</td><td class="value">{{Invoice.ServicePeriod}}</td></tr>
     <tr><td class="label">Notti</td><td class="value">{{Booking.Nights}}</td></tr>
     <tr><td class="label">Addebiti</td><td class="value">{{Invoice.TotalAmount}} {{Invoice.Currency}}</td></tr>
   </table>
+
+  {{Invoice.DeliverTo}}
 
   <div class="separator"></div>
 
@@ -72,6 +74,7 @@
     <tr><td class="label">Pagamenti</td><td class="value">{{Invoice.PaymentsTotal}} {{Invoice.Currency}}</td></tr>
     <tr><td class="label">Rimborsi</td><td class="value">{{Invoice.RefundsTotal}} {{Invoice.Currency}}</td></tr>
     <tr><td class="label">Acconto</td><td class="value">{{Invoice.DepositsHeld}} {{Invoice.Currency}}</td></tr>
+    <tr><td class="label">Già pagato</td><td class="value">{{Invoice.PrepaidAmount}} {{Invoice.Currency}}</td></tr>
     <tr class="due"><td class="label">Da pagare</td><td class="value">{{Invoice.TotalDue}} {{Invoice.Currency}}</td></tr>
   </table>
 
@@ -82,9 +85,15 @@
 <!-- FOREACH:Taxes -->
       <tr>
         <td>{{Tax.Label}}</td>
+        <td>{{Tax.Category}}</td>
         <td style="text-align:right;">{{Tax.Rate}}</td>
         <td style="text-align:right;">{{Tax.Tax}}</td>
       </tr>
+      <!-- IF:Tax.ExemptionReason -->
+      <tr>
+        <td colspan="4">{{Tax.ExemptionReason}}</td>
+      </tr>
+      <!-- ENDIF:Tax.ExemptionReason -->
 <!-- ENDFOREACH:Taxes -->
 <!-- FOREACH:TaxLines -->
       <tr>

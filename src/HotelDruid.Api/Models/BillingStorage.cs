@@ -70,6 +70,7 @@ public sealed class BillingPartySnapshotStorage
     public string? Nif { get; set; }
     public string? Language { get; set; }
     public string? Email { get; set; }
+    public string? Kind { get; set; }
 }
 
 /// <summary>Working copy of a billing document. Issued copies keep the header; the frozen figures live in billing_issued.</summary>

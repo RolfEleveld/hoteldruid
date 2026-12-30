@@ -142,7 +142,8 @@ public record BillingPartySnapshotDto(
     string? Pec = null,
     string? Nif = null,
     string? Language = null,
-    string? Email = null);
+    string? Email = null,
+    string? Kind = null);
 
 public record BillingDocumentDto(
     string? Id = null,

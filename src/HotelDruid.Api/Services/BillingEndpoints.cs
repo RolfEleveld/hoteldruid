@@ -127,7 +127,21 @@ public static class BillingEndpoints
             var templateType = BillingService.TemplateFor(document.Payer?.Language, document.Type);
             var context = await renderer.BuildContextAsync(document.BookingId, document.Year, templateType);
             if (context is null) return Results.NotFound();
-            context = BillingRender.Overlay(context, document);
+            var booking = await store.GetAsync<BookingStorageModel>("bookings", document.BookingId);
+            string? bookerName = null;
+            var bookerId = booking?.BookerId;
+            if (string.IsNullOrWhiteSpace(bookerId) && booking is not null)
+                bookerId = BookingParties.Find(BookingParties.Resolve(booking), BookingPartyRole.Booker)?.ClientId;
+            if (!string.IsNullOrWhiteSpace(bookerId))
+            {
+                var booker = await store.GetAsync<ClientStorageModel>("clients", bookerId);
+                if (booker is not null)
+                    bookerName = string.Join(" ", new[] { booker.FirstName, booker.LastName }.Where(part => !string.IsNullOrWhiteSpace(part)));
+            }
+            string? relatedNumber = null;
+            if (!string.IsNullOrWhiteSpace(document.RelatedDocumentId))
+                relatedNumber = (await billing.GetDocumentAsync(document.RelatedDocumentId))?.Number ?? document.RelatedDocumentId;
+            context = BillingRender.Overlay(context, document, bookerName, relatedNumber);
 
             if (string.Equals(format, "einvoice", StringComparison.OrdinalIgnoreCase))
             {

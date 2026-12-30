@@ -970,7 +970,10 @@ GET /api/documents/render/{type}/{number}?bookingId={id}&year={year}&format={for
 | `Booking` | `BookingStorageModel` | `Booking.Id`, `Booking.ArrivalDate`, `Booking.DepartureDate`, `Booking.Nights`, `Booking.Status`, `Booking.Notes`, `Booking.ConfirmationCode`, `Booking.ConfirmationQrCode` |
 | `Client` | `ClientStorageModel` | `Client.FullName`, `Client.LastName`, `Client.FirstName`, `Client.Title`, `Client.Email`, `Client.Phone`, `Client.Street`, `Client.StreetNumber`, `Client.City`, `Client.PostalCode`, `Client.Nation`, `Client.TaxCode`, `Client.VatNumber` |
 | `Room` | `RoomStorageModel` | `Room.Name`, `Room.Floor`, `Room.HouseNumber`, `Room.Capacity` |
-| `Invoice` | Computed from costs | `Invoice.TotalAmount`, `Invoice.Currency` |
+| `Invoice` | Computed from costs, or from the issued billing snapshot | `Invoice.TotalAmount`, `Invoice.Currency`, `Invoice.DocumentType`, `Invoice.State`, `Invoice.IssueDate`, `Invoice.ServicePeriod`, `Invoice.PeriodStart`, `Invoice.PeriodEnd`, `Invoice.PrepaidAmount`, `Invoice.TotalDue`, `Invoice.RelatedNumber`, `Invoice.DeliverTo` |
+| `Payer` | Billing payer snapshot. `Client.*` stays as an alias for older custom templates | `Payer.Kind`, `Payer.Name`, `Payer.Street`, `Payer.StreetNumber`, `Payer.PostalCode`, `Payer.City`, `Payer.Region`, `Payer.Country`, `Payer.VatNumber`, `Payer.TaxCode`, `Payer.CodiceFiscale`, `Payer.SdiCode`, `Payer.Pec`, `Payer.Nif` |
+| `Booker` | Booking booker | `Booker.Name` |
+| `Tax` (FOREACH) | Tax breakdown, one row per category and rate | `Tax.Label`, `Tax.Category`, `Tax.Rate`, `Tax.Net`, `Tax.Tax`, `Tax.Gross`, `Tax.ExemptionReason` |
 | `Document` | Runtime meta | `Document.Today`, `Document.TemplateType` |
 | `Guest` (FOREACH) | `BookingGuestStorageModel` + `ClientStorageModel` | `Guest.GuestNumber`, `Guest.FullName`, `Guest.Email`, `Guest.Phone`, `Guest.Nationality`, `Guest.DateOfBirth` |
 | `Cost` (FOREACH) | `BookingCostStorageModel` | `Cost.Description`, `Cost.Amount`, `Cost.TariffId` |

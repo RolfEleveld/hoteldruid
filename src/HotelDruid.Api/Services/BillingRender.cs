@@ -6,9 +6,12 @@ namespace HotelDruid.Api.Services;
 /// <summary>Paints an issued or draft billing document onto the existing invoice context so templates stay shared.</summary>
 public static class BillingRender
 {
-    public static DocumentContext Overlay(DocumentContext context, BillingDocumentDto document)
+    public static DocumentContext Overlay(DocumentContext context, BillingDocumentDto document, string? bookerName = null, string? relatedNumber = null)
     {
         var payer = document.Payer;
+        var language = LanguageOf(context.DocumentTemplateType, payer?.Language);
+        var periodStart = document.ArrivalDate?.ToString("yyyy-MM-dd") ?? context.BookingArrivalDate;
+        var periodEnd = document.DepartureDate?.ToString("yyyy-MM-dd") ?? context.BookingDepartureDate;
         return new DocumentContext
         {
             HotelName = document.Seller?.Name ?? context.HotelName,
@@ -62,7 +65,29 @@ public static class BillingRender
             InvoiceRefundsTotal = context.InvoiceRefundsTotal,
             InvoiceDepositsHeld = context.InvoiceDepositsHeld,
             InvoiceTotalDue = Money(document.GrossTotal - document.PrepaidAmount, document.Currency),
-            DeliverToHtml = DeliverTo(document.InvoiceRecipient),
+            DeliverToHtml = DeliverTo(document.InvoiceRecipient, language),
+            InvoiceDocumentType = DocumentTitle(document.Type, language),
+            InvoiceState = StateTitle(document.State, language),
+            InvoiceIssueDate = document.IssuedUtc?.ToString("yyyy-MM-dd") ?? "",
+            InvoicePeriodStart = periodStart,
+            InvoicePeriodEnd = periodEnd,
+            InvoiceServicePeriod = string.IsNullOrWhiteSpace(periodStart) && string.IsNullOrWhiteSpace(periodEnd) ? "" : periodStart + " – " + periodEnd,
+            InvoiceRelatedNumber = relatedNumber ?? "",
+            PayerKind = KindTitle(payer?.Kind, language),
+            PayerName = payer?.Name ?? "",
+            PayerStreet = payer?.Street ?? "",
+            PayerStreetNumber = payer?.StreetNumber ?? "",
+            PayerPostalCode = payer?.PostalCode ?? "",
+            PayerCity = payer?.City ?? "",
+            PayerRegion = payer?.Region ?? "",
+            PayerCountry = payer?.Country ?? "",
+            PayerVatNumber = payer?.VatNumber ?? "",
+            PayerTaxCode = payer?.TaxId ?? payer?.CodiceFiscale ?? payer?.Nif ?? "",
+            PayerCodiceFiscale = payer?.CodiceFiscale ?? "",
+            PayerSdiCode = payer?.SdiCode ?? "",
+            PayerPec = payer?.Pec ?? "",
+            PayerNif = payer?.Nif ?? "",
+            BookerName = bookerName ?? "",
             TaxNotice = context.TaxNotice,
             TaxNoticeDe = context.TaxNoticeDe,
             DocumentToday = document.IssuedUtc?.ToString("yyyy-MM-dd") ?? context.DocumentToday,
@@ -78,7 +103,9 @@ public static class BillingRender
             Payments = context.Payments,
             Taxes = (document.TaxBreakdown ?? []).Select(row => new TaxContextRow
             {
-                Label = row.CityTax ? "City tax" : "VAT",
+                Label = TaxLabel(row.CityTax, language),
+                Category = row.CityTax ? "E" : row.TaxCategory ?? "",
+                ExemptionReason = LocalizeReason(row.ExemptionReason, row.CityTax, language),
                 Rate = row.TaxRate.ToString("0.##", CultureInfo.InvariantCulture),
                 Net = Money(row.Net, document.Currency),
                 Tax = Money(row.Tax, document.Currency),
@@ -88,12 +115,102 @@ public static class BillingRender
         };
     }
 
-    private static string DeliverTo(BillingPartySnapshotDto? recipient)
+    private static string LanguageOf(string? templateType, string? payerLanguage)
+    {
+        return templateType switch
+        {
+            "fattura" or "ricevuta" => "it",
+            "factura" or "recibo" => "es",
+            "rechnung" or "quittung" => "de",
+            "invoice" or "receipt" => "en",
+            _ => BillingService.NormalizeLanguage(payerLanguage)
+        };
+    }
+
+    private static string TaxLabel(bool cityTax, string language) => (language, cityTax) switch
+    {
+        ("it", true) => "Imposta di soggiorno",
+        ("it", false) => "IVA",
+        ("es", true) => "Tasa turística",
+        ("es", false) => "IVA",
+        ("de", true) => "Kurtaxe",
+        ("de", false) => "MwSt",
+        (_, true) => "City tax",
+        _ => "VAT"
+    };
+
+    private static string LocalizeReason(string? reason, bool cityTax, string language)
+    {
+        if (!cityTax)
+            return reason ?? "";
+        return language switch
+        {
+            "it" => "L'imposta di soggiorno è un tributo comunale riscosso per l'ente locale e non è soggetta a IVA.",
+            "es" => "La tasa turística es un tributo municipal cobrado para la autoridad local y no está sujeta a IVA.",
+            "de" => "Die Kurtaxe ist eine kommunale Abgabe für die örtliche Behörde und unterliegt nicht der MwSt.",
+            _ => reason ?? BillingTax.CityTaxExemptionReason
+        };
+    }
+
+    private static string DocumentTitle(string? type, string language) => (language, type) switch
+    {
+        ("it", BillingDocumentType.CreditNote) => "Nota di credito",
+        ("it", BillingDocumentType.PrepaymentInvoice) => "Fattura di acconto",
+        ("it", BillingDocumentType.FinalInvoice) => "Fattura finale",
+        ("it", _) => "Fattura",
+        ("es", BillingDocumentType.CreditNote) => "Nota de crédito",
+        ("es", BillingDocumentType.PrepaymentInvoice) => "Factura de anticipo",
+        ("es", BillingDocumentType.FinalInvoice) => "Factura final",
+        ("es", _) => "Factura",
+        ("de", BillingDocumentType.CreditNote) => "Gutschrift",
+        ("de", BillingDocumentType.PrepaymentInvoice) => "Anzahlungsrechnung",
+        ("de", BillingDocumentType.FinalInvoice) => "Schlussrechnung",
+        ("de", _) => "Rechnung",
+        (_, BillingDocumentType.CreditNote) => "Credit note",
+        (_, BillingDocumentType.PrepaymentInvoice) => "Prepayment invoice",
+        (_, BillingDocumentType.FinalInvoice) => "Final invoice",
+        _ => "Invoice"
+    };
+
+    private static string StateTitle(string? state, string language) => (language, state) switch
+    {
+        ("it", BillingDocumentState.Issued) => "Emessa",
+        ("it", BillingDocumentState.Draft) => "Bozza",
+        ("es", BillingDocumentState.Issued) => "Emitida",
+        ("es", BillingDocumentState.Draft) => "Borrador",
+        ("de", BillingDocumentState.Issued) => "Ausgestellt",
+        ("de", BillingDocumentState.Draft) => "Entwurf",
+        (_, BillingDocumentState.Issued) => "Issued",
+        (_, BillingDocumentState.Draft) => "Draft",
+        _ => state ?? ""
+    };
+
+    private static string KindTitle(string? kind, string language) => (language, kind) switch
+    {
+        ("it", BillingPartyKind.Company) => "Azienda",
+        ("it", BillingPartyKind.TravelAgency) => "Agenzia",
+        ("it", BillingPartyKind.Channel) => "Canale",
+        ("it", _) => "Ospite",
+        ("es", BillingPartyKind.Company) => "Empresa",
+        ("es", BillingPartyKind.TravelAgency) => "Agencia",
+        ("es", BillingPartyKind.Channel) => "Canal",
+        ("es", _) => "Huésped",
+        ("de", BillingPartyKind.Company) => "Firma",
+        ("de", BillingPartyKind.TravelAgency) => "Agentur",
+        ("de", BillingPartyKind.Channel) => "Kanal",
+        ("de", _) => "Gast",
+        (_, BillingPartyKind.Company) => "Company",
+        (_, BillingPartyKind.TravelAgency) => "Travel agency",
+        (_, BillingPartyKind.Channel) => "Channel",
+        _ => "Guest"
+    };
+
+    private static string DeliverTo(BillingPartySnapshotDto? recipient, string language)
     {
         if (recipient is null || string.IsNullOrWhiteSpace(recipient.Name))
             return string.Empty;
         var street = string.Join(" ", new[] { recipient.Street, recipient.StreetNumber }.Where(part => !string.IsNullOrWhiteSpace(part)));
-        var label = (recipient.Language ?? "en").Trim().ToLowerInvariant() switch
+        var label = language switch
         {
             "it" => "Consegnare a",
             "es" => "Entregar a",
