@@ -139,23 +139,22 @@ public sealed class GroupBillingApiTests : IAsyncLifetime
         Assert.Equal("LateArrival", booking!.Status);
     }
 
-    private Task<BookingDto> SeedRoomAsync(string suffix, string? group = null, string? source = null, string? reference = null)
-        => SeedRoomAsync(suffix, group, FixedToday.AddDays(20), FixedToday.AddDays(22), source, reference);
-
-    private async Task<BookingDto> SeedRoomAsync(string suffix, string? group, DateOnly arrival, DateOnly departure, string? source = null, string? reference = null)
+    private async Task<BookingDto> SeedRoomAsync(string suffix, string? group = null, DateOnly? arrival = null, DateOnly? departure = null, string? source = null, string? reference = null)
     {
         var room = await PostAsync<RoomDto>("/api/rooms", new { Name = suffix + "-" + Guid.NewGuid().ToString("N")[..4], Capacity = 2 });
         var tariff = await PostAsync<IdName>("/api/tariffs", new { Name = "Rack " + suffix + Guid.NewGuid().ToString("N")[..4], ApplicabilityMode = "AnyDay", PricePerNight = 100.0, IsActive = true });
         var assign = await _client.PostAsJsonAsync("/api/tariff-assignments", new { TariffId = tariff.Id, TargetType = "Room", TargetId = room.Id });
         Assert.True(assign.IsSuccessStatusCode, await assign.Content.ReadAsStringAsync());
         var client = await PostAsync<IdName>("/api/clients", new { LastName = "Group" + suffix, FirstName = "Pat" });
+        var start = arrival ?? FixedToday.AddDays(20);
+        var end = departure ?? start.AddDays(2);
         return await PostAsync<BookingDto>("/api/bookings", new
         {
-            Year = arrival.Year,
+            Year = start.Year,
             ClientId = client.Id,
             RoomId = room.Id,
-            ArrivalDate = arrival.ToString("yyyy-MM-dd"),
-            DepartureDate = departure.ToString("yyyy-MM-dd"),
+            ArrivalDate = start.ToString("yyyy-MM-dd"),
+            DepartureDate = end.ToString("yyyy-MM-dd"),
             Status = "Confirmed",
             ExpectedGuestCount = 1,
             GroupCode = group,
