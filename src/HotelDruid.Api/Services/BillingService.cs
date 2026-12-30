@@ -274,16 +274,17 @@ public sealed class BillingService
             }
         }
 
+        var known = await IssuedInvoiceKeysAsync();
         foreach (var bookingId in (await _store.GetIndexAsync("bookings")).Values.Distinct(StringComparer.Ordinal))
         {
             var booking = await _store.GetAsync<BookingStorageModel>("bookings", bookingId);
             if (booking is null)
                 continue;
-            await MigrateBookingAsync(bookingId, booking.Year, booking);
+            await MigrateBookingAsync(bookingId, booking.Year, booking, known);
         }
     }
 
-    public async Task MigrateBookingAsync(string bookingId, int year, BookingStorageModel? booking = null)
+    public async Task MigrateBookingAsync(string bookingId, int year, BookingStorageModel? booking = null, HashSet<string>? known = null)
     {
         booking ??= await _store.GetAsync<BookingStorageModel>("bookings", bookingId);
         if (booking is null || booking.Year != year)
@@ -292,15 +293,9 @@ public sealed class BillingService
         if (string.IsNullOrWhiteSpace(number))
             return;
 
-        foreach (var documentId in (await _store.GetIndexAsync(DocumentCollection)).Values.Distinct(StringComparer.Ordinal))
-        {
-            var current = await _store.GetAsync<BillingDocumentStorage>(DocumentCollection, documentId);
-            if (current is not null
-                && string.Equals(current.BookingId, bookingId, StringComparison.OrdinalIgnoreCase)
-                && string.Equals(current.Number, number, StringComparison.OrdinalIgnoreCase)
-                && string.Equals(current.Type, BillingDocumentType.Invoice, StringComparison.OrdinalIgnoreCase))
-                return;
-        }
+        known ??= await IssuedInvoiceKeysAsync();
+        if (known.Contains(InvoiceKey(bookingId, number)))
+            return;
 
         var draft = await CreateDraftFromFolioAsync(new BillingDraftRequest(bookingId, year, Type: BillingDocumentType.Invoice));
         var stored = await _store.GetAsync<BillingDocumentStorage>(DocumentCollection, draft.Id!);
@@ -317,7 +312,27 @@ public sealed class BillingService
             await _store.PutAsync(IssuedCollection, draft.Id!, snapshot, indexKey: draft.Id!);
         await _store.UpdateAsync(DocumentCollection, draft.Id!, stored);
         await _sequences.EnsureAtLeastAsync(stored.PropertyId ?? "hotel", BillingDocumentType.Invoice, stored.FiscalYear, BillingSequenceStore.ParseSequence(number));
+        known.Add(InvoiceKey(bookingId, number));
     }
+
+    private async Task<HashSet<string>> IssuedInvoiceKeysAsync()
+    {
+        var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var documentId in (await _store.GetIndexAsync(DocumentCollection)).Values.Distinct(StringComparer.Ordinal))
+        {
+            var current = await _store.GetAsync<BillingDocumentStorage>(DocumentCollection, documentId);
+            if (current is null || string.IsNullOrWhiteSpace(current.BookingId) || string.IsNullOrWhiteSpace(current.Number))
+                continue;
+            if (!string.Equals(current.Type, BillingDocumentType.Invoice, StringComparison.OrdinalIgnoreCase))
+                continue;
+            keys.Add(InvoiceKey(current.BookingId, current.Number));
+        }
+
+        return keys;
+    }
+
+    private static string InvoiceKey(string bookingId, string number)
+        => bookingId + "|" + number;
 
     private async Task FillFromFolioAsync(BillingDocumentStorage document, BookingStorageModel booking)
     {

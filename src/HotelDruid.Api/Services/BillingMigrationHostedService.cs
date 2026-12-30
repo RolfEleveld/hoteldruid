@@ -1,7 +1,10 @@
 namespace HotelDruid.Api.Services;
 
-/// <summary>Moves printed invoice numbers and the yearly series onto billing documents and locked sequence files.</summary>
-public sealed class BillingMigrationHostedService : IHostedService
+/// <summary>
+/// Moves printed invoice numbers and the yearly series onto billing documents and locked sequence files.
+/// Runs after the hotel is listening so a large stay list cannot hold the desk closed.
+/// </summary>
+public sealed class BillingMigrationHostedService : BackgroundService
 {
     private readonly BillingService _billing;
     private readonly ILogger<BillingMigrationHostedService> _logger;
@@ -12,17 +15,15 @@ public sealed class BillingMigrationHostedService : IHostedService
         _logger = logger;
     }
 
-    public async Task StartAsync(CancellationToken cancellationToken)
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         try
         {
             await _billing.MigrateAsync();
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _logger.LogWarning(ex, "Billing migration did not finish. The next billing read will try the booking again.");
         }
     }
-
-    public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 }
