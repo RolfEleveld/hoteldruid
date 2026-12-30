@@ -92,7 +92,11 @@ public static class BillingEndpoints
 
         app.MapPost("/api/billing/documents/{id}/issue", async (string id, BillingIssueRequest? request, BillingService billing) =>
         {
-            try { return Results.Ok(await billing.IssueAsync(id, request)); }
+            try
+            {
+                await billing.EnsureMigratedAsync();
+                return Results.Ok(await billing.IssueAsync(id, request));
+            }
             catch (BillingException ex) { return Error(ex); }
         }).HasRole(DeskRole.Administrator).WithName("IssueBillingDocument");
 

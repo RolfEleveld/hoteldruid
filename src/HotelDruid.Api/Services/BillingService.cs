@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using HotelDruid.Api.Models;
 using HotelDruid.Shared;
 using HotelDruid.Shared.Configuration;
@@ -19,6 +20,12 @@ public sealed class BillingService
     private readonly BillingSequenceStore _sequences;
     private readonly IBillingClock _clock;
     private readonly IHttpContextAccessor? _http;
+    private readonly ConcurrentDictionary<string, SemaphoreSlim> _bookingMigrationGates = new(StringComparer.OrdinalIgnoreCase);
+    private readonly object _migrationStart = new();
+    private Task? _migration;
+
+    /// <summary>Test coordination. Called when a booking is about to migrate, before the per-booking lock.</summary>
+    internal Func<string, Task>? MigrationEntered { get; set; }
 
     public BillingService(
         IKeyValueStore store,
@@ -197,6 +204,8 @@ public sealed class BillingService
             return await ToDocumentDtoAsync(id, stored);
         }
 
+        await EnsureMigratedAsync();
+        await MigrateBookingAsync(stored.BookingId!, stored.Year);
         var booking = await LoadBookingAsync(stored.BookingId!, stored.Year);
         await FillFromFolioAsync(stored, booking);
         if (stored.Lines.Count == 0)
@@ -260,6 +269,17 @@ public sealed class BillingService
     public async Task<BillingIssuedSnapshotStorage?> GetIssuedSnapshotAsync(string id)
         => await _store.GetAsync<BillingIssuedSnapshotStorage>(IssuedCollection, id);
 
+    public Task RunBackgroundMigrationAsync()
+    {
+        lock (_migrationStart)
+        {
+            _migration ??= MigrateAsync();
+            return _migration;
+        }
+    }
+
+    public Task EnsureMigratedAsync() => RunBackgroundMigrationAsync();
+
     public async Task MigrateAsync()
     {
         var config = await _configStore.GetAsync();
@@ -274,65 +294,89 @@ public sealed class BillingService
             }
         }
 
-        var known = await IssuedInvoiceKeysAsync();
         foreach (var bookingId in (await _store.GetIndexAsync("bookings")).Values.Distinct(StringComparer.Ordinal))
         {
             var booking = await _store.GetAsync<BookingStorageModel>("bookings", bookingId);
             if (booking is null)
                 continue;
-            await MigrateBookingAsync(bookingId, booking.Year, booking, known);
+            await MigrateBookingAsync(bookingId, booking.Year, booking);
         }
     }
 
-    public async Task MigrateBookingAsync(string bookingId, int year, BookingStorageModel? booking = null, HashSet<string>? known = null)
+    public async Task MigrateBookingAsync(string bookingId, int year, BookingStorageModel? booking = null)
     {
-        booking ??= await _store.GetAsync<BookingStorageModel>("bookings", bookingId);
-        if (booking is null || booking.Year != year)
-            return;
-        var number = booking.IssuedInvoiceNumber ?? booking.PrintedInvoiceNumber;
-        if (string.IsNullOrWhiteSpace(number))
-            return;
+        if (MigrationEntered is not null)
+            await MigrationEntered(bookingId);
 
-        known ??= await IssuedInvoiceKeysAsync();
-        if (known.Contains(InvoiceKey(bookingId, number)))
-            return;
-
-        var draft = await CreateDraftFromFolioAsync(new BillingDraftRequest(bookingId, year, Type: BillingDocumentType.Invoice));
-        var stored = await _store.GetAsync<BillingDocumentStorage>(DocumentCollection, draft.Id!);
-        if (stored is null)
-            return;
-
-        stored.Number = number;
-        stored.State = BillingDocumentState.Issued;
-        stored.IssuedUtc = _clock.UtcNow;
-        stored.IssuedBy = "migration";
-        stored.IdempotencyKey = "migrated-" + bookingId;
-        var snapshot = ToSnapshot(draft.Id!, stored);
-        if (!await _store.ExistsAsync(IssuedCollection, draft.Id!))
-            await _store.PutAsync(IssuedCollection, draft.Id!, snapshot, indexKey: draft.Id!);
-        await _store.UpdateAsync(DocumentCollection, draft.Id!, stored);
-        await _sequences.EnsureAtLeastAsync(stored.PropertyId ?? "hotel", BillingDocumentType.Invoice, stored.FiscalYear, BillingSequenceStore.ParseSequence(number));
-        known.Add(InvoiceKey(bookingId, number));
-    }
-
-    private async Task<HashSet<string>> IssuedInvoiceKeysAsync()
-    {
-        var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var documentId in (await _store.GetIndexAsync(DocumentCollection)).Values.Distinct(StringComparer.Ordinal))
+        var gate = _bookingMigrationGates.GetOrAdd(bookingId, _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync();
+        try
         {
-            var current = await _store.GetAsync<BillingDocumentStorage>(DocumentCollection, documentId);
-            if (current is null || string.IsNullOrWhiteSpace(current.BookingId) || string.IsNullOrWhiteSpace(current.Number))
-                continue;
-            if (!string.Equals(current.Type, BillingDocumentType.Invoice, StringComparison.OrdinalIgnoreCase))
-                continue;
-            keys.Add(InvoiceKey(current.BookingId, current.Number));
-        }
+            booking = await _store.GetAsync<BookingStorageModel>("bookings", bookingId);
+            if (booking is null || booking.Year != year)
+                return;
+            var number = booking.IssuedInvoiceNumber ?? booking.PrintedInvoiceNumber;
+            if (string.IsNullOrWhiteSpace(number))
+                return;
 
-        return keys;
+            var documentId = MigratedDocumentId(bookingId);
+            var existing = await FindMigratedDocumentAsync(bookingId, number, documentId);
+            if (existing is not null)
+            {
+                await _sequences.EnsureAtLeastAsync(existing.PropertyId ?? "hotel", BillingDocumentType.Invoice, existing.FiscalYear, BillingSequenceStore.ParseSequence(number));
+                return;
+            }
+
+            var draft = await CreateDraftFromFolioAsync(new BillingDraftRequest(bookingId, year, Type: BillingDocumentType.Invoice));
+            var stored = await _store.GetAsync<BillingDocumentStorage>(DocumentCollection, draft.Id!);
+            if (stored is null)
+                return;
+
+            stored.Number = number;
+            stored.State = BillingDocumentState.Issued;
+            stored.IssuedUtc = _clock.UtcNow;
+            stored.IssuedBy = "migration";
+            stored.IdempotencyKey = "migrated-" + bookingId;
+            var snapshot = ToSnapshot(documentId, stored);
+            if (!await _store.ExistsAsync(DocumentCollection, documentId))
+                await _store.PutAsync(DocumentCollection, documentId, stored, indexKey: MigratedIndexName(bookingId));
+            if (!await _store.ExistsAsync(IssuedCollection, documentId))
+                await _store.PutAsync(IssuedCollection, documentId, snapshot, indexKey: documentId);
+            if (!string.Equals(draft.Id, documentId, StringComparison.Ordinal))
+                await _store.DeleteAsync(DocumentCollection, draft.Id!);
+            await _sequences.EnsureAtLeastAsync(stored.PropertyId ?? "hotel", BillingDocumentType.Invoice, stored.FiscalYear, BillingSequenceStore.ParseSequence(number));
+        }
+        finally
+        {
+            gate.Release();
+        }
     }
 
-    private static string InvoiceKey(string bookingId, string number)
-        => bookingId + "|" + number;
+    private async Task<BillingDocumentStorage?> FindMigratedDocumentAsync(string bookingId, string number, string documentId)
+    {
+        var byId = await _store.GetAsync<BillingDocumentStorage>(DocumentCollection, documentId);
+        if (byId is not null)
+            return byId;
+
+        foreach (var id in (await _store.GetIndexAsync(DocumentCollection)).Values.Distinct(StringComparer.Ordinal))
+        {
+            var current = await _store.GetAsync<BillingDocumentStorage>(DocumentCollection, id);
+            if (current is not null
+                && string.Equals(current.BookingId, bookingId, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(current.Number, number, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(current.Type, BillingDocumentType.Invoice, StringComparison.OrdinalIgnoreCase)
+                && BillingDocumentState.IsIssuedFamily(current.State))
+                return current;
+        }
+
+        return null;
+    }
+
+    internal static string MigratedDocumentId(string bookingId)
+        => "m" + bookingId;
+
+    private static string MigratedIndexName(string bookingId)
+        => "migrated-" + bookingId;
 
     private async Task FillFromFolioAsync(BillingDocumentStorage document, BookingStorageModel booking)
     {

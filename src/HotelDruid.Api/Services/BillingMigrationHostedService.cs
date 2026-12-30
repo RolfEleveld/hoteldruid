@@ -19,7 +19,7 @@ public sealed class BillingMigrationHostedService : BackgroundService
     {
         try
         {
-            await _billing.MigrateAsync();
+            await _billing.RunBackgroundMigrationAsync();
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

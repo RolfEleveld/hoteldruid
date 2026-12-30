@@ -166,6 +166,78 @@ public sealed class BillingFoundationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Background_migration_and_parallel_reads_keep_one_document_and_gap_free_numbers()
+    {
+        await _config.SaveAsync(new SystemConfiguration
+        {
+            DefaultCurrency = "EUR",
+            InvoiceSequence = new Dictionary<string, int> { ["2026"] = 3 },
+            Settings = new Dictionary<string, string> { ["TaxRateStay"] = "10", ["TaxPricing"] = "Inclusive" }
+        });
+
+        var migrated = new List<(string BookingId, string Number)>();
+        for (var i = 1; i <= 3; i++)
+        {
+            var bookingId = await SeedStayAsync("race-" + i, 2026, 50m + i);
+            var booking = await _store.GetAsync<BookingStorageModel>("bookings", bookingId);
+            var number = InvoiceSeries.Format(2026, i, receipt: false);
+            booking!.IssuedInvoiceNumber = number;
+            await _store.UpdateAsync("bookings", bookingId, booking);
+            migrated.Add((bookingId, number));
+        }
+
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var first = 0;
+        _billing.MigrationEntered = async _ =>
+        {
+            if (Interlocked.Exchange(ref first, 1) == 0)
+            {
+                entered.TrySetResult();
+                await release.Task;
+            }
+        };
+
+        var background = _billing.RunBackgroundMigrationAsync();
+        await entered.Task;
+
+        var reads = migrated.Select(async row =>
+        {
+            await _billing.MigrateBookingAsync(row.BookingId, 2026);
+            return await _billing.ListDocumentsAsync(row.BookingId, 2026);
+        }).ToArray();
+        var remigrate = migrated.Select(row => _billing.MigrateBookingAsync(row.BookingId, 2026)).ToArray();
+        var freshId = await SeedStayAsync("race-new", 2026, 90m);
+        var draft = await _billing.CreateDraftFromFolioAsync(new BillingDraftRequest(freshId, 2026));
+        var issue = _billing.IssueAsync(draft.Id!, new BillingIssueRequest(draft.Id, "Clerk"));
+
+        release.TrySetResult();
+        await background;
+        await Task.WhenAll(reads);
+        await Task.WhenAll(remigrate);
+        var issued = await issue;
+
+        foreach (var row in migrated)
+        {
+            var documents = await _billing.ListDocumentsAsync(row.BookingId, 2026);
+            var only = Assert.Single(documents);
+            Assert.Equal(row.Number, only.Number);
+            Assert.Equal(BillingDocumentState.Issued, only.State);
+            Assert.Equal(BillingService.MigratedDocumentId(row.BookingId), only.Id);
+            Assert.NotNull(await _billing.GetIssuedSnapshotAsync(only.Id!));
+        }
+
+        Assert.Equal("2026-00004", issued.Number);
+        var allNumbers = (await _billing.ListDocumentsAsync())
+            .Where(document => document.State == BillingDocumentState.Issued)
+            .Select(document => document.Number)
+            .OrderBy(number => number)
+            .ToList();
+        Assert.Equal(new[] { "2026-00001", "2026-00002", "2026-00003", "2026-00004" }, allNumbers);
+        Assert.Equal(4, await _sequences.PeekLastAsync("hotel", BillingDocumentType.Invoice, 2026));
+    }
+
+    [Fact]
     public async Task Retried_issue_does_not_double_post_the_ledger()
     {
         var bookingId = await SeedStayAsync("idem", 2026, 120m);
