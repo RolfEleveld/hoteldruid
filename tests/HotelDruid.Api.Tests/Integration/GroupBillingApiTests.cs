@@ -1,26 +1,49 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using HotelDruid.Api.Services;
 using HotelDruid.Shared;
+using HotelDruid.Shared.Configuration;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace HotelDruid.Api.Tests.Integration;
 
 [Collection("Sequential")]
 public sealed class GroupBillingApiTests : IAsyncLifetime
 {
+    /// <summary>Fixed hotel noon. Policy windows are measured from this instant, never from the wall clock.</summary>
+    private static readonly DateTime FixedNow = new(2026, 6, 15, 12, 0, 0, DateTimeKind.Utc);
+    private static readonly DateOnly FixedToday = DateOnly.FromDateTime(FixedNow);
+
     private static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true };
     private WebApplicationFactory<Program> _factory = null!;
     private HttpClient _client = null!;
     private string _root = null!;
 
-    public Task InitializeAsync()
+    public async Task InitializeAsync()
     {
         _root = Path.Combine(Path.GetTempPath(), "api-group-billing-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(_root);
-        _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder.UseSetting("DataRoot", _root));
+        _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("DataRoot", _root);
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IBillingClock>();
+                services.AddSingleton<IBillingClock>(new FixedBillingClock(FixedNow));
+            });
+        });
         _client = _factory.CreateClient();
-        return Task.CompletedTask;
+        var save = await _client.PutAsJsonAsync("/api/system/configuration", new SystemConfiguration
+        {
+            DefaultCurrency = "EUR",
+            DefaultYear = FixedToday.Year,
+            TimeZoneId = "UTC"
+        });
+        Assert.True(save.IsSuccessStatusCode, await save.Content.ReadAsStringAsync());
     }
 
     public Task DisposeAsync()
@@ -36,9 +59,9 @@ public sealed class GroupBillingApiTests : IAsyncLifetime
     {
         var first = await SeedRoomAsync("GA", "party-folio");
         var second = await SeedRoomAsync("GB", "party-folio");
-        await _client.PostAsJsonAsync("/api/booking-costs", new { Year = 2026, BookingId = first.Id, Amount = 15.0, Description = "Minibar" });
+        await _client.PostAsJsonAsync("/api/booking-costs", new { Year = first.Year, BookingId = first.Id, Amount = 15.0, Description = "Minibar" });
 
-        var draftResponse = await _client.PostAsJsonAsync("/api/billing/groups/invoice", new GroupInvoiceRequest(GroupCode: "party-folio", Year: 2026));
+        var draftResponse = await _client.PostAsJsonAsync("/api/billing/groups/invoice", new GroupInvoiceRequest(GroupCode: "party-folio", Year: first.Year));
         Assert.Equal(HttpStatusCode.Created, draftResponse.StatusCode);
         var draft = await draftResponse.Content.ReadFromJsonAsync<BillingDocumentDto>(Json);
         Assert.Equal("g:party-folio", draft!.GroupKey);
@@ -49,7 +72,7 @@ public sealed class GroupBillingApiTests : IAsyncLifetime
         var issued = await (await _client.PostAsJsonAsync($"/api/billing/documents/{draft.Id}/issue", new BillingIssueRequest(draft.Id, "Desk"))).Content.ReadFromJsonAsync<BillingDocumentDto>(Json);
         Assert.Equal(BillingDocumentState.Issued, issued!.State);
 
-        var guestDraft = await (await _client.PostAsJsonAsync("/api/billing/documents/draft", new BillingDraftRequest(first.Id, 2026))).Content.ReadFromJsonAsync<BillingDocumentDto>(Json);
+        var guestDraft = await (await _client.PostAsJsonAsync("/api/billing/documents/draft", new BillingDraftRequest(first.Id, first.Year))).Content.ReadFromJsonAsync<BillingDocumentDto>(Json);
         Assert.Contains(guestDraft!.Lines!, line => (line.Description ?? "").Contains("Minibar", StringComparison.OrdinalIgnoreCase) || guestDraft.GrossTotal > 0);
         _ = second;
     }
@@ -71,10 +94,14 @@ public sealed class GroupBillingApiTests : IAsyncLifetime
     [Fact]
     public async Task Cancel_one_room_before_invoice_puts_the_penalty_on_the_group_bill()
     {
-        var keep = await SeedRoomAsync("CA", "cancel-group", arrival: "2027-08-20", departure: "2027-08-22");
-        var drop = await SeedRoomAsync("CB", "cancel-group", arrival: "2027-08-20", departure: "2027-08-22");
+        var arrival = FixedToday.AddDays(5);
+        var departure = arrival.AddDays(2);
+        var keep = await SeedRoomAsync("CA", "cancel-group", arrival, departure);
+        var drop = await SeedRoomAsync("CB", "cancel-group", arrival, departure);
         var preview = await _client.GetFromJsonAsync<PolicyPreviewDto>($"/api/bookings/{drop.Year}/{drop.Id}/policy-preview?eventName=Cancel", Json);
         Assert.NotNull(preview);
+        Assert.True(preview!.PenaltyAmount > 0);
+        Assert.True(preview.PenaltyAmount < preview.StayAmount);
 
         var cancel = await _client.PostAsync($"/api/bookings/{drop.Year}/{drop.Id}/cancel", null);
         Assert.True(cancel.IsSuccessStatusCode, await cancel.Content.ReadAsStringAsync());
@@ -86,8 +113,9 @@ public sealed class GroupBillingApiTests : IAsyncLifetime
     [Fact]
     public async Task Cancel_after_invoice_issues_a_credit_note_for_the_difference()
     {
-        var stay = await SeedRoomAsync("CR", "credit-group", arrival: "2027-01-04", departure: "2027-01-06");
-        var invoice = await (await _client.PostAsJsonAsync("/api/billing/documents/draft", new BillingDraftRequest(stay.Id, 2026))).Content.ReadFromJsonAsync<BillingDocumentDto>(Json);
+        var arrival = FixedToday.AddDays(5);
+        var stay = await SeedRoomAsync("CR", "credit-group", arrival, arrival.AddDays(2));
+        var invoice = await (await _client.PostAsJsonAsync("/api/billing/documents/draft", new BillingDraftRequest(stay.Id, stay.Year))).Content.ReadFromJsonAsync<BillingDocumentDto>(Json);
         var issued = await (await _client.PostAsJsonAsync($"/api/billing/documents/{invoice!.Id}/issue", new BillingIssueRequest(invoice.Id))).Content.ReadFromJsonAsync<BillingDocumentDto>(Json);
 
         var cancel = await _client.PostAsync($"/api/bookings/{stay.Year}/{stay.Id}/cancel", null);
@@ -100,7 +128,8 @@ public sealed class GroupBillingApiTests : IAsyncLifetime
     [Fact]
     public async Task No_show_then_late_arrival_keeps_the_stay()
     {
-        var stay = await SeedRoomAsync("LA", arrival: DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-1)).ToString("yyyy-MM-dd"), departure: DateOnly.FromDateTime(DateTime.UtcNow.AddDays(2)).ToString("yyyy-MM-dd"));
+        var arrival = FixedToday.AddDays(-1);
+        var stay = await SeedRoomAsync("LA", arrival: arrival, departure: FixedToday.AddDays(2));
         var noShow = await _client.PostAsJsonAsync($"/api/bookings/{stay.Year}/{stay.Id}/no-show", new { Notes = "not here", Status = "NoShow" });
         Assert.Equal(HttpStatusCode.Conflict, noShow.StatusCode);
 
@@ -110,21 +139,23 @@ public sealed class GroupBillingApiTests : IAsyncLifetime
         Assert.Equal("LateArrival", booking!.Status);
     }
 
-    private async Task<BookingDto> SeedRoomAsync(string suffix, string? group = null, string? source = null, string? reference = null, string arrival = "2026-06-10", string departure = "2026-06-12")
+    private Task<BookingDto> SeedRoomAsync(string suffix, string? group = null, string? source = null, string? reference = null)
+        => SeedRoomAsync(suffix, group, FixedToday.AddDays(20), FixedToday.AddDays(22), source, reference);
+
+    private async Task<BookingDto> SeedRoomAsync(string suffix, string? group, DateOnly arrival, DateOnly departure, string? source = null, string? reference = null)
     {
         var room = await PostAsync<RoomDto>("/api/rooms", new { Name = suffix + "-" + Guid.NewGuid().ToString("N")[..4], Capacity = 2 });
         var tariff = await PostAsync<IdName>("/api/tariffs", new { Name = "Rack " + suffix + Guid.NewGuid().ToString("N")[..4], ApplicabilityMode = "AnyDay", PricePerNight = 100.0, IsActive = true });
         var assign = await _client.PostAsJsonAsync("/api/tariff-assignments", new { TariffId = tariff.Id, TargetType = "Room", TargetId = room.Id });
         Assert.True(assign.IsSuccessStatusCode, await assign.Content.ReadAsStringAsync());
         var client = await PostAsync<IdName>("/api/clients", new { LastName = "Group" + suffix, FirstName = "Pat" });
-        var year = DateOnly.Parse(arrival).Year;
         return await PostAsync<BookingDto>("/api/bookings", new
         {
-            Year = year,
+            Year = arrival.Year,
             ClientId = client.Id,
             RoomId = room.Id,
-            ArrivalDate = arrival,
-            DepartureDate = departure,
+            ArrivalDate = arrival.ToString("yyyy-MM-dd"),
+            DepartureDate = departure.ToString("yyyy-MM-dd"),
             Status = "Confirmed",
             ExpectedGuestCount = 1,
             GroupCode = group,

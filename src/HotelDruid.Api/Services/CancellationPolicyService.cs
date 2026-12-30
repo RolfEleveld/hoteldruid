@@ -78,7 +78,7 @@ public sealed class CancellationPolicyService
         return CancellationPolicyEvaluator.Evaluate(
             booking.CancellationPolicy,
             eventName,
-            booking.ArrivalDate ?? HotelTime.Today(config.TimeZoneId),
+            booking.ArrivalDate ?? DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(_clock.UtcNow, HotelTime.Zone(config.TimeZoneId))),
             _clock.UtcNow,
             config.TimeZoneId,
             stay,
