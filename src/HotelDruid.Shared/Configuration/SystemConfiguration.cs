@@ -37,6 +37,8 @@ namespace HotelDruid.Shared.Configuration
         /// <summary>A guest with a VAT number can be given an EN 16931 invoice beside the paper bill.</summary>
         public bool BusinessEInvoice { get; set; }
         public List<string>? AdminEmails { get; set; }
+        /// <summary>Property default cancellation and no-show guideline. A tariff may replace it.</summary>
+        public CancellationPolicyDto? CancellationPolicy { get; set; }
         public Dictionary<string, string>? Settings { get; set; }
         // Add more configuration fields as needed
     }

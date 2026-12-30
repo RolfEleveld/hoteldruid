@@ -31,6 +31,8 @@ public sealed class En16931ExportTests
     [InlineData("city")]
     [InlineData("prepaid")]
     [InlineData("recipient")]
+    [InlineData("multiroom")]
+    [InlineData("credit")]
     public void Generated_cii_passes_the_official_schematron(string scenario)
     {
         var xml = En16931Invoice.Write(scenario switch
@@ -50,6 +52,12 @@ public sealed class En16931ExportTests
                 Line("Room", 90.91m, 9.09m, 100m, BillingTaxCategory.Standard, 10m)
             ], prepaid: 40m),
             "recipient" => RecipientSnapshot(),
+            "multiroom" => Snapshot(
+            [
+                Line("Room 101 · Ada · 2026-06-10–2026-06-12 · Stay", 90.91m, 9.09m, 100m, BillingTaxCategory.Standard, 10m),
+                Line("Room 202 · Bea · 2026-06-10–2026-06-12 · Stay", 90.91m, 9.09m, 100m, BillingTaxCategory.Standard, 10m)
+            ]),
+            "credit" => CreditSnapshot(),
             _ => Snapshot(
             [
                 Line("Room", 90.91m, 9.09m, 100m, BillingTaxCategory.Standard, 10m)
@@ -58,6 +66,20 @@ public sealed class En16931ExportTests
 
         var failures = Validate(xml);
         Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
+    }
+
+    private static BillingIssuedSnapshotStorage CreditSnapshot()
+    {
+        var snapshot = Snapshot(
+        [
+            Line("Room", 90.91m, 9.09m, 100m, BillingTaxCategory.Standard, 10m)
+        ]);
+        snapshot.Type = BillingDocumentType.CreditNote;
+        snapshot.Number = "2026-CN-00001";
+        snapshot.RelatedNumber = "2026-00042";
+        snapshot.RelatedDocumentId = "inv-1";
+        snapshot.RelationType = BillingRelationType.CreditOf;
+        return snapshot;
     }
 
     private static BillingIssuedSnapshotStorage RecipientSnapshot()

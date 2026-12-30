@@ -347,6 +347,7 @@ public sealed class ChannelBookingAcceptRequest
     public int? RoomIndex { get; set; }
     public string? RoomReference { get; set; }
     public string? ClientId { get; set; }
+    public HotelDruid.Shared.CancellationPolicyDto? CancellationPolicy { get; set; }
 }
 
 public sealed class ChannelBookingAcceptResult

@@ -156,6 +156,30 @@ public sealed class BookingFinanceE2ETests
     }
 
     [Fact]
+    public async Task IssueGroupInvoice_ShowsNumberAndIssuedState()
+    {
+        await RunAsync(nameof(IssueGroupInvoice_ShowsNumberAndIssuedState), async page =>
+        {
+            var first = await SeedAsync();
+            var second = await SeedAsync();
+            var arrival = Today();
+            var departure = arrival.AddDays(2);
+            var group = "e2e-" + Guid.NewGuid().ToString("N")[..6];
+            var lead = await _desk.Api.CreateGroupedStayAsync(first, arrival, departure, group);
+            await _desk.Api.CreateGroupedStayAsync(second, arrival, departure, group);
+            var desk = new DeskBrowser(_desk, page);
+            await desk.RequireProfileNameAsync("/booking-finance", "E2E Clerk");
+            await desk.OpenFinanceAsync(lead);
+
+            await page.GetByTestId("billing-group-issue").ClickAsync();
+            await page.GetByTestId("billing-document").WaitForAsync();
+            await Assertions.Expect(page.GetByTestId("billing-state")).ToContainTextAsync("Issued");
+            var documents = await _desk.Api.GetBillingDocumentsAsync(lead.Year, lead.Id!);
+            Assert.Contains(documents, row => string.Equals(row.State, "Issued", StringComparison.OrdinalIgnoreCase));
+        });
+    }
+
+    [Fact]
     public async Task Ledger_ShowsStayChargeAndClerkOnPayment()
     {
         await RunAsync(nameof(Ledger_ShowsStayChargeAndClerkOnPayment), async page =>

@@ -18,7 +18,7 @@ The API is the program that a desk install and a container both run. The client 
 
 System configuration is stored in the same individual files as the other hotel records. There is no database.
 
-- Billing documents, payers, and issued snapshots are files under `/api/billing`. Those routes are Administrator. The booking finance page lists a stay's documents and issues an invoice. Existing stay bills, `InvoiceSeries`, and EN 16931 keep working. Issued invoices freeze lines, tax, payer, seller, and totals in `billing_issued`. Printed invoice numbers migrate after the desk is listening, and stays with no number are skipped.
+- Billing documents, payers, and issued snapshots are files under `/api/billing`. Those routes are Administrator. The booking finance page lists a stay's documents and issues an invoice, a group invoice, or a credit note. Existing stay bills, `InvoiceSeries`, and EN 16931 keep working. Issued invoices freeze lines, tax, payer, seller, and totals in `billing_issued`. Printed invoice numbers migrate after the desk is listening, and stays with no number are skipped. Group folios live in `billing_groups`. Cancellation guidelines snapshot onto the booking. Channel commission is stored in `billing_commissions` and posted as a payable.
 
 `GET /api/system/configuration`
 - `PUT /api/system/configuration`

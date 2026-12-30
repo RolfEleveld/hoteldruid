@@ -1380,8 +1380,8 @@ Current order:
 
 1. Advanced billing, in stacked steps. Each step is its own change on top of the last.
    1. Foundation (this step): payers, document lifecycle, gap-free numbering, tax breakdown, issued snapshots, ledger stamp, Admin API, desk Billing view.
-   2. Credit notes and cancellation invoices, using `relatedDocumentId` and relation type.
-   3. Split and group folios. The foundation already stores `FolioId` (today the booking id).
+   2. Credit notes and cancellation invoices, using `relatedDocumentId` and relation type. Credit notes now issue, reverse the ledger once, and export as CII TypeCode 381. Cancellation and no-show guidelines snapshot onto the booking.
+   3. Split and group folios. The foundation already stores `FolioId` (today the booking id). Group invoices now bill rooms that share a group code or one channel reservation.
    4. Company and agency debtor accounts with receivables.
    5. Prepayment and deposit invoices, then final invoices that settle them.
    6. Dunning on open issued documents.
@@ -1399,7 +1399,11 @@ A booking can also store a party map. Each entry has one role — Guest, Booker,
 
 The amount already applied is the booking prepaid amount plus desk payments and deposits, net of refunds. A `booking_prepaid` ledger posting is not added again on top of `PrepaidAmount`. Issue snapshots that applied amount as TotalPrepaidAmount, and the printed invoice uses the same figure. A later payment does not rewrite the issued document.
 
-Documents are Invoice, CreditNote, PrepaymentInvoice, and FinalInvoice. States run Draft → Issued, then Credited or PartiallyCredited. This step issues Invoice. The other types are modelled and rejected at issue. An issued document writes its own snapshot file and cannot be edited. Corrections use `relatedDocumentId` and a relation type.
+Documents are Invoice, CreditNote, PrepaymentInvoice, and FinalInvoice. States run Draft → Issued, then Credited or PartiallyCredited. This step issues Invoice and CreditNote. Prepayment and final invoices stay reserved. An issued document writes its own snapshot file and cannot be edited. Corrections use `relatedDocumentId` and a relation type. A credit note takes its own gap-free series, stores positive credited amounts, exports TypeCode 381 with the related invoice (BG-3), and reverses the credited stay charge once.
+
+A group is every booking that shares a group code, or every room of one channel reservation. Check-in stays per room. The group folio bills the group payer. Room charges go to that payer. Extras go to the guest unless the group routes them to the group bill. Rooms already invoiced on their own stay off the group bill until that invoice is credited. Channel commission is one payable per reservation, prorated when a room cancels or no-shows, and it is shown on the group folio rather than the guest invoice.
+
+A tariff, or the property default, stores the cancellation guideline. The booking keeps a snapshot. Free cancellation lasts until the configured days and hours before arrival in the hotel zone. Later windows charge a percent, a number of nights, or the full stay. A no-show charges the configured amount, default the full stay. If the guest arrives the next day, inside the grace window, the desk marks late arrival: the first night is charged and the rest of the stay continues.
 
 `InvoiceSeries` still prints `2026-00042` and still writes `InvoiceSequence`. Billing issue takes the next number from a locked sequence file keyed by document type, property (room house / building, otherwise `hotel`), and fiscal year. Prefix and format are configurable. After a crash the next allocate reads issued snapshots so a taken number is not reused. Existing printed numbers and series migrate after the hotel is listening. The scan reads the in-memory booking index and opens a stay only when it already has a printed or issued number, so a large hotel can still save a room while that scan runs.
 

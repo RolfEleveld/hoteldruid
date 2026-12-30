@@ -180,7 +180,12 @@ public record BillingDocumentDto(
     decimal PrepaidAmount = 0,
     DateOnly? ArrivalDate = null,
     DateOnly? DepartureDate = null,
-    BillingPartySnapshotDto? InvoiceRecipient = null);
+    BillingPartySnapshotDto? InvoiceRecipient = null,
+    string? GroupKey = null,
+    List<string>? BookingIds = null,
+    string? RelatedNumber = null,
+    decimal CommissionAmount = 0,
+    string? CommissionChannel = null);
 
 public record BillingIssueRequest(string? IdempotencyKey = null, string? CreatedBy = null);
 

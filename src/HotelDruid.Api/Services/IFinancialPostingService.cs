@@ -13,6 +13,7 @@ public static class HotelAccounts
     public const string OperatingExpense = "6100";
     public const string OutputTax = "2300";
     public const string CityTax = "2500";
+    public const string ChannelPayable = "2100";
 
     public static IReadOnlyList<ChartAccountDto> Chart => AccountChart.Usali.Accounts;
 }

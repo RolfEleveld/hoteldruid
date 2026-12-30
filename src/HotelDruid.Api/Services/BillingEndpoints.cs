@@ -112,6 +112,40 @@ public static class BillingEndpoints
             catch (BillingException ex) { return Error(ex); }
         }).HasRole(DeskRole.Administrator).WithName("IssueBillingDocument");
 
+        app.MapPost("/api/billing/documents/{id}/credit", async (string id, BillingCreditRequest request, BillingService billing) =>
+        {
+            try { return Results.Created("/api/billing/documents", await billing.CreateCreditNoteAsync(id, request)); }
+            catch (BillingException ex) { return Error(ex); }
+        }).HasRole(DeskRole.Administrator).WithName("CreateCreditNote");
+
+        app.MapGet("/api/billing/groups/{groupKey}", async (string groupKey, BillingService billing) =>
+        {
+            try { return Results.Ok(await billing.GetGroupFolioAsync(Uri.UnescapeDataString(groupKey))); }
+            catch (BillingException ex) { return Error(ex); }
+        }).HasRole(DeskRole.Administrator).WithName("GetGroupFolio");
+
+        app.MapPut("/api/billing/groups/{groupKey}", async (string groupKey, GroupFolioWriteDto request, BillingService billing) =>
+        {
+            try { return Results.Ok(await billing.SaveGroupFolioAsync(Uri.UnescapeDataString(groupKey), request)); }
+            catch (BillingException ex) { return Error(ex); }
+        }).HasRole(DeskRole.Administrator).WithName("SaveGroupFolio");
+
+        app.MapPost("/api/billing/groups/invoice", async (GroupInvoiceRequest request, BillingService billing) =>
+        {
+            try
+            {
+                var draft = await billing.CreateGroupDraftAsync(request);
+                return Results.Created($"/api/billing/documents/{draft.Id}", draft);
+            }
+            catch (BillingException ex) { return Error(ex); }
+        }).HasRole(DeskRole.Administrator).WithName("CreateGroupInvoiceDraft");
+
+        app.MapGet("/api/billing/groups/{groupKey}/commission", async (string groupKey, ChannelCommissionService commissions) =>
+        {
+            var row = await commissions.GetAsync(Uri.UnescapeDataString(groupKey));
+            return row is null ? Results.NotFound() : Results.Ok(row);
+        }).HasRole(DeskRole.Administrator).WithName("GetGroupCommission");
+
         app.MapGet("/api/billing/documents/{id}/render", async (
             string id,
             string? format,

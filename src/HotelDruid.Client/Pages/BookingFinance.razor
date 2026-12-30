@@ -177,6 +177,21 @@
                             else
                             {
                                 <button type="button" class="btn btn-outline-primary btn-sm mt-2" data-testid="billing-issue" @onclick="() => confirmIssue = true">@L["billing.issue", "Issue invoice"]</button>
+                                @if (!string.IsNullOrWhiteSpace(booking?.GroupCode) || !string.IsNullOrWhiteSpace(booking?.ExternalReference))
+                                {
+                                    <button type="button" class="btn btn-outline-primary btn-sm mt-2 ms-2" data-testid="billing-group-issue" @onclick="IssueGroupInvoiceAsync" disabled="@isSaving">@L["billing.groupIssue", "Issue group invoice"]</button>
+                                }
+                                @if (billingDocuments?.Any(document => string.Equals(document.Type, BillingDocumentType.Invoice, StringComparison.OrdinalIgnoreCase) && BillingDocumentState.IsIssuedFamily(document.State)) == true)
+                                {
+                                    <button type="button" class="btn btn-outline-secondary btn-sm mt-2 ms-2" data-testid="billing-credit" @onclick="IssueCreditNoteAsync" disabled="@isSaving">@L["billing.credit", "Issue credit note"]</button>
+                                }
+                            }
+                            @if (groupFolio is not null)
+                            {
+                                <div class="small text-muted mt-2" data-testid="billing-group-folio">
+                                    @L["billing.groupFolio", "Group folio"]: @groupFolio.GroupName @groupFolio.GroupCode
+                                    · @L["billing.commission", "Channel commission"] @FormatMoney(groupFolio.CommissionAmount)
+                                </div>
                             }
                         </div>
 
@@ -322,6 +337,7 @@
     private List<BookingTransactionDto>? transactions;
     private List<BillingDocumentDto>? billingDocuments;
     private BookingPartiesDto? bookingParties;
+    private GroupFolioDto? groupFolio;
     private List<BillingPayerDto> billingPayers = [];
     private readonly string[] partyRoles = [BookingPartyRole.Guest, BookingPartyRole.Booker, BookingPartyRole.Payer, BookingPartyRole.InvoiceRecipient];
     private bool partiesSaved;
@@ -448,6 +464,9 @@
         transactions = await FinanceApi.ListTransactionsAsync(booking.Year, booking.Id);
         billingDocuments = await FinanceApi.ListBillingDocumentsAsync(booking.Year, booking.Id);
         bookingParties = await FinanceApi.GetBookingPartiesAsync(booking.Year, booking.Id);
+        groupFolio = string.IsNullOrWhiteSpace(booking.GroupCode) && string.IsNullOrWhiteSpace(booking.ExternalReference)
+            ? null
+            : await FinanceApi.GetGroupFolioAsync(booking);
         billingPayers = await FinanceApi.ListBillingPayersAsync() ?? [];
         partiesSaved = false;
         confirmIssue = false;
@@ -526,6 +545,68 @@
             }
 
             confirmIssue = false;
+            await ReloadFinanceAsync();
+        }
+        catch (Exception ex)
+        {
+            errorMsg = ex.Message;
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    private async Task IssueGroupInvoiceAsync()
+    {
+        if (booking is null) return;
+        errorMsg = string.Empty;
+        isSaving = true;
+        try
+        {
+            var draft = await FinanceApi.CreateGroupInvoiceAsync(booking);
+            if (draft?.Id is null)
+            {
+                errorMsg = L["billing.issueFailed", "The invoice could not be issued."];
+                return;
+            }
+
+            var issued = await FinanceApi.IssueBillingDocumentAsync(draft.Id, DeskUser.Name);
+            if (issued is null)
+            {
+                errorMsg = L["billing.issueFailed", "The invoice could not be issued."];
+                return;
+            }
+
+            await ReloadFinanceAsync();
+        }
+        catch (Exception ex)
+        {
+            errorMsg = ex.Message;
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    private async Task IssueCreditNoteAsync()
+    {
+        var invoice = billingDocuments?.FirstOrDefault(document =>
+            string.Equals(document.Type, BillingDocumentType.Invoice, StringComparison.OrdinalIgnoreCase)
+            && BillingDocumentState.IsIssuedFamily(document.State));
+        if (invoice?.Id is null) return;
+        isSaving = true;
+        try
+        {
+            var draft = await FinanceApi.CreateCreditNoteAsync(invoice.Id);
+            if (draft?.Id is null)
+            {
+                errorMsg = L["billing.creditFailed", "The credit note could not be issued."];
+                return;
+            }
+
+            await FinanceApi.IssueBillingDocumentAsync(draft.Id, DeskUser.Name);
             await ReloadFinanceAsync();
         }
         catch (Exception ex)

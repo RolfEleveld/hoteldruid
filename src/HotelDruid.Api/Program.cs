@@ -157,6 +157,8 @@ builder.Services.AddSingleton<IFinancialPostingService, FinancialPostingService>
 builder.Services.AddSingleton<IBillingClock, SystemBillingClock>();
 builder.Services.AddSingleton<BillingSequenceStore>();
 builder.Services.AddSingleton<BillingService>();
+builder.Services.AddSingleton<ChannelCommissionService>();
+builder.Services.AddSingleton<CancellationPolicyService>();
 builder.Services.AddHostedService<BillingMigrationHostedService>();
 builder.Services.AddSingleton<IBookingLedgerIndexRepository>(sp =>
 {
@@ -1253,7 +1255,7 @@ app.MapDelete("/api/inventory/{id}", async (string id, IKeyValueStore store) =>
 TariffDto ToTariffDto(string id, TariffStorageModel s) => new(
     id, s.Name ?? "", s.Description, s.ApplicabilityMode ?? "AnyDay", s.WeekdaysMask, s.MinNights,
     s.PricePerNight, s.PricePerPerson, s.Priority, s.IsActive, s.TargetType ?? "Room", s.CreatedAt, s.MinGuestCount,
-    s.ArrivalDaysMask, s.MaxNights, TariffRules.NormalizeRateUnit(s.RateUnit));
+    s.ArrivalDaysMask, s.MaxNights, TariffRules.NormalizeRateUnit(s.RateUnit), s.CancellationPolicy);
 
 TariffStorageModel FromTariffRequest(TariffDto request) => new()
 {
@@ -1269,6 +1271,7 @@ TariffStorageModel FromTariffRequest(TariffDto request) => new()
     ArrivalDaysMask = request.ArrivalDaysMask ?? request.WeekdaysMask,
     MaxNights = request.MaxNights,
     RateUnit = TariffRules.NormalizeRateUnit(request.RateUnit),
+    CancellationPolicy = request.CancellationPolicy,
     IsActive = request.IsActive,
     TargetType = string.IsNullOrWhiteSpace(request.TargetType) ? "Room" : request.TargetType,
     CreatedAt = request.CreatedAt ?? DateTime.UtcNow
@@ -3098,7 +3101,7 @@ static bool StayOverlapsRange(BookingStorageModel booking, DateOnly from, DateOn
     return arrival.Value <= to && departure >= from;
 }
 
-app.MapPost("/api/bookings", async (BookingDto request, IKeyValueStore store, IEndpointQueryCache queryCache, ITariffResolutionService resolver, IFinancialPostingService ledger, IAccountChart accountChart, ISystemConfigurationStore configurationStore, BookingService bookings) =>
+app.MapPost("/api/bookings", async (BookingDto request, IKeyValueStore store, IEndpointQueryCache queryCache, ITariffResolutionService resolver, IFinancialPostingService ledger, IAccountChart accountChart, ISystemConfigurationStore configurationStore, BookingService bookings, CancellationPolicyService policies, ChannelCommissionService commissions) =>
 {
     var validationError = ValidateBookingRequest(request, request.Year);
     if (validationError is not null)
@@ -3137,6 +3140,7 @@ app.MapPost("/api/bookings", async (BookingDto request, IKeyValueStore store, IE
         ClosureCategory = ClosureCategories.Store(request.ClosureCategory, request.Status)
     };
     await ResolveAndApplyTariffAsync(storage, resolver);
+    await policies.SnapshotAsync(storage);
     string id;
     try
     {
@@ -3175,6 +3179,7 @@ app.MapPost("/api/bookings", async (BookingDto request, IKeyValueStore store, IE
     if (prepaid > 0)
         await ledger.PostBalancedAsync(when, "booking_prepaid", "Prepaid amount on booking creation", prepaid, chart.Cash, "asset", chart.GuestDeposits, "liability", bookingId: id, sourceType: "booking", sourceId: id);
 
+    await commissions.RefreshForBookingAsync(id, storage);
     queryCache.InvalidateTag("bookings");
     return Results.Created($"/api/bookings/{request.Year}/{id}", ToBookingDto(id, storage));
 }).WithName("CreateBooking");
@@ -3224,6 +3229,14 @@ app.MapPut("/api/bookings/{year:int}/{id}", async (int year, string id, BookingD
         BillingPayerIds = b.BillingPayerIds,
         DefaultBillingPayerId = b.DefaultBillingPayerId,
         BillingParties = b.BillingParties,
+        CancellationPolicy = b.CancellationPolicy,
+        CancellationPolicySource = b.CancellationPolicySource,
+        PolicyPenaltyAmount = b.PolicyPenaltyAmount,
+        PolicyOutcome = b.PolicyOutcome,
+        PolicyOverrideAmount = b.PolicyOverrideAmount,
+        PolicyOverrideReason = b.PolicyOverrideReason,
+        PolicyOverrideBy = b.PolicyOverrideBy,
+        OriginalStayAmount = b.OriginalStayAmount,
         GuestFileStatus = request.GuestFileStatus ?? b.GuestFileStatus,
         GuestFileReceipt = request.GuestFileReceipt ?? b.GuestFileReceipt,
         ConfirmationNumber = b.ConfirmationNumber,
@@ -3472,6 +3485,9 @@ app.MapPost("/api/bookings/{year:int}/{id}/move", async (
         BillingPayerIds = origin.BillingPayerIds,
         DefaultBillingPayerId = origin.DefaultBillingPayerId,
         BillingParties = origin.BillingParties,
+        CancellationPolicy = origin.CancellationPolicy,
+        CancellationPolicySource = origin.CancellationPolicySource,
+        OriginalStayAmount = (double)movedPrice,
         Notes = $"Continued from {oldRoomName} on {from:yyyy-MM-dd}. {reason}.{extraNote}".Trim(),
         EntryTime = DateTime.UtcNow
     };
@@ -3613,10 +3629,29 @@ app.MapDelete("/api/bookings/{year:int}/{id}", async (int year, string id, IKeyV
     return Results.NoContent();
 }).WithName("DeleteBooking");
 
-app.MapPost("/api/bookings/{year:int}/{id}/cancel", async (int year, string id, IKeyValueStore store, IEndpointQueryCache queryCache, ILedgerRepository ledger, BookingService bookings) =>
+app.MapGet("/api/bookings/{year:int}/{id}/policy-preview", async (int year, string id, string? eventName, CancellationPolicyService policies) =>
+{
+    try { return Results.Ok(await policies.PreviewAsync(id, year, string.IsNullOrWhiteSpace(eventName) ? StayPolicyEvent.Cancel : eventName)); }
+    catch (BillingException ex) { return ex.StatusCode == 404 ? Results.NotFound(new { error = ex.Message }) : Results.BadRequest(new { error = ex.Message }); }
+}).WithName("PreviewBookingPolicy");
+
+app.MapPost("/api/bookings/{year:int}/{id}/late-arrival", async (int year, string id, PolicyApplyRequest request, CancellationPolicyService policies, HttpContext http) =>
+{
+    try
+    {
+        var preview = await policies.ApplyAsync(id, year, request with { Event = StayPolicyEvent.LateArrival }, RequestActor.KnownName(http), IsAdministratorCaller(http));
+        return Results.Ok(preview);
+    }
+    catch (BillingException ex) { return ex.StatusCode == 404 ? Results.NotFound(new { error = ex.Message }) : ex.StatusCode == 403 ? Results.Json(new { error = ex.Message }, statusCode: 403) : Results.BadRequest(new { error = ex.Message }); }
+}).WithName("MarkBookingLateArrival");
+
+app.MapPost("/api/bookings/{year:int}/{id}/cancel", async (int year, string id, IKeyValueStore store, IEndpointQueryCache queryCache, ILedgerRepository ledger, BookingService bookings, CancellationPolicyService policies, HttpContext http) =>
 {
     var b = await store.GetAsync<BookingStorageModel>("bookings", id);
     if (b is null || b.Year != year) return Results.NotFound();
+    try { await policies.ApplyAsync(id, year, new PolicyApplyRequest(StayPolicyEvent.Cancel), RequestActor.KnownName(http), IsAdministratorCaller(http)); }
+    catch (BillingException) { }
+    b = await store.GetAsync<BookingStorageModel>("bookings", id) ?? b;
     var cancelGuid = Guid.NewGuid().ToString("N");
     var cancelKey = $"{year}_{cancelGuid}";
     var cancelled = new CancelledBookingStorageModel { Year = year, ClientId = b.ClientId, RoomId = b.RoomId, ArrivalDate = b.ArrivalDate, DepartureDate = b.DepartureDate, Status = b.Status, CancelledAt = DateTime.UtcNow, Notes = b.Notes, BookingId = id };
@@ -3704,7 +3739,7 @@ app.MapPost("/api/bookings/{year:int}/{id}/check-out", async (int year, string i
     return Results.Ok(ToBookingDto(id, booking));
 }).WithName("CheckOutBooking");
 
-app.MapPost("/api/bookings/{year:int}/{id}/no-show", async (int year, string id, BookingNoShowRequest request, IKeyValueStore store, IEndpointQueryCache queryCache, BookingService bookings, HotelDruid.Channels.ChannelService channels) =>
+app.MapPost("/api/bookings/{year:int}/{id}/no-show", async (int year, string id, BookingNoShowRequest request, IKeyValueStore store, IEndpointQueryCache queryCache, BookingService bookings, HotelDruid.Channels.ChannelService channels, CancellationPolicyService policies, HttpContext http) =>
 {
     var booking = await store.GetAsync<BookingStorageModel>("bookings", id);
     if (booking is null || booking.Year != year)
@@ -3714,6 +3749,19 @@ app.MapPost("/api/bookings/{year:int}/{id}/no-show", async (int year, string id,
         return Results.BadRequest(new { error = "Cannot mark no-show after check-in" });
     if (string.IsNullOrWhiteSpace(request.Notes))
         return Results.BadRequest(new { error = "Notes are required for no-show" });
+
+    try
+    {
+        var preview = await policies.PreviewAsync(id, year, StayPolicyEvent.NoShow);
+        if (preview.LateArrivalEligible && string.Equals(preview.Outcome, "LateArrivalWindow", StringComparison.OrdinalIgnoreCase))
+            return Results.Conflict(new { error = "The guest may still arrive inside the late-arrival grace window. Mark late arrival instead of no-show.", preview });
+        await policies.ApplyAsync(id, year, new PolicyApplyRequest(StayPolicyEvent.NoShow, request.Notes), RequestActor.KnownName(http), IsAdministratorCaller(http));
+        booking = await store.GetAsync<BookingStorageModel>("bookings", id) ?? booking;
+    }
+    catch (BillingException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
 
     booking.Status = string.IsNullOrWhiteSpace(request.Status) ? "NoShow" : request.Status;
     booking.Notes = request.Notes;
