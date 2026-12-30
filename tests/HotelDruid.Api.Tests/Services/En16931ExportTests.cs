@@ -138,10 +138,19 @@ public sealed class En16931ExportTests
         File.WriteAllText(invoice, xml);
         try
         {
+            var resolver = Path.Combine(Path.GetDirectoryName(jar!)!, "xmlresolver.jar");
+            Assert.True(File.Exists(resolver), "xmlresolver.jar must sit beside the Saxon-HE jar.");
             var start = new ProcessStartInfo
             {
                 FileName = "java",
-                ArgumentList = { "-jar", jar!, "-s:" + invoice, "-xsl:" + xslt, "-o:" + report },
+                ArgumentList =
+                {
+                    "-cp", jar + Path.PathSeparator + resolver,
+                    "net.sf.saxon.Transform",
+                    "-s:" + invoice,
+                    "-xsl:" + xslt,
+                    "-o:" + report
+                },
                 RedirectStandardError = true,
                 RedirectStandardOutput = true
             };

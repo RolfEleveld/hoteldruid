@@ -112,6 +112,7 @@ jobs:
       - name: Download Saxon-HE for the EN 16931 schematron
         run: |
           curl -fsSL -o "$RUNNER_TEMP/Saxon-HE.jar" https://repo1.maven.org/maven2/net/sf/saxon/Saxon-HE/12.5/Saxon-HE-12.5.jar
+          curl -fsSL -o "$RUNNER_TEMP/xmlresolver.jar" https://repo1.maven.org/maven2/org/xmlresolver/xmlresolver/5.2.2/xmlresolver-5.2.2.jar
           echo "SAXON_HE_JAR=$RUNNER_TEMP/Saxon-HE.jar" >> "$GITHUB_ENV"
 
       - name: Run the API, client, manager, MCP, and migration tests
@@ -252,6 +253,7 @@ jobs:
         run: |
           $jar = Join-Path $env:RUNNER_TEMP "Saxon-HE.jar"
           Invoke-WebRequest -Uri "https://repo1.maven.org/maven2/net/sf/saxon/Saxon-HE/12.5/Saxon-HE-12.5.jar" -OutFile $jar
+          Invoke-WebRequest -Uri "https://repo1.maven.org/maven2/org/xmlresolver/xmlresolver/5.2.2/xmlresolver-5.2.2.jar" -OutFile (Join-Path $env:RUNNER_TEMP "xmlresolver.jar")
           "SAXON_HE_JAR=$jar" | Out-File -FilePath $env:GITHUB_ENV -Append
 
       - name: Run the Windows test script
