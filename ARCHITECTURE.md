@@ -1392,15 +1392,17 @@ Storage stays individual files. Payers live in `billing_payers`, drafts and head
 
 A payer is Guest, Company, TravelAgency, or Channel. Guest and company rows reuse `clients` (name, address, VAT, tax code). Extra ids for later country files are stored now: Italian codice fiscale, SDI code and PEC, Spanish NIF. A booking may list payer ids. The folio defaults to the guest.
 
+A booking can also store a party map. Each entry has one role — Guest, Booker, Payer, or InvoiceRecipient, and a later role can use its own name — and points at one client or one payer. The same client or payer may hold several roles. When the map is absent, the main guest holds every known role, so existing booking files stay unchanged. A draft invoice takes its payer from the Payer role and falls back to the guest. Issue freezes that payer on the snapshot. A later party change does not rewrite an issued document.
+
 Documents are Invoice, CreditNote, PrepaymentInvoice, and FinalInvoice. States run Draft → Issued, then Credited or PartiallyCredited. This step issues Invoice. The other types are modelled and rejected at issue. An issued document writes its own snapshot file and cannot be edited. Corrections use `relatedDocumentId` and a relation type.
 
 `InvoiceSeries` still prints `2026-00042` and still writes `InvoiceSequence`. Billing issue takes the next number from a locked sequence file keyed by document type, property (room house / building, otherwise `hotel`), and fiscal year. Prefix and format are configurable. After a crash the next allocate reads issued snapshots so a taken number is not reused. Existing printed numbers and series migrate after the hotel is listening. The scan reads the in-memory booking index and opens a stay only when it already has a printed or issued number, so a large hotel can still save a room while that scan runs.
 
-Lines carry tax category, rate, and exemption reason. City tax stays outside VAT. Amounts keep document currency, hotel base currency, and a rate. Rounding uses the currency minor units, away from zero.
+Lines carry their own tax category, rate, and exemption reason. The tax breakdown groups by category and rate. City tax is a municipal levy, not VAT. EN 16931 category O cannot appear on an invoice that also has standard-rated lines (BR-O-11 to BR-O-14), so the export writes city tax as category E, rate 0, with the exemption reason that the levy is collected for the local authority and is not subject to VAT. The stored line still marks the levy as city tax and keeps it outside the VAT breakdown used by the desk. Grand total is the tax basis plus VAT, and that basis includes the city-tax lines, so €100 including VAT plus €2.50 city tax exports both GrandTotal and, when nothing is prepaid, DuePayable as 102.50. A prepaid amount is snapshotted on issue and subtracted for DuePayable. The delivery date is the departure date, and the billing period runs from check-in to check-out. Those stay dates are snapshotted on issue. Amounts keep document currency, hotel base currency, and a rate. Rounding uses the currency minor units, away from zero.
 
 Issuing posts a balanced guest-ledger stamp through `IFinancialPostingService`, with clerk attribution, source `billing-document`, and the document id as the idempotency key. Stay totals and amount due stay the same because the stamp debits and credits the guest ledger. A retry does not post again.
 
-`/api/billing` is Administrator. The booking finance desk lists documents and issues an invoice after confirmation. Render uses `DocumentRenderService` in the payer language. EN 16931 reads the issued snapshot.
+`/api/billing` is Administrator. The booking finance desk lists documents, edits the party roles, and issues an invoice after confirmation. Render uses `DocumentRenderService` in the payer language. EN 16931 reads the issued snapshot.
 
 The e-ink calendar display is an extension/add-on, not core.
 

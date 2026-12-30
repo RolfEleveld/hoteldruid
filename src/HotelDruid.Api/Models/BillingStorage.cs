@@ -105,6 +105,9 @@ public sealed class BillingDocumentStorage
     public BillingPartySnapshotStorage? Seller { get; set; }
     public List<BillingLineStorage> Lines { get; set; } = [];
     public List<BillingTaxBreakdownStorage> TaxBreakdown { get; set; } = [];
+    public decimal PrepaidAmount { get; set; }
+    public DateOnly? ArrivalDate { get; set; }
+    public DateOnly? DepartureDate { get; set; }
 }
 
 /// <summary>Immutable issued snapshot. Written once. Later reads never rebuild it from the live folio.</summary>
@@ -137,6 +140,9 @@ public sealed class BillingIssuedSnapshotStorage
     public BillingPartySnapshotStorage? Seller { get; set; }
     public List<BillingLineStorage> Lines { get; set; } = [];
     public List<BillingTaxBreakdownStorage> TaxBreakdown { get; set; } = [];
+    public decimal PrepaidAmount { get; set; }
+    public DateOnly? ArrivalDate { get; set; }
+    public DateOnly? DepartureDate { get; set; }
 }
 
 public sealed class BillingSequenceStorage

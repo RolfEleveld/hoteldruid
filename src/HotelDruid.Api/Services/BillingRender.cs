@@ -20,8 +20,8 @@ public static class BillingRender
             HotelCurrency = document.Currency ?? context.HotelCurrency,
             BookingId = context.BookingId,
             BookingYear = context.BookingYear,
-            BookingArrivalDate = context.BookingArrivalDate,
-            BookingDepartureDate = context.BookingDepartureDate,
+            BookingArrivalDate = document.ArrivalDate?.ToString("yyyy-MM-dd") ?? context.BookingArrivalDate,
+            BookingDepartureDate = document.DepartureDate?.ToString("yyyy-MM-dd") ?? context.BookingDepartureDate,
             BookingNights = context.BookingNights,
             BookingStatus = context.BookingStatus,
             BookingNotes = context.BookingNotes,
@@ -57,11 +57,11 @@ public static class BillingRender
             RoomCapacity = context.RoomCapacity,
             InvoiceTotalAmount = Money(document.GrossTotal, document.Currency),
             InvoiceCurrency = document.Currency ?? context.InvoiceCurrency,
-            InvoicePrepaidAmount = context.InvoicePrepaidAmount,
+            InvoicePrepaidAmount = Money(document.PrepaidAmount, document.Currency),
             InvoicePaymentsTotal = context.InvoicePaymentsTotal,
             InvoiceRefundsTotal = context.InvoiceRefundsTotal,
             InvoiceDepositsHeld = context.InvoiceDepositsHeld,
-            InvoiceTotalDue = context.InvoiceTotalDue,
+            InvoiceTotalDue = Money(document.GrossTotal - document.PrepaidAmount, document.Currency),
             TaxNotice = context.TaxNotice,
             TaxNoticeDe = context.TaxNoticeDe,
             DocumentToday = document.IssuedUtc?.ToString("yyyy-MM-dd") ?? context.DocumentToday,
@@ -72,7 +72,7 @@ public static class BillingRender
             Costs = (document.Lines ?? []).Select(line => new CostContextRow
             {
                 Description = line.Description ?? "",
-                Amount = Money(line.Gross, document.Currency)
+                Amount = Money(line.Net, document.Currency)
             }).ToList(),
             Payments = context.Payments,
             Taxes = (document.TaxBreakdown ?? []).Select(row => new TaxContextRow

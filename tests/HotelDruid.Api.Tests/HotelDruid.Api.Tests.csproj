@@ -25,6 +25,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Include="En16931\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\HotelDruid.Api\HotelDruid.Api.csproj" />
     <ProjectReference Include="..\..\components\channels\HotelDruid.Channels\HotelDruid.Channels.csproj" />
     <ProjectReference Include="..\..\components\extensions\HotelDruid.Extensions.Tls\HotelDruid.Extensions.Tls.csproj" />

@@ -6,6 +6,8 @@ namespace HotelDruid.Api.Services;
 /// <summary>Builds invoice lines and a tax breakdown from the booking ledger. City tax stays outside VAT.</summary>
 public static class BillingTax
 {
+    public const string CityTaxExemptionReason = "City tax is a municipal levy collected for the local authority and is not subject to VAT.";
+
     public static (List<BillingLineStorage> Lines, List<BillingTaxBreakdownStorage> Breakdown) FromLedger(
         IEnumerable<LedgerEntry> lines,
         AccountChart chart,
@@ -53,6 +55,7 @@ public static class BillingTax
                     Gross = amount,
                     TaxCategory = BillingTaxCategory.CityTax,
                     TaxRate = 0,
+                    ExemptionReason = CityTaxExemptionReason,
                     CityTax = true,
                     BaseNet = BillingMoney.ToBase(amount, exchangeRate, baseCurrency),
                     BaseTax = 0,
@@ -135,7 +138,7 @@ public static class BillingTax
 
         var category = tax > 0 || (rate is > 0)
             ? BillingTaxCategory.Standard
-            : BillingTaxCategory.OutsideScope;
+            : BillingTaxCategory.Zero;
         var appliedRate = category == BillingTaxCategory.Standard ? rate ?? 0 : 0;
         return new BillingLineStorage
         {
@@ -147,7 +150,7 @@ public static class BillingTax
             Gross = gross,
             TaxCategory = category,
             TaxRate = appliedRate,
-            ExemptionReason = category == BillingTaxCategory.OutsideScope ? "Outside VAT" : null,
+            ExemptionReason = null,
             CityTax = false,
             BaseNet = BillingMoney.ToBase(net, exchangeRate, baseCurrency),
             BaseTax = BillingMoney.ToBase(tax, exchangeRate, baseCurrency),
