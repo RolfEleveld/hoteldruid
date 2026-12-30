@@ -32,9 +32,21 @@ static class Screens
             ViewportSize = new ViewportSize { Width = 1440, Height = 900 }
         });
         await context.AddInitScriptAsync("localStorage.setItem('hoteldruid.deskUser', 'Performance Desk');");
+        var tracePath = Environment.GetEnvironmentVariable("HOTELDRUID_PERF_TRACE");
+        var tracing = !string.IsNullOrWhiteSpace(tracePath);
+        if (tracing)
+        {
+            await context.Tracing.StartAsync(new TracingStartOptions
+            {
+                Screenshots = true,
+                Snapshots = true,
+                Sources = true
+            });
+        }
         var page = await context.NewPageAsync();
         page.SetDefaultTimeout(120_000);
         var opened = false;
+        var failed = false;
 
         foreach (var check in Pages)
         {
@@ -81,10 +93,29 @@ static class Screens
             }
             catch (Exception ex)
             {
+                failed = true;
                 report.Error = ex.Message;
                 Console.WriteLine($"  screen {check.Name} failed: {ex.Message}");
             }
+            if (report.Error is not null || report.Validated == false)
+                failed = true;
             results.Add(report);
+        }
+
+        if (tracing)
+        {
+            if (failed && !string.IsNullOrWhiteSpace(tracePath))
+            {
+                var directory = Path.GetDirectoryName(tracePath);
+                if (!string.IsNullOrWhiteSpace(directory))
+                    Directory.CreateDirectory(directory);
+                await context.Tracing.StopAsync(new TracingStopOptions { Path = tracePath });
+                Console.WriteLine($"  screen trace: {tracePath}");
+            }
+            else
+            {
+                await context.Tracing.StopAsync();
+            }
         }
 
         return results;
