@@ -328,8 +328,7 @@ public sealed class ChannelBookingSink(
             BookingId = bookingId
         };
         await store.CreateAsync("cancelled_bookings", $"{year}_{Guid.NewGuid():N}", cancelled);
-        try { await policies.ApplyAsync(bookingId, year, new PolicyApplyRequest(StayPolicyEvent.Cancel, note), "channel", administrator: true); }
-        catch (BillingException) { }
+        await policies.ApplyAsync(bookingId, year, new PolicyApplyRequest(StayPolicyEvent.Cancel, note), "channel", administrator: true);
         booking = await store.GetAsync<BookingStorageModel>("bookings", bookingId) ?? booking;
         var cited = await ledger.AnyMatchingAsync(line => string.Equals(line.BookingId, bookingId, StringComparison.OrdinalIgnoreCase));
         if (cited)

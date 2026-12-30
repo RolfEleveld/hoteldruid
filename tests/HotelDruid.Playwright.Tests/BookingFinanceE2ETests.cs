@@ -269,7 +269,8 @@ public sealed class BookingFinanceE2ETests
             Sources = true
         });
         if (!string.Equals(name, nameof(Ledger_ShowsStayChargeAndClerkOnPayment), StringComparison.Ordinal)
-            && !string.Equals(name, nameof(IssueInvoice_ShowsNumberStateAndLedgerLines), StringComparison.Ordinal))
+            && !string.Equals(name, nameof(IssueInvoice_ShowsNumberStateAndLedgerLines), StringComparison.Ordinal)
+            && !string.Equals(name, nameof(IssueGroupInvoice_ShowsNumberAndIssuedState), StringComparison.Ordinal))
         {
             await context.AddInitScriptAsync("localStorage.setItem('hoteldruid.deskUser', 'E2E Desk');");
         }

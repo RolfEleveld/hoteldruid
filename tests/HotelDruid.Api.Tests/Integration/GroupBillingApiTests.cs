@@ -71,12 +71,12 @@ public sealed class GroupBillingApiTests : IAsyncLifetime
     [Fact]
     public async Task Cancel_one_room_before_invoice_puts_the_penalty_on_the_group_bill()
     {
-        var keep = await SeedRoomAsync("CA", "cancel-group", arrival: "2026-08-20", departure: "2026-08-22");
-        var drop = await SeedRoomAsync("CB", "cancel-group", arrival: "2026-08-20", departure: "2026-08-22");
-        var preview = await _client.GetFromJsonAsync<PolicyPreviewDto>($"/api/bookings/2026/{drop.Id}/policy-preview?eventName=Cancel", Json);
+        var keep = await SeedRoomAsync("CA", "cancel-group", arrival: "2027-08-20", departure: "2027-08-22");
+        var drop = await SeedRoomAsync("CB", "cancel-group", arrival: "2027-08-20", departure: "2027-08-22");
+        var preview = await _client.GetFromJsonAsync<PolicyPreviewDto>($"/api/bookings/{drop.Year}/{drop.Id}/policy-preview?eventName=Cancel", Json);
         Assert.NotNull(preview);
 
-        var cancel = await _client.PostAsync($"/api/bookings/2026/{drop.Id}/cancel", null);
+        var cancel = await _client.PostAsync($"/api/bookings/{drop.Year}/{drop.Id}/cancel", null);
         Assert.True(cancel.IsSuccessStatusCode, await cancel.Content.ReadAsStringAsync());
 
         var draft = await (await _client.PostAsJsonAsync("/api/billing/groups/invoice", new GroupInvoiceRequest(GroupCode: "cancel-group"))).Content.ReadFromJsonAsync<BillingDocumentDto>(Json);
@@ -86,14 +86,14 @@ public sealed class GroupBillingApiTests : IAsyncLifetime
     [Fact]
     public async Task Cancel_after_invoice_issues_a_credit_note_for_the_difference()
     {
-        var stay = await SeedRoomAsync("CR", "credit-group", arrival: "2026-09-20", departure: "2026-09-22");
+        var stay = await SeedRoomAsync("CR", "credit-group", arrival: "2027-01-04", departure: "2027-01-06");
         var invoice = await (await _client.PostAsJsonAsync("/api/billing/documents/draft", new BillingDraftRequest(stay.Id, 2026))).Content.ReadFromJsonAsync<BillingDocumentDto>(Json);
         var issued = await (await _client.PostAsJsonAsync($"/api/billing/documents/{invoice!.Id}/issue", new BillingIssueRequest(invoice.Id))).Content.ReadFromJsonAsync<BillingDocumentDto>(Json);
 
-        var cancel = await _client.PostAsync($"/api/bookings/2026/{stay.Id}/cancel", null);
+        var cancel = await _client.PostAsync($"/api/bookings/{stay.Year}/{stay.Id}/cancel", null);
         Assert.True(cancel.IsSuccessStatusCode, await cancel.Content.ReadAsStringAsync());
 
-        var docs = await _client.GetFromJsonAsync<List<BillingDocumentDto>>($"/api/billing/documents?bookingId={stay.Id}&year=2026", Json);
+        var docs = await _client.GetFromJsonAsync<List<BillingDocumentDto>>($"/api/billing/documents?bookingId={stay.Id}&year={stay.Year}", Json);
         Assert.Contains(docs!, row => row.Type == BillingDocumentType.CreditNote && row.RelatedDocumentId == issued!.Id);
     }
 
@@ -117,9 +117,10 @@ public sealed class GroupBillingApiTests : IAsyncLifetime
         var assign = await _client.PostAsJsonAsync("/api/tariff-assignments", new { TariffId = tariff.Id, TargetType = "Room", TargetId = room.Id });
         Assert.True(assign.IsSuccessStatusCode, await assign.Content.ReadAsStringAsync());
         var client = await PostAsync<IdName>("/api/clients", new { LastName = "Group" + suffix, FirstName = "Pat" });
+        var year = DateOnly.Parse(arrival).Year;
         return await PostAsync<BookingDto>("/api/bookings", new
         {
-            Year = 2026,
+            Year = year,
             ClientId = client.Id,
             RoomId = room.Id,
             ArrivalDate = arrival,

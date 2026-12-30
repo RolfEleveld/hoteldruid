@@ -3650,7 +3650,7 @@ app.MapPost("/api/bookings/{year:int}/{id}/cancel", async (int year, string id, 
     var b = await store.GetAsync<BookingStorageModel>("bookings", id);
     if (b is null || b.Year != year) return Results.NotFound();
     try { await policies.ApplyAsync(id, year, new PolicyApplyRequest(StayPolicyEvent.Cancel), RequestActor.KnownName(http), IsAdministratorCaller(http)); }
-    catch (BillingException) { }
+    catch (BillingException ex) { return ex.StatusCode == 404 ? Results.NotFound(new { error = ex.Message }) : Results.BadRequest(new { error = ex.Message }); }
     b = await store.GetAsync<BookingStorageModel>("bookings", id) ?? b;
     var cancelGuid = Guid.NewGuid().ToString("N");
     var cancelKey = $"{year}_{cancelGuid}";
