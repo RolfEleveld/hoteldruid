@@ -7,11 +7,13 @@ namespace HotelDruid.Api.Services;
 public sealed class BillingMigrationHostedService : BackgroundService
 {
     private readonly BillingService _billing;
+    private readonly IServiceProvider _services;
     private readonly ILogger<BillingMigrationHostedService> _logger;
 
-    public BillingMigrationHostedService(BillingService billing, ILogger<BillingMigrationHostedService> logger)
+    public BillingMigrationHostedService(BillingService billing, IServiceProvider services, ILogger<BillingMigrationHostedService> logger)
     {
         _billing = billing;
+        _services = services;
         _logger = logger;
     }
 
@@ -19,6 +21,9 @@ public sealed class BillingMigrationHostedService : BackgroundService
     {
         try
         {
+            var coordinator = _services.GetService<BillingMigrationCoordinator>();
+            if (coordinator is not null)
+                _billing.MigrationEntered = _ => coordinator.PauseOnceAsync();
             await _billing.RunBackgroundMigrationAsync();
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

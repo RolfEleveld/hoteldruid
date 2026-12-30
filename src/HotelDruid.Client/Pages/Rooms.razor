@@ -639,7 +639,7 @@
         autoSaveTimer.AutoReset = false;
     }
 
-    private async Task LoadRooms(bool reportError = true)
+    private async Task LoadRooms()
     {
         try
         {
@@ -651,8 +651,7 @@
         }
         catch (Exception ex)
         {
-            if (reportError)
-                lastError = string.Format(L["rooms.loadFailed", "Failed to load rooms: {0}"], ex.Message);
+            lastError = string.Format(L["rooms.loadFailed", "Failed to load rooms: {0}"], ex.Message);
         }
     }
 
@@ -1010,8 +1009,7 @@
                     editModel = RoomEditModel.FromDto(result);
                     isSaved = true;
                     statusMessage = L["common.saved", "Saved"];
-                    isSaving = false;
-                    await LoadRooms(reportError: false);
+                    await LoadRooms();
                 }
             }
             else
