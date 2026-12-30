@@ -149,9 +149,9 @@ public sealed class En16931ExportTests
             var error = process.StandardError.ReadToEnd();
             process.WaitForExit();
             Assert.True(process.ExitCode == 0, error);
-            varsvrl = XDocument.Load(report);
+            var reportDocument = XDocument.Load(report);
             XNamespace svrl = "http://purl.oclc.org/dsdl/svrl";
-            return svrl.Descendants(svrl + "failed-assert")
+            return reportDocument.Descendants(svrl + "failed-assert")
                 .Select(item => (item.Attribute("id")?.Value ?? "rule") + ": " + item.Element(svrl + "text")?.Value?.Trim())
                 .ToList();
         }
