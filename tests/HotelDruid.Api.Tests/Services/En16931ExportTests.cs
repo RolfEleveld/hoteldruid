@@ -30,6 +30,7 @@ public sealed class En16931ExportTests
     [InlineData("mixed")]
     [InlineData("city")]
     [InlineData("prepaid")]
+    [InlineData("recipient")]
     public void Generated_cii_passes_the_official_schematron(string scenario)
     {
         var xml = En16931Invoice.Write(scenario switch
@@ -48,6 +49,7 @@ public sealed class En16931ExportTests
             [
                 Line("Room", 90.91m, 9.09m, 100m, BillingTaxCategory.Standard, 10m)
             ], prepaid: 40m),
+            "recipient" => RecipientSnapshot(),
             _ => Snapshot(
             [
                 Line("Room", 90.91m, 9.09m, 100m, BillingTaxCategory.Standard, 10m)
@@ -56,6 +58,16 @@ public sealed class En16931ExportTests
 
         var failures = Validate(xml);
         Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
+    }
+
+    private static BillingIssuedSnapshotStorage RecipientSnapshot()
+    {
+        var snapshot = Snapshot(
+        [
+            Line("Room", 90.91m, 9.09m, 100m, BillingTaxCategory.Standard, 10m)
+        ]);
+        snapshot.InvoiceRecipient = Party("Ufficio Riceve", "Via Po 4", "10100", "Torino", "IT", null);
+        return snapshot;
     }
 
     private static BillingIssuedSnapshotStorage Snapshot(List<BillingLineStorage> lines, decimal prepaid = 0)

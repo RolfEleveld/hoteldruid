@@ -2700,7 +2700,10 @@ BookingDto ToBookingDto(string id, BookingStorageModel s) => new(
     BookerId: s.BookerId,
     ConfirmationNumber: s.ConfirmationNumber,
     ConfirmationCode: HotelDruid.Shared.ConfirmationCode.Format(s.ConfirmationNumber),
-    ClosureCategory: s.ClosureCategory);
+    ClosureCategory: s.ClosureCategory,
+    BillingParties: s.BillingParties?.Select(party => new BookingPartyDto(party.Role, party.ClientId, party.PayerId)).ToList(),
+    BillingPayerIds: s.BillingPayerIds,
+    DefaultBillingPayerId: s.DefaultBillingPayerId);
 
 async Task ResolveAndApplyTariffAsync(BookingStorageModel storage, ITariffResolutionService resolver)
 {
@@ -3220,6 +3223,7 @@ app.MapPut("/api/bookings/{year:int}/{id}", async (int year, string id, BookingD
         IssuedReceiptNumber = b.IssuedReceiptNumber,
         BillingPayerIds = b.BillingPayerIds,
         DefaultBillingPayerId = b.DefaultBillingPayerId,
+        BillingParties = b.BillingParties,
         GuestFileStatus = request.GuestFileStatus ?? b.GuestFileStatus,
         GuestFileReceipt = request.GuestFileReceipt ?? b.GuestFileReceipt,
         ConfirmationNumber = b.ConfirmationNumber,
@@ -3465,6 +3469,9 @@ app.MapPost("/api/bookings/{year:int}/{id}/move", async (
         RoomFixed = origin.RoomFixed,
         ContinuedFromId = id,
         PrepaidAmount = (double)carryPrepaid,
+        BillingPayerIds = origin.BillingPayerIds,
+        DefaultBillingPayerId = origin.DefaultBillingPayerId,
+        BillingParties = origin.BillingParties,
         Notes = $"Continued from {oldRoomName} on {from:yyyy-MM-dd}. {reason}.{extraNote}".Trim(),
         EntryTime = DateTime.UtcNow
     };

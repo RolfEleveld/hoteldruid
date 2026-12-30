@@ -630,7 +630,10 @@ public sealed partial class LinkHub
         booking.Source, booking.ExternalReference, booking.GroupCode, booking.RoomFixed, booking.ContinuedFromId,
         booking.ContinuedToId, booking.GroupName, booking.EntryTime, booking.PrintedInvoiceNumber, booking.IssuedInvoiceNumber,
         booking.GuestFileStatus, booking.GuestFileReceipt, BookerId: booking.BookerId,
-        ClosureCategory: booking.ClosureCategory);
+        ClosureCategory: booking.ClosureCategory,
+        BillingParties: booking.BillingParties?.Select(party => new BookingPartyDto(party.Role, party.ClientId, party.PayerId)).ToList(),
+        BillingPayerIds: booking.BillingPayerIds,
+        DefaultBillingPayerId: booking.DefaultBillingPayerId);
 
     private static ClientFullDto ToClient(string id, ClientStorageModel guest) => new(
         id, guest.LastName, guest.FirstName, guest.Nickname, guest.Gender, guest.Title, guest.Language,

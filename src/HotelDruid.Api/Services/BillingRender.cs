@@ -62,6 +62,7 @@ public static class BillingRender
             InvoiceRefundsTotal = context.InvoiceRefundsTotal,
             InvoiceDepositsHeld = context.InvoiceDepositsHeld,
             InvoiceTotalDue = Money(document.GrossTotal - document.PrepaidAmount, document.Currency),
+            DeliverToHtml = DeliverTo(document.InvoiceRecipient),
             TaxNotice = context.TaxNotice,
             TaxNoticeDe = context.TaxNoticeDe,
             DocumentToday = document.IssuedUtc?.ToString("yyyy-MM-dd") ?? context.DocumentToday,
@@ -85,6 +86,25 @@ public static class BillingRender
             }).ToList(),
             TaxLines = context.TaxLines
         };
+    }
+
+    private static string DeliverTo(BillingPartySnapshotDto? recipient)
+    {
+        if (recipient is null || string.IsNullOrWhiteSpace(recipient.Name))
+            return string.Empty;
+        var street = string.Join(" ", new[] { recipient.Street, recipient.StreetNumber }.Where(part => !string.IsNullOrWhiteSpace(part)));
+        var label = (recipient.Language ?? "en").Trim().ToLowerInvariant() switch
+        {
+            "it" => "Consegnare a",
+            "es" => "Entregar a",
+            "de" => "Zustellen an",
+            _ => "Deliver to"
+        };
+        return "<div class=\"deliver-to\"><strong>" + label + "</strong><br>"
+            + System.Net.WebUtility.HtmlEncode(recipient.Name) + "<br>"
+            + System.Net.WebUtility.HtmlEncode(street) + "<br>"
+            + System.Net.WebUtility.HtmlEncode(string.Join(" ", new[] { recipient.PostalCode, recipient.City }.Where(part => !string.IsNullOrWhiteSpace(part))))
+            + "</div>";
     }
 
     private static string Money(decimal value, string? currency)

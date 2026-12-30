@@ -415,7 +415,10 @@ public class ExportService : IExportService
                     ExpectedGuestCount: storage.ExpectedGuestCount,
                     TariffId: storage.TariffId,
                     TariffTotalPrice: storage.TariffTotalPrice,
-                    ClosureCategory: storage.ClosureCategory));
+                    ClosureCategory: storage.ClosureCategory,
+                    BillingParties: storage.BillingParties?.Select(party => new HotelDruid.Shared.BookingPartyDto(party.Role, party.ClientId, party.PayerId)).ToList(),
+                    BillingPayerIds: storage.BillingPayerIds,
+                    DefaultBillingPayerId: storage.DefaultBillingPayerId));
             }
 
             return bookings.ToArray();

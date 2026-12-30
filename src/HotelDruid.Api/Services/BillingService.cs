@@ -106,8 +106,7 @@ public sealed class BillingService
         if (!string.IsNullOrWhiteSpace(booker?.ClientId))
             booking.BookerId = booker.ClientId;
         var payer = parties.FirstOrDefault(party => string.Equals(party.Role, BookingPartyRole.Payer, StringComparison.OrdinalIgnoreCase));
-        if (!string.IsNullOrWhiteSpace(payer?.PayerId))
-            booking.DefaultBillingPayerId = payer.PayerId;
+        booking.DefaultBillingPayerId = string.IsNullOrWhiteSpace(payer?.PayerId) ? null : payer.PayerId;
         await _store.UpdateAsync("bookings", bookingId, booking);
         return BookingParties.Resolve(booking);
     }
@@ -147,6 +146,7 @@ public sealed class BillingService
             PropertyId = propertyId,
             FiscalYear = booking.Year > 0 ? booking.Year : _clock.UtcNow.Year,
             PayerId = payer.Id,
+            PayerExplicit = !string.IsNullOrWhiteSpace(request.PayerId),
             RelatedDocumentId = Blank(request.RelatedDocumentId),
             RelationType = Blank(request.RelationType),
             Currency = currency,
@@ -156,9 +156,10 @@ public sealed class BillingService
             CreatedUtc = _clock.UtcNow,
             Payer = payer.Snapshot,
             Seller = SellerFrom(config),
-            PrepaidAmount = PrepaidOf(booking),
+            PrepaidAmount = await AppliedAmountAsync(request.BookingId!, booking),
             ArrivalDate = booking.ActualArrivalDate ?? booking.ArrivalDate,
-            DepartureDate = booking.ActualDepartureDate ?? booking.DepartureDate
+            DepartureDate = booking.ActualDepartureDate ?? booking.DepartureDate,
+            InvoiceRecipient = await ResolveRecipientAsync(booking, payer.Snapshot)
         };
 
         await FillFromFolioAsync(document, booking);
@@ -198,6 +199,8 @@ public sealed class BillingService
         if (frozen is not null)
             throw new BillingException(frozen, 409);
 
+        if (!string.IsNullOrWhiteSpace(incoming.PayerId) && !string.Equals(incoming.PayerId, stored.PayerId, StringComparison.OrdinalIgnoreCase))
+            stored.PayerExplicit = true;
         stored.PayerId = incoming.PayerId ?? stored.PayerId;
         stored.RelatedDocumentId = incoming.RelatedDocumentId ?? stored.RelatedDocumentId;
         stored.RelationType = incoming.RelationType ?? stored.RelationType;
@@ -241,10 +244,11 @@ public sealed class BillingService
         await EnsureMigratedAsync();
         await MigrateBookingAsync(stored.BookingId!, stored.Year);
         var booking = await LoadBookingAsync(stored.BookingId!, stored.Year);
-        var folioPayer = await ResolveFolioPayerAsync(booking, stored.PayerId);
+        var folioPayer = await ResolveFolioPayerAsync(booking, stored.PayerExplicit ? stored.PayerId : null);
         stored.PayerId = folioPayer.Id ?? stored.PayerId;
         stored.Payer = folioPayer.Snapshot;
-        stored.PrepaidAmount = PrepaidOf(booking);
+        stored.InvoiceRecipient = await ResolveRecipientAsync(booking, stored.Payer);
+        stored.PrepaidAmount = await AppliedAmountAsync(stored.BookingId!, booking);
         stored.ArrivalDate = booking.ActualArrivalDate ?? booking.ArrivalDate;
         stored.DepartureDate = booking.ActualDepartureDate ?? booking.DepartureDate;
         await FillFromFolioAsync(stored, booking);
@@ -522,7 +526,22 @@ public sealed class BillingService
             }
         }
 
-        payerId = First(payerId, booking.DefaultBillingPayerId);
+        if (booking.BillingParties is not { Count: > 0 })
+            payerId = First(payerId, booking.DefaultBillingPayerId);
+        else if (string.IsNullOrWhiteSpace(payerId))
+        {
+            var role = BookingParties.Find(BookingParties.Resolve(booking), BookingPartyRole.Payer);
+            if (!string.IsNullOrWhiteSpace(role?.ClientId))
+            {
+                var existingRolePayer = await FindPayerByClientAsync(role.ClientId, BillingPartyKind.Guest)
+                    ?? await FindAnyPayerByClientAsync(role.ClientId);
+                if (existingRolePayer is not null)
+                    return existingRolePayer.Value;
+                var createdRolePayer = await CreatePayerAsync(new BillingPayerWriteDto(Kind: BillingPartyKind.Guest, ClientId: role.ClientId));
+                var roleSnapshot = await _store.GetAsync<BillingPayerStorage>(PayerCollection, createdRolePayer.Id!);
+                return (createdRolePayer.Id, Snapshot(roleSnapshot ?? new BillingPayerStorage { Name = createdRolePayer.Name, Kind = createdRolePayer.Kind }));
+            }
+        }
         if (!string.IsNullOrWhiteSpace(payerId))
         {
             var stored = await _store.GetAsync<BillingPayerStorage>(PayerCollection, payerId);
@@ -554,8 +573,63 @@ public sealed class BillingService
         return (null, new BillingPartySnapshotStorage { Name = "Guest", Language = "en" });
     }
 
-    private static decimal PrepaidOf(BookingStorageModel booking)
-        => booking.PrepaidAmount is > 0 ? (decimal)booking.PrepaidAmount.Value : 0m;
+    private async Task<decimal> AppliedAmountAsync(string bookingId, BookingStorageModel booking)
+    {
+        var lines = await _ledger.GetEntriesForBookingAsync(bookingId, DateTime.MinValue, DateTime.MaxValue);
+        var chart = await _charts.CurrentAsync();
+        var totals = BookingLedgerTotals.From(lines, chart);
+        var postedPrepaid = lines
+            .Where(line => string.Equals(line.EntryType, "booking_prepaid", StringComparison.OrdinalIgnoreCase) && line.AccountCode == chart.GuestDeposits)
+            .Sum(line => line.Credit - line.Debit);
+        var fieldPrepaid = booking.PrepaidAmount is > 0 ? (decimal)booking.PrepaidAmount.Value : 0m;
+        var unpostedPrepaid = fieldPrepaid > postedPrepaid ? fieldPrepaid - postedPrepaid : 0m;
+        var applied = totals.PaymentsTotal - totals.RefundsTotal + totals.DepositsHeld + unpostedPrepaid;
+        return applied < 0 ? 0 : applied;
+    }
+
+    private async Task<BillingPartySnapshotStorage?> ResolveRecipientAsync(BookingStorageModel booking, BillingPartySnapshotStorage? payer)
+    {
+        var role = BookingParties.Find(BookingParties.Resolve(booking), BookingPartyRole.InvoiceRecipient);
+        if (role is null)
+            return null;
+
+        BillingPartySnapshotStorage? recipient = null;
+        if (!string.IsNullOrWhiteSpace(role.PayerId))
+        {
+            var stored = await _store.GetAsync<BillingPayerStorage>(PayerCollection, role.PayerId);
+            if (stored is not null)
+                recipient = Snapshot(stored);
+        }
+        else if (!string.IsNullOrWhiteSpace(role.ClientId))
+        {
+            var client = await _store.GetAsync<ClientStorageModel>("clients", role.ClientId);
+            if (client is not null)
+            {
+                recipient = new BillingPartySnapshotStorage
+                {
+                    Name = string.Join(" ", new[] { client.FirstName, client.LastName }.Where(part => !string.IsNullOrWhiteSpace(part))),
+                    Street = client.Street,
+                    StreetNumber = client.StreetNumber,
+                    PostalCode = client.PostalCode,
+                    City = client.City,
+                    Region = client.Region,
+                    Country = client.Nation,
+                    VatNumber = client.VatNumber,
+                    TaxId = client.TaxCode,
+                    Language = client.Language
+                };
+            }
+        }
+
+        if (recipient is null || SameParty(recipient, payer))
+            return null;
+        return recipient;
+    }
+
+    private static bool SameParty(BillingPartySnapshotStorage left, BillingPartySnapshotStorage? right)
+        => right is not null
+            && string.Equals(left.Name ?? "", right.Name ?? "", StringComparison.OrdinalIgnoreCase)
+            && string.Equals(left.VatNumber ?? "", right.VatNumber ?? "", StringComparison.OrdinalIgnoreCase);
 
     private async Task<(string? Id, BillingPartySnapshotStorage Snapshot)?> FindAnyPayerByClientAsync(string clientId)
     {
@@ -660,6 +734,7 @@ public sealed class BillingService
             stored.TaxBreakdown = snapshot.TaxBreakdown;
             stored.Payer = snapshot.Payer;
             stored.Seller = snapshot.Seller;
+            stored.InvoiceRecipient = snapshot.InvoiceRecipient;
             stored.NetTotal = snapshot.NetTotal;
             stored.TaxTotal = snapshot.TaxTotal;
             stored.CityTaxTotal = snapshot.CityTaxTotal;
@@ -704,7 +779,8 @@ public sealed class BillingService
             stored.TaxBreakdown.Select(ToTaxDto).ToList(),
             stored.PrepaidAmount,
             stored.ArrivalDate,
-            stored.DepartureDate);
+            stored.DepartureDate,
+            ToPartyDto(stored.InvoiceRecipient));
     }
 
     private static BillingIssuedSnapshotStorage ToSnapshot(string id, BillingDocumentStorage stored) => new()
@@ -738,7 +814,8 @@ public sealed class BillingService
         TaxBreakdown = stored.TaxBreakdown,
         PrepaidAmount = stored.PrepaidAmount,
         ArrivalDate = stored.ArrivalDate,
-        DepartureDate = stored.DepartureDate
+        DepartureDate = stored.DepartureDate,
+        InvoiceRecipient = stored.InvoiceRecipient
     };
 
     private static BillingPartySnapshotStorage SellerFrom(SystemConfiguration config)

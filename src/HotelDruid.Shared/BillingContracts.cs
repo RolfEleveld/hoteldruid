@@ -178,7 +178,8 @@ public record BillingDocumentDto(
     List<BillingTaxBreakdownDto>? TaxBreakdown = null,
     decimal PrepaidAmount = 0,
     DateOnly? ArrivalDate = null,
-    DateOnly? DepartureDate = null);
+    DateOnly? DepartureDate = null,
+    BillingPartySnapshotDto? InvoiceRecipient = null);
 
 public record BillingIssueRequest(string? IdempotencyKey = null, string? CreatedBy = null);
 

@@ -581,6 +581,9 @@ public class CanonicalMapper : ICanonicalMapper
             new("tariff_id", "string", true, "Tariff used for the stay"),
             new("tariff_total_price", "number", true, "Room charge stored on the booking"),
             new("closure_category", "string", true, "Maintenance, Renovation, or Issue on a closed room"),
+            new("billing_parties", "string", true, "Guest, booker, payer, and invoice recipient roles"),
+            new("billing_payer_ids", "string", true, "Payers linked to the booking"),
+            new("default_billing_payer_id", "string", true, "Default payer for the booking folio"),
             new("blazorId", "string", true, "Store id of this row")
         };
 
@@ -604,6 +607,9 @@ public class CanonicalMapper : ICanonicalMapper
             ["tariff_id"] = b.TariffId,
             ["tariff_total_price"] = b.TariffTotalPrice,
             ["closure_category"] = b.ClosureCategory,
+            ["billing_parties"] = b.BillingParties is null ? null : System.Text.Json.JsonSerializer.Serialize(b.BillingParties),
+            ["billing_payer_ids"] = b.BillingPayerIds is null ? null : System.Text.Json.JsonSerializer.Serialize(b.BillingPayerIds),
+            ["default_billing_payer_id"] = b.DefaultBillingPayerId,
             ["blazorId"] = b.Id
         }).ToList();
 
@@ -638,6 +644,9 @@ public class CanonicalMapper : ICanonicalMapper
             var prepaidMethod = GetFirstString(row, "prepaid_method", "prepaidMethod");
             var tariffTotal = ParseDouble(GetFirstValue(row, "tariff_total_price", "tariffTotalPrice"));
             var closureCategory = GetFirstString(row, "closure_category", "closureCategory", "ClosureCategory");
+            var billingParties = ReadJson<List<BookingPartyDto>>(GetFirstString(row, "billing_parties", "billingParties"));
+            var billingPayerIds = ReadJson<List<string>>(GetFirstString(row, "billing_payer_ids", "billingPayerIds"));
+            var defaultBillingPayerId = GetFirstString(row, "default_billing_payer_id", "defaultBillingPayerId");
 
             results.Add(new BookingDto(
                 Id: id,
@@ -657,7 +666,10 @@ public class CanonicalMapper : ICanonicalMapper
                 TariffId: tariffId,
                 TariffTotalPrice: tariffTotal,
                 BookerId: bookerId,
-                ClosureCategory: closureCategory));
+                ClosureCategory: closureCategory,
+                BillingParties: billingParties,
+                BillingPayerIds: billingPayerIds,
+                DefaultBillingPayerId: defaultBillingPayerId));
         }
 
         return results.ToArray();
@@ -940,6 +952,14 @@ public class CanonicalMapper : ICanonicalMapper
         }
 
         return null;
+    }
+
+    private static T? ReadJson<T>(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+            return default;
+        try { return JsonSerializer.Deserialize<T>(json, new JsonSerializerOptions { PropertyNameCaseInsensitive = true }); }
+        catch (JsonException) { return default; }
     }
 
     private static string? GetFirstString(Dictionary<string, object?> row, params string[] keys)

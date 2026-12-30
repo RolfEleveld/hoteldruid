@@ -14,6 +14,28 @@ namespace HotelDruid.Api.Tests.Unit.ExportImport;
 public class BookingStorageModelParityTests
 {
     [Fact]
+    [Fact]
+    public void Party_roles_survive_the_canonical_booking_round_trip()
+    {
+        var mapper = new CanonicalMapper(LoggingHelper.CreateLogger<CanonicalMapper>());
+        var booking = new BookingDto(
+            Id: "b-parties",
+            Year: 2026,
+            ClientId: "guest",
+            RoomId: "r1",
+            ArrivalDate: new DateOnly(2026, 8, 1),
+            DepartureDate: new DateOnly(2026, 8, 3),
+            BillingParties: [new BookingPartyDto(BookingPartyRole.Payer, null, "company-1")],
+            DefaultBillingPayerId: "company-1");
+
+        var back = Assert.Single(mapper.FromCanonicalBookings(mapper.ToCanonicalBookings([booking])));
+        var party = Assert.Single(back.BillingParties!);
+        Assert.Equal(BookingPartyRole.Payer, party.Role);
+        Assert.Equal("company-1", party.PayerId);
+        Assert.Equal("company-1", back.DefaultBillingPayerId);
+    }
+
+    [Fact]
     public void OpenDue_StaysOffTheStoredBooking_AndOffTheExport()
     {
         Assert.Null(typeof(BookingStorageModel).GetProperty(nameof(BookingDto.OpenDue)));

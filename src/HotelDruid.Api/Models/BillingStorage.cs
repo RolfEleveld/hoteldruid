@@ -108,6 +108,8 @@ public sealed class BillingDocumentStorage
     public decimal PrepaidAmount { get; set; }
     public DateOnly? ArrivalDate { get; set; }
     public DateOnly? DepartureDate { get; set; }
+    public bool PayerExplicit { get; set; }
+    public BillingPartySnapshotStorage? InvoiceRecipient { get; set; }
 }
 
 /// <summary>Immutable issued snapshot. Written once. Later reads never rebuild it from the live folio.</summary>
@@ -143,6 +145,7 @@ public sealed class BillingIssuedSnapshotStorage
     public decimal PrepaidAmount { get; set; }
     public DateOnly? ArrivalDate { get; set; }
     public DateOnly? DepartureDate { get; set; }
+    public BillingPartySnapshotStorage? InvoiceRecipient { get; set; }
 }
 
 public sealed class BillingSequenceStorage

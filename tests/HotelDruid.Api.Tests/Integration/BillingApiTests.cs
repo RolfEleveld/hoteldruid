@@ -80,6 +80,35 @@ public sealed class BillingApiTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Saving_a_booking_keeps_its_party_roles()
+    {
+        var stay = await SeedStayAsync();
+        var booking = await _client.GetFromJsonAsync<BookingDto>($"/api/bookings/{stay.Year}/{stay.BookingId}", Json);
+        var saved = await _client.PutAsJsonAsync($"/api/billing/bookings/{stay.Year}/{stay.BookingId}/parties", new BookingPartiesDto(
+        [
+            new(BookingPartyRole.Guest, booking!.ClientId),
+            new(BookingPartyRole.Payer, booking.ClientId)
+        ]));
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+
+        booking = booking with { Notes = "Desk save" };
+        var update = await _client.PutAsJsonAsync($"/api/bookings/{stay.Year}/{stay.BookingId}", booking);
+        Assert.True(update.IsSuccessStatusCode, await update.Content.ReadAsStringAsync());
+
+        var parties = await _client.GetFromJsonAsync<BookingPartiesDto>($"/api/billing/bookings/{stay.Year}/{stay.BookingId}/parties", Json);
+        Assert.False(parties!.Derived);
+        Assert.Contains(parties.Parties!, party => party.Role == BookingPartyRole.Payer && party.ClientId == booking.ClientId);
+
+        var other = await PostAsync<RoomDto>("/api/rooms", new { Name = "Move-" + Guid.NewGuid().ToString("N")[..6], Capacity = 2 });
+        var moved = await _client.PostAsJsonAsync($"/api/bookings/{stay.Year}/{stay.BookingId}/move", new BookingMoveRequest(new DateOnly(2026, 6, 11), other.Id, "Move", null));
+        Assert.True(moved.IsSuccessStatusCode, await moved.Content.ReadAsStringAsync());
+        var continued = await moved.Content.ReadFromJsonAsync<BookingDto>(Json);
+        var continuedParties = await _client.GetFromJsonAsync<BookingPartiesDto>($"/api/billing/bookings/{continued!.Year}/{continued.Id}/parties", Json);
+        Assert.False(continuedParties!.Derived);
+        Assert.Contains(continuedParties.Parties!, party => party.Role == BookingPartyRole.Payer && party.ClientId == booking.ClientId);
+    }
+
+    [Fact]
     public async Task Company_payer_keeps_country_tax_ids()
     {
         var created = await _client.PostAsJsonAsync("/api/billing/payers", new BillingPayerWriteDto(

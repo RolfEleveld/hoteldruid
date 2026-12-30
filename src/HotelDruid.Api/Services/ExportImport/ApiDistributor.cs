@@ -455,7 +455,15 @@ public class ApiDistributor : IApiDistributor
                     TariffTotalPrice = booking.TariffTotalPrice,
                     ConfirmationNumber = booking.ConfirmationNumber,
                     EntryTime = booking.EntryTime,
-                    ClosureCategory = booking.ClosureCategory
+                    ClosureCategory = booking.ClosureCategory,
+                    BillingPayerIds = booking.BillingPayerIds,
+                    DefaultBillingPayerId = booking.DefaultBillingPayerId,
+                    BillingParties = booking.BillingParties?.Select(party => new BookingPartyStorage
+                    {
+                        Role = party.Role,
+                        ClientId = party.ClientId,
+                        PayerId = party.PayerId
+                    }).ToList()
                 };
 
                 var newId = await ImportBookingRowAsync(logicalKey, storage);

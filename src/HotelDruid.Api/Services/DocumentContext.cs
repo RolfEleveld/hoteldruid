@@ -70,6 +70,7 @@ public sealed class DocumentContext
     public string InvoiceRefundsTotal { get; init; } = string.Empty;
     public string InvoiceDepositsHeld { get; init; } = string.Empty;
     public string InvoiceTotalDue { get; init; } = string.Empty;
+    public string DeliverToHtml { get; init; } = string.Empty;
     public string TaxNotice { get; init; } = string.Empty;
     public string TaxNoticeDe { get; init; } = string.Empty;
 

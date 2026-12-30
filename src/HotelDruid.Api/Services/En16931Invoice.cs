@@ -40,6 +40,7 @@ public static class En16931Invoice
             currency,
             snapshot.Seller,
             snapshot.Payer,
+            snapshot.InvoiceRecipient,
             lines.Select(line => new ExportLine(
                 line.Description ?? "Stay",
                 line.Quantity <= 0 ? 1 : line.Quantity,
@@ -121,6 +122,7 @@ public static class En16931Invoice
                 Country = ctx.ClientNation,
                 VatNumber = ctx.ClientVatNumber
             },
+            null,
             lines,
             taxes,
             lineTotal,
@@ -139,6 +141,7 @@ public static class En16931Invoice
         string currency,
         BillingPartySnapshotStorage? seller,
         BillingPartySnapshotStorage? buyer,
+        BillingPartySnapshotStorage? recipient,
         List<ExportLine> lines,
         List<ExportTax> taxes,
         decimal lineTotal,
@@ -183,18 +186,26 @@ public static class En16931Invoice
                 new XElement(ram + "ApplicableHeaderTradeAgreement",
                     Party(ram, "SellerTradeParty", seller),
                     Party(ram, "BuyerTradeParty", buyer)),
-                new XElement(ram + "ApplicableHeaderTradeDelivery",
-                    new XElement(ram + "ActualDeliverySupplyChainEvent",
-                        new XElement(ram + "OccurrenceDateTime",
-                            new XElement(udt + "DateTimeString", new XAttribute("format", "102"), Compact(departure)))),
-                    new XElement(ram + "BillingSpecifiedPeriod",
-                        new XElement(ram + "StartDateTime",
-                            new XElement(udt + "DateTimeString", new XAttribute("format", "102"), Compact(arrival))),
-                        new XElement(ram + "EndDateTime",
-                            new XElement(udt + "DateTimeString", new XAttribute("format", "102"), Compact(departure))))),
+                Delivery(ram, udt, recipient, arrival, departure),
                 settlement));
 
         return new XDocument(new XDeclaration("1.0", "utf-8", null), document).ToString();
+    }
+
+    private static XElement Delivery(XNamespace ram, XNamespace udt, BillingPartySnapshotStorage? recipient, DateOnly arrival, DateOnly departure)
+    {
+        var delivery = new XElement(ram + "ApplicableHeaderTradeDelivery");
+        if (recipient is not null && !string.IsNullOrWhiteSpace(recipient.Name))
+            delivery.Add(Party(ram, "ShipToTradeParty", recipient));
+        delivery.Add(new XElement(ram + "ActualDeliverySupplyChainEvent",
+            new XElement(ram + "OccurrenceDateTime",
+                new XElement(udt + "DateTimeString", new XAttribute("format", "102"), Compact(departure)))));
+        delivery.Add(new XElement(ram + "BillingSpecifiedPeriod",
+            new XElement(ram + "StartDateTime",
+                new XElement(udt + "DateTimeString", new XAttribute("format", "102"), Compact(arrival))),
+            new XElement(ram + "EndDateTime",
+                new XElement(udt + "DateTimeString", new XAttribute("format", "102"), Compact(departure)))));
+        return delivery;
     }
 
     private static XElement Line(XNamespace ram, int number, ExportLine line, string currency)

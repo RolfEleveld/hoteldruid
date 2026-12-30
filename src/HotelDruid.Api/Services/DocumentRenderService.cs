@@ -511,6 +511,7 @@ public sealed class DocumentRenderService : IDocumentRenderService
             .Replace("{{Invoice.RefundsTotal}}", Encode(ctx.InvoiceRefundsTotal))
             .Replace("{{Invoice.DepositsHeld}}", Encode(ctx.InvoiceDepositsHeld))
             .Replace("{{Invoice.TotalDue}}", Encode(ctx.InvoiceTotalDue))
+            .Replace("{{Invoice.DeliverTo}}", ctx.DeliverToHtml)
             .Replace("{{Room.Name}}", Encode(ctx.RoomName))
             .Replace("{{Room.Floor}}", Encode(ctx.RoomFloor))
             .Replace("{{Room.HouseNumber}}", Encode(ctx.RoomHouseNumber))
