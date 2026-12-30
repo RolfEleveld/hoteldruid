@@ -58,6 +58,27 @@ public static class BillingTaxCategory
     public const string CityTax = "CityTax";
 }
 
+/// <summary>Roles a booking party can hold. The list is open: a later role is stored as its own name.</summary>
+public static class BookingPartyRole
+{
+    public const string Guest = "Guest";
+    public const string Booker = "Booker";
+    public const string Payer = "Payer";
+    public const string InvoiceRecipient = "InvoiceRecipient";
+
+    public static readonly IReadOnlyList<string> Known = [Guest, Booker, Payer, InvoiceRecipient];
+}
+
+/// <summary>One role on a booking, pointing at a client or a billing payer. The same record may hold several roles as separate entries.</summary>
+public record BookingPartyDto(
+    string? Role = null,
+    string? ClientId = null,
+    string? PayerId = null);
+
+public record BookingPartiesDto(
+    List<BookingPartyDto>? Parties = null,
+    bool Derived = false);
+
 public record BillingPayerDto(
     string? Id = null,
     string? Kind = null,
@@ -154,7 +175,10 @@ public record BillingDocumentDto(
     BillingPartySnapshotDto? Payer = null,
     BillingPartySnapshotDto? Seller = null,
     List<BillingLineDto>? Lines = null,
-    List<BillingTaxBreakdownDto>? TaxBreakdown = null);
+    List<BillingTaxBreakdownDto>? TaxBreakdown = null,
+    decimal PrepaidAmount = 0,
+    DateOnly? ArrivalDate = null,
+    DateOnly? DepartureDate = null);
 
 public record BillingIssueRequest(string? IdempotencyKey = null, string? CreatedBy = null);
 

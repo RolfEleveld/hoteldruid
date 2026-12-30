@@ -1923,4 +1923,12 @@
   <data name="billing.state.issued" xml:space="preserve"><value>Emessa</value></data>
   <data name="billing.state.credited" xml:space="preserve"><value>Stornata</value></data>
   <data name="billing.state.partiallyCredited" xml:space="preserve"><value>Parzialmente stornata</value></data>
+  <data name="billing.parties" xml:space="preserve"><value>Parti della prenotazione</value></data>
+  <data name="billing.role.guest" xml:space="preserve"><value>Ospite</value></data>
+  <data name="billing.role.booker" xml:space="preserve"><value>Prenotante</value></data>
+  <data name="billing.role.payer" xml:space="preserve"><value>Pagatore</value></data>
+  <data name="billing.role.invoiceRecipient" xml:space="preserve"><value>Destinatario fattura</value></data>
+  <data name="billing.party.guest" xml:space="preserve"><value>Ospite principale</value></data>
+  <data name="billing.party.save" xml:space="preserve"><value>Salva le parti</value></data>
+  <data name="billing.party.saved" xml:space="preserve"><value>Parti salvate</value></data>
 </root>

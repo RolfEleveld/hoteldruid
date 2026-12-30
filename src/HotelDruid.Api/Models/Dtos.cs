@@ -460,6 +460,15 @@ public class BookingStorageModel
     public List<string>? BillingPayerIds { get; set; }
     /// <summary>Default payer for the booking folio. Empty means the guest.</summary>
     public string? DefaultBillingPayerId { get; set; }
+    /// <summary>Role map for guest, booker, payer, and invoice recipient. Absent means the main guest holds every role.</summary>
+    public List<BookingPartyStorage>? BillingParties { get; set; }
+}
+
+public sealed class BookingPartyStorage
+{
+    public string? Role { get; set; }
+    public string? ClientId { get; set; }
+    public string? PayerId { get; set; }
 }
 
 public class StayGroupStorageModel

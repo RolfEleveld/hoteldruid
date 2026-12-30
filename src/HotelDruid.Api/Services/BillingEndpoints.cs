@@ -23,6 +23,18 @@ public static class BillingEndpoints
             return payer is null ? Results.NotFound() : Results.Ok(payer);
         }).HasRole(DeskRole.Administrator).WithName("GetBillingPayer");
 
+        app.MapGet("/api/billing/bookings/{year:int}/{id}/parties", async (int year, string id, BillingService billing) =>
+        {
+            try { return Results.Ok(await billing.GetBookingPartiesAsync(id, year)); }
+            catch (BillingException ex) { return Error(ex); }
+        }).HasRole(DeskRole.Administrator).WithName("GetBookingParties");
+
+        app.MapPut("/api/billing/bookings/{year:int}/{id}/parties", async (int year, string id, BookingPartiesDto request, BillingService billing) =>
+        {
+            try { return Results.Ok(await billing.SaveBookingPartiesAsync(id, year, request)); }
+            catch (BillingException ex) { return Error(ex); }
+        }).HasRole(DeskRole.Administrator).WithName("SaveBookingParties");
+
         app.MapPut("/api/billing/bookings/{year:int}/{id}/payers", async (int year, string id, BookingBillingLinkDto link, BillingService billing, IKeyValueStore store) =>
         {
             var booking = await store.GetAsync<BookingStorageModel>("bookings", id);

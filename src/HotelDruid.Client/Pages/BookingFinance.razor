@@ -109,6 +109,36 @@
                             </div>
                         </div>
 
+                        <h6 class="mt-3">@L["billing.parties", "Booking parties"]</h6>
+                        <div class="mb-2" data-testid="billing-parties">
+                            @foreach (var role in partyRoles)
+                            {
+                                <div class="row g-2 align-items-end mb-1">
+                                    <div class="col-4">
+                                        <label class="form-label">@RoleLabel(role)</label>
+                                    </div>
+                                    <div class="col-8">
+                                        <select class="form-select form-select-sm" data-testid="@($"party-{role}")" value="@PartyChoice(role)" @onchange="args => SetParty(role, args.Value?.ToString())">
+                                            <option value="">@L["billing.party.guest", "Main guest"]</option>
+                                            @foreach (var client in clients)
+                                            {
+                                                <option value="@($"client:{client.Id}")">@client.LastName @client.FirstName</option>
+                                            }
+                                            @foreach (var payer in billingPayers)
+                                            {
+                                                <option value="@($"payer:{payer.Id}")">@payer.Name</option>
+                                            }
+                                        </select>
+                                    </div>
+                                </div>
+                            }
+                            <button type="button" class="btn btn-outline-secondary btn-sm" data-testid="billing-parties-save" @onclick="SavePartiesAsync" disabled="@isSaving">@L["billing.party.save", "Save parties"]</button>
+                            @if (partiesSaved)
+                            {
+                                <span class="text-success ms-2" data-testid="billing-parties-saved">@L["billing.party.saved", "Parties saved"]</span>
+                            }
+                        </div>
+
                         <h6 class="mt-3">@L["billing.title", "Billing"]</h6>
                         <div class="mb-2" data-testid="billing-panel">
                             @if (billingDocuments is null)
@@ -291,6 +321,10 @@
     private BookingFinanceSummaryDto? summary;
     private List<BookingTransactionDto>? transactions;
     private List<BillingDocumentDto>? billingDocuments;
+    private BookingPartiesDto? bookingParties;
+    private List<BillingPayerDto> billingPayers = [];
+    private readonly string[] partyRoles = [BookingPartyRole.Guest, BookingPartyRole.Booker, BookingPartyRole.Payer, BookingPartyRole.InvoiceRecipient];
+    private bool partiesSaved;
     private bool confirmIssue;
     private BookingTransactionDto? selectedTransaction;
     private string listFilter = string.Empty;
@@ -413,6 +447,9 @@
         summary = await FinanceApi.GetSummaryAsync(booking.Year, booking.Id);
         transactions = await FinanceApi.ListTransactionsAsync(booking.Year, booking.Id);
         billingDocuments = await FinanceApi.ListBillingDocumentsAsync(booking.Year, booking.Id);
+        bookingParties = await FinanceApi.GetBookingPartiesAsync(booking.Year, booking.Id);
+        billingPayers = await FinanceApi.ListBillingPayersAsync() ?? [];
+        partiesSaved = false;
         confirmIssue = false;
         selectedTransaction = null;
         if (listedBookings is not null)
@@ -494,6 +531,55 @@
         catch (Exception ex)
         {
             errorMsg = ex.Message;
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    private string RoleLabel(string role) => role switch
+    {
+        BookingPartyRole.Guest => L["billing.role.guest", "Guest"],
+        BookingPartyRole.Booker => L["billing.role.booker", "Booker"],
+        BookingPartyRole.Payer => L["billing.role.payer", "Payer"],
+        BookingPartyRole.InvoiceRecipient => L["billing.role.invoiceRecipient", "Invoice recipient"],
+        _ => role
+    };
+
+    private string PartyChoice(string role)
+    {
+        var party = bookingParties?.Parties?.FirstOrDefault(item => string.Equals(item.Role, role, StringComparison.OrdinalIgnoreCase));
+        if (!string.IsNullOrWhiteSpace(party?.PayerId))
+            return "payer:" + party.PayerId;
+        if (!string.IsNullOrWhiteSpace(party?.ClientId))
+            return "client:" + party.ClientId;
+        return "";
+    }
+
+    private void SetParty(string role, string? choice)
+    {
+        var parties = bookingParties?.Parties?.ToList() ?? [];
+        parties.RemoveAll(item => string.Equals(item.Role, role, StringComparison.OrdinalIgnoreCase));
+        if (choice?.StartsWith("payer:", StringComparison.Ordinal) == true)
+            parties.Add(new BookingPartyDto(role, null, choice["payer:".Length..]));
+        else if (choice?.StartsWith("client:", StringComparison.Ordinal) == true)
+            parties.Add(new BookingPartyDto(role, choice["client:".Length..], null));
+        else if (!string.IsNullOrWhiteSpace(booking?.ClientId))
+            parties.Add(new BookingPartyDto(role, booking.ClientId, null));
+        bookingParties = new BookingPartiesDto(parties, Derived: false);
+        partiesSaved = false;
+    }
+
+    private async Task SavePartiesAsync()
+    {
+        if (booking?.Id is null || bookingParties is null)
+            return;
+        isSaving = true;
+        try
+        {
+            bookingParties = await FinanceApi.SaveBookingPartiesAsync(booking.Year, booking.Id, bookingParties) ?? bookingParties;
+            partiesSaved = true;
         }
         finally
         {

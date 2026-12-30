@@ -1929,4 +1929,12 @@
   <data name="billing.state.issued" xml:space="preserve"><value>Ausgestellt</value></data>
   <data name="billing.state.credited" xml:space="preserve"><value>Gutgeschrieben</value></data>
   <data name="billing.state.partiallyCredited" xml:space="preserve"><value>Teilweise gutgeschrieben</value></data>
+  <data name="billing.parties" xml:space="preserve"><value>Beteiligte der Buchung</value></data>
+  <data name="billing.role.guest" xml:space="preserve"><value>Gast</value></data>
+  <data name="billing.role.booker" xml:space="preserve"><value>Bucher</value></data>
+  <data name="billing.role.payer" xml:space="preserve"><value>Zahler</value></data>
+  <data name="billing.role.invoiceRecipient" xml:space="preserve"><value>Rechnungsempfänger</value></data>
+  <data name="billing.party.guest" xml:space="preserve"><value>Hauptgast</value></data>
+  <data name="billing.party.save" xml:space="preserve"><value>Beteiligte speichern</value></data>
+  <data name="billing.party.saved" xml:space="preserve"><value>Beteiligte gespeichert</value></data>
 </root>
