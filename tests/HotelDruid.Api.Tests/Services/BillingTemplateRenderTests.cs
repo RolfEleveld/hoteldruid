@@ -14,7 +14,7 @@ public sealed class BillingTemplateRenderTests
     public void Issued_invoice_templates_render_localized_billing_fields(
         string template, string title, string vatLabel, string cityLabel, string kind, string state)
     {
-        var html = Render(template);
+        var html = System.Net.WebUtility.HtmlDecode(Render(template));
         Assert.DoesNotContain("{{", html);
         Assert.Contains(title, html);
         Assert.Contains(vatLabel, html);
