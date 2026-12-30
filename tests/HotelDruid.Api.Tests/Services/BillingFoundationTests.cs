@@ -140,6 +140,15 @@ public sealed class BillingFoundationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Migration_skips_stays_that_have_no_printed_invoice()
+    {
+        var bookingId = await SeedStayAsync("plain", 2026, 40m);
+        await _billing.MigrateAsync();
+        Assert.Empty(await _billing.ListDocumentsAsync(bookingId, 2026));
+        Assert.Null(await _store.GetAsync<BillingDocumentStorage>(BillingService.DocumentCollection, BillingService.MigratedDocumentId(bookingId)));
+    }
+
+    [Fact]
     public async Task Migration_carries_printed_numbers_and_the_yearly_series_forward()
     {
         await _config.SaveAsync(new SystemConfiguration

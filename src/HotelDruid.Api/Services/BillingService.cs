@@ -294,13 +294,33 @@ public sealed class BillingService
             }
         }
 
-        foreach (var bookingId in (await _store.GetIndexAsync("bookings")).Values.Distinct(StringComparer.Ordinal))
+        var scanned = 0;
+        foreach (var (bookingId, booking) in await ScanBookingsAsync())
         {
-            var booking = await _store.GetAsync<BookingStorageModel>("bookings", bookingId);
             if (booking is null)
                 continue;
-            await MigrateBookingAsync(bookingId, booking.Year, booking);
+            // Stays with no printed number are the common case. Read them from the
+            // in-memory index and leave the desk free to save while this scan runs.
+            if (!string.IsNullOrWhiteSpace(booking.IssuedInvoiceNumber) || !string.IsNullOrWhiteSpace(booking.PrintedInvoiceNumber))
+                await MigrateBookingAsync(bookingId, booking.Year);
+            if (++scanned % 32 == 0)
+                await Task.Yield();
         }
+    }
+
+    private async Task<List<(string Id, BookingStorageModel? Booking)>> ScanBookingsAsync()
+    {
+        var rows = new List<(string Id, BookingStorageModel? Booking)>();
+        if (_store is IIndexedReadStore indexed && indexed.Indexes("bookings"))
+        {
+            foreach (var row in await indexed.ListIndexedAsync<BookingStorageModel>("bookings"))
+                rows.Add((row.Id, row.Document));
+            return rows;
+        }
+
+        foreach (var bookingId in (await _store.GetIndexAsync("bookings")).Values.Distinct(StringComparer.Ordinal))
+            rows.Add((bookingId, await _store.GetAsync<BookingStorageModel>("bookings", bookingId)));
+        return rows;
     }
 
     public async Task MigrateBookingAsync(string bookingId, int year, BookingStorageModel? booking = null)

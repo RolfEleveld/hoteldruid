@@ -1394,7 +1394,7 @@ A payer is Guest, Company, TravelAgency, or Channel. Guest and company rows reus
 
 Documents are Invoice, CreditNote, PrepaymentInvoice, and FinalInvoice. States run Draft → Issued, then Credited or PartiallyCredited. This step issues Invoice. The other types are modelled and rejected at issue. An issued document writes its own snapshot file and cannot be edited. Corrections use `relatedDocumentId` and a relation type.
 
-`InvoiceSeries` still prints `2026-00042` and still writes `InvoiceSequence`. Billing issue takes the next number from a locked sequence file keyed by document type, property (room house / building, otherwise `hotel`), and fiscal year. Prefix and format are configurable. After a crash the next allocate reads issued snapshots so a taken number is not reused. Existing printed numbers and series migrate forward on startup.
+`InvoiceSeries` still prints `2026-00042` and still writes `InvoiceSequence`. Billing issue takes the next number from a locked sequence file keyed by document type, property (room house / building, otherwise `hotel`), and fiscal year. Prefix and format are configurable. After a crash the next allocate reads issued snapshots so a taken number is not reused. Existing printed numbers and series migrate after the hotel is listening. The scan reads the in-memory booking index and opens a stay only when it already has a printed or issued number, so a large hotel can still save a room while that scan runs.
 
 Lines carry tax category, rate, and exemption reason. City tax stays outside VAT. Amounts keep document currency, hotel base currency, and a rate. Rounding uses the currency minor units, away from zero.
 
