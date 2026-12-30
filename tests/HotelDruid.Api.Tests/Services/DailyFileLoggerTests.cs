@@ -17,15 +17,17 @@ public sealed class DailyFileLoggerTests
         Directory.CreateDirectory(root);
         try
         {
-            using var provider = new DailyFileLoggerProvider(root);
             const int threads = 12;
             const int perThread = 40;
-            Parallel.For(0, threads, thread =>
+            using (var provider = new DailyFileLoggerProvider(root))
             {
-                var logger = provider.CreateLogger("HotelDruid.Api.Services.DailyFileLoggerTests");
-                for (var i = 0; i < perThread; i++)
-                    logger.LogInformation("line {Line} from {Thread}", i, thread);
-            });
+                Parallel.For(0, threads, thread =>
+                {
+                    var logger = provider.CreateLogger("HotelDruid.Api.Services.DailyFileLoggerTests");
+                    for (var i = 0; i < perThread; i++)
+                        logger.LogInformation("line {Line} from {Thread}", i, thread);
+                });
+            }
 
             var path = Directory.GetFiles(root, "api-*.log").Single();
             var lines = File.ReadAllLines(path);
