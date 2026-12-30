@@ -1915,4 +1915,18 @@
   <data name="bookings.closure.Renovation" xml:space="preserve"><value>Renovation</value></data>
   <data name="bookings.closure.Issue" xml:space="preserve"><value>Issue</value></data>
   <data name="bookings.closureCategoryHint" xml:space="preserve"><value>Details stay in the reservation notes.</value></data>
+  <data name="billing.title" xml:space="preserve"><value>Billing</value></data>
+  <data name="billing.empty" xml:space="preserve"><value>No billing documents on this booking yet.</value></data>
+  <data name="billing.issue" xml:space="preserve"><value>Issue invoice</value></data>
+  <data name="billing.confirmIssue" xml:space="preserve"><value>Issue this invoice? The issued document cannot be edited.</value></data>
+  <data name="billing.issueFailed" xml:space="preserve"><value>The invoice could not be issued.</value></data>
+  <data name="billing.unnumbered" xml:space="preserve"><value>Draft</value></data>
+  <data name="billing.type.invoice" xml:space="preserve"><value>Invoice</value></data>
+  <data name="billing.type.creditNote" xml:space="preserve"><value>Credit note</value></data>
+  <data name="billing.type.prepayment" xml:space="preserve"><value>Prepayment invoice</value></data>
+  <data name="billing.type.final" xml:space="preserve"><value>Final invoice</value></data>
+  <data name="billing.state.draft" xml:space="preserve"><value>Draft</value></data>
+  <data name="billing.state.issued" xml:space="preserve"><value>Issued</value></data>
+  <data name="billing.state.credited" xml:space="preserve"><value>Credited</value></data>
+  <data name="billing.state.partiallyCredited" xml:space="preserve"><value>Partially credited</value></data>
 </root>

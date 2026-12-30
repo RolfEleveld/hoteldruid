@@ -1375,9 +1375,32 @@ Export/import ZIP packages and desk languages (en, es, it, de) have shipped. `Pa
 
 Current order:
 
-1. Advanced billing
+1. Advanced billing, in stacked steps. Each step is its own change on top of the last.
+   1. Foundation (this step): payers, document lifecycle, gap-free numbering, tax breakdown, issued snapshots, ledger stamp, Admin API, desk Billing view.
+   2. Credit notes and cancellation invoices, using `relatedDocumentId` and relation type.
+   3. Split and group folios. The foundation already stores `FolioId` (today the booking id).
+   4. Company and agency debtor accounts with receivables.
+   5. Prepayment and deposit invoices, then final invoices that settle them.
+   6. Dunning on open issued documents.
+   7. Country output: Swiss QR-bill, Italian FatturaPA/SDI, German XRechnung/ZUGFeRD, Spanish Verifactu/Facturae, on top of the existing EN 16931 file.
 2. Integration APIs
 3. Container/cloud deployment. Multi-instance would need distributed locking or a message queue. The ledger and snapshots make a cloud move natural. CI shows Linux is faster for the file-heavy store: API tests take 4m35s on Linux versus 7m32s on Windows, which favours Linux containers.
+
+### 20.1 Billing foundation
+
+Storage stays individual files. Payers live in `billing_payers`, drafts and headers in `billing_documents`, frozen issued copies in `billing_issued`, and gap-free counters in `billing_sequences`. Collections keep `_index.json`, `_cache.json` v2, and atomic writes. Ledger days still use `_snapshot.json` plus `_seq_NNN.json`.
+
+A payer is Guest, Company, TravelAgency, or Channel. Guest and company rows reuse `clients` (name, address, VAT, tax code). Extra ids for later country files are stored now: Italian codice fiscale, SDI code and PEC, Spanish NIF. A booking may list payer ids. The folio defaults to the guest.
+
+Documents are Invoice, CreditNote, PrepaymentInvoice, and FinalInvoice. States run Draft → Issued, then Credited or PartiallyCredited. This step issues Invoice. The other types are modelled and rejected at issue. An issued document writes its own snapshot file and cannot be edited. Corrections use `relatedDocumentId` and a relation type.
+
+`InvoiceSeries` still prints `2026-00042` and still writes `InvoiceSequence`. Billing issue takes the next number from a locked sequence file keyed by document type, property (room house / building, otherwise `hotel`), and fiscal year. Prefix and format are configurable. After a crash the next allocate reads issued snapshots so a taken number is not reused. Existing printed numbers and series migrate forward on startup.
+
+Lines carry tax category, rate, and exemption reason. City tax stays outside VAT. Amounts keep document currency, hotel base currency, and a rate. Rounding uses the currency minor units, away from zero.
+
+Issuing posts a balanced guest-ledger stamp through `IFinancialPostingService`, with clerk attribution, source `billing-document`, and the document id as the idempotency key. Stay totals and amount due stay the same because the stamp debits and credits the guest ledger. A retry does not post again.
+
+`/api/billing` is Administrator. The booking finance desk lists documents and issues an invoice after confirmation. Render uses `DocumentRenderService` in the payer language. EN 16931 reads the issued snapshot.
 
 The e-ink calendar display is an extension/add-on, not core.
 

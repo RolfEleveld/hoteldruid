@@ -10,6 +10,38 @@ namespace HotelDruid.Api.Services;
 /// </summary>
 public static class En16931Invoice
 {
+    public static string Write(HotelDruid.Api.Models.BillingIssuedSnapshotStorage snapshot)
+    {
+        var ctx = new DocumentContext
+        {
+            InvoiceNumber = snapshot.Number ?? "",
+            DocumentToday = snapshot.IssuedUtc.ToString("yyyy-MM-dd"),
+            BookingDepartureDate = snapshot.IssuedUtc.ToString("yyyy-MM-dd"),
+            InvoiceCurrency = snapshot.Currency ?? "EUR",
+            InvoiceTotalAmount = BillingMoney.Format(snapshot.GrossTotal, snapshot.Currency),
+            InvoiceTotalDue = BillingMoney.Format(snapshot.GrossTotal, snapshot.Currency),
+            HotelName = snapshot.Seller?.Name ?? "",
+            HotelCity = snapshot.Seller?.City ?? "",
+            HotelVatNumber = snapshot.Seller?.VatNumber ?? "",
+            ClientFullName = snapshot.Payer?.Name ?? "",
+            ClientCity = snapshot.Payer?.City ?? "",
+            ClientVatNumber = snapshot.Payer?.VatNumber ?? "",
+            Costs = snapshot.Lines.Select(line => new CostContextRow
+            {
+                Description = line.Description ?? "Stay",
+                Amount = BillingMoney.Format(line.Net, snapshot.Currency)
+            }).ToList(),
+            Taxes = snapshot.TaxBreakdown.Where(row => !row.CityTax).Select(row => new TaxContextRow
+            {
+                Rate = row.TaxRate.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture),
+                Net = BillingMoney.Format(row.Net, snapshot.Currency),
+                Tax = BillingMoney.Format(row.Tax, snapshot.Currency),
+                Gross = BillingMoney.Format(row.Gross, snapshot.Currency)
+            }).ToList()
+        };
+        return Write(ctx);
+    }
+
     public static string Write(DocumentContext ctx)
     {
         XNamespace rsm = "urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100";

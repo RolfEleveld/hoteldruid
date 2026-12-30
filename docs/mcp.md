@@ -159,6 +159,8 @@ sequenceDiagram
 - `record_expense` is a purchase: operating expense against cash. It is the purchase list.
 - `record_drawer` is petty cash that is not a guest payment and not that purchase. Direction `in` is other income. Direction `out` is cash spent. A guest payment does not belong here.
 - `issue_document` renders `invoice`, `rechnung`, `receipt`, or `confirmation` and queues it. An invoice takes the next number in that year, printed as `2027-00001`. A later issue of the same stay reuses it.
+- `list_billing_documents` reads the stay's billing documents, including drafts and issued invoices.
+- `issue_billing_invoice` creates a folio draft and issues it. A later call reuses the issued invoice. These billing routes are Administrator.
 - `read_ledger` reads the general ledger for a date range, or one booking. Hotel cash has an empty booking id. At most 40 lines come back.
 
 ### Administration

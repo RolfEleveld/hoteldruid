@@ -122,6 +122,40 @@ public sealed class BookingFinanceE2ETests
     }
 
     [Fact]
+    public async Task IssueInvoice_ShowsNumberStateAndLedgerLines()
+    {
+        await RunAsync(nameof(IssueInvoice_ShowsNumberStateAndLedgerLines), async page =>
+        {
+            const string clerk = "E2E Clerk";
+            var stay = await SeedAsync();
+            var desk = new DeskBrowser(_desk, page);
+            await desk.RequireProfileNameAsync("/booking-finance", clerk);
+            var booking = await CreateStayAsync(page, stay);
+            await desk.OpenFinanceAsync(booking);
+
+            await page.GetByTestId("billing-issue").ClickAsync();
+            await page.GetByTestId("billing-issue-confirm").WaitForAsync();
+            await page.GetByTestId("billing-issue-yes").ClickAsync();
+            await page.GetByTestId("billing-document").WaitForAsync();
+            await Assertions.Expect(page.GetByTestId("billing-state")).ToContainTextAsync("Issued");
+            var number = await page.GetByTestId("billing-document").GetAttributeAsync("data-number");
+            Assert.False(string.IsNullOrWhiteSpace(number));
+            Assert.Contains(booking.Year.ToString(), number);
+
+            var documents = await _desk.Api.GetBillingDocumentsAsync(booking.Year, booking.Id!);
+            var issued = Assert.Single(documents);
+            Assert.Equal("Issued", issued.State);
+            Assert.Equal(number, issued.Number);
+
+            var lines = await _desk.Api.GetLedgerAsync(booking.Id!, Today().AddDays(-1), Today().AddDays(3));
+            Assert.Contains(lines, line => string.Equals(line.EntryType, "billing_invoice", StringComparison.OrdinalIgnoreCase));
+            Assert.Contains(lines, line =>
+                string.Equals(line.EntryType, "billing_invoice", StringComparison.OrdinalIgnoreCase)
+                && string.Equals(line.CreatedBy, clerk, StringComparison.Ordinal));
+        });
+    }
+
+    [Fact]
     public async Task Ledger_ShowsStayChargeAndClerkOnPayment()
     {
         await RunAsync(nameof(Ledger_ShowsStayChargeAndClerkOnPayment), async page =>
@@ -210,7 +244,8 @@ public sealed class BookingFinanceE2ETests
             Snapshots = true,
             Sources = true
         });
-        if (!string.Equals(name, nameof(Ledger_ShowsStayChargeAndClerkOnPayment), StringComparison.Ordinal))
+        if (!string.Equals(name, nameof(Ledger_ShowsStayChargeAndClerkOnPayment), StringComparison.Ordinal)
+            && !string.Equals(name, nameof(IssueInvoice_ShowsNumberStateAndLedgerLines), StringComparison.Ordinal))
         {
             await context.AddInitScriptAsync("localStorage.setItem('hoteldruid.deskUser', 'E2E Desk');");
         }

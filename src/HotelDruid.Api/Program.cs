@@ -154,6 +154,10 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton<ISystemEventSink, LoggerSystemEventSink>();
 builder.Services.AddSingleton<ISystemEventLogger, WindowsEventLogger>();
 builder.Services.AddSingleton<IFinancialPostingService, FinancialPostingService>();
+builder.Services.AddSingleton<IBillingClock, SystemBillingClock>();
+builder.Services.AddSingleton<BillingSequenceStore>();
+builder.Services.AddSingleton<BillingService>();
+builder.Services.AddHostedService<BillingMigrationHostedService>();
 builder.Services.AddSingleton<IBookingLedgerIndexRepository>(sp =>
 {
     var logger = sp.GetRequiredService<ILogger<BookingLedgerIndexRepository>>();
@@ -3214,6 +3218,8 @@ app.MapPut("/api/bookings/{year:int}/{id}", async (int year, string id, BookingD
         PrintedInvoiceNumber = b.PrintedInvoiceNumber,
         IssuedInvoiceNumber = b.IssuedInvoiceNumber,
         IssuedReceiptNumber = b.IssuedReceiptNumber,
+        BillingPayerIds = b.BillingPayerIds,
+        DefaultBillingPayerId = b.DefaultBillingPayerId,
         GuestFileStatus = request.GuestFileStatus ?? b.GuestFileStatus,
         GuestFileReceipt = request.GuestFileReceipt ?? b.GuestFileReceipt,
         ConfirmationNumber = b.ConfirmationNumber,
@@ -5191,6 +5197,7 @@ HotelDruid.Channels.ChannelEndpoints.Map(
     ChannelHost.UsedPat);
 UpdateEndpoints.Map(app);
 TariffManagementEndpoints.Map(app);
+BillingEndpoints.Map(app);
 
 static bool IsAdministratorCaller(HttpContext context)
 {

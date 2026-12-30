@@ -77,6 +77,11 @@ public sealed class DeskApi(HttpClient http)
     public Task<BookingResponse> GetBookingAsync(int year, string bookingId)
         => GetRequiredAsync<BookingResponse>($"/api/bookings/{year}/{Uri.EscapeDataString(bookingId)}");
 
+    public async Task<List<BillingDocumentResponse>> GetBillingDocumentsAsync(int year, string bookingId)
+        => await GetAsync<List<BillingDocumentResponse>>(
+            $"/api/billing/documents?bookingId={Uri.EscapeDataString(bookingId)}&year={year}")
+            ?? [];
+
     public async Task<JsonElement> GetConfigurationAsync()
         => await GetRequiredAsync<JsonElement>("/api/system/configuration");
 
@@ -157,3 +162,5 @@ public sealed record LedgerLine(
     decimal Debit,
     decimal Credit,
     string? CreatedBy);
+
+public sealed record BillingDocumentResponse(string? Id, string? Number, string? State, string? Type);

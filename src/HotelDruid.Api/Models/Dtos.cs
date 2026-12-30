@@ -456,6 +456,10 @@ public class BookingStorageModel
     public long? ConfirmationNumber { get; set; }
     /// <summary>Optional tag on a Maintenance booking: Maintenance, Renovation, or Issue. Empty legacy rows count as Maintenance. Details stay in Notes.</summary>
     public string? ClosureCategory { get; set; }
+    /// <summary>Payers this booking can bill. Empty means the guest.</summary>
+    public List<string>? BillingPayerIds { get; set; }
+    /// <summary>Default payer for the booking folio. Empty means the guest.</summary>
+    public string? DefaultBillingPayerId { get; set; }
 }
 
 public class StayGroupStorageModel

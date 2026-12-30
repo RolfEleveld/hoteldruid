@@ -1,0 +1,680 @@
+using HotelDruid.Api.Models;
+using HotelDruid.Shared;
+using HotelDruid.Shared.Configuration;
+
+namespace HotelDruid.Api.Services;
+
+public sealed class BillingService
+{
+    public const string PayerCollection = "billing_payers";
+    public const string DocumentCollection = "billing_documents";
+    public const string IssuedCollection = "billing_issued";
+
+    private readonly IKeyValueStore _store;
+    private readonly ISystemConfigurationStore _configStore;
+    private readonly ILedgerRepository _ledger;
+    private readonly IBookingLedgerIndexRepository _ledgerIndex;
+    private readonly IFinancialPostingService _posting;
+    private readonly IAccountChart _charts;
+    private readonly BillingSequenceStore _sequences;
+    private readonly IBillingClock _clock;
+    private readonly IHttpContextAccessor? _http;
+
+    public BillingService(
+        IKeyValueStore store,
+        ISystemConfigurationStore configStore,
+        ILedgerRepository ledger,
+        IBookingLedgerIndexRepository ledgerIndex,
+        IFinancialPostingService posting,
+        IAccountChart charts,
+        BillingSequenceStore sequences,
+        IBillingClock clock,
+        IHttpContextAccessor? http = null)
+    {
+        _store = store;
+        _configStore = configStore;
+        _ledger = ledger;
+        _ledgerIndex = ledgerIndex;
+        _posting = posting;
+        _charts = charts;
+        _sequences = sequences;
+        _clock = clock;
+        _http = http;
+    }
+
+    public async Task<BillingPayerDto> CreatePayerAsync(BillingPayerWriteDto request)
+    {
+        var error = BillingValidator.Payer(request);
+        if (error is not null)
+            throw new BillingException(error);
+
+        var stored = await HydratePayerAsync(request);
+        var name = PayerIndexName(stored);
+        var id = await _store.CreateAsync(PayerCollection, name, stored);
+        return ToPayerDto(id, stored);
+    }
+
+    public async Task<BillingPayerDto?> GetPayerAsync(string id)
+    {
+        var stored = await _store.GetAsync<BillingPayerStorage>(PayerCollection, id);
+        return stored is null ? null : ToPayerDto(id, stored);
+    }
+
+    public async Task<List<BillingPayerDto>> ListPayersAsync()
+    {
+        var rows = new List<BillingPayerDto>();
+        foreach (var (name, id) in await _store.GetIndexAsync(PayerCollection))
+        {
+            var stored = await _store.GetAsync<BillingPayerStorage>(PayerCollection, id);
+            if (stored is not null)
+                rows.Add(ToPayerDto(id, stored));
+            _ = name;
+        }
+
+        return rows.OrderBy(row => row.Name).ToList();
+    }
+
+    public async Task LinkBookingPayersAsync(string bookingId, BookingBillingLinkDto link)
+    {
+        var booking = await _store.GetAsync<BookingStorageModel>("bookings", bookingId)
+            ?? throw new BillingException("Booking not found.", 404);
+        booking.BillingPayerIds = link.PayerIds?.Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        booking.DefaultBillingPayerId = string.IsNullOrWhiteSpace(link.DefaultPayerId) ? booking.DefaultBillingPayerId : link.DefaultPayerId;
+        await _store.UpdateAsync("bookings", bookingId, booking);
+    }
+
+    public async Task<BillingDocumentDto> CreateDraftFromFolioAsync(BillingDraftRequest request)
+    {
+        var error = BillingValidator.Draft(request);
+        if (error is not null)
+            throw new BillingException(error);
+
+        var booking = await LoadBookingAsync(request.BookingId!, request.Year);
+        var config = await _configStore.GetAsync() ?? new SystemConfiguration();
+        var currency = First(request.Currency, config.DefaultCurrency, config.Settings?.GetValueOrDefault("Currency"), "EUR")!;
+        var baseCurrency = First(config.DefaultCurrency, config.Settings?.GetValueOrDefault("Currency"), "EUR")!;
+        var rate = request.ExchangeRate is > 0 ? request.ExchangeRate.Value : 1m;
+        var payer = await ResolveFolioPayerAsync(booking, request.PayerId);
+        await _store.UpdateAsync("bookings", request.BookingId!, booking);
+        var propertyId = await PropertyIdAsync(booking);
+        var type = string.IsNullOrWhiteSpace(request.Type) ? BillingDocumentType.Invoice : request.Type.Trim();
+
+        var document = new BillingDocumentStorage
+        {
+            Type = type,
+            State = BillingDocumentState.Draft,
+            BookingId = request.BookingId,
+            Year = request.Year,
+            FolioId = request.BookingId,
+            PropertyId = propertyId,
+            FiscalYear = booking.Year > 0 ? booking.Year : _clock.UtcNow.Year,
+            PayerId = payer.Id,
+            RelatedDocumentId = Blank(request.RelatedDocumentId),
+            RelationType = Blank(request.RelationType),
+            Currency = currency,
+            BaseCurrency = baseCurrency,
+            ExchangeRate = rate,
+            CurrencyDecimals = BillingMoney.Decimals(currency),
+            CreatedUtc = _clock.UtcNow,
+            Payer = payer.Snapshot,
+            Seller = SellerFrom(config)
+        };
+
+        await FillFromFolioAsync(document, booking);
+        var id = await _store.CreateAsync(DocumentCollection, DocumentIndexName(document), document);
+        return await ToDocumentDtoAsync(id, document);
+    }
+
+    public async Task<List<BillingDocumentDto>> ListDocumentsAsync(string? bookingId = null, int? year = null)
+    {
+        var rows = new List<BillingDocumentDto>();
+        foreach (var id in (await _store.GetIndexAsync(DocumentCollection)).Values.Distinct(StringComparer.Ordinal))
+        {
+            var stored = await _store.GetAsync<BillingDocumentStorage>(DocumentCollection, id);
+            if (stored is null)
+                continue;
+            if (!string.IsNullOrWhiteSpace(bookingId) && !string.Equals(stored.BookingId, bookingId, StringComparison.OrdinalIgnoreCase))
+                continue;
+            if (year is > 0 && stored.Year != year)
+                continue;
+            rows.Add(await ToDocumentDtoAsync(id, stored));
+        }
+
+        return rows.OrderByDescending(row => row.CreatedUtc).ToList();
+    }
+
+    public async Task<BillingDocumentDto?> GetDocumentAsync(string id)
+    {
+        var stored = await _store.GetAsync<BillingDocumentStorage>(DocumentCollection, id);
+        return stored is null ? null : await ToDocumentDtoAsync(id, stored);
+    }
+
+    public async Task<BillingDocumentDto> UpdateDraftAsync(string id, BillingDocumentStorage incoming)
+    {
+        var stored = await _store.GetAsync<BillingDocumentStorage>(DocumentCollection, id)
+            ?? throw new BillingException("Document not found.", 404);
+        var frozen = BillingValidator.Edit(stored.State);
+        if (frozen is not null)
+            throw new BillingException(frozen, 409);
+
+        stored.PayerId = incoming.PayerId ?? stored.PayerId;
+        stored.RelatedDocumentId = incoming.RelatedDocumentId ?? stored.RelatedDocumentId;
+        stored.RelationType = incoming.RelationType ?? stored.RelationType;
+        stored.Currency = incoming.Currency ?? stored.Currency;
+        stored.ExchangeRate = incoming.ExchangeRate > 0 ? incoming.ExchangeRate : stored.ExchangeRate;
+        if (incoming.Lines.Count > 0)
+            stored.Lines = incoming.Lines;
+        BillingTax.StampTotals(stored);
+        await _store.UpdateAsync(DocumentCollection, id, stored);
+        return await ToDocumentDtoAsync(id, stored);
+    }
+
+    public async Task RejectIssuedEditAsync(string id)
+    {
+        var stored = await _store.GetAsync<BillingDocumentStorage>(DocumentCollection, id)
+            ?? throw new BillingException("Document not found.", 404);
+        var frozen = BillingValidator.Edit(stored.State);
+        if (frozen is not null)
+            throw new BillingException(frozen, 409);
+    }
+
+    public async Task<BillingDocumentDto> IssueAsync(string id, BillingIssueRequest? request)
+    {
+        var stored = await _store.GetAsync<BillingDocumentStorage>(DocumentCollection, id)
+            ?? throw new BillingException("Document not found.", 404);
+
+        var issueError = BillingValidator.Issue(stored.Type, stored.State);
+        if (issueError is not null && !BillingDocumentState.IsIssuedFamily(stored.State))
+            throw new BillingException(issueError, 409);
+
+        var idempotency = First(request?.IdempotencyKey, stored.IdempotencyKey, id)!;
+        if (BillingDocumentState.IsIssuedFamily(stored.State))
+        {
+            if (!string.IsNullOrWhiteSpace(stored.IdempotencyKey)
+                && !string.Equals(stored.IdempotencyKey, idempotency, StringComparison.Ordinal))
+                throw new BillingException("This document is already issued.", 409);
+            await EnsurePostedAsync(id, stored);
+            return await ToDocumentDtoAsync(id, stored);
+        }
+
+        var booking = await LoadBookingAsync(stored.BookingId!, stored.Year);
+        await FillFromFolioAsync(stored, booking);
+        if (stored.Lines.Count == 0)
+            throw new BillingException("The folio has nothing to invoice.");
+
+        var config = await _configStore.GetAsync() ?? new SystemConfiguration();
+        var reused = await ReusePrintedNumberAsync(booking, stored);
+        string number;
+        if (!string.IsNullOrWhiteSpace(reused))
+        {
+            number = reused;
+            var sequence = BillingSequenceStore.ParseSequence(number);
+            await _sequences.EnsureAtLeastAsync(stored.PropertyId ?? "hotel", stored.Type ?? BillingDocumentType.Invoice, stored.FiscalYear, sequence);
+        }
+        else
+        {
+            var allocated = await _sequences.AllocateAsync(
+                stored.PropertyId ?? "hotel",
+                stored.Type ?? BillingDocumentType.Invoice,
+                stored.FiscalYear,
+                config.BillingNumberPrefix,
+                config.BillingNumberFormat);
+            number = allocated.Number;
+            if (string.Equals(stored.PropertyId, "hotel", StringComparison.OrdinalIgnoreCase)
+                && string.Equals(stored.Type, BillingDocumentType.Invoice, StringComparison.OrdinalIgnoreCase))
+            {
+                await InvoiceSeries.SyncConfigAsync(_configStore, config, stored.FiscalYear, allocated.Sequence, receipt: false);
+            }
+        }
+
+        var clerk = First(request?.CreatedBy, RequestActor.KnownName(_http?.HttpContext), "billing");
+        stored.Number = number;
+        stored.State = BillingDocumentState.Issued;
+        stored.IssuedUtc = _clock.UtcNow;
+        stored.IssuedBy = clerk;
+        stored.IdempotencyKey = idempotency;
+        stored.Seller = SellerFrom(config);
+        if (!string.IsNullOrWhiteSpace(stored.PayerId))
+        {
+            var payer = await _store.GetAsync<BillingPayerStorage>(PayerCollection, stored.PayerId);
+            if (payer is not null)
+                stored.Payer = Snapshot(payer);
+        }
+
+        var snapshot = ToSnapshot(id, stored);
+        if (!await _store.ExistsAsync(IssuedCollection, id))
+            await _store.PutAsync(IssuedCollection, id, snapshot, indexKey: id);
+        await _store.UpdateAsync(DocumentCollection, id, stored);
+
+        if (string.Equals(stored.Type, BillingDocumentType.Invoice, StringComparison.OrdinalIgnoreCase)
+            && string.IsNullOrWhiteSpace(booking.IssuedInvoiceNumber))
+        {
+            booking.IssuedInvoiceNumber = number;
+            await _store.UpdateAsync("bookings", stored.BookingId!, booking);
+        }
+
+        await EnsurePostedAsync(id, stored);
+        return await ToDocumentDtoAsync(id, stored);
+    }
+
+    public async Task<BillingIssuedSnapshotStorage?> GetIssuedSnapshotAsync(string id)
+        => await _store.GetAsync<BillingIssuedSnapshotStorage>(IssuedCollection, id);
+
+    public async Task MigrateAsync()
+    {
+        var config = await _configStore.GetAsync();
+        if (config?.InvoiceSequence is not null)
+        {
+            foreach (var (key, last) in config.InvoiceSequence)
+            {
+                if (key.StartsWith("receipt-", StringComparison.OrdinalIgnoreCase))
+                    continue;
+                if (int.TryParse(key, out var year))
+                    await _sequences.EnsureAtLeastAsync("hotel", BillingDocumentType.Invoice, year, last);
+            }
+        }
+
+        foreach (var bookingId in (await _store.GetIndexAsync("bookings")).Values.Distinct(StringComparer.Ordinal))
+        {
+            var booking = await _store.GetAsync<BookingStorageModel>("bookings", bookingId);
+            if (booking is null)
+                continue;
+            await MigrateBookingAsync(bookingId, booking.Year, booking);
+        }
+    }
+
+    public async Task MigrateBookingAsync(string bookingId, int year, BookingStorageModel? booking = null)
+    {
+        booking ??= await _store.GetAsync<BookingStorageModel>("bookings", bookingId);
+        if (booking is null || booking.Year != year)
+            return;
+        var number = booking.IssuedInvoiceNumber ?? booking.PrintedInvoiceNumber;
+        if (string.IsNullOrWhiteSpace(number))
+            return;
+
+        foreach (var documentId in (await _store.GetIndexAsync(DocumentCollection)).Values.Distinct(StringComparer.Ordinal))
+        {
+            var current = await _store.GetAsync<BillingDocumentStorage>(DocumentCollection, documentId);
+            if (current is not null
+                && string.Equals(current.BookingId, bookingId, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(current.Number, number, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(current.Type, BillingDocumentType.Invoice, StringComparison.OrdinalIgnoreCase))
+                return;
+        }
+
+        var draft = await CreateDraftFromFolioAsync(new BillingDraftRequest(bookingId, year, Type: BillingDocumentType.Invoice));
+        var stored = await _store.GetAsync<BillingDocumentStorage>(DocumentCollection, draft.Id!);
+        if (stored is null)
+            return;
+
+        stored.Number = number;
+        stored.State = BillingDocumentState.Issued;
+        stored.IssuedUtc = _clock.UtcNow;
+        stored.IssuedBy = "migration";
+        stored.IdempotencyKey = "migrated-" + bookingId;
+        var snapshot = ToSnapshot(draft.Id!, stored);
+        if (!await _store.ExistsAsync(IssuedCollection, draft.Id!))
+            await _store.PutAsync(IssuedCollection, draft.Id!, snapshot, indexKey: draft.Id!);
+        await _store.UpdateAsync(DocumentCollection, draft.Id!, stored);
+        await _sequences.EnsureAtLeastAsync(stored.PropertyId ?? "hotel", BillingDocumentType.Invoice, stored.FiscalYear, BillingSequenceStore.ParseSequence(number));
+    }
+
+    private async Task FillFromFolioAsync(BillingDocumentStorage document, BookingStorageModel booking)
+    {
+        var config = await _configStore.GetAsync() ?? new SystemConfiguration();
+        var chart = await _charts.CurrentAsync();
+        var tax = TaxPolicy.From(config.Settings);
+        var lines = await BookingTransactionProjection.LoadAsync(_ledger, _ledgerIndex, document.BookingId!, DateTime.MinValue, DateTime.MaxValue);
+        var built = BillingTax.FromLedger(lines, chart, tax, document.Currency ?? "EUR", document.BaseCurrency ?? "EUR", document.ExchangeRate);
+        document.Lines = built.Lines;
+        document.TaxBreakdown = built.Breakdown;
+        BillingTax.StampTotals(document);
+        document.Seller ??= SellerFrom(config);
+        _ = booking;
+    }
+
+    private async Task EnsurePostedAsync(string documentId, BillingDocumentStorage document)
+    {
+        if (string.IsNullOrWhiteSpace(document.BookingId) || document.GrossTotal == 0)
+            return;
+
+        var existing = await _ledger.GetEntriesForBookingAsync(document.BookingId, DateTime.MinValue, DateTime.MaxValue);
+        if (existing.Any(line => string.Equals(line.SourceId, documentId, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(line.SourceType, "billing-document", StringComparison.OrdinalIgnoreCase)))
+            return;
+
+        var chart = await _charts.CurrentAsync();
+        var when = document.IssuedUtc ?? _clock.UtcNow;
+        await _posting.PostBalancedAsync(
+            when,
+            "billing_invoice",
+            "Invoice " + document.Number,
+            document.GrossTotal,
+            chart.GuestLedger,
+            "asset",
+            chart.GuestLedger,
+            "asset",
+            bookingId: document.BookingId,
+            payerName: document.Payer?.Name,
+            sourceType: "billing-document",
+            sourceId: documentId,
+            createdBy: document.IssuedBy,
+            printedInvoiceNumber: document.Number);
+    }
+
+    private async Task<string?> ReusePrintedNumberAsync(BookingStorageModel booking, BillingDocumentStorage document)
+    {
+        if (!string.Equals(document.Type, BillingDocumentType.Invoice, StringComparison.OrdinalIgnoreCase))
+            return null;
+        var number = booking.IssuedInvoiceNumber;
+        if (string.IsNullOrWhiteSpace(number))
+            return null;
+
+        var others = await ListDocumentsAsync(document.BookingId, document.Year);
+        if (others.Any(row => string.Equals(row.Number, number, StringComparison.OrdinalIgnoreCase)
+            && BillingDocumentState.IsIssuedFamily(row.State)))
+            return null;
+        return number;
+    }
+
+    private async Task<(string? Id, BillingPartySnapshotStorage Snapshot)> ResolveFolioPayerAsync(BookingStorageModel booking, string? requestedPayerId)
+    {
+        var payerId = First(requestedPayerId, booking.DefaultBillingPayerId);
+        if (!string.IsNullOrWhiteSpace(payerId))
+        {
+            var stored = await _store.GetAsync<BillingPayerStorage>(PayerCollection, payerId);
+            if (stored is not null)
+                return (payerId, Snapshot(stored));
+        }
+
+        var guestId = booking.ClientId;
+        if (!string.IsNullOrWhiteSpace(guestId))
+        {
+            var existing = await FindPayerByClientAsync(guestId, BillingPartyKind.Guest);
+            if (existing is not null)
+                return existing.Value;
+
+            var created = await CreatePayerAsync(new BillingPayerWriteDto(Kind: BillingPartyKind.Guest, ClientId: guestId));
+            booking.DefaultBillingPayerId ??= created.Id;
+            booking.BillingPayerIds ??= [];
+            if (!booking.BillingPayerIds.Contains(created.Id!, StringComparer.OrdinalIgnoreCase))
+                booking.BillingPayerIds.Add(created.Id!);
+            if (!string.IsNullOrWhiteSpace(booking.ClientId))
+            {
+                // booking is updated by the caller after draft create when needed
+            }
+
+            var snapshot = await _store.GetAsync<BillingPayerStorage>(PayerCollection, created.Id!);
+            return (created.Id, Snapshot(snapshot ?? new BillingPayerStorage { Name = created.Name, Kind = created.Kind }));
+        }
+
+        return (null, new BillingPartySnapshotStorage { Name = "Guest", Language = "en" });
+    }
+
+    private async Task<(string? Id, BillingPartySnapshotStorage Snapshot)?> FindPayerByClientAsync(string clientId, string kind)
+    {
+        foreach (var id in (await _store.GetIndexAsync(PayerCollection)).Values.Distinct(StringComparer.Ordinal))
+        {
+            var stored = await _store.GetAsync<BillingPayerStorage>(PayerCollection, id);
+            if (stored is null)
+                continue;
+            if (string.Equals(stored.ClientId, clientId, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(stored.Kind, kind, StringComparison.OrdinalIgnoreCase))
+                return (id, Snapshot(stored));
+        }
+
+        return null;
+    }
+
+    private async Task<BillingPayerStorage> HydratePayerAsync(BillingPayerWriteDto request)
+    {
+        var stored = new BillingPayerStorage
+        {
+            Kind = request.Kind,
+            ClientId = Blank(request.ClientId),
+            ChannelCode = Blank(request.ChannelCode),
+            Name = Blank(request.Name),
+            Street = Blank(request.Street),
+            StreetNumber = Blank(request.StreetNumber),
+            PostalCode = Blank(request.PostalCode),
+            City = Blank(request.City),
+            Region = Blank(request.Region),
+            Country = Blank(request.Country),
+            VatNumber = Blank(request.VatNumber),
+            TaxId = Blank(request.TaxId),
+            CodiceFiscale = Blank(request.CodiceFiscale),
+            SdiCode = Blank(request.SdiCode),
+            Pec = Blank(request.Pec),
+            Nif = Blank(request.Nif),
+            Language = Blank(request.Language),
+            Currency = Blank(request.Currency)
+        };
+
+        if (!string.IsNullOrWhiteSpace(stored.ClientId))
+        {
+            var client = await _store.GetAsync<ClientStorageModel>("clients", stored.ClientId);
+            if (client is not null)
+            {
+                stored.Name ??= FormatName(client);
+                stored.Street ??= client.Street;
+                stored.StreetNumber ??= client.StreetNumber;
+                stored.PostalCode ??= client.PostalCode;
+                stored.City ??= client.City;
+                stored.Region ??= client.Region;
+                stored.Country ??= client.Nation;
+                stored.VatNumber ??= client.VatNumber;
+                stored.TaxId ??= client.TaxCode;
+                stored.CodiceFiscale ??= client.TaxCode;
+                stored.Nif ??= client.TaxCode;
+                stored.Language ??= client.Language;
+            }
+        }
+
+        stored.Language = NormalizeLanguage(stored.Language);
+        stored.Name ??= stored.ChannelCode ?? stored.ClientId ?? "Payer";
+        return stored;
+    }
+
+    private async Task<BookingStorageModel> LoadBookingAsync(string bookingId, int year)
+    {
+        var booking = await _store.GetAsync<BookingStorageModel>("bookings", bookingId);
+        if (booking is null || booking.Year != year)
+            throw new BillingException("Booking not found.", 404);
+        return booking;
+    }
+
+    private async Task<string> PropertyIdAsync(BookingStorageModel booking)
+    {
+        if (string.IsNullOrWhiteSpace(booking.RoomId))
+            return "hotel";
+        var room = await _store.GetAsync<RoomStorageModel>("rooms", booking.RoomId);
+        return BillingSequenceStore.Sanitize(room?.HouseNumber);
+    }
+
+    private async Task<BillingDocumentDto> ToDocumentDtoAsync(string id, BillingDocumentStorage stored)
+    {
+        var snapshot = BillingDocumentState.IsIssuedFamily(stored.State)
+            ? await _store.GetAsync<BillingIssuedSnapshotStorage>(IssuedCollection, id)
+            : null;
+        if (snapshot is not null)
+        {
+            stored.Lines = snapshot.Lines;
+            stored.TaxBreakdown = snapshot.TaxBreakdown;
+            stored.Payer = snapshot.Payer;
+            stored.Seller = snapshot.Seller;
+            stored.NetTotal = snapshot.NetTotal;
+            stored.TaxTotal = snapshot.TaxTotal;
+            stored.CityTaxTotal = snapshot.CityTaxTotal;
+            stored.GrossTotal = snapshot.GrossTotal;
+            stored.Number = snapshot.Number;
+        }
+
+        return new BillingDocumentDto(
+            id,
+            stored.Type,
+            stored.State,
+            stored.BookingId,
+            stored.Year,
+            stored.FolioId,
+            stored.PropertyId,
+            stored.FiscalYear,
+            stored.PayerId,
+            stored.Number,
+            stored.RelatedDocumentId,
+            stored.RelationType,
+            stored.Currency,
+            stored.BaseCurrency,
+            stored.ExchangeRate,
+            stored.CurrencyDecimals,
+            stored.NetTotal,
+            stored.TaxTotal,
+            stored.CityTaxTotal,
+            stored.GrossTotal,
+            stored.BaseNetTotal,
+            stored.BaseTaxTotal,
+            stored.BaseGrossTotal,
+            stored.CreatedUtc,
+            stored.IssuedUtc,
+            stored.IssuedBy,
+            stored.IdempotencyKey,
+            ToPartyDto(stored.Payer),
+            ToPartyDto(stored.Seller),
+            stored.Lines.Select(ToLineDto).ToList(),
+            stored.TaxBreakdown.Select(ToTaxDto).ToList());
+    }
+
+    private static BillingIssuedSnapshotStorage ToSnapshot(string id, BillingDocumentStorage stored) => new()
+    {
+        DocumentId = id,
+        Type = stored.Type,
+        Number = stored.Number,
+        BookingId = stored.BookingId,
+        Year = stored.Year,
+        FolioId = stored.FolioId,
+        PropertyId = stored.PropertyId,
+        FiscalYear = stored.FiscalYear,
+        RelatedDocumentId = stored.RelatedDocumentId,
+        RelationType = stored.RelationType,
+        Currency = stored.Currency,
+        BaseCurrency = stored.BaseCurrency,
+        ExchangeRate = stored.ExchangeRate,
+        CurrencyDecimals = stored.CurrencyDecimals,
+        NetTotal = stored.NetTotal,
+        TaxTotal = stored.TaxTotal,
+        CityTaxTotal = stored.CityTaxTotal,
+        GrossTotal = stored.GrossTotal,
+        BaseNetTotal = stored.BaseNetTotal,
+        BaseTaxTotal = stored.BaseTaxTotal,
+        BaseGrossTotal = stored.BaseGrossTotal,
+        IssuedUtc = stored.IssuedUtc ?? DateTime.UtcNow,
+        IssuedBy = stored.IssuedBy,
+        Payer = stored.Payer,
+        Seller = stored.Seller,
+        Lines = stored.Lines,
+        TaxBreakdown = stored.TaxBreakdown
+    };
+
+    private static BillingPartySnapshotStorage SellerFrom(SystemConfiguration config)
+    {
+        var settings = config.Settings ?? new Dictionary<string, string>();
+        return new BillingPartySnapshotStorage
+        {
+            Name = settings.GetValueOrDefault("HotelName"),
+            Street = settings.GetValueOrDefault("HotelAddress"),
+            City = settings.GetValueOrDefault("HotelCity"),
+            VatNumber = settings.GetValueOrDefault("HotelVatNumber"),
+            Email = settings.GetValueOrDefault("HotelEmail"),
+            Country = settings.GetValueOrDefault("HotelCountry") ?? settings.GetValueOrDefault("Country"),
+            Language = "en"
+        };
+    }
+
+    private static BillingPartySnapshotStorage Snapshot(BillingPayerStorage payer) => new()
+    {
+        Name = payer.Name,
+        Street = payer.Street,
+        StreetNumber = payer.StreetNumber,
+        PostalCode = payer.PostalCode,
+        City = payer.City,
+        Region = payer.Region,
+        Country = payer.Country,
+        VatNumber = payer.VatNumber,
+        TaxId = payer.TaxId,
+        CodiceFiscale = payer.CodiceFiscale,
+        SdiCode = payer.SdiCode,
+        Pec = payer.Pec,
+        Nif = payer.Nif,
+        Language = NormalizeLanguage(payer.Language)
+    };
+
+    private static BillingPayerDto ToPayerDto(string id, BillingPayerStorage stored) => new(
+        id, stored.Kind, stored.ClientId, stored.ChannelCode, stored.Name, stored.Street, stored.StreetNumber,
+        stored.PostalCode, stored.City, stored.Region, stored.Country, stored.VatNumber, stored.TaxId,
+        stored.CodiceFiscale, stored.SdiCode, stored.Pec, stored.Nif, stored.Language, stored.Currency);
+
+    private static BillingPartySnapshotDto? ToPartyDto(BillingPartySnapshotStorage? stored)
+        => stored is null ? null : new(stored.Name, stored.Street, stored.StreetNumber, stored.PostalCode, stored.City, stored.Region, stored.Country, stored.VatNumber, stored.TaxId, stored.CodiceFiscale, stored.SdiCode, stored.Pec, stored.Nif, stored.Language, stored.Email);
+
+    private static BillingLineDto ToLineDto(BillingLineStorage line) => new(
+        line.Description, line.Quantity, line.UnitAmount, line.Net, line.Tax, line.Gross, line.TaxCategory, line.TaxRate, line.ExemptionReason, line.CityTax, line.BaseNet, line.BaseTax, line.BaseGross);
+
+    private static BillingTaxBreakdownDto ToTaxDto(BillingTaxBreakdownStorage row) => new(
+        row.TaxCategory, row.TaxRate, row.Net, row.Tax, row.Gross, row.ExemptionReason, row.CityTax, row.BaseNet, row.BaseTax, row.BaseGross);
+
+    private static string DocumentIndexName(BillingDocumentStorage document)
+        => $"{document.Year}_{document.BookingId}_{document.Type}_{Guid.NewGuid():N}";
+
+    private static string PayerIndexName(BillingPayerStorage stored)
+        => $"{stored.Kind}_{stored.ClientId ?? stored.ChannelCode ?? stored.Name}_{Guid.NewGuid():N}";
+
+    private static string FormatName(ClientStorageModel client)
+        => string.Join(" ", new[] { client.Title, client.FirstName, client.LastName }.Where(part => !string.IsNullOrWhiteSpace(part)));
+
+    public static string NormalizeLanguage(string? language)
+    {
+        var value = (language ?? "en").Trim().ToLowerInvariant();
+        if (value.StartsWith("it")) return "it";
+        if (value.StartsWith("es")) return "es";
+        if (value.StartsWith("de")) return "de";
+        return "en";
+    }
+
+    public static string TemplateFor(string? language, string? documentType)
+    {
+        var lang = NormalizeLanguage(language);
+        if (string.Equals(documentType, BillingDocumentType.Invoice, StringComparison.OrdinalIgnoreCase)
+            || string.IsNullOrWhiteSpace(documentType))
+        {
+            return lang switch
+            {
+                "de" => "rechnung",
+                "it" => "fattura",
+                "es" => "factura",
+                _ => "invoice"
+            };
+        }
+
+        return lang switch
+        {
+            "de" => "rechnung",
+            "it" => "fattura",
+            "es" => "factura",
+            _ => "invoice"
+        };
+    }
+
+    private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private static string? First(params string?[] values)
+        => values.FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
+}
+
+public sealed class BillingException : InvalidOperationException
+{
+    public BillingException(string message, int statusCode = 400) : base(message)
+    {
+        StatusCode = statusCode;
+    }
+
+    public int StatusCode { get; }
+}

@@ -77,6 +77,20 @@ public sealed class FinanceTools(HotelClient hotel)
         CancellationToken cancellationToken = default)
         => HotelCall.Run(() => IssueCore(bookingId, documentType, templateNumber, cancellationToken));
 
+    [McpServerTool(Name = "list_billing_documents", Title = "List billing documents", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false, UseStructuredContent = true)]
+    [Description("List the billing documents of a stay: drafts and issued invoices, with number and state. Administrator billing API.")]
+    public Task<HotelReply> ListBilling(
+        [Description("Booking id.")] string bookingId,
+        CancellationToken cancellationToken = default)
+        => HotelCall.Run(() => ListBillingCore(bookingId, cancellationToken));
+
+    [McpServerTool(Name = "issue_billing_invoice", Title = "Issue a billing invoice", ReadOnly = false, Idempotent = true, Destructive = false, OpenWorld = false, UseStructuredContent = true)]
+    [Description("Create a draft invoice from the booking folio and issue it. The issued snapshot is frozen. A retry with the same stay reuses the issued invoice.")]
+    public Task<HotelReply> IssueBilling(
+        [Description("Booking id.")] string bookingId,
+        CancellationToken cancellationToken = default)
+        => HotelCall.Run(() => IssueBillingCore(bookingId, cancellationToken));
+
     [McpServerTool(Name = "read_ledger", Title = "Read the ledger", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false, UseStructuredContent = true)]
     [Description("Read general-ledger lines between two dates, or the lines of one booking. Returns at most 40 lines plus the count. Hotel cash has an empty booking id.")]
     public Task<HotelReply> Ledger(
@@ -225,6 +239,45 @@ public sealed class FinanceTools(HotelClient hotel)
             ["invoiceNumber"] = number,
             ["message"] = queued is null ? null : JsonNode.Parse(queued.Value.GetRawText())
         }, "mark_message_relayed after a tool sends it. read_booking_account for the figures.");
+    }
+
+    private async Task<HotelReply> ListBillingCore(string bookingId, CancellationToken cancellationToken)
+    {
+        var booking = await hotel.BookingAsync(bookingId, cancellationToken);
+        if (booking is null)
+            return new HotelReply(false, "That booking was not found.", null, "search_hotel first.");
+        var year = HotelClient.JsonInt(booking.Value, "Year");
+        var id = HotelClient.JsonText(booking.Value, "Id") ?? bookingId;
+        var documents = await hotel.GetAsync($"api/billing/documents?bookingId={Uri.EscapeDataString(id)}&year={year}", cancellationToken);
+        return new HotelReply(true, "Billing documents for that stay.", documents is null ? null : new JsonObject { ["documents"] = JsonNode.Parse(documents.Value.GetRawText()) }, "issue_billing_invoice when the stay still needs an issued invoice.");
+    }
+
+    private async Task<HotelReply> IssueBillingCore(string bookingId, CancellationToken cancellationToken)
+    {
+        var booking = await hotel.BookingAsync(bookingId, cancellationToken);
+        if (booking is null)
+            return new HotelReply(false, "That booking was not found.", null, "search_hotel first.");
+        var year = HotelClient.JsonInt(booking.Value, "Year");
+        var id = HotelClient.JsonText(booking.Value, "Id") ?? bookingId;
+        var listed = await hotel.ArrayAsync($"api/billing/documents?bookingId={Uri.EscapeDataString(id)}&year={year}", cancellationToken);
+        var issued = listed.FirstOrDefault(row => string.Equals(HotelClient.JsonText(row, "State"), "Issued", StringComparison.OrdinalIgnoreCase));
+        if (issued.ValueKind != System.Text.Json.JsonValueKind.Undefined && issued.ValueKind != System.Text.Json.JsonValueKind.Null)
+        {
+            return new HotelReply(true, $"Invoice {HotelClient.JsonText(issued, "Number")} is already issued.", new JsonObject
+            {
+                ["documentId"] = HotelClient.JsonText(issued, "Id"),
+                ["number"] = HotelClient.JsonText(issued, "Number"),
+                ["state"] = HotelClient.JsonText(issued, "State")
+            }, "read_booking_account for the figures.");
+        }
+
+        var draft = await hotel.PostAsync("api/billing/documents/draft", new { BookingId = id, Year = year, Type = "Invoice" }, cancellationToken);
+        var draftId = draft is null ? null : HotelClient.JsonText(draft.Value, "Id");
+        if (string.IsNullOrWhiteSpace(draftId))
+            return new HotelReply(false, "The draft invoice could not be created.", null, "read_booking_account and try again.");
+        var issuedDoc = await hotel.PostAsync($"api/billing/documents/{Uri.EscapeDataString(draftId)}/issue", new { IdempotencyKey = "mcp-" + id }, cancellationToken);
+        var number = issuedDoc is null ? null : HotelClient.JsonText(issuedDoc.Value, "Number");
+        return new HotelReply(true, number is null ? "The invoice was issued." : $"Invoice {number} issued.", issuedDoc is null ? null : new JsonObject { ["document"] = JsonNode.Parse(issuedDoc.Value.GetRawText()) }, "read_booking_account for the figures.");
     }
 
     private async Task<HotelReply> LedgerCore(string from, string to, string? bookingId, CancellationToken cancellationToken)

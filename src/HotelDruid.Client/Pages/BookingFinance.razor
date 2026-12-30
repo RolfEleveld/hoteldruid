@@ -109,6 +109,47 @@
                             </div>
                         </div>
 
+                        <h6 class="mt-3">@L["billing.title", "Billing"]</h6>
+                        <div class="mb-2" data-testid="billing-panel">
+                            @if (billingDocuments is null)
+                            {
+                                <div class="spinner-border spinner-border-sm" role="status">
+                                    <span class="visually-hidden">@L["common.loading", "Loading..."]</span>
+                                </div>
+                            }
+                            else if (billingDocuments.Count == 0)
+                            {
+                                <div class="text-muted" data-testid="billing-empty">@L["billing.empty", "No billing documents on this booking yet."]</div>
+                            }
+                            else
+                            {
+                                <div class="list-group" data-testid="billing-documents">
+                                    @foreach (var document in billingDocuments)
+                                    {
+                                        <div class="list-group-item" data-testid="billing-document" data-state="@document.State" data-number="@document.Number">
+                                            <div class="d-flex justify-content-between">
+                                                <span class="fw-semibold">@FormatBillingType(document.Type) · @(document.Number ?? L["billing.unnumbered", "Draft"])</span>
+                                                <span data-testid="billing-state">@FormatBillingState(document.State)</span>
+                                            </div>
+                                            <small class="text-muted">@document.Payer?.Name · @FormatMoney(document.GrossTotal)</small>
+                                        </div>
+                                    }
+                                </div>
+                            }
+                            @if (confirmIssue)
+                            {
+                                <div class="alert alert-warning mt-2" data-testid="billing-issue-confirm">
+                                    <div>@L["billing.confirmIssue", "Issue this invoice? The issued document cannot be edited."]</div>
+                                    <button type="button" class="btn btn-primary btn-sm mt-2" data-testid="billing-issue-yes" @onclick="IssueInvoiceAsync" disabled="@isSaving">@L["billing.issue", "Issue invoice"]</button>
+                                    <button type="button" class="btn btn-outline-secondary btn-sm mt-2" data-testid="billing-issue-no" @onclick="() => confirmIssue = false">@L["common.cancel", "Cancel"]</button>
+                                </div>
+                            }
+                            else
+                            {
+                                <button type="button" class="btn btn-outline-primary btn-sm mt-2" data-testid="billing-issue" @onclick="() => confirmIssue = true">@L["billing.issue", "Issue invoice"]</button>
+                            }
+                        </div>
+
                         <h6 class="mt-3">@L["bookingFinance.history", "Transactions"]</h6>
                         @if (transactions is null)
                         {
@@ -249,6 +290,8 @@
     private List<BookingDto>? listedBookings;
     private BookingFinanceSummaryDto? summary;
     private List<BookingTransactionDto>? transactions;
+    private List<BillingDocumentDto>? billingDocuments;
+    private bool confirmIssue;
     private BookingTransactionDto? selectedTransaction;
     private string listFilter = string.Empty;
     private List<ClientRecord> clients = [];
@@ -303,6 +346,7 @@
             booking = null;
             summary = null;
             transactions = null;
+            billingDocuments = null;
             selectedTransaction = null;
             return;
         }
@@ -319,6 +363,7 @@
         {
             summary = null;
             transactions = null;
+            billingDocuments = null;
             selectedTransaction = null;
             ResetEntryForm();
             return;
@@ -367,6 +412,8 @@
         if (booking?.Id is null) return;
         summary = await FinanceApi.GetSummaryAsync(booking.Year, booking.Id);
         transactions = await FinanceApi.ListTransactionsAsync(booking.Year, booking.Id);
+        billingDocuments = await FinanceApi.ListBillingDocumentsAsync(booking.Year, booking.Id);
+        confirmIssue = false;
         selectedTransaction = null;
         if (listedBookings is not null)
         {
@@ -416,6 +463,61 @@
         entryType = "deposit";
         entryAppliedTo = "deposit";
     }
+
+    private async Task IssueInvoiceAsync()
+    {
+        if (booking?.Id is null) return;
+        errorMsg = string.Empty;
+        isSaving = true;
+        try
+        {
+            var draft = billingDocuments?.FirstOrDefault(document =>
+                string.Equals(document.State, BillingDocumentState.Draft, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(document.Type, BillingDocumentType.Invoice, StringComparison.OrdinalIgnoreCase));
+            draft ??= await FinanceApi.CreateBillingDraftAsync(booking.Year, booking.Id);
+            if (draft?.Id is null)
+            {
+                errorMsg = L["billing.issueFailed", "The invoice could not be issued."];
+                return;
+            }
+
+            var issued = await FinanceApi.IssueBillingDocumentAsync(draft.Id, DeskUser.Name);
+            if (issued is null)
+            {
+                errorMsg = L["billing.issueFailed", "The invoice could not be issued."];
+                return;
+            }
+
+            confirmIssue = false;
+            await ReloadFinanceAsync();
+        }
+        catch (Exception ex)
+        {
+            errorMsg = ex.Message;
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    private string FormatBillingType(string? type) => type switch
+    {
+        BillingDocumentType.Invoice => L["billing.type.invoice", "Invoice"],
+        BillingDocumentType.CreditNote => L["billing.type.creditNote", "Credit note"],
+        BillingDocumentType.PrepaymentInvoice => L["billing.type.prepayment", "Prepayment invoice"],
+        BillingDocumentType.FinalInvoice => L["billing.type.final", "Final invoice"],
+        _ => type ?? "-"
+    };
+
+    private string FormatBillingState(string? state) => state switch
+    {
+        BillingDocumentState.Draft => L["billing.state.draft", "Draft"],
+        BillingDocumentState.Issued => L["billing.state.issued", "Issued"],
+        BillingDocumentState.Credited => L["billing.state.credited", "Credited"],
+        BillingDocumentState.PartiallyCredited => L["billing.state.partiallyCredited", "Partially credited"],
+        _ => state ?? "-"
+    };
 
     private void ResetEntryForm()
     {

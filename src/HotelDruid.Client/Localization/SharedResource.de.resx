@@ -1915,4 +1915,18 @@
   <data name="bookings.closure.Renovation" xml:space="preserve"><value>Renovierung</value></data>
   <data name="bookings.closure.Issue" xml:space="preserve"><value>Störung</value></data>
   <data name="bookings.closureCategoryHint" xml:space="preserve"><value>Die Einzelheiten bleiben in den Reservierungsnotizen.</value></data>
+  <data name="billing.title" xml:space="preserve"><value>Abrechnung</value></data>
+  <data name="billing.empty" xml:space="preserve"><value>Für diese Buchung gibt es noch keine Abrechnungsdokumente.</value></data>
+  <data name="billing.issue" xml:space="preserve"><value>Rechnung ausstellen</value></data>
+  <data name="billing.confirmIssue" xml:space="preserve"><value>Diese Rechnung ausstellen? Das ausgestellte Dokument kann nicht mehr geändert werden.</value></data>
+  <data name="billing.issueFailed" xml:space="preserve"><value>Die Rechnung konnte nicht ausgestellt werden.</value></data>
+  <data name="billing.unnumbered" xml:space="preserve"><value>Entwurf</value></data>
+  <data name="billing.type.invoice" xml:space="preserve"><value>Rechnung</value></data>
+  <data name="billing.type.creditNote" xml:space="preserve"><value>Gutschrift</value></data>
+  <data name="billing.type.prepayment" xml:space="preserve"><value>Anzahlungsrechnung</value></data>
+  <data name="billing.type.final" xml:space="preserve"><value>Schlussrechnung</value></data>
+  <data name="billing.state.draft" xml:space="preserve"><value>Entwurf</value></data>
+  <data name="billing.state.issued" xml:space="preserve"><value>Ausgestellt</value></data>
+  <data name="billing.state.credited" xml:space="preserve"><value>Gutgeschrieben</value></data>
+  <data name="billing.state.partiallyCredited" xml:space="preserve"><value>Teilweise gutgeschrieben</value></data>
 </root>

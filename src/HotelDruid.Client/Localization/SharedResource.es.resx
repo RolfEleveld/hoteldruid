@@ -1909,4 +1909,18 @@
   <data name="bookings.closure.Renovation" xml:space="preserve"><value>Reforma</value></data>
   <data name="bookings.closure.Issue" xml:space="preserve"><value>Incidencia</value></data>
   <data name="bookings.closureCategoryHint" xml:space="preserve"><value>Los detalles quedan en las notas de la reserva.</value></data>
+  <data name="billing.title" xml:space="preserve"><value>Facturación</value></data>
+  <data name="billing.empty" xml:space="preserve"><value>Esta reserva aún no tiene documentos de facturación.</value></data>
+  <data name="billing.issue" xml:space="preserve"><value>Emitir factura</value></data>
+  <data name="billing.confirmIssue" xml:space="preserve"><value>¿Emitir esta factura? El documento emitido no se puede editar.</value></data>
+  <data name="billing.issueFailed" xml:space="preserve"><value>No se pudo emitir la factura.</value></data>
+  <data name="billing.unnumbered" xml:space="preserve"><value>Borrador</value></data>
+  <data name="billing.type.invoice" xml:space="preserve"><value>Factura</value></data>
+  <data name="billing.type.creditNote" xml:space="preserve"><value>Nota de crédito</value></data>
+  <data name="billing.type.prepayment" xml:space="preserve"><value>Factura de anticipo</value></data>
+  <data name="billing.type.final" xml:space="preserve"><value>Factura final</value></data>
+  <data name="billing.state.draft" xml:space="preserve"><value>Borrador</value></data>
+  <data name="billing.state.issued" xml:space="preserve"><value>Emitida</value></data>
+  <data name="billing.state.credited" xml:space="preserve"><value>Abonada</value></data>
+  <data name="billing.state.partiallyCredited" xml:space="preserve"><value>Parcialmente abonada</value></data>
 </root>
