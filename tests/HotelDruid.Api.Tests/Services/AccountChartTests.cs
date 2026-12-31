@@ -15,6 +15,7 @@ public class AccountChartTests
         Assert.Equal("6100", chart.OperatingExpense);
         Assert.Equal("2300", chart.OutputTax);
         Assert.Equal("2500", chart.CityTax);
+        Assert.Equal("1210", chart.AccountsReceivable);
     }
 
     [Fact]

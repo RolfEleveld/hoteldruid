@@ -44,11 +44,11 @@ public class ImportedBookingListPlacementTests : IAsyncLifetime
         var root = NewRoot();
         var stayArrival = SameYear(today.AddDays(-2), year);
         var stayDeparture = SameYear(today.AddDays(2), year);
-        if (stayDeparture <= today)
-            stayDeparture = today < new DateOnly(year, 12, 31) ? today.AddDays(1) : today;
+        if (stayDeparture <= stayArrival)
+            stayDeparture = stayArrival.AddDays(1);
         var arrivalDeparture = SameYear(today.AddDays(2), year);
         if (arrivalDeparture <= today)
-            arrivalDeparture = today < new DateOnly(year, 12, 31) ? today.AddDays(1) : today;
+            arrivalDeparture = today.AddDays(1);
         var departureArrival = SameYear(today.AddDays(-2), year);
         var laterReservation = today.AddDays(10);
         var reservationArrival = laterReservation.Year == year ? laterReservation : SameYear(today.AddDays(-12), year);

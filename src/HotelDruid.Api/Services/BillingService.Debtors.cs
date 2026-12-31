@@ -282,11 +282,15 @@ public sealed partial class BillingService
             }
         }
 
+        var amount = BillingMoney.Round(request.Amount, debtor.Currency ?? "EUR");
+        if (request.Allocations is { Count: > 0 })
+            await AssertAllocationsAllowedAsync(debtorId, amount, request.Allocations);
+
         var stored = new BillingDebtorPaymentStorage
         {
             DebtorId = debtorId,
-            Amount = BillingMoney.Round(request.Amount, debtor.Currency ?? "EUR"),
-            Unallocated = BillingMoney.Round(request.Amount, debtor.Currency ?? "EUR"),
+            Amount = amount,
+            Unallocated = amount,
             Method = string.IsNullOrWhiteSpace(request.Method) ? "transfer" : request.Method.Trim(),
             Reference = request.Reference,
             PostedUtc = _clock.UtcNow,
@@ -318,6 +322,28 @@ public sealed partial class BillingService
 
         await _store.UpdateAsync(DebtorPaymentCollection, paymentId, stored);
         return ToPaymentDto(paymentId, stored);
+    }
+
+    private async Task AssertAllocationsAllowedAsync(string debtorId, decimal paymentAmount, List<BillingAllocationDto> allocations)
+    {
+        var remainingPayment = paymentAmount;
+        var reserved = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
+        foreach (var allocation in allocations)
+        {
+            if (string.IsNullOrWhiteSpace(allocation.InvoiceId) || allocation.Amount <= 0)
+                throw new BillingException("Each allocation needs an invoice and an amount.");
+            var item = await _store.GetAsync<BillingOpenItemStorage>(OpenItemCollection, OpenItemId(allocation.InvoiceId))
+                ?? throw new BillingException("Open item not found.", 404);
+            if (!string.Equals(item.DebtorId, debtorId, StringComparison.OrdinalIgnoreCase))
+                throw new BillingException("That invoice does not belong to this debtor.");
+            reserved.TryGetValue(allocation.InvoiceId, out var already);
+            if (allocation.Amount - (item.OpenAmount - already) > 0.009m)
+                throw new BillingException("An allocation cannot exceed the invoice open amount.");
+            if (allocation.Amount - remainingPayment > 0.009m)
+                throw new BillingException("An allocation cannot exceed the unallocated payment amount.");
+            reserved[allocation.InvoiceId] = already + allocation.Amount;
+            remainingPayment -= allocation.Amount;
+        }
     }
 
     private async Task ApplyAllocationsAsync(string paymentId, BillingDebtorPaymentStorage payment, List<BillingAllocationDto> allocations)

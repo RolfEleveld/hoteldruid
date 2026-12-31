@@ -59,7 +59,8 @@ public class LedgerApiTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var accounts = await response.Content.ReadFromJsonAsync<List<ChartAccount>>(JsonOptions) ?? [];
         var codes = accounts.Select(account => account.Code ?? "").ToArray();
-        Assert.Equal(new[] { "1000", "1200", "2400", "4100", "4900", "6100", "2300", "2500" }, codes);
+        Assert.Equal(new[] { "1000", "1200", "2400", "4100", "4900", "6100", "2300", "2500", "1210" }, codes);
+        Assert.Contains(accounts, account => account.Code == "1210" && account.Group == "asset");
         Assert.Contains(accounts, account => account.Code == GuestDeposits && account.Group == "liability");
         Assert.Contains(accounts, account => account.Code == RoomRevenue && account.Group == "revenue");
         Assert.Contains(accounts, account => account.Code == "2300" && account.Group == "liability");
