@@ -10,6 +10,8 @@ public static class LedgerChargeKind
     public const string Commission = "Commission";
     public const string Reversal = "Reversal";
     public const string Payment = "Payment";
+    public const string Prepayment = "Prepayment";
+    public const string PrepaymentDeduction = "PrepaymentDeduction";
     public const string Other = "Other";
 
     public static string FromEntryType(string? entryType)

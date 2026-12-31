@@ -41,6 +41,8 @@ namespace HotelDruid.Shared.Configuration
         public CancellationPolicyDto? CancellationPolicy { get; set; }
         /// <summary>Days from invoice issue to due date for a company or agency debtor. Empty uses 14.</summary>
         public int? DefaultPaymentTermsDays { get; set; }
+        /// <summary>Whether VAT is charged on advance/prepayment invoices (Italy/EU default true). Per-property override via Settings["VatOnPrepayments:{propertyId}"].</summary>
+        public bool? VatOnPrepayments { get; set; }
         public Dictionary<string, string>? Settings { get; set; }
         // Add more configuration fields as needed
     }

@@ -123,13 +123,14 @@ public sealed partial class BillingService
 
     internal async Task MarkFolioChargesInvoicedAsync(string documentId, BillingDocumentStorage document)
     {
-        if (!string.Equals(document.Type, BillingDocumentType.Invoice, StringComparison.OrdinalIgnoreCase))
+        if (!IsInvoiceOrFinal(document.Type))
             return;
 
         var marked = false;
         foreach (var line in document.Lines)
         {
-            if (string.IsNullOrWhiteSpace(line.ChargeId))
+            if (string.IsNullOrWhiteSpace(line.ChargeId)
+                || string.Equals(line.ChargeKind, LedgerChargeKind.PrepaymentDeduction, StringComparison.OrdinalIgnoreCase))
                 continue;
             var charge = await _store.GetAsync<BillingChargeStorage>(ChargeCollection, line.ChargeId);
             if (charge is null)

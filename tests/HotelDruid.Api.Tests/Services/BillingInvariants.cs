@@ -36,7 +36,7 @@ public static class BillingInvariants
         }
 
         foreach (var invoice in documents.Where(row =>
-            string.Equals(row.Doc.Type, BillingDocumentType.Invoice, StringComparison.OrdinalIgnoreCase)
+            (BillingService.IsInvoiceOrFinal(row.Doc.Type) || BillingService.IsPrepayment(row.Doc.Type))
             && BillingDocumentState.IsIssuedFamily(row.Doc.State)))
         {
             var snapshot = await store.GetAsync<BillingIssuedSnapshotStorage>(BillingService.IssuedCollection, invoice.Id);
@@ -91,9 +91,12 @@ public static class BillingInvariants
         {
             var snapshot = await store.GetAsync<BillingIssuedSnapshotStorage>(BillingService.IssuedCollection, issued.Id);
             var gross = snapshot?.GrossTotal ?? issued.Doc.GrossTotal;
-            Assert.True(gross > 0, "Issued document " + issued.Id + " has gross " + gross + ".");
+            var hasPrepayDeduction = (snapshot?.PrepaymentDeductions.Count ?? issued.Doc.PrepaymentDeductions.Count) > 0;
+            Assert.True(hasPrepayDeduction ? gross >= 0 : gross > 0, "Issued document " + issued.Id + " has gross " + gross + ".");
             var issuedLines = snapshot?.Lines ?? issued.Doc.Lines;
-            Assert.DoesNotContain(issuedLines, line => line.Gross < 0 || line.Net < 0 || line.Tax < 0);
+            Assert.DoesNotContain(issuedLines, line =>
+                !string.Equals(line.ChargeKind, LedgerChargeKind.PrepaymentDeduction, StringComparison.OrdinalIgnoreCase)
+                && (line.Gross < 0 || line.Net < 0 || line.Tax < 0));
         }
 
         var chartNow = await services.GetRequiredService<IAccountChart>().CurrentAsync();
@@ -108,6 +111,11 @@ public static class BillingInvariants
                 continue;
             var bookingLedger = lines.Where(line => string.Equals(line.BookingId, bookingId, StringComparison.OrdinalIgnoreCase)).ToList();
             if (bookingLedger.Any(line => string.Equals(line.EntryType, "booking_policy_adjustment", StringComparison.OrdinalIgnoreCase)))
+                continue;
+            var relatedDoc = string.IsNullOrWhiteSpace(credit.Doc.RelatedDocumentId)
+                ? null
+                : documents.FirstOrDefault(d => string.Equals(d.Id, credit.Doc.RelatedDocumentId, StringComparison.OrdinalIgnoreCase)).Doc;
+            if (relatedDoc is not null && BillingService.IsPrepayment(relatedDoc.Type))
                 continue;
 
             var posted = bookingLedger.Where(line =>
@@ -165,7 +173,12 @@ public static class BillingInvariants
 
             var chargeable = bookingCharges.Sum(row => row.Charge.Gross);
             var singleInvoices = documents.Where(row =>
-                string.Equals(row.Doc.Type, BillingDocumentType.Invoice, StringComparison.OrdinalIgnoreCase)
+                BillingService.IsInvoiceOrFinal(row.Doc.Type)
+                && BillingDocumentState.IsIssuedFamily(row.Doc.State)
+                && string.IsNullOrWhiteSpace(row.Doc.GroupKey)
+                && string.Equals(row.Doc.BookingId, bookingId, StringComparison.OrdinalIgnoreCase)).ToList();
+            var singlePrepays = documents.Where(row =>
+                BillingService.IsPrepayment(row.Doc.Type)
                 && BillingDocumentState.IsIssuedFamily(row.Doc.State)
                 && string.IsNullOrWhiteSpace(row.Doc.GroupKey)
                 && string.Equals(row.Doc.BookingId, bookingId, StringComparison.OrdinalIgnoreCase)).ToList();
@@ -183,8 +196,26 @@ public static class BillingInvariants
                         .Sum(row => row.Doc.GrossTotal);
                 }
 
-                Assert.True(invoiced - chargeable <= 0.05m,
-                    "Booking " + bookingId + " folio invoices minus credit notes " + invoiced + " exceed chargeable " + chargeable + ".");
+                var prepayNet = 0m;
+                foreach (var prepay in singlePrepays)
+                {
+                    var pSnap = await store.GetAsync<BillingIssuedSnapshotStorage>(BillingService.IssuedCollection, prepay.Id);
+                    prepayNet += pSnap?.GrossTotal ?? prepay.Doc.GrossTotal;
+                    prepayNet -= documents.Where(row =>
+                        string.Equals(row.Doc.Type, BillingDocumentType.CreditNote, StringComparison.OrdinalIgnoreCase)
+                        && BillingDocumentState.IsIssuedFamily(row.Doc.State)
+                        && string.Equals(row.Doc.RelatedDocumentId, prepay.Id, StringComparison.OrdinalIgnoreCase))
+                        .Sum(row => row.Doc.GrossTotal);
+                }
+                var netBilled = invoiced + prepayNet;
+                Assert.True(netBilled - chargeable <= 0.05m,
+                    "Booking " + bookingId + " final + prepayment - credits (" + netBilled + ") exceed chargeable " + chargeable + ".");
+                var remainingOpen = bookingCharges.Sum(row => BillingChargeMath.RemainingBillable(row.Charge));
+                if (singlePrepays.Count > 0 && remainingOpen <= 0.01m && !bookingCharges.Any(c => c.Charge.Gross == 0))
+                {
+                    Assert.True(Math.Abs(netBilled - chargeable) <= 0.05m,
+                        "Booking " + bookingId + " final + prepayment - credits (" + netBilled + ") != chargeable (" + chargeable + ").");
+                }
 
                 var prepaidDocs = singleInvoices.Count(row => row.Doc.PrepaidAmount > 0);
                 Assert.True(prepaidDocs <= 1, "Booking " + bookingId + " deducted the same prepayment on more than one folio invoice.");
@@ -267,6 +298,39 @@ public static class BillingInvariants
             if (open > 0 || receivable != 0 || unallocated > 0)
                 Assert.True(Math.Abs(receivable - (open - unallocated)) < 0.05m,
                     "Debtor " + id + " receivable " + receivable + " does not match open items " + open + " minus unallocated " + unallocated + ".");
+        }
+
+        // Prepayment invariants: sum of prepayment deductions <= prepayments invoiced - credited
+        foreach (var prepay in documents.Where(row =>
+            BillingService.IsPrepayment(row.Doc.Type)
+            && BillingDocumentState.IsIssuedFamily(row.Doc.State)))
+        {
+            var pSnap = await store.GetAsync<BillingIssuedSnapshotStorage>(BillingService.IssuedCollection, prepay.Id);
+            var pGross = pSnap?.GrossTotal ?? prepay.Doc.GrossTotal;
+            var pCredited = documents.Where(row =>
+                string.Equals(row.Doc.Type, BillingDocumentType.CreditNote, StringComparison.OrdinalIgnoreCase)
+                && BillingDocumentState.IsIssuedFamily(row.Doc.State)
+                && string.Equals(row.Doc.RelatedDocumentId, prepay.Id, StringComparison.OrdinalIgnoreCase))
+                .Sum(row => row.Doc.GrossTotal);
+            var maxDeductible = pGross - pCredited;
+            Assert.True(prepay.Doc.DeductedAmount - maxDeductible <= 0.02m,
+                "Prepayment " + prepay.Id + " deducted " + prepay.Doc.DeductedAmount + " exceeds remaining " + maxDeductible + ".");
+
+            var deductedAcrossFinals = 0m;
+            foreach (var finalDoc in documents.Where(row =>
+                BillingService.IsInvoiceOrFinal(row.Doc.Type)
+                && BillingDocumentState.IsIssuedFamily(row.Doc.State)))
+            {
+                var fSnap = await store.GetAsync<BillingIssuedSnapshotStorage>(BillingService.IssuedCollection, finalDoc.Id);
+                var deductions = fSnap?.PrepaymentDeductions ?? finalDoc.Doc.PrepaymentDeductions;
+                deductedAcrossFinals += deductions
+                    .Where(d => string.Equals(d.PrepaymentDocumentId, prepay.Id, StringComparison.OrdinalIgnoreCase))
+                    .Sum(d => d.Gross);
+            }
+            Assert.True(deductedAcrossFinals - maxDeductible <= 0.02m,
+                "Sum of deductions (" + deductedAcrossFinals + ") for prepayment " + prepay.Id + " exceeds " + maxDeductible + ".");
+            Assert.True(Math.Abs(deductedAcrossFinals - prepay.Doc.DeductedAmount) <= 0.02m,
+                "Prepayment " + prepay.Id + " tracked DeductedAmount (" + prepay.Doc.DeductedAmount + ") != sum of final deductions (" + deductedAcrossFinals + ").");
         }
     }
 }

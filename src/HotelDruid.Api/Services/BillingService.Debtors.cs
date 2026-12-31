@@ -153,7 +153,7 @@ public sealed partial class BillingService
 
     internal async Task StampDebtorDueDateAsync(BillingDocumentStorage document)
     {
-        if (!string.Equals(document.Type, BillingDocumentType.Invoice, StringComparison.OrdinalIgnoreCase))
+        if (!IsInvoiceOrFinal(document.Type) && !IsPrepayment(document.Type))
             return;
         var debtor = await ResolveDebtorAsync(document);
         if (debtor is null)
@@ -166,7 +166,7 @@ public sealed partial class BillingService
 
     internal async Task ApplyDebtorIssueAsync(string documentId, BillingDocumentStorage document)
     {
-        if (!string.Equals(document.Type, BillingDocumentType.Invoice, StringComparison.OrdinalIgnoreCase))
+        if (!IsInvoiceOrFinal(document.Type) && !IsPrepayment(document.Type))
             return;
         var debtor = await ResolveDebtorAsync(document);
         if (debtor is null)
@@ -260,7 +260,7 @@ public sealed partial class BillingService
             var document = await _store.GetAsync<BillingDocumentStorage>(DocumentCollection, id);
             if (document is null || !BillingDocumentState.IsIssuedFamily(document.State))
                 continue;
-            if (string.Equals(document.Type, BillingDocumentType.Invoice, StringComparison.OrdinalIgnoreCase))
+            if (IsInvoiceOrFinal(document.Type) || IsPrepayment(document.Type))
                 await ApplyDebtorIssueAsync(id, document);
         }
     }

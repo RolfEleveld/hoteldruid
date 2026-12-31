@@ -43,6 +43,36 @@ public static class BillingEndpoints
             return Results.NoContent();
         }).HasRole(DeskRole.Administrator).WithName("LinkBookingPayers");
 
+        app.MapPost("/api/billing/prepayments", async (BillingPrepaymentRequest request, BillingService billing) =>
+        {
+            try
+            {
+                if (!string.IsNullOrWhiteSpace(request.BookingId) && request.Year > 0)
+                    await billing.MigrateBookingAsync(request.BookingId, request.Year);
+                var created = await billing.CreatePrepaymentDraftAsync(request);
+                return Results.Created($"/api/billing/documents/{created.Id}", created);
+            }
+            catch (BillingException ex) { return Error(ex); }
+        }).HasRole(DeskRole.Administrator).WithName("CreatePrepaymentDraft");
+
+        app.MapPost("/api/billing/documents/{id}/payments", async (string id, BillingPrepaymentPaymentRequest request, BillingService billing) =>
+        {
+            try { return Results.Created($"/api/billing/documents/{id}/payments", await billing.RecordPrepaymentPaymentAsync(id, request)); }
+            catch (BillingException ex) { return Error(ex); }
+        }).HasRole(DeskRole.Administrator).WithName("RecordPrepaymentPayment");
+
+        app.MapPost("/api/billing/documents/final", async (BillingDraftRequest request, BillingService billing) =>
+        {
+            try
+            {
+                if (!string.IsNullOrWhiteSpace(request.BookingId) && request.Year > 0)
+                    await billing.MigrateBookingAsync(request.BookingId, request.Year);
+                var created = await billing.CreateFinalDraftAsync(request);
+                return Results.Created($"/api/billing/documents/{created.Id}", created);
+            }
+            catch (BillingException ex) { return Error(ex); }
+        }).HasRole(DeskRole.Administrator).WithName("CreateFinalInvoiceDraft");
+
         app.MapPost("/api/billing/documents/draft", async (BillingDraftRequest request, BillingService billing) =>
         {
             try

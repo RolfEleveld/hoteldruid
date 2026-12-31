@@ -217,6 +217,7 @@ public sealed partial class BillingService
         };
 
         await FillFromFolioChargesAsync(document);
+        await ApplyPrepaymentDeductionsAsync(document);
         AssertBillableDocument(document);
         var id = await _store.CreateAsync(DocumentCollection, DocumentIndexName(document), document);
         return await ToDocumentDtoAsync(id, document);
@@ -326,6 +327,9 @@ public sealed partial class BillingService
             return await ToDocumentDtoAsync(id, stored);
         }
 
+        if (IsPrepayment(stored.Type))
+            return await IssuePrepaymentAsync(id, stored, request, idempotency);
+
         await EnsureMigratedAsync();
         await MigrateBookingAsync(stored.BookingId!, stored.Year);
         var booking = await LoadBookingAsync(stored.BookingId!, stored.Year);
@@ -344,6 +348,7 @@ public sealed partial class BillingService
             stored.FolioId = await ResolveInvoiceFolioAsync(stored.BookingId!, stored.Year, stored.FolioId);
             await FillFromFolioChargesAsync(stored);
         }
+        await ApplyPrepaymentDeductionsAsync(stored);
         AssertBillableDocument(stored);
         if (!string.IsNullOrWhiteSpace(stored.GroupKey))
             await AssertGroupInvoiceAllowedAsync(stored.GroupKey, await GroupMembersAsync(stored.GroupKey), id);
@@ -401,6 +406,7 @@ public sealed partial class BillingService
             await _store.UpdateAsync("bookings", stored.BookingId!, booking);
         }
 
+        await CommitPrepaymentDeductionsAsync(id, stored);
         await EnsurePostedAsync(id, stored);
         await AfterIssueAsync(id, stored);
         await MarkFolioChargesInvoicedAsync(id, stored);
@@ -612,9 +618,12 @@ public sealed partial class BillingService
     {
         if (document.Lines.Count == 0)
             throw new BillingException("The folio has nothing to invoice.");
-        if (document.Lines.Any(line => line.Gross < 0 || line.Net < 0 || line.Tax < 0))
+        var hasPrepaymentDeduction = document.PrepaymentDeductions.Count > 0;
+        if (document.Lines.Any(line =>
+            !string.Equals(line.ChargeKind, LedgerChargeKind.PrepaymentDeduction, StringComparison.OrdinalIgnoreCase)
+            && (line.Gross < 0 || line.Net < 0 || line.Tax < 0)))
             throw new BillingException("An invoice cannot contain a negative line.");
-        if (document.GrossTotal <= 0)
+        if (hasPrepaymentDeduction ? document.GrossTotal < 0 : document.GrossTotal <= 0)
             throw new BillingException("An invoice gross must be greater than zero.");
     }
 
@@ -634,6 +643,15 @@ public sealed partial class BillingService
         var credit = string.Equals(document.Type, BillingDocumentType.CreditNote, StringComparison.OrdinalIgnoreCase);
         if (credit)
         {
+            if (!string.IsNullOrWhiteSpace(document.RelatedDocumentId))
+            {
+                var related = await _store.GetAsync<BillingDocumentStorage>(DocumentCollection, document.RelatedDocumentId);
+                if (related is not null && IsPrepayment(related.Type))
+                {
+                    await PostPrepaymentCreditAsync(documentId, document, related, when);
+                    return;
+                }
+            }
             if (existing.Any(line => string.Equals(line.ChargeKind, LedgerChargeKind.Adjustment, StringComparison.OrdinalIgnoreCase)
                 || string.Equals(line.EntryType, "booking_policy_adjustment", StringComparison.OrdinalIgnoreCase)))
             {
@@ -662,6 +680,12 @@ public sealed partial class BillingService
             }
 
             await PostCreditReversalAsync(documentId, document, when);
+            return;
+        }
+
+        if (IsPrepayment(document.Type))
+        {
+            await PostPrepaymentIssueAsync(documentId, document, when);
             return;
         }
 
@@ -859,7 +883,13 @@ public sealed partial class BillingService
 
     private async Task<decimal> AppliedAmountAsync(string bookingId, BookingStorageModel booking)
     {
-        var lines = await _ledger.GetEntriesForBookingAsync(bookingId, DateTime.MinValue, DateTime.MaxValue);
+        var lines = (await _ledger.GetEntriesForBookingAsync(bookingId, DateTime.MinValue, DateTime.MaxValue))
+            .Where(line => !string.Equals(line.SourceType, "billing-prepayment-payment", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(line.SourceType, "billing-prepayment-settlement", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(line.EntryType, "billing_prepayment_invoice", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(line.EntryType, "billing_prepayment_credit", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(line.EntryType, "billing_prepayment_refund", StringComparison.OrdinalIgnoreCase))
+            .ToList();
         var chart = await _charts.CurrentAsync();
         var totals = BookingLedgerTotals.From(lines, chart);
         var postedPrepaid = lines
@@ -1142,6 +1172,8 @@ public sealed partial class BillingService
             stored.DueDate = snapshot.DueDate ?? stored.DueDate;
             stored.PaymentTermsDays = snapshot.PaymentTermsDays > 0 ? snapshot.PaymentTermsDays : stored.PaymentTermsDays;
             stored.DebtorId = snapshot.DebtorId ?? stored.DebtorId;
+            if (snapshot.PrepaymentDeductions.Count > 0)
+                stored.PrepaymentDeductions = snapshot.PrepaymentDeductions;
         }
 
         return new BillingDocumentDto(
@@ -1187,7 +1219,12 @@ public sealed partial class BillingService
             stored.CommissionChannel,
             stored.DueDate,
             stored.PaymentTermsDays,
-            stored.DebtorId);
+            stored.DebtorId,
+            stored.PaidAmount,
+            stored.DeductedAmount,
+            stored.PrepaymentDeductions.Count > 0
+                ? stored.PrepaymentDeductions.Select(d => new BillingPrepaymentDeductionDto(d.PrepaymentDocumentId, d.PrepaymentNumber, d.Net, d.Tax, d.Gross, d.TaxRate, d.TaxCategory)).ToList()
+                : null);
     }
 
     private static BillingIssuedSnapshotStorage ToSnapshot(string id, BillingDocumentStorage stored) => new()
@@ -1230,7 +1267,8 @@ public sealed partial class BillingService
         CommissionChannel = stored.CommissionChannel,
         DueDate = stored.DueDate,
         PaymentTermsDays = stored.PaymentTermsDays,
-        DebtorId = stored.DebtorId
+        DebtorId = stored.DebtorId,
+        PrepaymentDeductions = stored.PrepaymentDeductions
     };
 
     private static BillingPartySnapshotStorage SellerFrom(SystemConfiguration config)

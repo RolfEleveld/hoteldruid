@@ -122,6 +122,35 @@ public sealed class BillingDocumentStorage
     public DateOnly? DueDate { get; set; }
     public int PaymentTermsDays { get; set; }
     public string? DebtorId { get; set; }
+    public decimal PaidAmount { get; set; }
+    public decimal DeductedAmount { get; set; }
+    public List<BillingPrepaymentDeductionStorage> PrepaymentDeductions { get; set; } = [];
+}
+
+public sealed class BillingPrepaymentDeductionStorage
+{
+    public string? PrepaymentDocumentId { get; set; }
+    public string? PrepaymentNumber { get; set; }
+    public decimal Net { get; set; }
+    public decimal Tax { get; set; }
+    public decimal Gross { get; set; }
+    public decimal TaxRate { get; set; }
+    public string? TaxCategory { get; set; }
+}
+
+public sealed class BillingPrepaymentPaymentStorage
+{
+    public string? DocumentId { get; set; }
+    public string? BookingId { get; set; }
+    public int Year { get; set; }
+    public string? FolioId { get; set; }
+    public string? DebtorId { get; set; }
+    public decimal Amount { get; set; }
+    public string? Method { get; set; }
+    public string? Reference { get; set; }
+    public DateTime PostedUtc { get; set; }
+    public string? IdempotencyKey { get; set; }
+    public string? CreatedBy { get; set; }
 }
 
 /// <summary>Immutable issued snapshot. Written once. Later reads never rebuild it from the live folio.</summary>
@@ -166,6 +195,7 @@ public sealed class BillingIssuedSnapshotStorage
     public DateOnly? DueDate { get; set; }
     public int PaymentTermsDays { get; set; }
     public string? DebtorId { get; set; }
+    public List<BillingPrepaymentDeductionStorage> PrepaymentDeductions { get; set; } = [];
 }
 
 public sealed class GroupFolioStorage

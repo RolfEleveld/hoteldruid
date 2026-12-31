@@ -60,7 +60,9 @@ public static class En16931Invoice
             grand,
             prepaid,
             due,
-            string.Equals(snapshot.Type, BillingDocumentType.CreditNote, StringComparison.OrdinalIgnoreCase) ? "381" : "380",
+            string.Equals(snapshot.Type, BillingDocumentType.CreditNote, StringComparison.OrdinalIgnoreCase) ? "381"
+                : string.Equals(snapshot.Type, BillingDocumentType.PrepaymentInvoice, StringComparison.OrdinalIgnoreCase) ? "386"
+                : "380",
             snapshot.RelatedNumber);
     }
 
