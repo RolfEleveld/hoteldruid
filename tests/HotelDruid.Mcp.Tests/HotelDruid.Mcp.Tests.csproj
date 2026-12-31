@@ -25,7 +25,7 @@
 
   <!-- The optional FatturaPA add-on ships beside the API but is not a reference; place it beside the test host too. -->
   <Target Name="CopyFatturaPaAddOnToTestOutput" AfterTargets="Build">
-    <MSBuild Projects="..\..\src\HotelDruid.Billing.FatturaPA\HotelDruid.Billing.FatturaPA.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration)">
+    <MSBuild Projects="..\..\src\HotelDruid.Billing.FatturaPA\HotelDruid.Billing.FatturaPA.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration);RuntimeIdentifier=;SelfContained=false">
       <Output TaskParameter="TargetOutputs" ItemName="_FatturaPaAddOnTest" />
     </MSBuild>
     <Copy SourceFiles="@(_FatturaPaAddOnTest)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
