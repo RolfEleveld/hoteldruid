@@ -265,7 +265,7 @@ public sealed class McpParityTests
         var transport = new HttpClientTransport(
             new HttpClientTransportOptions
             {
-                Endpoint = new Uri(mcpHttp.BaseAddress!, "mcp"),
+                Endpoint = new Uri(mcpHttp.BaseAddress!, "mcp?mode=full"),
                 Name = "hoteldruid-parity-test"
             },
             mcpHttp,

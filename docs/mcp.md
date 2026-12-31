@@ -55,6 +55,95 @@ These were the cuts.
 
 Annotations use the MCP names `readOnlyHint`, `destructiveHint`, `idempotentHint`, and `openWorldHint`. The SDK sets them from `ReadOnly`, `Destructive`, `Idempotent`, and `OpenWorld`. Tool results use structured content so the next call can take an id without parsing prose.
 
+## Every action, and two listing modes
+
+Every HTTP action of the hotel is also an MCP action. The server derives one action per API route from the route metadata (`api_<method>_<path>`, for example `api_get_rooms`), next to the desk tools above. A parity test fails when a route has no MCP action, except the infrastructure routes `/mcp`, `/openapi/{documentName}.json`, `/health`, and `/health/ready`.
+
+Add-ons contribute their own actions through `IMcpToolContributor`. Channels, personal access tokens, and FatturaPA add their actions only while they are enabled, and enabling one takes effect without a restart. A disabled add-on contributes nothing.
+
+Listing every action at once is large (about 330 tools, over 200 KB), which does not fit a moderate model with a small context. The server therefore has two listing modes.
+
+| Mode | `tools/list` returns |
+| --- | --- |
+| `compact` (default) | Four discovery tools (`list_areas`, `search_actions`, `describe_action`, `call_action`) and ten desk tools: `search_hotel`, `find_availability`, `read_booking`, `create_reservation`, `change_reservation`, `cancel_reservation`, `check_in`, `check_out`, `read_booking_account`, `take_payment`. The desk tools are listed with a one-line description and argument names and types only. 14 tools, about 5 KB. |
+| `full` | Every desk tool and every derived action, with full schemas, as before. |
+
+The mode is chosen per connection by the query on the MCP URL: `/mcp?mode=full` or `/mcp?mode=compact`. Without a query, the system setting `McpToolListMode` decides, and when that is empty the mode is `compact`. The mode only changes what is listed. A client that already knows an action name can still call it directly in either mode, and a disabled add-on's actions stay refused.
+
+### Discovery tools
+
+| Tool | Arguments | Returns |
+| --- | --- | --- |
+| `list_areas` | none | `core`: the areas with their action counts. `addOns`: each enabled add-on as an area (`channels`, `pat`, `fatturapa`). |
+| `search_actions` | `query?`, `area?`, `page?` | `name`, `area`, and a one-line `summary` per action, 20 per page, with `total` and `pages`. |
+| `describe_action` | `name` | The full description, the complete input schema, the HTTP route for derived actions, and the authorization (roles and PAT scopes) of the action. |
+| `call_action` | `name`, `arguments?`, `detail?` | Runs the action exactly as a direct call would, through the hotel HTTP pipeline with the caller's sign-in or PAT. `detail` is `summary` (default) or `full`. |
+
+### Area hierarchy
+
+```
+hotel
+  core
+    bookings      bookings, booking costs and guests, cancelled bookings, stay groups, assignment rules
+    rooms
+    guests        clients, bookers, guest files, retention
+    tariffs       tariffs, tariff assignments, tariff seasons
+    billing       invoices, credit notes, payers, folios, debtors, dunning, e-invoice
+    ledger
+    money         payments, cash registers, POS sales, expenses, money history
+    link          sync between hotel desks
+    access        access principals, users, groups, privileges, relations
+    documents     documents, contract templates
+    messages      dispatch and messages
+    inbox         Received inbox
+    reports       reports and calendar
+    night-audit   night audit and guest file
+    inventory     inventory, warehouses, assets, extra costs, periods
+    export-import
+    system        system, settings, status
+  add-ons (only while enabled)
+    channels
+    pat
+    fatturapa
+```
+
+The desk tools are placed in the area they belong to, so `search_actions` finds desk tools and derived actions together.
+
+### Summary results
+
+`call_action` returns a summary unless `detail` is `full`:
+
+- A list longer than 10 items keeps the first 10 and ends with `{"_more": n, "_total": count}`.
+- A string longer than 300 characters is cut and marked with its original length.
+- Objects keep all their fields; nested lists and strings follow the rules above.
+- If the result is still longer than 4000 characters, nested objects below depth 2 are replaced by their field names.
+- A trimmed result carries `_summary`. Errors are returned unchanged.
+- `detail=full` returns the complete payload.
+
+### Example flow
+
+```
+tools/list
+  -> list_areas, search_actions, describe_action, call_action, and the ten desk tools
+
+list_areas
+  -> core: bookings (…), rooms (…), billing (…), ledger (…); addOns: (none while disabled)
+
+search_actions { "area": "billing", "query": "dunning" }
+  -> { "total": …, "actions": [ { "name": "api_get_billing_dunning_preview", "summary": "Execute GET /api/billing/dunning/preview." }, … ] }
+
+describe_action { "name": "api_get_billing_dunning_preview" }
+  -> input schema (asOf, …) and "Requires Administrator role. Enforced by the hotel HTTP pipeline…"
+
+call_action { "name": "api_get_billing_dunning_preview", "arguments": { "asOf": "2026-12-31" } }
+  -> summary of the preview
+
+call_action { "name": "api_get_billing_dunning_preview", "arguments": { "asOf": "2026-12-31" }, "detail": "full" }
+  -> complete preview
+```
+
+Nothing runs between calls. The discovery tools read the route table and the stored settings when they are called, and store nothing of their own.
+
 ## Resources and prompts
 
 Resources are for reading without a tool call.

@@ -209,7 +209,7 @@ public sealed class HotelScenarios(HotelFixture hotel)
         var transport = new HttpClientTransport(
             new HttpClientTransportOptions
             {
-                Endpoint = new Uri(mcpHttp.BaseAddress!, "mcp"),
+                Endpoint = new Uri(mcpHttp.BaseAddress!, "mcp?mode=full"),
                 Name = "hoteldruid-test"
             },
             mcpHttp,
