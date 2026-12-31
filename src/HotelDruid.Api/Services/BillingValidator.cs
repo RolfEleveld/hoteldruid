@@ -32,9 +32,8 @@ public static class BillingValidator
         if (!string.Equals(state, BillingDocumentState.Draft, StringComparison.OrdinalIgnoreCase)
             && !BillingDocumentState.IsIssuedFamily(state))
             return "Only a draft can be issued.";
-        if (!string.Equals(type, BillingDocumentType.Invoice, StringComparison.OrdinalIgnoreCase)
-            && !string.Equals(type, BillingDocumentType.CreditNote, StringComparison.OrdinalIgnoreCase))
-            return "This step issues Invoice and CreditNote documents. Prepayment invoices and final invoices are reserved for later steps.";
+        if (!BillingDocumentType.IsKnown(type))
+            return "Document type must be Invoice, CreditNote, PrepaymentInvoice, or FinalInvoice.";
         return null;
     }
 

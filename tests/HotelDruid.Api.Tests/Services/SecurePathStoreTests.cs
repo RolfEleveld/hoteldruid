@@ -19,6 +19,8 @@ public sealed class SecurePathStoreTests : IDisposable
     [Fact]
     public async Task Enabling_secure_path_encrypts_existing_hotel_files_and_keeps_the_key_outside_the_data_root()
     {
+        // The stored file is checked for the plaintext JSON property names rather than the short value
+        // "101", which can occur by chance inside the base64 ciphertext and made this check fail at random.
         var id = await _hotel.Store.CreateAsync("rooms", "101", new RoomStorageModel
         {
             Name = "101",
@@ -31,7 +33,9 @@ public sealed class SecurePathStoreTests : IDisposable
         var indexPath = Path.Combine(_hotel.DataRoot, "collections", "rooms", "_index.json");
         AssertEnvelope(roomPath);
         AssertEnvelope(indexPath);
-        Assert.DoesNotContain("101", await File.ReadAllTextAsync(roomPath), StringComparison.Ordinal);
+        var storedRoom = await File.ReadAllTextAsync(roomPath);
+        Assert.DoesNotContain("\"capacity\"", storedRoom, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("\"houseNumber\"", storedRoom, StringComparison.OrdinalIgnoreCase);
 
         var keyPath = Path.Combine(_hotel.KeyDirectory, "storage", "rooms.key");
         Assert.True(File.Exists(keyPath));

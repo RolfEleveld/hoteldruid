@@ -190,7 +190,10 @@ public record BillingDocumentDto(
     string? CommissionChannel = null,
     DateOnly? DueDate = null,
     int PaymentTermsDays = 0,
-    string? DebtorId = null);
+    string? DebtorId = null,
+    decimal PaidAmount = 0,
+    decimal DeductedAmount = 0,
+    List<BillingPrepaymentDeductionDto>? PrepaymentDeductions = null);
 
 public record BillingIssueRequest(string? IdempotencyKey = null, string? CreatedBy = null);
 
@@ -226,3 +229,43 @@ public record BillingPayerWriteDto(
     string? Currency = null);
 
 public record BookingBillingLinkDto(string? DefaultPayerId = null, List<string>? PayerIds = null);
+
+public record BillingPrepaymentRequest(
+    string? BookingId = null,
+    int Year = 0,
+    string? GroupKey = null,
+    string? FolioId = null,
+    string? PayerId = null,
+    decimal? Amount = null,
+    decimal? Percent = null,
+    string? Description = null,
+    decimal? TaxRate = null,
+    bool? VatOnPrepayments = null,
+    string? Currency = null,
+    decimal? ExchangeRate = null);
+
+public record BillingPrepaymentPaymentRequest(
+    decimal Amount = 0,
+    string? Method = null,
+    string? Reference = null,
+    string? IdempotencyKey = null,
+    string? CreatedBy = null);
+
+public record BillingPrepaymentPaymentDto(
+    string? Id = null,
+    string? DocumentId = null,
+    string? BookingId = null,
+    decimal Amount = 0,
+    string? Method = null,
+    string? Reference = null,
+    DateTime? PostedUtc = null,
+    string? IdempotencyKey = null);
+
+public record BillingPrepaymentDeductionDto(
+    string? PrepaymentDocumentId = null,
+    string? PrepaymentNumber = null,
+    decimal Net = 0,
+    decimal Tax = 0,
+    decimal Gross = 0,
+    decimal TaxRate = 0,
+    string? TaxCategory = null);

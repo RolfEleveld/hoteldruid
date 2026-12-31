@@ -122,6 +122,35 @@ public sealed class BillingDocumentStorage
     public DateOnly? DueDate { get; set; }
     public int PaymentTermsDays { get; set; }
     public string? DebtorId { get; set; }
+    public decimal PaidAmount { get; set; }
+    public decimal DeductedAmount { get; set; }
+    public List<BillingPrepaymentDeductionStorage> PrepaymentDeductions { get; set; } = [];
+}
+
+public sealed class BillingPrepaymentDeductionStorage
+{
+    public string? PrepaymentDocumentId { get; set; }
+    public string? PrepaymentNumber { get; set; }
+    public decimal Net { get; set; }
+    public decimal Tax { get; set; }
+    public decimal Gross { get; set; }
+    public decimal TaxRate { get; set; }
+    public string? TaxCategory { get; set; }
+}
+
+public sealed class BillingPrepaymentPaymentStorage
+{
+    public string? DocumentId { get; set; }
+    public string? BookingId { get; set; }
+    public int Year { get; set; }
+    public string? FolioId { get; set; }
+    public string? DebtorId { get; set; }
+    public decimal Amount { get; set; }
+    public string? Method { get; set; }
+    public string? Reference { get; set; }
+    public DateTime PostedUtc { get; set; }
+    public string? IdempotencyKey { get; set; }
+    public string? CreatedBy { get; set; }
 }
 
 /// <summary>Immutable issued snapshot. Written once. Later reads never rebuild it from the live folio.</summary>
@@ -166,6 +195,7 @@ public sealed class BillingIssuedSnapshotStorage
     public DateOnly? DueDate { get; set; }
     public int PaymentTermsDays { get; set; }
     public string? DebtorId { get; set; }
+    public List<BillingPrepaymentDeductionStorage> PrepaymentDeductions { get; set; } = [];
 }
 
 public sealed class GroupFolioStorage
@@ -253,6 +283,8 @@ public sealed class BillingDebtorStorage
     public string? Language { get; set; }
     public string? Currency { get; set; }
     public DateTime CreatedUtc { get; set; }
+    public bool DunningPaused { get; set; }
+    public string? DunningPauseReason { get; set; }
 }
 
 public sealed class BillingOpenItemStorage
@@ -266,7 +298,72 @@ public sealed class BillingOpenItemStorage
     public decimal OpenAmount { get; set; }
     public string? BookingId { get; set; }
     public int Year { get; set; }
+    public string? PayerId { get; set; }
+    public string? PayerName { get; set; }
+    public string? PayerKind { get; set; }
+    public string? Currency { get; set; }
+    public string? Language { get; set; }
+    public string? PropertyId { get; set; }
+    public bool DunningPaused { get; set; }
+    public string? DunningPauseReason { get; set; }
+    public int DunningLevel { get; set; }
+    public DateTime? LastDunnedUtc { get; set; }
+    public List<BillingDunningHistoryStorage> DunningHistory { get; set; } = [];
     public List<BillingAllocationStorage> Allocations { get; set; } = [];
+}
+
+public sealed class BillingDunningHistoryStorage
+{
+    public int Level { get; set; }
+    public string? LevelName { get; set; }
+    public DateOnly Date { get; set; }
+    public string? DunningDocumentId { get; set; }
+    public string? ReferenceNumber { get; set; }
+    public decimal FeeAmount { get; set; }
+    public decimal InterestAmount { get; set; }
+}
+
+public sealed class BillingDunningDocumentStorage
+{
+    public string? ReferenceNumber { get; set; }
+    public string? InvoiceId { get; set; }
+    public string? InvoiceNumber { get; set; }
+    public string? DebtorId { get; set; }
+    public string? PayerId { get; set; }
+    public string? PayerName { get; set; }
+    public string? PayerKind { get; set; }
+    public string? BookingId { get; set; }
+    public int Year { get; set; }
+    public string? PropertyId { get; set; }
+    public int Level { get; set; }
+    public string? LevelName { get; set; }
+    public DateOnly IssueDate { get; set; }
+    public DateOnly DueDate { get; set; }
+    public int DaysOverdue { get; set; }
+    public decimal OpenAmount { get; set; }
+    public decimal FeeAmount { get; set; }
+    public decimal InterestAmount { get; set; }
+    public decimal TotalDue { get; set; }
+    public string? Currency { get; set; }
+    public string? Language { get; set; }
+    public DateTime CreatedUtc { get; set; }
+    public string? CreatedBy { get; set; }
+    public DateTime? SentUtc { get; set; }
+    public string? SentBy { get; set; }
+    public string? SentChannel { get; set; }
+    public string? SentNote { get; set; }
+}
+
+public sealed class BillingDunningRunStorage
+{
+    public DateTime RunUtc { get; set; }
+    public DateOnly AsOf { get; set; }
+    public string? TriggeredBy { get; set; }
+    public string? PropertyId { get; set; }
+    public int EvaluatedCount { get; set; }
+    public int IssuedCount { get; set; }
+    public int SkippedPausedCount { get; set; }
+    public List<string> DocumentIds { get; set; } = [];
 }
 
 public sealed class BillingAllocationStorage

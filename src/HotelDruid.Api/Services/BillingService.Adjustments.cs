@@ -14,8 +14,8 @@ public sealed partial class BillingService
         var related = await _store.GetAsync<BillingDocumentStorage>(DocumentCollection, relatedDocumentId)
             ?? throw new BillingException("Document not found.", 404);
         if (!BillingDocumentState.IsIssuedFamily(related.State)
-            || !string.Equals(related.Type, BillingDocumentType.Invoice, StringComparison.OrdinalIgnoreCase))
-            throw new BillingException("A credit note needs an issued invoice.", 409);
+            || (!IsInvoiceOrFinal(related.Type) && !IsPrepayment(related.Type)))
+            throw new BillingException("A credit note needs an issued invoice or prepayment invoice.", 409);
 
         var snapshot = await GetIssuedSnapshotAsync(relatedDocumentId)
             ?? throw new BillingException("Issued snapshot not found.", 404);

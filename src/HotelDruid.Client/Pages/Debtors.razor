@@ -92,7 +92,79 @@
             <div class="col-3">
                 <button type="button" class="btn btn-primary" data-testid="debtor-pay" @onclick="RecordPaymentAsync">@L["debtors.recordPayment", "Record payment"]</button>
             </div>
+            <div class="col-3">
+                <button type="button" class="btn btn-outline-secondary" data-testid="debtor-dunning-pause" @onclick="ToggleDebtorPauseAsync">
+                    @(selected.DunningPaused ? L["dunning.resume", "Resume dunning"] : L["dunning.pause", "Pause dunning"])
+                </button>
+            </div>
         </div>
+    }
+
+    <hr />
+    <h6>@L["dunning.title", "Dunning"]</h6>
+    <div class="d-flex gap-2 mb-2">
+        <button type="button" class="btn btn-sm btn-outline-primary" data-testid="dunning-preview" @onclick="LoadDunningAsync">@L["dunning.preview", "Preview overdue"]</button>
+        <button type="button" class="btn btn-sm btn-warning" data-testid="dunning-run" @onclick="RunDunningAsync">@L["dunning.run", "Issue dunning notices"]</button>
+    </div>
+    @if (dunningPreview.Count > 0)
+    {
+        <table class="table table-sm" data-testid="dunning-preview-table">
+            <thead>
+                <tr>
+                    <th>@L["debtors.invoice", "Invoice"]</th>
+                    <th>@L["debtors.name", "Payer"]</th>
+                    <th>@L["dunning.overdue", "Days"]</th>
+                    <th>@L["dunning.level", "Level"]</th>
+                    <th class="text-end">@L["debtors.open", "Open"]</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in dunningPreview)
+                {
+                    <tr>
+                        <td>@item.InvoiceNumber</td>
+                        <td>@item.PayerName</td>
+                        <td>@item.DaysOverdue</td>
+                        <td>@item.NextLevelName (@(item.Paused ? "Paused" : item.Eligible ? "Ready" : "Issued"))</td>
+                        <td class="text-end">@item.OpenAmount.ToString("0.00")</td>
+                        <td>
+                            <button type="button" class="btn btn-sm btn-link p-0" @onclick="() => ToggleItemPauseAsync(item)">
+                                @(item.Paused ? L["dunning.resume", "Resume"] : L["dunning.pause", "Pause"])
+                            </button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+    @if (dunningDocs.Count > 0)
+    {
+        <table class="table table-sm" data-testid="dunning-docs-table">
+            <thead>
+                <tr>
+                    <th>@L["dunning.ref", "Reference"]</th>
+                    <th>@L["debtors.invoice", "Invoice"]</th>
+                    <th>@L["debtors.name", "Payer"]</th>
+                    <th>@L["dunning.level", "Level"]</th>
+                    <th class="text-end">@L["dunning.total", "Total due"]</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var doc in dunningDocs)
+                {
+                    <tr>
+                        <td>@doc.ReferenceNumber</td>
+                        <td>@doc.InvoiceNumber</td>
+                        <td>@doc.PayerName</td>
+                        <td>@doc.LevelName</td>
+                        <td class="text-end">@doc.TotalDue.ToString("0.00")</td>
+                        <td><a href="@FinanceApi.GetDunningDocumentRenderUrl(doc.Id!, doc.Language)" target="_blank">@L["dunning.view", "View"]</a></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
     }
 </div>
 
@@ -100,12 +172,17 @@
     private List<BillingDebtorDto>? debtors;
     private BillingDebtorDto? selected;
     private List<BillingOpenItemDto> openItems = [];
+    private List<BillingDunningPreviewItemDto> dunningPreview = [];
+    private List<BillingDunningDocumentDto> dunningDocs = [];
     private decimal payAmount;
     private string payInvoiceId = "";
     private string errorMsg = "";
 
     protected override async Task OnInitializedAsync()
-        => debtors = await FinanceApi.ListDebtorsAsync();
+    {
+        debtors = await FinanceApi.ListDebtorsAsync();
+        dunningDocs = await FinanceApi.ListDunningDocumentsAsync();
+    }
 
     private async Task SelectAsync(BillingDebtorDto debtor)
     {
@@ -132,5 +209,35 @@
         debtors = await FinanceApi.ListDebtorsAsync();
         selected = debtors.FirstOrDefault(row => row.Id == selected.Id) ?? selected;
         await SelectAsync(selected);
+    }
+
+    private async Task LoadDunningAsync()
+    {
+        dunningPreview = await FinanceApi.PreviewDunningAsync();
+        dunningDocs = await FinanceApi.ListDunningDocumentsAsync();
+    }
+
+    private async Task RunDunningAsync()
+    {
+        await FinanceApi.RunDunningAsync();
+        await LoadDunningAsync();
+    }
+
+    private async Task ToggleDebtorPauseAsync()
+    {
+        if (selected?.Id is null) return;
+        var updated = await FinanceApi.PauseDebtorDunningAsync(selected.Id, new BillingDunningPauseRequest(!selected.DunningPaused, selected.DunningPaused ? null : "Dispute"));
+        if (updated is not null)
+        {
+            selected = updated;
+            debtors = await FinanceApi.ListDebtorsAsync();
+        }
+    }
+
+    private async Task ToggleItemPauseAsync(BillingDunningPreviewItemDto item)
+    {
+        if (string.IsNullOrWhiteSpace(item.InvoiceId)) return;
+        await FinanceApi.PauseOpenItemDunningAsync(item.InvoiceId, new BillingDunningPauseRequest(!item.Paused, item.Paused ? null : "Dispute"));
+        await LoadDunningAsync();
     }
 }

@@ -183,6 +183,7 @@ public static class DeskAccess
             "performance" => "reports",
             "night-audit" => "night-audits",
             "debtors" => "billing/debtors",
+            "dunning" => "billing/dunning",
             _ => segment
         };
     }

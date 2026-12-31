@@ -144,6 +144,13 @@ public sealed class CancellationPolicyService
         await _billing.EnsurePolicyChargesAsync(bookingId, booking.Year);
         if (invoiced)
             await _billing.CreditPolicyReliefAsync(bookingId, booking.Year, actor);
+        else
+        {
+            var cfg = await _configStore.GetAsync() ?? new SystemConfiguration();
+            var tax = TaxPolicy.From(cfg.Settings);
+            var grossPenalty = StayTax.Split(penalty, tax.Stay, tax.Inclusive).Guest;
+            await _billing.RefundPrepaymentsForCancellationAsync(bookingId, booking.Year, grossPenalty, actor, booking.PolicyOutcome);
+        }
         await _commissions.RefreshForBookingAsync(bookingId, booking);
         return preview with { PenaltyAmount = penalty, RefundAmount = Math.Max(0, preview.StayAmount - penalty) };
     }
@@ -180,13 +187,17 @@ public sealed class CancellationPolicyService
 
     private async Task CreditIfInvoicedAsync(string bookingId, BookingStorageModel booking, decimal stay, decimal penalty, string? actor)
     {
-        var issued = (await _billing.ListDocumentsAsync(bookingId, booking.Year))
-            .Where(row => string.Equals(row.Type, BillingDocumentType.Invoice, StringComparison.OrdinalIgnoreCase)
+        var docs = await _billing.ListDocumentsAsync(bookingId, booking.Year);
+        var issued = docs
+            .Where(row => BillingService.IsInvoiceOrFinal(row.Type)
                 && BillingDocumentState.IsIssuedFamily(row.State))
             .OrderByDescending(row => row.IssuedUtc)
             .FirstOrDefault();
         if (issued?.Id is null)
+        {
+            await _billing.RefundPrepaymentsForCancellationAsync(bookingId, booking.Year, penalty, actor, booking.PolicyOutcome);
             return;
+        }
 
         var credit = Math.Max(0, stay - penalty) + booking.PolicyCityTaxCredit;
         if (credit <= 0)

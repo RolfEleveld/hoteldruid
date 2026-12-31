@@ -358,6 +358,25 @@ public sealed class BillingLedgerRegressionTests : IAsyncLifetime
         var lateResp = await _client.PostAsJsonAsync($"/api/bookings/{lateStay.Year}/{lateStay.BookingId}/late-arrival", new PolicyApplyRequest(StayPolicyEvent.LateArrival, "next day"));
         Assert.True(lateResp.IsSuccessStatusCode, await lateResp.Content.ReadAsStringAsync());
         await BillingInvariants.AssertAsync(_factory.Services);
+
+        // Prepayment -> payment -> final settlement in the same seeded run
+        var prepayStay = await SeedStayAsync(arrival: FixedNow.Date.AddDays(10), departure: FixedNow.Date.AddDays(12), addExtra: false);
+        var prepayDraft = await PostAsync<BillingDocumentDto>("/api/billing/prepayments", new BillingPrepaymentRequest(
+            BookingId: prepayStay.BookingId, Year: prepayStay.Year, Percent: 50m));
+        var prepayIssued = await IssueAsync(prepayDraft.Id!);
+        var prepayPay = await _client.PostAsJsonAsync($"/api/billing/documents/{prepayIssued.Id}/payments", new BillingPrepaymentPaymentRequest(
+            prepayIssued.GrossTotal, "transfer", "SEQ-PRE", "seq-pre-pay"));
+        Assert.True(prepayPay.IsSuccessStatusCode, await prepayPay.Content.ReadAsStringAsync());
+        var finalDraft = await PostAsync<BillingDocumentDto>("/api/billing/documents/final", new BillingDraftRequest(
+            prepayStay.BookingId, prepayStay.Year));
+        await IssueAsync(finalDraft.Id!);
+        await BillingInvariants.AssertAsync(_factory.Services);
+
+        // Dunning preview and run on open items keep invariants intact
+        var dunRun = await _client.PostAsync("/api/billing/dunning/run", null);
+        Assert.True(dunRun.IsSuccessStatusCode, await dunRun.Content.ReadAsStringAsync());
+        await BillingInvariants.AssertAsync(_factory.Services);
+        await BillingInvariants.AssertAsync(_factory.Services);
     }
 
 

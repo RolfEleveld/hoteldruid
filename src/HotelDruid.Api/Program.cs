@@ -163,6 +163,11 @@ builder.Services.AddSingleton<BillingSequenceStore>();
 builder.Services.AddSingleton<BillingFault>();
 builder.Services.AddSingleton<BillingWriteAhead>();
 builder.Services.AddSingleton<BillingService>();
+// Optional billing add-ons (e.g. Italian FatturaPA) are not referenced at compile time and are not
+// loaded here. BillingAddOnLoader loads an add-on from the app folder only when it is enabled with a valid registration.
+builder.Services.AddSingleton<BillingAddOnLoader>();
+builder.Services.AddSingleton<IEInvoiceFormat, FatturaPaAddOnFormat>();
+builder.Services.AddSingleton<IEInvoiceTransmissionService, FatturaPaAddOnTransmission>();
 builder.Services.AddSingleton<ChannelCommissionService>();
 builder.Services.AddSingleton<CancellationPolicyService>();
 builder.Services.AddHostedService<BillingMigrationHostedService>();
@@ -527,6 +532,10 @@ app.MapPut("/api/system/configuration", async (HttpContext httpContext, SystemCo
 
     if (!AccountChart.TryResolve(config.AccountingStandard, config.AccountCodes, out var chart, out var chartError))
         return Results.BadRequest(new { error = chartError });
+
+    var fatturaPaError = FatturaPaRegistration.ValidateActivation(config.FatturaPa);
+    if (fatturaPaError is not null)
+        return Results.BadRequest(new { error = fatturaPaError });
 
     var previous = await configurationStore.GetAsync();
     config.AccountingStandard = chart.StandardId;

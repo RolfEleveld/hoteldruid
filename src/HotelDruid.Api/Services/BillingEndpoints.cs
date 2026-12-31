@@ -43,6 +43,36 @@ public static class BillingEndpoints
             return Results.NoContent();
         }).HasRole(DeskRole.Administrator).WithName("LinkBookingPayers");
 
+        app.MapPost("/api/billing/prepayments", async (BillingPrepaymentRequest request, BillingService billing) =>
+        {
+            try
+            {
+                if (!string.IsNullOrWhiteSpace(request.BookingId) && request.Year > 0)
+                    await billing.MigrateBookingAsync(request.BookingId, request.Year);
+                var created = await billing.CreatePrepaymentDraftAsync(request);
+                return Results.Created($"/api/billing/documents/{created.Id}", created);
+            }
+            catch (BillingException ex) { return Error(ex); }
+        }).HasRole(DeskRole.Administrator).WithName("CreatePrepaymentDraft");
+
+        app.MapPost("/api/billing/documents/{id}/payments", async (string id, BillingPrepaymentPaymentRequest request, BillingService billing) =>
+        {
+            try { return Results.Created($"/api/billing/documents/{id}/payments", await billing.RecordPrepaymentPaymentAsync(id, request)); }
+            catch (BillingException ex) { return Error(ex); }
+        }).HasRole(DeskRole.Administrator).WithName("RecordPrepaymentPayment");
+
+        app.MapPost("/api/billing/documents/final", async (BillingDraftRequest request, BillingService billing) =>
+        {
+            try
+            {
+                if (!string.IsNullOrWhiteSpace(request.BookingId) && request.Year > 0)
+                    await billing.MigrateBookingAsync(request.BookingId, request.Year);
+                var created = await billing.CreateFinalDraftAsync(request);
+                return Results.Created($"/api/billing/documents/{created.Id}", created);
+            }
+            catch (BillingException ex) { return Error(ex); }
+        }).HasRole(DeskRole.Administrator).WithName("CreateFinalInvoiceDraft");
+
         app.MapPost("/api/billing/documents/draft", async (BillingDraftRequest request, BillingService billing) =>
         {
             try
@@ -195,6 +225,159 @@ public static class BillingEndpoints
         app.MapGet("/api/billing/debtors/{id}/aging", async (string id, BillingService billing) =>
             Results.Ok(await billing.AgingAsync(id)))
             .HasRole(DeskRole.Administrator).WithName("GetDebtorAging");
+
+        app.MapGet("/api/billing/dunning/preview", async (string? propertyId, BillingService billing) =>
+        {
+            try { return Results.Ok(await billing.PreviewDunningAsync(propertyId)); }
+            catch (BillingException ex) { return Error(ex); }
+        }).HasRole(DeskRole.Administrator).WithName("PreviewDunning");
+
+        app.MapPost("/api/billing/dunning/run", async (string? propertyId, BillingService billing) =>
+        {
+            try { return Results.Ok(await billing.RunDunningAsync(propertyId)); }
+            catch (BillingException ex) { return Error(ex); }
+        }).HasRole(DeskRole.Administrator).WithName("RunDunning");
+
+        app.MapGet("/api/billing/dunning/runs", async (BillingService billing) =>
+            Results.Ok(await billing.ListDunningRunsAsync()))
+            .HasRole(DeskRole.Administrator).WithName("ListDunningRuns");
+
+        app.MapGet("/api/billing/dunning/documents", async (string? debtorId, string? invoiceId, BillingService billing) =>
+            Results.Ok(await billing.ListDunningDocumentsAsync(debtorId, invoiceId)))
+            .HasRole(DeskRole.Administrator).WithName("ListDunningDocuments");
+
+        app.MapGet("/api/billing/dunning/documents/{id}/render", async (
+            string id,
+            string? language,
+            BillingService billing,
+            IDocumentRenderService renderer,
+            IKeyValueStore store) =>
+        {
+            var doc = await billing.GetDunningDocumentAsync(id);
+            if (doc is null) return Results.NotFound();
+            var lang = BillingService.NormalizeLanguage(language ?? doc.Language);
+            var templateType = BillingService.DunningTemplateFor(lang);
+            var templateIdx = await store.GetIndexAsync("contract_templates");
+            if (!templateIdx.TryGetValue(templateType + "_1", out var templateGuid)) return Results.NotFound();
+            var template = await store.GetAsync<ContractTemplateStorageModel>("contract_templates", templateGuid);
+            if (template is null) return Results.NotFound();
+            var context = BillingRender.Dunning(doc, templateType);
+            var html = renderer.RenderHtml(template.Content ?? string.Empty, context);
+            return Results.Content(html, "text/html; charset=utf-8");
+        }).HasRole(DeskRole.Administrator).WithName("RenderDunningDocument");
+
+        app.MapPut("/api/billing/debtors/{id}/dunning-pause", async (string id, BillingDunningPauseRequest request, BillingService billing) =>
+        {
+            try { return Results.Ok(await billing.PauseDebtorDunningAsync(id, request)); }
+            catch (BillingException ex) { return Error(ex); }
+        }).HasRole(DeskRole.Administrator).WithName("PauseDebtorDunning");
+
+        app.MapPut("/api/billing/open-items/{invoiceId}/dunning-pause", async (string invoiceId, BillingDunningPauseRequest request, BillingService billing) =>
+        {
+            try { return Results.Ok(await billing.PauseOpenItemDunningAsync(invoiceId, request)); }
+            catch (BillingException ex) { return Error(ex); }
+        }).HasRole(DeskRole.Administrator).WithName("PauseOpenItemDunning");
+
+        app.MapPost("/api/billing/open-items/{invoiceId}/dunning/advance", async (string invoiceId, BillingService billing) =>
+        {
+            try { return Results.Ok(await billing.AdvanceOpenItemDunningAsync(invoiceId)); }
+            catch (BillingException ex) { return Error(ex); }
+        }).HasRole(DeskRole.Administrator).WithName("AdvanceOpenItemDunning");
+
+        app.MapPost("/api/billing/dunning/documents/{id}/sent", async (string id, BillingDunningSentRequest? request, BillingService billing) =>
+        {
+            try { return Results.Ok(await billing.RecordDunningDocumentSentAsync(id, request ?? new BillingDunningSentRequest())); }
+            catch (BillingException ex) { return Error(ex); }
+        }).HasRole(DeskRole.Administrator).WithName("RecordDunningDocumentSent");
+
+        app.MapGet("/api/billing/documents/{id}/einvoice/{format}", async (
+            string id,
+            string format,
+            string? progressiveId,
+            BillingService billing,
+            ISystemConfigurationStore configStore,
+            IEnumerable<IEInvoiceFormat> formats) =>
+        {
+            var fmt = formats.FirstOrDefault(f => string.Equals(f.FormatId, format, StringComparison.OrdinalIgnoreCase));
+            var config = await configStore.GetAsync() ?? new HotelDruid.Shared.Configuration.SystemConfiguration();
+            if (fmt is null || !fmt.IsActive(config))
+                return Results.NotFound();
+
+            var doc = await billing.GetDocumentAsync(id);
+            if (doc is null) return Results.NotFound();
+            if (!BillingDocumentState.IsIssuedFamily(doc.State))
+                return Results.Conflict(new { error = "Only issued documents can be exported as e-invoices." });
+
+            try
+            {
+                var generated = fmt.Generate(doc, config, progressiveId);
+                return Results.File(System.Text.Encoding.UTF8.GetBytes(generated.Xml), generated.ContentType, generated.FileName);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        }).HasRole(DeskRole.Administrator).WithName("DownloadBillingEInvoice");
+
+        app.MapGet("/api/billing/documents/{id}/fatturapa", async (
+            string id,
+            string? progressiveId,
+            BillingService billing,
+            ISystemConfigurationStore configStore,
+            IEnumerable<IEInvoiceFormat> formats) =>
+        {
+            var fmt = formats.FirstOrDefault(f => string.Equals(f.FormatId, "fatturapa", StringComparison.OrdinalIgnoreCase));
+            var config = await configStore.GetAsync() ?? new HotelDruid.Shared.Configuration.SystemConfiguration();
+            if (fmt is null || !fmt.IsActive(config))
+                return Results.NotFound();
+
+            var doc = await billing.GetDocumentAsync(id);
+            if (doc is null) return Results.NotFound();
+            if (!BillingDocumentState.IsIssuedFamily(doc.State))
+                return Results.Conflict(new { error = "Only issued documents can be exported as FatturaPA." });
+
+            try
+            {
+                var generated = fmt.Generate(doc, config, progressiveId);
+                return Results.File(System.Text.Encoding.UTF8.GetBytes(generated.Xml), generated.ContentType, generated.FileName);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        }).HasRole(DeskRole.Administrator).WithName("DownloadBillingFatturaPa");
+
+        app.MapPost("/api/billing/documents/{id}/einvoice/{format}/transmit", async (
+            string id,
+            string format,
+            string? progressiveId,
+            BillingService billing,
+            ISystemConfigurationStore configStore,
+            IEnumerable<IEInvoiceFormat> formats,
+            IEnumerable<IEInvoiceTransmissionService> transmitters,
+            CancellationToken ct) =>
+        {
+            var fmt = formats.FirstOrDefault(f => string.Equals(f.FormatId, format, StringComparison.OrdinalIgnoreCase));
+            var tx = transmitters.FirstOrDefault(t => string.Equals(t.FormatId, format, StringComparison.OrdinalIgnoreCase));
+            var config = await configStore.GetAsync() ?? new HotelDruid.Shared.Configuration.SystemConfiguration();
+            if (fmt is null || tx is null || !fmt.IsActive(config))
+                return Results.NotFound();
+
+            var doc = await billing.GetDocumentAsync(id);
+            if (doc is null) return Results.NotFound();
+            if (!BillingDocumentState.IsIssuedFamily(doc.State))
+                return Results.Conflict(new { error = "Only issued documents can be transmitted." });
+
+            try
+            {
+                var generated = fmt.Generate(doc, config, progressiveId);
+                return Results.Ok(await tx.TransmitAsync(generated, config, ct));
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        }).HasRole(DeskRole.Administrator).WithName("TransmitBillingEInvoice");
 
         app.MapGet("/api/billing/aging", async (BillingService billing) =>
             Results.Ok(await billing.AgingAsync()))

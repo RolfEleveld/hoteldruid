@@ -1969,4 +1969,56 @@
   <data name="policy.lateArrival" xml:space="preserve"><value>Segna arrivo tardivo</value></data>
   <data name="policy.confirmCancel" xml:space="preserve"><value>Cancellare questa camera? La politica memorizzata addebita {0}.</value></data>
   <data name="policy.confirmNoShow" xml:space="preserve"><value>Segnare questa camera come no-show? La politica memorizzata addebita {0}.</value></data>
+  <data name="dunning.title" xml:space="preserve">
+    <value>Solleciti</value>
+  </data>
+  <data name="dunning.preview" xml:space="preserve">
+    <value>Anteprima scaduti</value>
+  </data>
+  <data name="dunning.run" xml:space="preserve">
+    <value>Emetti solleciti</value>
+  </data>
+  <data name="dunning.pause" xml:space="preserve">
+    <value>Sospendi solleciti</value>
+  </data>
+  <data name="dunning.resume" xml:space="preserve">
+    <value>Riprendi solleciti</value>
+  </data>
+  <data name="dunning.overdue" xml:space="preserve">
+    <value>Giorni scaduti</value>
+  </data>
+  <data name="dunning.level" xml:space="preserve">
+    <value>Livello</value>
+  </data>
+  <data name="dunning.ref" xml:space="preserve">
+    <value>Riferimento</value>
+  </data>
+  <data name="dunning.total" xml:space="preserve">
+    <value>Totale dovuto</value>
+  </data>
+  <data name="dunning.view" xml:space="preserve">
+    <value>Visualizza</value>
+  </data>
+  <data name="Nav.Dunning" xml:space="preserve"><value>Solleciti</value></data>
+  <data name="dunning.hint" xml:space="preserve"><value>Gestisci manualmente le fatture scadute per livello di sollecito oppure avvia la stessa azione idempotente dallo scheduler di sistema (cron, Utilità di pianificazione, CronJob). Nessuna email viene inviata automaticamente.</value></data>
+  <data name="dunning.filterAll" xml:space="preserve"><value>Tutti</value></data>
+  <data name="dunning.paused" xml:space="preserve"><value>In pausa</value></data>
+  <data name="dunning.overdueList" xml:space="preserve"><value>Fatture scadute per livello</value></data>
+  <data name="dunning.empty" xml:space="preserve"><value>Nessuna fattura scaduta per il filtro selezionato.</value></data>
+  <data name="dunning.status" xml:space="preserve"><value>Stato</value></data>
+  <data name="dunning.eligible" xml:space="preserve"><value>Da sollecitare</value></data>
+  <data name="dunning.currentLevel" xml:space="preserve"><value>Aggiornato</value></data>
+  <data name="dunning.advance" xml:space="preserve"><value>Avanza livello</value></data>
+  <data name="dunning.notices" xml:space="preserve"><value>Avvisi generati</value></data>
+  <data name="dunning.noNotices" xml:space="preserve"><value>Nessun avviso di sollecito generato.</value></data>
+  <data name="dunning.sentStatus" xml:space="preserve"><value>Invio</value></data>
+  <data name="dunning.sent" xml:space="preserve"><value>Inviato</value></data>
+  <data name="dunning.notSent" xml:space="preserve"><value>Non inviato</value></data>
+  <data name="dunning.markSent" xml:space="preserve"><value>Segna inviato</value></data>
+  <data name="dunning.runFailed" xml:space="preserve"><value>Esecuzione solleciti non riuscita.</value></data>
+  <data name="dunning.runSummary" xml:space="preserve"><value>Valutate {0} partite scadute; emessi {1} avvisi; saltati {2} in pausa.</value></data>
+  <data name="dunning.advanceFailed" xml:space="preserve"><value>Impossibile avanzare il livello di sollecito.</value></data>
+  <data name="dunning.advanced" xml:space="preserve"><value>Emesso {0} (livello {1}) per la fattura {2}.</value></data>
+  <data name="dunning.markSentFailed" xml:space="preserve"><value>Impossibile registrare l'invio dell'avviso.</value></data>
+  <data name="dunning.markedSent" xml:space="preserve"><value>Avviso {0} registrato come inviato.</value></data>
 </root>

@@ -1,0 +1,257 @@
+@page "/dunning"
+@using HotelDruid.Client.Localization
+@using HotelDruid.Client.Services
+@using HotelDruid.Shared
+@using Microsoft.Extensions.Localization
+@inject BookingFinanceApiService FinanceApi
+@inject IStringLocalizer<SharedResource> L
+
+<PageTitle>@L["dunning.title", "Dunning"]</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center mb-2">
+    <div>
+        <h3 class="mb-0">@L["dunning.title", "Dunning"]</h3>
+        <p class="text-muted small mb-0">@L["dunning.hint", "Process overdue invoices by dunning level manually from this screen, or trigger the same idempotent action from your OS scheduler (cron, Windows Task Scheduler, or CronJob). Notices are never emailed automatically."]</p>
+    </div>
+    <div class="d-flex gap-2">
+        <button class="btn btn-outline-secondary btn-sm" data-testid="dunning-preview" @onclick="RefreshAsync">@L["dunning.preview", "Preview overdue"]</button>
+        <button class="btn btn-primary btn-sm" data-testid="dunning-run" @onclick="RunDunningAsync">@L["dunning.run", "Issue dunning notices"]</button>
+    </div>
+</div>
+
+@if (!string.IsNullOrEmpty(statusMessage))
+{
+    <div class="alert alert-info py-2" data-testid="dunning-status">@statusMessage</div>
+}
+@if (!string.IsNullOrEmpty(errorMessage))
+{
+    <div class="alert alert-danger py-2" data-testid="dunning-error">@errorMessage</div>
+}
+
+<div class="btn-group btn-group-sm mb-3" role="group" aria-label="Level filter">
+    <button class="btn @(levelFilter == null && !pausedOnly ? "btn-primary" : "btn-outline-secondary")" data-testid="filter-all" @onclick="() => SetFilter(null, false)">
+        @L["dunning.filterAll", "All"] (@preview.Count)
+    </button>
+    @foreach (var lvl in AvailableLevels)
+    {
+        var count = preview.Count(i => i.CurrentLevel == lvl);
+        <button class="btn @(levelFilter == lvl && !pausedOnly ? "btn-primary" : "btn-outline-secondary")" data-testid="@($"filter-level-{lvl}")" @onclick="() => SetFilter(lvl, false)">
+            @L["dunning.level", "Level"] @lvl (@count)
+        </button>
+    }
+    <button class="btn @(pausedOnly ? "btn-warning" : "btn-outline-warning")" data-testid="filter-paused" @onclick="() => SetFilter(null, true)">
+        @L["dunning.paused", "Paused"] (@preview.Count(i => i.Paused))
+    </button>
+</div>
+
+<h5 class="mt-2">@L["dunning.overdueList", "Overdue invoices by level"]</h5>
+@if (FilteredPreview.Count == 0)
+{
+    <p class="text-muted" data-testid="dunning-empty">@L["dunning.empty", "No overdue invoices match the selected filter."]</p>
+}
+else
+{
+    <table class="table table-sm align-middle" data-testid="dunning-overdue-table">
+        <thead>
+            <tr>
+                <th>@L["debtors.invoice", "Invoice"]</th>
+                <th>@L["debtors.name", "Debtor"]</th>
+                <th>@L["debtors.due", "Due"]</th>
+                <th class="text-end">@L["dunning.overdue", "Days overdue"]</th>
+                <th class="text-end">@L["debtors.open", "Open"]</th>
+                <th>@L["dunning.level", "Level"]</th>
+                <th>@L["dunning.status", "Status"]</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var item in FilteredPreview)
+            {
+                <tr data-testid="@($"overdue-row-{item.InvoiceId}")">
+                    <td>@item.InvoiceNumber</td>
+                    <td>@item.PayerName <span class="text-muted small">(@item.PayerKind)</span></td>
+                    <td>@item.DueDate.ToString("yyyy-MM-dd")</td>
+                    <td class="text-end">@item.DaysOverdue</td>
+                    <td class="text-end">@item.OpenAmount.ToString("0.00")</td>
+                    <td>L@(item.CurrentLevel) &rarr; L@(item.NextLevel) (@item.NextLevelName)</td>
+                    <td>
+                        @if (item.Paused)
+                        {
+                            <span class="badge text-bg-warning">@L["dunning.paused", "Paused"]</span>
+                            @if (!string.IsNullOrWhiteSpace(item.PauseReason))
+                            {
+                                <span class="small text-muted ms-1">@item.PauseReason</span>
+                            }
+                        }
+                        else if (item.Eligible)
+                        {
+                            <span class="badge text-bg-danger">@L["dunning.eligible", "Due for notice"]</span>
+                        }
+                        else
+                        {
+                            <span class="badge text-bg-secondary">@L["dunning.currentLevel", "Up to date"]</span>
+                        }
+                    </td>
+                    <td class="text-end text-nowrap">
+                        <button class="btn btn-sm btn-outline-primary me-1"
+                                data-testid="@($"advance-{item.InvoiceId}")"
+                                disabled="@item.Paused"
+                                @onclick="() => AdvanceAsync(item)">
+                            @L["dunning.advance", "Advance level"]
+                        </button>
+                        <button class="btn btn-sm btn-outline-warning"
+                                data-testid="@($"pause-{item.InvoiceId}")"
+                                @onclick="() => TogglePauseAsync(item)">
+                            @(item.Paused ? L["dunning.resume", "Resume dunning"] : L["dunning.pause", "Pause dunning"])
+                        </button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+<h5 class="mt-4">@L["dunning.notices", "Generated notices"]</h5>
+@if (documents.Count == 0)
+{
+    <p class="text-muted">@L["dunning.noNotices", "No dunning notices have been generated yet."]</p>
+}
+else
+{
+    <table class="table table-sm align-middle" data-testid="dunning-notices-table">
+        <thead>
+            <tr>
+                <th>@L["dunning.ref", "Reference"]</th>
+                <th>@L["debtors.invoice", "Invoice"]</th>
+                <th>@L["debtors.name", "Debtor"]</th>
+                <th>@L["dunning.level", "Level"]</th>
+                <th class="text-end">@L["dunning.total", "Total due"]</th>
+                <th>@L["dunning.sentStatus", "Delivery"]</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var doc in documents)
+            {
+                <tr data-testid="@($"notice-row-{doc.Id}")">
+                    <td>@doc.ReferenceNumber</td>
+                    <td>@doc.InvoiceNumber</td>
+                    <td>@doc.PayerName</td>
+                    <td>L@(doc.Level) (@doc.LevelName)</td>
+                    <td class="text-end">@doc.TotalDue.ToString("0.00") @doc.Currency</td>
+                    <td>
+                        @if (doc.SentUtc is not null)
+                        {
+                            <span class="badge text-bg-success" data-testid="@($"sent-badge-{doc.Id}")">@L["dunning.sent", "Sent"]</span>
+                            <span class="small text-muted ms-1">@doc.SentUtc.Value.ToString("yyyy-MM-dd") (@doc.SentChannel)</span>
+                        }
+                        else
+                        {
+                            <span class="badge text-bg-secondary">@L["dunning.notSent", "Not sent"]</span>
+                        }
+                    </td>
+                    <td class="text-end text-nowrap">
+                        <a class="btn btn-sm btn-outline-secondary me-1" href="@FinanceApi.GetDunningDocumentRenderUrl(doc.Id!, doc.Language)" target="_blank">@L["dunning.view", "View"]</a>
+                        @if (doc.SentUtc is null)
+                        {
+                            <button class="btn btn-sm btn-outline-success"
+                                    data-testid="@($"mark-sent-{doc.Id}")"
+                                    @onclick="() => MarkSentAsync(doc)">
+                                @L["dunning.markSent", "Mark sent"]
+                            </button>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<BillingDunningPreviewItemDto> preview = [];
+    private List<BillingDunningDocumentDto> documents = [];
+    private int? levelFilter;
+    private bool pausedOnly;
+    private string statusMessage = "";
+    private string errorMessage = "";
+
+    private IEnumerable<int> AvailableLevels => preview
+        .Select(i => i.CurrentLevel)
+        .Distinct()
+        .OrderBy(l => l);
+
+    private List<BillingDunningPreviewItemDto> FilteredPreview => preview
+        .Where(i => (!pausedOnly || i.Paused) && (levelFilter is null || i.CurrentLevel == levelFilter))
+        .OrderByDescending(i => i.CurrentLevel)
+        .ThenByDescending(i => i.DaysOverdue)
+        .ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await RefreshAsync();
+    }
+
+    private void SetFilter(int? level, bool paused)
+    {
+        levelFilter = level;
+        pausedOnly = paused;
+    }
+
+    private async Task RefreshAsync()
+    {
+        errorMessage = "";
+        preview = await FinanceApi.PreviewDunningAsync();
+        documents = await FinanceApi.ListDunningDocumentsAsync();
+    }
+
+    private async Task RunDunningAsync()
+    {
+        errorMessage = "";
+        var result = await FinanceApi.RunDunningAsync();
+        if (result is null)
+        {
+            errorMessage = L["dunning.runFailed", "Dunning run failed."];
+            return;
+        }
+        statusMessage = string.Format(L["dunning.runSummary", "Evaluated {0} overdue items; issued {1} notice(s); skipped {2} paused."],
+            result.EvaluatedCount, result.IssuedCount, result.SkippedPausedCount);
+        await RefreshAsync();
+    }
+
+    private async Task AdvanceAsync(BillingDunningPreviewItemDto item)
+    {
+        if (string.IsNullOrWhiteSpace(item.InvoiceId)) return;
+        errorMessage = "";
+        var created = await FinanceApi.AdvanceOpenItemDunningAsync(item.InvoiceId);
+        if (created is null)
+        {
+            errorMessage = L["dunning.advanceFailed", "Could not advance dunning level for this invoice."];
+            return;
+        }
+        statusMessage = string.Format(L["dunning.advanced", "Issued {0} (level {1}) for invoice {2}."],
+            created.ReferenceNumber, created.Level, created.InvoiceNumber);
+        await RefreshAsync();
+    }
+
+    private async Task TogglePauseAsync(BillingDunningPreviewItemDto item)
+    {
+        if (string.IsNullOrWhiteSpace(item.InvoiceId)) return;
+        errorMessage = "";
+        await FinanceApi.PauseOpenItemDunningAsync(item.InvoiceId, new BillingDunningPauseRequest(!item.Paused, item.Paused ? null : "Dispute"));
+        await RefreshAsync();
+    }
+
+    private async Task MarkSentAsync(BillingDunningDocumentDto doc)
+    {
+        if (string.IsNullOrWhiteSpace(doc.Id)) return;
+        errorMessage = "";
+        var updated = await FinanceApi.RecordDunningSentAsync(doc.Id, new BillingDunningSentRequest(Channel: "manual"));
+        if (updated is null)
+        {
+            errorMessage = L["dunning.markSentFailed", "Could not record notice delivery."];
+            return;
+        }
+        statusMessage = string.Format(L["dunning.markedSent", "Recorded notice {0} as sent."], updated.ReferenceNumber);
+        await RefreshAsync();
+    }
+}

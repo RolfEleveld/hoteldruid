@@ -19,6 +19,11 @@
   <ItemGroup>
     <ProjectReference Include="..\HotelDruid.Shared\HotelDruid.Shared.csproj" />
     <ProjectReference Include="..\HotelDruid.Pat\HotelDruid.Pat.csproj" />
+    <!-- Optional add-on: built with the API but not referenced, so it is never loaded unless enabled. -->
+    <ProjectReference Include="..\HotelDruid.Billing.FatturaPA\HotelDruid.Billing.FatturaPA.csproj">
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <Private>false</Private>
+    </ProjectReference>
     <ProjectReference Include="..\..\components\channels\HotelDruid.Channels\HotelDruid.Channels.csproj" />
     <ProjectReference Include="..\..\components\extensions\HotelDruid.Extensions.SecureStorage\HotelDruid.Extensions.SecureStorage.csproj" />
     <ProjectReference Include="..\..\components\extensions\HotelDruid.Extensions.Tls\HotelDruid.Extensions.Tls.csproj" />
@@ -33,5 +38,20 @@
     <EmbeddedResource Include="Resources\Templates\Previous\*.html" />
   </ItemGroup>
 
+
+  <!-- Ship the optional FatturaPA add-on beside the API in build and publish output, without referencing it. -->
+  <Target Name="CopyFatturaPaAddOnToOutput" AfterTargets="Build">
+    <MSBuild Projects="..\HotelDruid.Billing.FatturaPA\HotelDruid.Billing.FatturaPA.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration);RuntimeIdentifier=;SelfContained=false">
+      <Output TaskParameter="TargetOutputs" ItemName="_FatturaPaAddOnOutput" />
+    </MSBuild>
+    <Copy SourceFiles="@(_FatturaPaAddOnOutput)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
+
+  <Target Name="CopyFatturaPaAddOnToPublish" AfterTargets="Publish">
+    <MSBuild Projects="..\HotelDruid.Billing.FatturaPA\HotelDruid.Billing.FatturaPA.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration);RuntimeIdentifier=;SelfContained=false">
+      <Output TaskParameter="TargetOutputs" ItemName="_FatturaPaAddOnPublish" />
+    </MSBuild>
+    <Copy SourceFiles="@(_FatturaPaAddOnPublish)" DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true" />
+  </Target>
 </Project>
 

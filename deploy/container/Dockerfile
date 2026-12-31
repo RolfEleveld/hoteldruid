@@ -31,6 +31,7 @@ COPY src/HotelDruid.Pat/ src/HotelDruid.Pat/
 COPY components/channels/HotelDruid.Channels/ components/channels/HotelDruid.Channels/
 COPY components/extensions/HotelDruid.Extensions.SecureStorage/ components/extensions/HotelDruid.Extensions.SecureStorage/
 COPY components/extensions/HotelDruid.Extensions.Tls/ components/extensions/HotelDruid.Extensions.Tls/
+COPY src/HotelDruid.Billing.FatturaPA/ src/HotelDruid.Billing.FatturaPA/
 COPY src/HotelDruid.Api/ src/HotelDruid.Api/
 ARG HOTELDRUID_BUILD_NUMBER=
 RUN set -eu; \

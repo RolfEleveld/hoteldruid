@@ -252,6 +252,34 @@ public static class BillingRender
         };
     }
 
+    public static DocumentContext Dunning(BillingDunningDocumentDto doc, string templateType)
+    {
+        var rows = new List<CostContextRow>
+        {
+            new()
+            {
+                Description = $"{doc.InvoiceNumber ?? doc.InvoiceId} · {doc.LevelName} (due {doc.DueDate:yyyy-MM-dd}, {doc.DaysOverdue}d overdue)",
+                Amount = Money(doc.OpenAmount, doc.Currency)
+            }
+        };
+        if (doc.FeeAmount > 0)
+            rows.Add(new CostContextRow { Description = "Dunning fee", Amount = Money(doc.FeeAmount, doc.Currency) });
+        if (doc.InterestAmount > 0)
+            rows.Add(new CostContextRow { Description = "Late interest", Amount = Money(doc.InterestAmount, doc.Currency) });
+
+        return new DocumentContext
+        {
+            DocumentTemplateType = templateType,
+            InvoiceNumber = doc.ReferenceNumber ?? doc.Id ?? "",
+            InvoiceCurrency = doc.Currency ?? "EUR",
+            StatementDate = doc.IssueDate.ToString("yyyy-MM-dd"),
+            DebtorName = doc.PayerName ?? "",
+            DebtorBalance = Money(doc.TotalDue, doc.Currency),
+            PayerName = doc.PayerName ?? "",
+            Costs = rows
+        };
+    }
+
     private static string Money(decimal value, string? currency)
         => BillingMoney.Format(value, currency);
 }
