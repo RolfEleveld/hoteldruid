@@ -146,6 +146,97 @@ public static class BillingEndpoints
             return row is null ? Results.NotFound() : Results.Ok(row);
         }).HasRole(DeskRole.Administrator).WithName("GetGroupCommission");
 
+        app.MapGet("/api/billing/bookings/{year:int}/{id}/folios", async (int year, string id, BillingService billing) =>
+        {
+            try { return Results.Ok(await billing.ListBookingFoliosAsync(id, year)); }
+            catch (BillingException ex) { return Error(ex); }
+        }).HasRole(DeskRole.Administrator).WithName("ListBookingFolios");
+
+        app.MapGet("/api/billing/groups/{groupKey}/folios", async (string groupKey, BillingService billing) =>
+        {
+            try { return Results.Ok(await billing.ListGroupFoliosAsync(Uri.UnescapeDataString(groupKey))); }
+            catch (BillingException ex) { return Error(ex); }
+        }).HasRole(DeskRole.Administrator).WithName("ListGroupFolios");
+
+        app.MapPost("/api/billing/folios", async (BillingFolioWriteDto request, BillingService billing) =>
+        {
+            try { return Results.Created("/api/billing/folios", await billing.CreateFolioAsync(request)); }
+            catch (BillingException ex) { return Error(ex); }
+        }).HasRole(DeskRole.Administrator).WithName("CreateBillingFolio");
+
+        app.MapPost("/api/billing/folios/{id}/move", async (string id, BillingChargeMoveRequest request, BillingService billing) =>
+        {
+            try { return Results.Ok(await billing.MoveOrSplitChargeAsync(id, request)); }
+            catch (BillingException ex) { return Error(ex); }
+        }).HasRole(DeskRole.Administrator).WithName("MoveFolioCharge");
+
+        app.MapGet("/api/billing/debtors", async (BillingService billing) =>
+            Results.Ok(await billing.ListDebtorsAsync()))
+            .HasRole(DeskRole.Administrator).WithName("ListDebtors");
+
+        app.MapGet("/api/billing/debtors/{id}", async (string id, BillingService billing) =>
+        {
+            var debtor = await billing.GetDebtorAsync(id);
+            return debtor is null ? Results.NotFound() : Results.Ok(debtor);
+        }).HasRole(DeskRole.Administrator).WithName("GetDebtor");
+
+        app.MapPut("/api/billing/debtors/{id}", async (string id, BillingDebtorWriteDto request, BillingService billing) =>
+        {
+            try { return Results.Ok(await billing.UpdateDebtorAsync(id, request)); }
+            catch (BillingException ex) { return Error(ex); }
+        }).HasRole(DeskRole.Administrator).WithName("UpdateDebtor");
+
+        app.MapGet("/api/billing/debtors/{id}/open-items", async (string id, BillingService billing) =>
+        {
+            try { return Results.Ok(await billing.ListOpenItemsAsync(id)); }
+            catch (BillingException ex) { return Error(ex); }
+        }).HasRole(DeskRole.Administrator).WithName("ListDebtorOpenItems");
+
+        app.MapGet("/api/billing/debtors/{id}/aging", async (string id, BillingService billing) =>
+            Results.Ok(await billing.AgingAsync(id)))
+            .HasRole(DeskRole.Administrator).WithName("GetDebtorAging");
+
+        app.MapGet("/api/billing/aging", async (BillingService billing) =>
+            Results.Ok(await billing.AgingAsync()))
+            .HasRole(DeskRole.Administrator).WithName("GetBillingAging");
+
+        app.MapPost("/api/billing/debtors/{id}/payments", async (string id, BillingDebtorPaymentRequest request, BillingService billing) =>
+        {
+            try { return Results.Created("/api/billing/debtors/" + id + "/payments", await billing.RecordDebtorPaymentAsync(id, request)); }
+            catch (BillingException ex) { return Error(ex); }
+        }).HasRole(DeskRole.Administrator).WithName("RecordDebtorPayment");
+
+        app.MapPost("/api/billing/debtors/payments/{paymentId}/allocate", async (string paymentId, BillingAllocateRequest request, BillingService billing) =>
+        {
+            try { return Results.Ok(await billing.AllocateDebtorPaymentAsync(paymentId, request)); }
+            catch (BillingException ex) { return Error(ex); }
+        }).HasRole(DeskRole.Administrator).WithName("AllocateDebtorPayment");
+
+        app.MapGet("/api/billing/debtors/{id}/statement", async (
+            string id,
+            string? language,
+            BillingService billing,
+            IDocumentRenderService renderer,
+            IKeyValueStore store) =>
+        {
+            try
+            {
+                var debtor = await billing.GetDebtorAsync(id);
+                if (debtor is null) return Results.NotFound();
+                var items = await billing.ListOpenItemsAsync(id);
+                var lang = BillingService.NormalizeLanguage(language ?? debtor.Language);
+                var templateType = BillingService.StatementTemplateFor(lang);
+                var templateIdx = await store.GetIndexAsync("contract_templates");
+                if (!templateIdx.TryGetValue(templateType + "_1", out var templateGuid)) return Results.NotFound();
+                var template = await store.GetAsync<ContractTemplateStorageModel>("contract_templates", templateGuid);
+                if (template is null) return Results.NotFound();
+                var context = BillingRender.Statement(debtor, items, templateType, billing.AsOfDate());
+                var html = renderer.RenderHtml(template.Content ?? string.Empty, context);
+                return Results.File(System.Text.Encoding.UTF8.GetBytes(html), "text/html; charset=utf-8");
+            }
+            catch (BillingException ex) { return Error(ex); }
+        }).HasRole(DeskRole.Administrator).WithName("RenderDebtorStatement");
+
         app.MapGet("/api/billing/documents/{id}/render", async (
             string id,
             string? format,

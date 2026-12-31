@@ -34,6 +34,30 @@ public sealed class BillingTemplateRenderTests
     }
 
     [Theory]
+    [InlineData("statement", "Statement", "Open balance")]
+    [InlineData("estratto", "Estratto conto", "Saldo aperto")]
+    [InlineData("extracto", "Extracto de cuenta", "Saldo abierto")]
+    [InlineData("kontoauszug", "Kontoauszug", "Offener Saldo")]
+    public void Debtor_statement_templates_render_in_each_language(string template, string title, string balanceLabel)
+    {
+        var assembly = typeof(DocumentRenderService).Assembly;
+        using var stream = assembly.GetManifestResourceStream($"HotelDruid.Api.Resources.Templates.{template}.html")
+            ?? throw new InvalidOperationException("Missing template " + template);
+        using var reader = new StreamReader(stream);
+        var context = BillingRender.Statement(
+            new BillingDebtorDto(Name: "Acme GmbH", Balance: 125m, Current: 125m, Currency: "EUR"),
+            [new BillingOpenItemDto(Number: "2026-00042", DueDate: new DateOnly(2026, 6, 29), OpenAmount: 125m)],
+            template,
+            new DateOnly(2026, 6, 15));
+        var html = System.Net.WebUtility.HtmlDecode(rendererHtml(reader.ReadToEnd(), context));
+        Assert.Contains(title, html);
+        Assert.Contains(balanceLabel, html);
+        Assert.Contains("125.00", html);
+        Assert.Contains("2026-06-15", html);
+        Assert.DoesNotContain("{{", html);
+    }
+
+    [Theory]
     [InlineData("invoice", "Credit note")]
     [InlineData("fattura", "Nota di credito")]
     [InlineData("factura", "Nota de crédito")]

@@ -1462,6 +1462,8 @@
   <data name="chart.role.city-tax" xml:space="preserve"><value>Ortstaxe</value></data>
   <data name="chart.role.output-tax.use" xml:space="preserve"><value>Mehrwertsteuer, die auf Gästebelastungen erhoben wird. Zimmererlös und sonstige Erträge werden ohne diese Steuer erfasst.</value></data>
   <data name="chart.role.city-tax.use" xml:space="preserve"><value>Kurtaxe, die für die Gemeinde eingezogen wird. Sie ist kein Zimmererlös und liegt außerhalb der Mehrwertsteuer.</value></data>
+  <data name="chart.role.accounts-receivable" xml:space="preserve"><value>Forderungen</value></data>
+  <data name="chart.role.accounts-receivable.use" xml:space="preserve"><value>Beträge, die Firmen und Agenturen nach Ausstellung der Rechnung schulden. Eine Debitorenzahlung mindert diesen Saldo.</value></data>
   <data name="setup.updates" xml:space="preserve"><value>Aktualisierungen</value></data>
   <data name="setup.updatesHelp" xml:space="preserve"><value>Dieser Rechner listet jedes Haus und jeden Port. Ein Administrator kann nach einem neueren Build suchen, ihn bereitstellen und jetzt oder zu einer gewählten Zeit umschalten.</value></data>
   <data name="setup.updatesMissing" xml:space="preserve"><value>Der HotelDruid Manager ist auf diesem Rechner nicht installiert. Führen Sie das aktuelle Installationsprogramm einmal aus, um Aktualisierungen hinzuzufügen.</value></data>
@@ -1942,6 +1944,32 @@
   <data name="billing.commission" xml:space="preserve"><value>Kanalprovision</value></data>
   <data name="billing.credit" xml:space="preserve"><value>Gutschrift ausstellen</value></data>
   <data name="billing.creditFailed" xml:space="preserve"><value>Die Gutschrift konnte nicht ausgestellt werden.</value></data>
+  <data name="billing.folios" xml:space="preserve"><value>Folios</value></data>
+  <data name="billing.foliosEmpty" xml:space="preserve"><value>Für diese Buchung gibt es noch keine Folios.</value></data>
+  <data name="billing.moveLine" xml:space="preserve"><value>Zeile verschieben</value></data>
+  <data name="billing.kind.stay" xml:space="preserve"><value>Zimmer</value></data>
+  <data name="billing.kind.extra" xml:space="preserve"><value>Extras</value></data>
+  <data name="billing.kind.cityTax" xml:space="preserve"><value>Kurtaxe</value></data>
+  <data name="billing.targetFolio" xml:space="preserve"><value>Zielfolio</value></data>
+  <data name="billing.splitAmount" xml:space="preserve"><value>Teilbetrag</value></data>
+  <data name="billing.move" xml:space="preserve"><value>Verschieben</value></data>
+  <data name="billing.newFolioPayer" xml:space="preserve"><value>Zahler für ein neues Folio</value></data>
+  <data name="billing.addFolio" xml:space="preserve"><value>Folio hinzufügen</value></data>
+  <data name="Nav.Debtors" xml:space="preserve"><value>Debitoren</value></data>
+  <data name="debtors.title" xml:space="preserve"><value>Debitoren</value></data>
+  <data name="debtors.hint" xml:space="preserve"><value>Forderungen gegen Firmen und Agenturen. Die Fälligkeit folgt dem Rechnungsdatum plus Zahlungsziel.</value></data>
+  <data name="debtors.empty" xml:space="preserve"><value>Noch keine Firmen- oder Agenturdebitoren.</value></data>
+  <data name="debtors.name" xml:space="preserve"><value>Debitor</value></data>
+  <data name="debtors.kind" xml:space="preserve"><value>Art</value></data>
+  <data name="debtors.balance" xml:space="preserve"><value>Saldo</value></data>
+  <data name="debtors.current" xml:space="preserve"><value>Laufend</value></data>
+  <data name="debtors.statement" xml:space="preserve"><value>Kontoauszug</value></data>
+  <data name="debtors.invoice" xml:space="preserve"><value>Rechnung</value></data>
+  <data name="debtors.due" xml:space="preserve"><value>Fällig</value></data>
+  <data name="debtors.open" xml:space="preserve"><value>Offen</value></data>
+  <data name="debtors.allocateTo" xml:space="preserve"><value>Rechnung zuordnen</value></data>
+  <data name="debtors.recordPayment" xml:space="preserve"><value>Zahlung erfassen</value></data>
+  <data name="debtors.paymentFailed" xml:space="preserve"><value>Die Zahlung konnte nicht erfasst werden.</value></data>
   <data name="policy.preview" xml:space="preserve"><value>Stornierungsrichtlinie</value></data>
   <data name="policy.penalty" xml:space="preserve"><value>Gebühr</value></data>
   <data name="policy.lateArrival" xml:space="preserve"><value>Späte Anreise markieren</value></data>

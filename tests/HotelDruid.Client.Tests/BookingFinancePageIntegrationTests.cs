@@ -46,6 +46,8 @@ public class BookingFinancePageIntegrationTests : BunitContext
             "stay-1", 2026, 96, 0, 96, 100, 0, 0, 0, -4, "EUR", null, "Weekend", 1));
         financeApi.Setup(x => x.ListTransactionsAsync(2026, "stay-1")).ReturnsAsync(new List<BookingTransactionDto>());
         financeApi.Setup(x => x.ListBillingDocumentsAsync(It.IsAny<int>(), It.IsAny<string>())).ReturnsAsync(new List<BillingDocumentDto>());
+        financeApi.Setup(x => x.ListBookingFoliosAsync(It.IsAny<int>(), It.IsAny<string>())).ReturnsAsync(new List<BillingFolioDto>());
+        financeApi.Setup(x => x.ListBillingPayersAsync()).ReturnsAsync(new List<BillingPayerDto>());
 
         var deskUser = new Mock<IDeskUserService>();
         deskUser.SetupGet(service => service.Name).Returns((string?)null);

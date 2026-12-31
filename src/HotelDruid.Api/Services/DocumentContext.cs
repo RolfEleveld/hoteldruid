@@ -74,6 +74,14 @@ public sealed class DocumentContext
     public string InvoiceDocumentType { get; init; } = string.Empty;
     public string InvoiceState { get; init; } = string.Empty;
     public string InvoiceIssueDate { get; init; } = string.Empty;
+    public string InvoiceDueDate { get; init; } = string.Empty;
+    public string StatementDate { get; init; } = string.Empty;
+    public string DebtorName { get; init; } = string.Empty;
+    public string DebtorBalance { get; init; } = string.Empty;
+    public string AgingCurrent { get; init; } = string.Empty;
+    public string Aging30 { get; init; } = string.Empty;
+    public string Aging60 { get; init; } = string.Empty;
+    public string Aging90 { get; init; } = string.Empty;
     public string InvoicePeriodStart { get; init; } = string.Empty;
     public string InvoicePeriodEnd { get; init; } = string.Empty;
     public string InvoiceServicePeriod { get; init; } = string.Empty;

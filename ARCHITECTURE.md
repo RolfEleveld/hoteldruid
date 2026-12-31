@@ -1379,13 +1379,12 @@ Export/import ZIP packages and desk languages (en, es, it, de) have shipped. `Pa
 Current order:
 
 1. Advanced billing, in stacked steps. Each step is its own change on top of the last.
-   1. Foundation (this step): payers, document lifecycle, gap-free numbering, tax breakdown, issued snapshots, ledger stamp, Admin API, desk Billing view.
+   1. Foundation: payers, document lifecycle, gap-free numbering, tax breakdown, issued snapshots, ledger stamp, Admin API, desk Billing view.
    2. Credit notes and cancellation invoices, using `relatedDocumentId` and relation type. Credit notes now issue, reverse the ledger once, and export as CII TypeCode 381. Cancellation and no-show guidelines snapshot onto the booking.
-   3. Split and group folios. The foundation already stores `FolioId` (today the booking id). Group invoices now bill rooms that share a group code or one channel reservation.
-   4. Company and agency debtor accounts with receivables.
-   5. Prepayment and deposit invoices, then final invoices that settle them.
-   6. Dunning on open issued documents.
-   7. Country output: Swiss QR-bill, Italian FatturaPA/SDI, German XRechnung/ZUGFeRD, Spanish Verifactu/Facturae, on top of the existing EN 16931 file.
+   3. Split and group folios, plus company and agency debtor accounts with receivables. Group invoices bill rooms that share a group code or one channel reservation.
+   4. Prepayment and deposit invoices, then final invoices that settle them.
+   5. Dunning on open issued documents.
+   6. Country output: Swiss QR-bill, Italian FatturaPA/SDI, German XRechnung/ZUGFeRD, Spanish Verifactu/Facturae, on top of the existing EN 16931 file.
 2. Integration APIs
 3. Container/cloud deployment. Multi-instance would need distributed locking or a message queue. The ledger and snapshots make a cloud move natural. CI shows Linux is faster for the file-heavy store: API tests take 4m35s on Linux versus 7m32s on Windows, which favours Linux containers.
 
@@ -1411,7 +1410,11 @@ Lines carry their own tax category, rate, and exemption reason. The tax breakdow
 
 Issuing posts a balanced guest-ledger stamp through `IFinancialPostingService`, with clerk attribution, source `billing-document`, and the document id as the idempotency key. Stay totals and amount due stay the same because the stamp debits and credits the guest ledger. A retry does not post again.
 
-`/api/billing` is Administrator. The booking finance desk lists documents, edits the party roles, and issues an invoice after confirmation. Render uses `DocumentRenderService` in the payer language. EN 16931 reads the issued snapshot.
+A booking or a group can hold several folios in `billing_folios`. Each charge line in `billing_charges` belongs to one folio. A group still routes room charges to the group payer and extras to the guest unless the group says otherwise. The desk can add a folio, move a line or a charge kind, and split a line by amount. Each folio invoices on its own. Moving a line that is already on an issued invoice credits that invoice and leaves the snapshot unchanged; the target folio can then invoice the line.
+
+A company or travel-agency payer gets a debtor in `billing_debtors`. Issuing that payer's invoice posts accounts receivable instead of the guest-ledger stamp, writes an open item with the due date, and prints the due date. Payment terms default from `DefaultPaymentTermsDays` (14 when empty) and can be set per debtor. A bank payment posts cash against receivable and can be allocated to one or more open invoices, including a partial amount. A credit note reduces the open item. Aging buckets are current (not yet due), then 1–30, 31–60, and 61+ days after the due date. Statements print in en/it/es/de.
+
+`/api/billing` is Administrator. The booking finance desk lists documents, edits the party roles, shows folio tabs, moves or splits a line, and issues an invoice after confirmation. The debtors desk lists balances and aging and records a payment. Render uses `DocumentRenderService` in the payer language. EN 16931 reads the issued snapshot.
 
 The e-ink calendar display is an extension/add-on, not core.
 

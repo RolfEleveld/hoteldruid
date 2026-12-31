@@ -81,6 +81,7 @@ public static class BillingCreditMath
             ExemptionReason = line.ExemptionReason,
             CityTax = line.CityTax,
             ChargeKind = line.ChargeKind,
+            ChargeId = line.ChargeId,
             BaseNet = net,
             BaseTax = tax,
             BaseGross = gross
@@ -100,6 +101,7 @@ public static class BillingCreditMath
         ExemptionReason = line.ExemptionReason,
         CityTax = line.CityTax,
         ChargeKind = line.ChargeKind,
+        ChargeId = line.ChargeId,
         BaseNet = line.BaseNet,
         BaseTax = line.BaseTax,
         BaseGross = line.BaseGross

@@ -152,6 +152,7 @@ public sealed class CancellationPolicyService
         var config = await _configStore.GetAsync() ?? new SystemConfiguration();
         var chart = await _charts.CurrentAsync();
         var tax = TaxPolicy.From(config.Settings);
+        var receivable = await ReceivableForBookingAsync(bookingId, booking.Year, chart);
         await _posting.RelieveGuestChargeAsync(
             _clock.UtcNow,
             "booking_policy_adjustment",
@@ -159,14 +160,15 @@ public sealed class CancellationPolicyService
             relieve,
             tax.Stay,
             tax.Inclusive,
-            chart.GuestLedger,
+            receivable.Account,
             "asset",
             chart.RoomRevenue,
             "revenue",
             chart.OutputTax,
             bookingId: bookingId,
             sourceType: "booking-policy",
-            sourceId: bookingId + "-" + eventName);
+            sourceId: bookingId + "-" + eventName,
+            debtorId: receivable.DebtorId);
         booking.TariffTotalPrice = Convert.ToDouble(penalty);
     }
 
@@ -212,6 +214,7 @@ public sealed class CancellationPolicyService
             return;
 
         var config = await _configStore.GetAsync() ?? new SystemConfiguration();
+        var receivable = await ReceivableForBookingAsync(bookingId, booking.Year, chart);
         await _posting.PostBalancedAsync(
             _clock.UtcNow,
             "booking_city_tax_credit",
@@ -219,13 +222,27 @@ public sealed class CancellationPolicyService
             posted,
             chart.CityTax,
             "liability",
-            chart.GuestLedger,
+            receivable.Account,
             "asset",
             bookingId: bookingId,
             sourceType: "booking-policy-city-tax",
-            sourceId: bookingId + "-" + eventName);
+            sourceId: bookingId + "-" + eventName,
+            debtorId: receivable.DebtorId);
         booking.PolicyCityTaxCredit = posted;
         _ = config;
+    }
+
+    private async Task<(string Account, string? DebtorId)> ReceivableForBookingAsync(string bookingId, int year, AccountChart chart)
+    {
+        var issued = (await _billing.ListDocumentsAsync(bookingId, year))
+            .Where(row => string.Equals(row.Type, BillingDocumentType.Invoice, StringComparison.OrdinalIgnoreCase)
+                && BillingDocumentState.IsIssuedFamily(row.State)
+                && !string.Equals(row.State, BillingDocumentState.Credited, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(row => row.IssuedUtc)
+            .FirstOrDefault();
+        if (!string.IsNullOrWhiteSpace(issued?.DebtorId))
+            return (chart.AccountsReceivable, issued.DebtorId);
+        return (chart.GuestLedger, null);
     }
 
     private async Task<BookingStorageModel> LoadAsync(string bookingId, int year)

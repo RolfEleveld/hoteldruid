@@ -14,6 +14,7 @@ public static class AccountRoles
     public const string OperatingExpense = "operating-expense";
     public const string OutputTax = "output-tax";
     public const string CityTax = "city-tax";
+    public const string AccountsReceivable = "accounts-receivable";
 
     public static readonly IReadOnlyList<string> All =
     [
@@ -24,7 +25,8 @@ public static class AccountRoles
         OtherIncome,
         OperatingExpense,
         OutputTax,
-        CityTax
+        CityTax,
+        AccountsReceivable
     ];
 
     /// <summary>The original six buckets. A custom chart must name these. Tax buckets have a default when omitted.</summary>
@@ -73,7 +75,8 @@ public sealed class AccountChart
             [AccountRoles.OtherIncome] = ("Other income", "revenue", "credit", "Walk-up sales, extras, and petty-cash income that is not room revenue."),
             [AccountRoles.OperatingExpense] = ("Operating expense", "expense", "debit", "Hotel purchases and petty-cash outflows. The booking reference stays empty."),
             [AccountRoles.OutputTax] = ("Output tax", "liability", "credit", "Value-added tax collected on guest charges. Room revenue and other income are recorded net of this tax."),
-            [AccountRoles.CityTax] = ("City tax", "liability", "credit", "Tourist tax collected for the municipality. It is not room revenue and it is outside value-added tax.")
+            [AccountRoles.CityTax] = ("City tax", "liability", "credit", "Tourist tax collected for the municipality. It is not room revenue and it is outside value-added tax."),
+            [AccountRoles.AccountsReceivable] = ("Accounts receivable", "asset", "debit", "Amounts owed by companies and travel agencies after an invoice is issued. A debtor payment reduces this balance.")
         };
 
     private readonly Dictionary<string, string> _codes;
@@ -95,6 +98,7 @@ public sealed class AccountChart
     public string OperatingExpense => _codes[AccountRoles.OperatingExpense];
     public string OutputTax => _codes[AccountRoles.OutputTax];
     public string CityTax => _codes[AccountRoles.CityTax];
+    public string AccountsReceivable => _codes[AccountRoles.AccountsReceivable];
 
     public IReadOnlyDictionary<string, string> Codes => _codes;
 
@@ -109,7 +113,8 @@ public sealed class AccountChart
         [AccountRoles.OtherIncome] = "4900",
         [AccountRoles.OperatingExpense] = "6100",
         [AccountRoles.OutputTax] = "2300",
-        [AccountRoles.CityTax] = "2500"
+        [AccountRoles.CityTax] = "2500",
+        [AccountRoles.AccountsReceivable] = "1210"
     });
 
     /// <summary>
@@ -126,7 +131,8 @@ public sealed class AccountChart
         [AccountRoles.OtherIncome] = "3600",
         [AccountRoles.OperatingExpense] = "6700",
         [AccountRoles.OutputTax] = "2200",
-        [AccountRoles.CityTax] = "2300"
+        [AccountRoles.CityTax] = "2300",
+        [AccountRoles.AccountsReceivable] = "1110"
     });
 
     /// <summary>
@@ -143,7 +149,8 @@ public sealed class AccountChart
         [AccountRoles.OtherIncome] = "403.01",
         [AccountRoles.OperatingExpense] = "601.84",
         [AccountRoles.OutputTax] = "208.01",
-        [AccountRoles.CityTax] = "216.10"
+        [AccountRoles.CityTax] = "216.10",
+        [AccountRoles.AccountsReceivable] = "105.02"
     });
 
     /// <summary>
@@ -160,7 +167,8 @@ public sealed class AccountChart
         [AccountRoles.OtherIncome] = "759",
         [AccountRoles.OperatingExpense] = "629",
         [AccountRoles.OutputTax] = "477",
-        [AccountRoles.CityTax] = "475"
+        [AccountRoles.CityTax] = "475",
+        [AccountRoles.AccountsReceivable] = "431"
     });
 
     /// <summary>
@@ -178,7 +186,8 @@ public sealed class AccountChart
         [AccountRoles.OtherIncome] = "4400",
         [AccountRoles.OperatingExpense] = "6300",
         [AccountRoles.OutputTax] = "3806",
-        [AccountRoles.CityTax] = "1590"
+        [AccountRoles.CityTax] = "1590",
+        [AccountRoles.AccountsReceivable] = "1400"
     });
 
     /// <summary>
@@ -195,7 +204,8 @@ public sealed class AccountChart
         [AccountRoles.OtherIncome] = "4890",
         [AccountRoles.OperatingExpense] = "7600",
         [AccountRoles.OutputTax] = "3500",
-        [AccountRoles.CityTax] = "3590"
+        [AccountRoles.CityTax] = "3590",
+        [AccountRoles.AccountsReceivable] = "2010"
     });
 
     public static IReadOnlyList<AccountStandard> Standards { get; } =
@@ -257,10 +267,14 @@ public sealed class AccountChart
                 return false;
         }
 
-        foreach (var (role, fallback) in new[] { (AccountRoles.OutputTax, "2300"), (AccountRoles.CityTax, "2500") })
+        foreach (var (role, fallback) in new[] { (AccountRoles.OutputTax, "2300"), (AccountRoles.CityTax, "2500"), (AccountRoles.AccountsReceivable, "1210") })
         {
             if (!customCodes.TryGetValue(role, out var raw) || string.IsNullOrWhiteSpace(raw))
                 raw = fallback;
+            if (string.Equals(role, AccountRoles.AccountsReceivable, StringComparison.OrdinalIgnoreCase)
+                && seen.Contains(raw.Trim())
+                && (!customCodes.TryGetValue(role, out var registered) || string.IsNullOrWhiteSpace(registered)))
+                raw = "1210-AR";
             if (!TryTakeCode(new Dictionary<string, string> { [role] = raw }, role, seen, codes, out errorCode))
                 return false;
         }

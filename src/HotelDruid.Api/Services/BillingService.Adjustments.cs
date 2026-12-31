@@ -40,7 +40,9 @@ public sealed partial class BillingService
                 CityTax = line.CityTax,
                 BaseNet = line.BaseNet,
                 BaseTax = line.BaseTax,
-                BaseGross = line.BaseGross
+                BaseGross = line.BaseGross,
+                ChargeKind = line.ChargeKind,
+                ChargeId = line.ChargeId
             }).ToList();
         }
         else if (request.Full || request.Amount is null)
@@ -113,6 +115,7 @@ public sealed partial class BillingService
     public async Task<BillingDocumentDto> CreateGroupDraftAsync(GroupInvoiceRequest request)
     {
         var groupKey = GroupKeys.FromRequest(request.GroupKey, request.GroupCode, request.Channel, request.ExternalReference);
+        await EnsureGroupFoliosAsync(groupKey);
         var folio = await LoadOrCreateGroupAsync(groupKey);
         var members = await GroupMembersAsync(groupKey);
         if (members.Count == 0)
@@ -166,7 +169,7 @@ public sealed partial class BillingService
             State = BillingDocumentState.Draft,
             BookingId = lead.Id,
             Year = lead.Booking.Year,
-            FolioId = groupKey,
+            FolioId = GroupFolioId(groupKey),
             PropertyId = await PropertyIdAsync(lead.Booking),
             FiscalYear = lead.Booking.Year > 0 ? lead.Booking.Year : _clock.UtcNow.Year,
             PayerId = payer.Id,
@@ -205,8 +208,10 @@ public sealed partial class BillingService
                     : BillingDocumentState.PartiallyCredited;
                 await _store.UpdateAsync(DocumentCollection, stored.RelatedDocumentId, related);
             }
-        }
 
+            await ReleaseCreditedChargesAsync(stored);
+            await ApplyDebtorCreditAsync(id, stored);
+        }
     }
 
     private async Task IssueCreditNoteAsync(string id, BillingDocumentStorage stored, BillingIssueRequest? request)
@@ -381,7 +386,8 @@ public sealed partial class BillingService
     {
         foreach (var member in members)
         {
-            if (await HasOpenIndividualInvoiceAsync(member.Id, member.Booking.Year))
+            if (await HasOpenIndividualInvoiceAsync(member.Id, member.Booking.Year)
+                && !await FolioIsExtrasOnlyAsync(member.Id, member.Booking.Year))
                 throw new BillingException("A room on this group already has an issued invoice. Credit that invoice first.", 409);
             var open = await FindOpenGroupInvoiceAsync(member.Id);
             if (open is null)
@@ -487,6 +493,8 @@ public sealed partial class BillingService
         TaxRate = line.TaxRate,
         ExemptionReason = line.ExemptionReason,
         CityTax = line.CityTax,
+        ChargeKind = line.ChargeKind,
+        ChargeId = line.ChargeId,
         BaseNet = line.BaseNet,
         BaseTax = line.BaseTax,
         BaseGross = line.BaseGross
@@ -514,6 +522,8 @@ public sealed partial class BillingService
                 TaxRate = line.TaxRate,
                 ExemptionReason = line.ExemptionReason,
                 CityTax = line.CityTax,
+                ChargeKind = line.ChargeKind,
+                ChargeId = line.ChargeId,
                 BaseNet = net,
                 BaseTax = tax,
                 BaseGross = gross
