@@ -38,6 +38,7 @@ public sealed class BillingLineStorage
     public decimal BaseTax { get; set; }
     public decimal BaseGross { get; set; }
     public string? ChargeKind { get; set; }
+    public string? ChargeId { get; set; }
 }
 
 public sealed class BillingTaxBreakdownStorage
@@ -118,6 +119,9 @@ public sealed class BillingDocumentStorage
     public decimal CommissionAmount { get; set; }
     public string? CommissionChannel { get; set; }
     public decimal CreditedAmount { get; set; }
+    public DateOnly? DueDate { get; set; }
+    public int PaymentTermsDays { get; set; }
+    public string? DebtorId { get; set; }
 }
 
 /// <summary>Immutable issued snapshot. Written once. Later reads never rebuild it from the live folio.</summary>
@@ -159,6 +163,9 @@ public sealed class BillingIssuedSnapshotStorage
     public string? RelatedNumber { get; set; }
     public decimal CommissionAmount { get; set; }
     public string? CommissionChannel { get; set; }
+    public DateOnly? DueDate { get; set; }
+    public int PaymentTermsDays { get; set; }
+    public string? DebtorId { get; set; }
 }
 
 public sealed class GroupFolioStorage
@@ -187,6 +194,101 @@ public sealed class ChannelCommissionStorage
     public decimal CommissionAmount { get; set; }
     public string? Status { get; set; }
     public DateTime UpdatedUtc { get; set; }
+}
+
+public sealed class BillingFolioStorage
+{
+    public string? BookingId { get; set; }
+    public int Year { get; set; }
+    public string? GroupKey { get; set; }
+    public string? PayerId { get; set; }
+    public string? PayerKind { get; set; }
+    public string? Name { get; set; }
+    public bool IsDefault { get; set; }
+    public DateTime CreatedUtc { get; set; }
+}
+
+public sealed class BillingChargeStorage
+{
+    public string? FolioId { get; set; }
+    public string? BookingId { get; set; }
+    public int Year { get; set; }
+    public string? GroupKey { get; set; }
+    public string? JournalId { get; set; }
+    public string? ChargeKind { get; set; }
+    public string? Description { get; set; }
+    public decimal Quantity { get; set; } = 1;
+    public decimal UnitAmount { get; set; }
+    public decimal Net { get; set; }
+    public decimal Tax { get; set; }
+    public decimal Gross { get; set; }
+    public string? TaxCategory { get; set; }
+    public decimal TaxRate { get; set; }
+    public string? ExemptionReason { get; set; }
+    public bool CityTax { get; set; }
+    public decimal BaseNet { get; set; }
+    public decimal BaseTax { get; set; }
+    public decimal BaseGross { get; set; }
+    public string? InvoicedDocumentId { get; set; }
+    public string? SplitParentId { get; set; }
+    public List<BillingChargeAllocationStorage> Allocations { get; set; } = [];
+}
+
+/// <summary>How much of one charge an issued invoice still holds, after credits.</summary>
+public sealed class BillingChargeAllocationStorage
+{
+    public string? DocumentId { get; set; }
+    public int Line { get; set; }
+    public decimal InvoicedGross { get; set; }
+    public decimal CreditedGross { get; set; }
+    public bool Reopened { get; set; }
+}
+
+public sealed class BillingDebtorStorage
+{
+    public string? PayerId { get; set; }
+    public string? Kind { get; set; }
+    public string? Name { get; set; }
+    public int PaymentTermsDays { get; set; } = 14;
+    public string? Language { get; set; }
+    public string? Currency { get; set; }
+    public DateTime CreatedUtc { get; set; }
+}
+
+public sealed class BillingOpenItemStorage
+{
+    public string? InvoiceId { get; set; }
+    public string? DebtorId { get; set; }
+    public string? Number { get; set; }
+    public DateOnly IssueDate { get; set; }
+    public DateOnly DueDate { get; set; }
+    public decimal OriginalAmount { get; set; }
+    public decimal OpenAmount { get; set; }
+    public string? BookingId { get; set; }
+    public int Year { get; set; }
+    public List<BillingAllocationStorage> Allocations { get; set; } = [];
+}
+
+public sealed class BillingAllocationStorage
+{
+    public string? InvoiceId { get; set; }
+    public string? PaymentId { get; set; }
+    public string? CreditNoteId { get; set; }
+    public decimal Amount { get; set; }
+    public DateTime AllocatedUtc { get; set; }
+}
+
+public sealed class BillingDebtorPaymentStorage
+{
+    public string? DebtorId { get; set; }
+    public decimal Amount { get; set; }
+    public decimal Unallocated { get; set; }
+    public string? Method { get; set; }
+    public string? Reference { get; set; }
+    public DateTime PostedUtc { get; set; }
+    public string? IdempotencyKey { get; set; }
+    public string? CreatedBy { get; set; }
+    public List<BillingAllocationStorage> Allocations { get; set; } = [];
 }
 
 public sealed class BillingSequenceStorage

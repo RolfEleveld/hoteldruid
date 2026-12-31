@@ -54,7 +54,7 @@
   </div>
 
   <h1>{{Invoice.DocumentType}}</h1>
-  <div class="meta">Data: {{Invoice.IssueDate}} &nbsp;|&nbsp; Fattura {{Invoice.Number}} &nbsp;|&nbsp; Prenotazione: <strong>{{Booking.Reference}}</strong></div>
+  <div class="meta">Data: {{Invoice.IssueDate}} &nbsp;|&nbsp; Fattura {{Invoice.Number}} &nbsp;|&nbsp; Prenotazione: <strong>{{Booking.Reference}}</strong><!-- IF:Invoice.DueDate --> &nbsp;|&nbsp; Scadenza: {{Invoice.DueDate}}<!-- ENDIF:Invoice.DueDate --></div>
 
   <div class="address-block">
     <div>

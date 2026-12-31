@@ -1379,13 +1379,12 @@ Export/import ZIP packages and desk languages (en, es, it, de) have shipped. `Pa
 Current order:
 
 1. Advanced billing, in stacked steps. Each step is its own change on top of the last.
-   1. Foundation (this step): payers, document lifecycle, gap-free numbering, tax breakdown, issued snapshots, ledger stamp, Admin API, desk Billing view.
+   1. Foundation: payers, document lifecycle, gap-free numbering, tax breakdown, issued snapshots, ledger stamp, Admin API, desk Billing view.
    2. Credit notes and cancellation invoices, using `relatedDocumentId` and relation type. Credit notes now issue, reverse the ledger once, and export as CII TypeCode 381. Cancellation and no-show guidelines snapshot onto the booking.
-   3. Split and group folios. The foundation already stores `FolioId` (today the booking id). Group invoices now bill rooms that share a group code or one channel reservation.
-   4. Company and agency debtor accounts with receivables.
-   5. Prepayment and deposit invoices, then final invoices that settle them.
-   6. Dunning on open issued documents.
-   7. Country output: Swiss QR-bill, Italian FatturaPA/SDI, German XRechnung/ZUGFeRD, Spanish Verifactu/Facturae, on top of the existing EN 16931 file.
+   3. Split and group folios, plus company and agency debtor accounts with receivables. Group invoices bill rooms that share a group code or one channel reservation.
+   4. Prepayment and deposit invoices, then final invoices that settle them.
+   5. Dunning on open issued documents.
+   6. Country output: Swiss QR-bill, Italian FatturaPA/SDI, German XRechnung/ZUGFeRD, Spanish Verifactu/Facturae, on top of the existing EN 16931 file.
 2. Integration APIs
 3. Container/cloud deployment. Multi-instance would need distributed locking or a message queue. The ledger and snapshots make a cloud move natural. CI shows Linux is faster for the file-heavy store: API tests take 4m35s on Linux versus 7m32s on Windows, which favours Linux containers.
 
@@ -1411,7 +1410,13 @@ Lines carry their own tax category, rate, and exemption reason. The tax breakdow
 
 Issuing posts a balanced guest-ledger stamp through `IFinancialPostingService`, with clerk attribution, source `billing-document`, and the document id as the idempotency key. Stay totals and amount due stay the same because the stamp debits and credits the guest ledger. A retry does not post again.
 
-`/api/billing` is Administrator. The booking finance desk lists documents, edits the party roles, and issues an invoice after confirmation. Render uses `DocumentRenderService` in the payer language. EN 16931 reads the issued snapshot.
+A booking or a group can hold several folios in `billing_folios`. `billing_charges` is the only source for an invoice. Materialize copies originating stay, extra, city-tax, penalty, and policy-adjustment journals, and it ignores invoice, credit-note, payment, and allocation journals. A draft with no folio id uses the booking default folio after those charges exist. Each charge keeps invoice allocations (document, line, invoiced gross, credited gross). A partial or full credit lowers the open invoiced amount and does not reopen the charge. Only a folio move credits the line and reopens it, and active invoiced cover cannot exceed the charge gross. Drafts and issue bill only a remaining amount above zero, and they refuse a zero or negative gross.
+
+`IFinancialPostingService` is the only billing ledger writer. A credit note posts the snapshotted net, tax, and gross of each line without splitting VAT again; a policy credit note against a debtor invoice reclassifies the credited amount from accounts receivable (`1210`) back to the guest ledger (`1200`) so debtor balances stay equal to open items. A move or split validates before any write, and splitting an invoiced charge credits that amount first before storing the new uninvoiced line. Multi-file billing mutations (moves, splits, issuance, debtor payments, and policy cancellations) stage every document and ledger entry into a per-property unit, commit a durable manifest (`intent.json`) via temp file and atomic rename, apply every entry through the store and ledger with idempotency keys, and remove the unit folder. Startup recovery replays durable manifests idempotently, reloads caches, and discards incomplete units.
+
+A company or travel-agency payer gets a debtor in `billing_debtors`. Issuing that payer's invoice posts accounts receivable for the gross minus the prepaid snapshot, writes an open item for that same net amount, and prints the due date. Payment terms default from `DefaultPaymentTermsDays` (14 when empty) and can be set per debtor. A bank payment posts cash against receivable and can be allocated to one or more open invoices, including a partial amount. A credit note reduces the open item. Aging buckets are current (not yet due), then 1–30, 31–60, and 61+ days after the due date. Statements print in en/it/es/de.
+
+`/api/billing` is Administrator. The booking finance desk lists documents, edits the party roles, shows folio tabs, moves or splits a line, and issues an invoice after confirmation. The debtors desk lists balances and aging and records a payment. Render uses `DocumentRenderService` in the payer language. EN 16931 reads the issued snapshot.
 
 The e-ink calendar display is an extension/add-on, not core.
 

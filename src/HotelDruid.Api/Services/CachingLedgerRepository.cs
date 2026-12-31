@@ -391,7 +391,10 @@ public sealed class CachingLedgerRepository : ILedgerRepository, ILedgerSnapshot
             CreatedBy = source.CreatedBy,
             AppliedTo = source.AppliedTo,
             Notes = source.Notes,
-            PrintedInvoiceNumber = source.PrintedInvoiceNumber
+            PrintedInvoiceNumber = source.PrintedInvoiceNumber,
+            ChargeKind = source.ChargeKind,
+            IdempotencyKey = source.IdempotencyKey,
+            DebtorId = source.DebtorId
         };
     }
 }

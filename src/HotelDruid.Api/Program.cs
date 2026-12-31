@@ -115,7 +115,10 @@ builder.Services.AddSingleton<IKeyValueStore>(sp =>
         sp.GetRequiredService<IListPayloadCache>(),
         secure);
 
-    return new ReplicatingKeyValueStore(store, sp.GetRequiredService<LinkHub>());
+    return new BillingStagingStore(
+        new ReplicatingKeyValueStore(store, sp.GetRequiredService<LinkHub>()),
+        new HotelDataRoot(resolvedDataRoot),
+        sp.GetRequiredService<BillingFault>());
 });
 
 // Register a simple file-backed store for development (legacy support)
@@ -148,7 +151,8 @@ builder.Services.AddSingleton<ILedgerRepository>(sp =>
         resolvedDataRoot,
         cacheLogger,
         sp.GetRequiredService<IListPayloadCache>());
-    return new ReplicatingLedgerRepository(cachedLedger, sp.GetRequiredService<LinkHub>());
+    var replicated = new ReplicatingLedgerRepository(cachedLedger, sp.GetRequiredService<LinkHub>());
+    return new BillingStagingLedger(replicated, sp.GetRequiredService<BillingFault>());
 });
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton<ISystemEventSink, LoggerSystemEventSink>();
@@ -156,6 +160,8 @@ builder.Services.AddSingleton<ISystemEventLogger, WindowsEventLogger>();
 builder.Services.AddSingleton<IFinancialPostingService, FinancialPostingService>();
 builder.Services.AddSingleton<IBillingClock, SystemBillingClock>();
 builder.Services.AddSingleton<BillingSequenceStore>();
+builder.Services.AddSingleton<BillingFault>();
+builder.Services.AddSingleton<BillingWriteAhead>();
 builder.Services.AddSingleton<BillingService>();
 builder.Services.AddSingleton<ChannelCommissionService>();
 builder.Services.AddSingleton<CancellationPolicyService>();
@@ -2906,9 +2912,9 @@ app.MapGet("/api/bookings", async (IKeyValueStore store, IListPayloadCache paylo
     });
 }).WithName("ListBookings");
 
-app.MapGet("/api/bookings/stays", async (IKeyValueStore store, IEndpointQueryCache queryCache, ISystemConfigurationStore configurationStore, BookingOpenDue openDue, int? year) =>
+app.MapGet("/api/bookings/stays", async (IKeyValueStore store, IEndpointQueryCache queryCache, ISystemConfigurationStore configurationStore, IBillingClock clock, BookingOpenDue openDue, int? year) =>
 {
-    var today = HotelTime.Today((await configurationStore.GetAsync())?.TimeZoneId);
+    var today = HotelTime.Today((await configurationStore.GetAsync())?.TimeZoneId, clock.UtcNow);
     var key = year.HasValue ? $"bookings:stays:year:{year.Value}:day:{today:yyyy-MM-dd}" : $"bookings:stays:all:day:{today:yyyy-MM-dd}";
     var result = await queryCache.GetOrCreateAsync(key, new[] { "bookings" }, async () =>
     {
@@ -2967,10 +2973,10 @@ app.MapGet("/api/bookings/reservations", async (IKeyValueStore store, IEndpointQ
     return Results.Ok(await openDue.StampAsync(result));
 }).WithName("ListBookingReservations");
 
-app.MapGet("/api/bookings/arrivals", async (IKeyValueStore store, IEndpointQueryCache queryCache, ISystemConfigurationStore configurationStore, BookingOpenDue openDue, int? year, int? lookAheadDays) =>
+app.MapGet("/api/bookings/arrivals", async (IKeyValueStore store, IEndpointQueryCache queryCache, ISystemConfigurationStore configurationStore, IBillingClock clock, BookingOpenDue openDue, int? year, int? lookAheadDays) =>
 {
     var effectiveLookAheadDays = Math.Max(0, lookAheadDays ?? 0);
-    var today = HotelTime.Today((await configurationStore.GetAsync())?.TimeZoneId);
+    var today = HotelTime.Today((await configurationStore.GetAsync())?.TimeZoneId, clock.UtcNow);
     var key = year.HasValue
         ? $"bookings:arrivals:year:{year.Value}:lookahead:{effectiveLookAheadDays}:day:{today:yyyy-MM-dd}"
         : $"bookings:arrivals:all:lookahead:{effectiveLookAheadDays}:day:{today:yyyy-MM-dd}";
@@ -3002,9 +3008,9 @@ app.MapGet("/api/bookings/arrivals", async (IKeyValueStore store, IEndpointQuery
     return Results.Ok(await openDue.StampAsync(result));
 }).WithName("ListBookingArrivals");
 
-app.MapGet("/api/bookings/departures", async (IKeyValueStore store, IEndpointQueryCache queryCache, ISystemConfigurationStore configurationStore, BookingOpenDue openDue, int? year) =>
+app.MapGet("/api/bookings/departures", async (IKeyValueStore store, IEndpointQueryCache queryCache, ISystemConfigurationStore configurationStore, IBillingClock clock, BookingOpenDue openDue, int? year) =>
 {
-    var today = HotelTime.Today((await configurationStore.GetAsync())?.TimeZoneId);
+    var today = HotelTime.Today((await configurationStore.GetAsync())?.TimeZoneId, clock.UtcNow);
     var key = year.HasValue ? $"bookings:departures:year:{year.Value}:day:{today:yyyy-MM-dd}" : $"bookings:departures:all:day:{today:yyyy-MM-dd}";
     var result = await queryCache.GetOrCreateAsync(key, new[] { "bookings" }, async () =>
     {
@@ -3433,7 +3439,8 @@ app.MapPost("/api/bookings/{year:int}/{id}/move", async (
     ILedgerRepository ledgerReader,
     IAccountChart accountChart,
     ISystemConfigurationStore configurationStore,
-    BookingService bookings) =>
+    BookingService bookings,
+    BillingService billing) =>
 {
     var origin = await store.GetAsync<BookingStorageModel>("bookings", id);
     if (origin is null || origin.Year != year)
@@ -3594,6 +3601,7 @@ app.MapPost("/api/bookings/{year:int}/{id}/move", async (
     if (due < 0)
         await ledger.PostTransferAsync(when, "booking_payment", $"Payment carried from {oldRoomName} to {newRoomName}", -due, chart.GuestLedger, "asset", id, newId, "booking", newId);
 
+    await billing.SyncChargesIfPresentAsync(id, origin.Year);
     queryCache.InvalidateTag("bookings");
     return Results.Ok(ToBookingDto(newId, continued));
 }).WithName("MoveBooking");

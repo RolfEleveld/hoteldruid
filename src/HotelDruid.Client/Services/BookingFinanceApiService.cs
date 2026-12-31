@@ -23,6 +23,16 @@ public interface IBookingFinanceApiService
     Task<GroupFolioDto?> GetGroupFolioAsync(BookingDto booking);
     Task<BillingDocumentDto?> CreateGroupInvoiceAsync(BookingDto booking);
     Task<BillingDocumentDto?> CreateCreditNoteAsync(string invoiceId);
+    Task<List<BillingFolioDto>> ListBookingFoliosAsync(int year, string bookingId);
+    Task<BillingFolioDto?> CreateFolioAsync(BillingFolioWriteDto request);
+    Task<BillingFolioDto?> MoveFolioChargeAsync(string folioId, BillingChargeMoveRequest request);
+    Task<BillingDocumentDto?> CreateBillingDraftAsync(int year, string bookingId, string? folioId);
+    Task<List<BillingDebtorDto>> ListDebtorsAsync();
+    Task<BillingDebtorDto?> GetDebtorAsync(string id);
+    Task<List<BillingOpenItemDto>> ListDebtorOpenItemsAsync(string id);
+    Task<BillingDebtorPaymentDto?> RecordDebtorPaymentAsync(string debtorId, BillingDebtorPaymentRequest request);
+    Task<BillingDebtorPaymentDto?> AllocateDebtorPaymentAsync(string paymentId, BillingAllocateRequest request);
+    string GetDebtorStatementUrl(string debtorId, string? language = null);
 }
 
 public class BookingFinanceApiService : IBookingFinanceApiService
@@ -124,9 +134,12 @@ public class BookingFinanceApiService : IBookingFinanceApiService
         return await response.Content.ReadFromJsonAsync<List<BillingDocumentDto>>(JsonOptions) ?? [];
     }
 
-    public async Task<BillingDocumentDto?> CreateBillingDraftAsync(int year, string bookingId)
+    public Task<BillingDocumentDto?> CreateBillingDraftAsync(int year, string bookingId)
+        => CreateBillingDraftAsync(year, bookingId, null);
+
+    public async Task<BillingDocumentDto?> CreateBillingDraftAsync(int year, string bookingId, string? folioId)
     {
-        var response = await _httpClient.PostAsJsonAsync("/api/billing/documents/draft", new BillingDraftRequest(bookingId, year, Type: BillingDocumentType.Invoice), JsonOptions);
+        var response = await _httpClient.PostAsJsonAsync("/api/billing/documents/draft", new BillingDraftRequest(bookingId, year, Type: BillingDocumentType.Invoice, FolioId: folioId), JsonOptions);
         if (!response.IsSuccessStatusCode) return null;
         return await response.Content.ReadFromJsonAsync<BillingDocumentDto>(JsonOptions);
     }
@@ -184,6 +197,70 @@ public class BookingFinanceApiService : IBookingFinanceApiService
         var response = await _httpClient.PostAsJsonAsync($"/api/billing/documents/{Uri.EscapeDataString(invoiceId)}/credit", new BillingCreditRequest(Full: true), JsonOptions);
         if (!response.IsSuccessStatusCode) return null;
         return await response.Content.ReadFromJsonAsync<BillingDocumentDto>(JsonOptions);
+    }
+
+    public async Task<List<BillingFolioDto>> ListBookingFoliosAsync(int year, string bookingId)
+    {
+        var response = await _httpClient.GetAsync($"/api/billing/bookings/{year}/{Uri.EscapeDataString(bookingId)}/folios");
+        if (!response.IsSuccessStatusCode) return [];
+        return await response.Content.ReadFromJsonAsync<List<BillingFolioDto>>(JsonOptions) ?? [];
+    }
+
+    public async Task<BillingFolioDto?> CreateFolioAsync(BillingFolioWriteDto request)
+    {
+        var response = await _httpClient.PostAsJsonAsync("/api/billing/folios", request, JsonOptions);
+        if (!response.IsSuccessStatusCode) return null;
+        return await response.Content.ReadFromJsonAsync<BillingFolioDto>(JsonOptions);
+    }
+
+    public async Task<BillingFolioDto?> MoveFolioChargeAsync(string folioId, BillingChargeMoveRequest request)
+    {
+        var response = await _httpClient.PostAsJsonAsync($"/api/billing/folios/{Uri.EscapeDataString(folioId)}/move", request, JsonOptions);
+        if (!response.IsSuccessStatusCode) return null;
+        return await response.Content.ReadFromJsonAsync<BillingFolioDto>(JsonOptions);
+    }
+
+    public async Task<List<BillingDebtorDto>> ListDebtorsAsync()
+    {
+        var response = await _httpClient.GetAsync("/api/billing/debtors");
+        if (!response.IsSuccessStatusCode) return [];
+        return await response.Content.ReadFromJsonAsync<List<BillingDebtorDto>>(JsonOptions) ?? [];
+    }
+
+    public async Task<BillingDebtorDto?> GetDebtorAsync(string id)
+    {
+        var response = await _httpClient.GetAsync("/api/billing/debtors/" + Uri.EscapeDataString(id));
+        if (!response.IsSuccessStatusCode) return null;
+        return await response.Content.ReadFromJsonAsync<BillingDebtorDto>(JsonOptions);
+    }
+
+    public async Task<List<BillingOpenItemDto>> ListDebtorOpenItemsAsync(string id)
+    {
+        var response = await _httpClient.GetAsync("/api/billing/debtors/" + Uri.EscapeDataString(id) + "/open-items");
+        if (!response.IsSuccessStatusCode) return [];
+        return await response.Content.ReadFromJsonAsync<List<BillingOpenItemDto>>(JsonOptions) ?? [];
+    }
+
+    public async Task<BillingDebtorPaymentDto?> RecordDebtorPaymentAsync(string debtorId, BillingDebtorPaymentRequest request)
+    {
+        var response = await _httpClient.PostAsJsonAsync("/api/billing/debtors/" + Uri.EscapeDataString(debtorId) + "/payments", request, JsonOptions);
+        if (!response.IsSuccessStatusCode) return null;
+        return await response.Content.ReadFromJsonAsync<BillingDebtorPaymentDto>(JsonOptions);
+    }
+
+    public async Task<BillingDebtorPaymentDto?> AllocateDebtorPaymentAsync(string paymentId, BillingAllocateRequest request)
+    {
+        var response = await _httpClient.PostAsJsonAsync("/api/billing/debtors/payments/" + Uri.EscapeDataString(paymentId) + "/allocate", request, JsonOptions);
+        if (!response.IsSuccessStatusCode) return null;
+        return await response.Content.ReadFromJsonAsync<BillingDebtorPaymentDto>(JsonOptions);
+    }
+
+    public string GetDebtorStatementUrl(string debtorId, string? language = null)
+    {
+        var url = "/api/billing/debtors/" + Uri.EscapeDataString(debtorId) + "/statement";
+        if (!string.IsNullOrWhiteSpace(language))
+            url += "?language=" + Uri.EscapeDataString(language);
+        return url;
     }
 
     private static string? GroupKey(BookingDto booking)

@@ -182,6 +182,7 @@ public static class DeskAccess
             "money-history" => "ledger/lines",
             "performance" => "reports",
             "night-audit" => "night-audits",
+            "debtors" => "billing/debtors",
             _ => segment
         };
     }

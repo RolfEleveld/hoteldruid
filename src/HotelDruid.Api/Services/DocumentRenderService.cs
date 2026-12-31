@@ -548,6 +548,14 @@ public sealed class DocumentRenderService : IDocumentRenderService
             .Replace("{{Invoice.DocumentType}}", Encode(ctx.InvoiceDocumentType))
             .Replace("{{Invoice.State}}", Encode(ctx.InvoiceState))
             .Replace("{{Invoice.IssueDate}}", Encode(ctx.InvoiceIssueDate))
+            .Replace("{{Invoice.DueDate}}", Encode(ctx.InvoiceDueDate))
+            .Replace("{{Statement.Date}}", Encode(ctx.StatementDate))
+            .Replace("{{Debtor.Name}}", Encode(ctx.DebtorName))
+            .Replace("{{Debtor.Balance}}", Encode(ctx.DebtorBalance))
+            .Replace("{{Aging.Current}}", Encode(ctx.AgingCurrent))
+            .Replace("{{Aging.Days30}}", Encode(ctx.Aging30))
+            .Replace("{{Aging.Days60}}", Encode(ctx.Aging60))
+            .Replace("{{Aging.Days90}}", Encode(ctx.Aging90))
             .Replace("{{Invoice.PeriodStart}}", Encode(ctx.InvoicePeriodStart))
             .Replace("{{Invoice.PeriodEnd}}", Encode(ctx.InvoicePeriodEnd))
             .Replace("{{Invoice.ServicePeriod}}", Encode(ctx.InvoiceServicePeriod))
@@ -625,6 +633,7 @@ public sealed class DocumentRenderService : IDocumentRenderService
         "Payer.Street" => ctx.PayerStreet,
         "Booker.Name" => ctx.BookerName,
         "Invoice.DeliverTo" => ctx.DeliverToHtml,
+        "Invoice.DueDate" => ctx.InvoiceDueDate,
         "Client.TaxCode" => ctx.ClientTaxCode,
         "Client.VatNumber" => ctx.ClientVatNumber,
         _ => "set"

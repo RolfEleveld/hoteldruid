@@ -1,9 +1,15 @@
 using System.Net;
+using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using Xunit;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using HotelDruid.Api;
+using HotelDruid.Api.Services;
+using HotelDruid.Shared.Configuration;
 
 namespace HotelDruid.Api.Tests.Integration;
 
@@ -14,6 +20,8 @@ public class Layer4ApiTests : IAsyncLifetime
     private HttpClient _client = null!;
     private string _testDataRoot = null!;
     private static readonly JsonSerializerOptions _json = new(JsonSerializerDefaults.Web);
+    private static readonly DateTime FixedNow = new(2026, 6, 15, 12, 0, 0, DateTimeKind.Utc);
+    private static readonly DateOnly FixedToday = DateOnly.FromDateTime(FixedNow);
 
     private class LedgerLineDto { public string? Id { get; set; } public string? BookingId { get; set; } public string? AccountCode { get; set; } public decimal Debit { get; set; } public decimal Credit { get; set; } public string? SourceType { get; set; } public string? SourceId { get; set; } public string? EntryType { get; set; } }
     private class BookingFinanceSummaryDto { public decimal StayTotal { get; set; } public decimal ExtraTotal { get; set; } public decimal ChargesTotal { get; set; } public decimal PaymentsTotal { get; set; } public decimal DepositsHeld { get; set; } public decimal TotalDue { get; set; } }
@@ -54,9 +62,23 @@ public class Layer4ApiTests : IAsyncLifetime
     {
         _testDataRoot = Path.Combine(Path.GetTempPath(), $"api-layer4-tests-{Guid.NewGuid()}");
         Directory.CreateDirectory(_testDataRoot);
-        _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b => b.UseSetting("DataRoot", _testDataRoot));
+        _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
+        {
+            b.UseSetting("DataRoot", _testDataRoot);
+            b.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IBillingClock>();
+                services.AddSingleton<IBillingClock>(new FixedBillingClock(FixedNow));
+            });
+        });
         _client = _factory.CreateClient();
-        await Task.CompletedTask;
+        var response = await _client.GetAsync("/api/system/configuration");
+        var config = response.IsSuccessStatusCode
+            ? await ReadAs<SystemConfiguration>(response) ?? new SystemConfiguration()
+            : new SystemConfiguration { DefaultCurrency = "EUR" };
+        config.TimeZoneId = "UTC";
+        var save = await _client.PutAsJsonAsync("/api/system/configuration", config);
+        save.EnsureSuccessStatusCode();
     }
 
     public async Task DisposeAsync()
@@ -296,7 +318,7 @@ public class Layer4ApiTests : IAsyncLifetime
     [Fact]
     public async Task Booking_StaysEndpoint_ReturnsOnlyCurrentStays_ByWidgetRules()
     {
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = FixedToday;
 
         await _client.PostAsync("/api/bookings", Json(new
         {
@@ -356,7 +378,7 @@ public class Layer4ApiTests : IAsyncLifetime
     [Fact]
     public async Task Booking_LifecycleEndpoints_ClassifyStatesConsistently()
     {
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = FixedToday;
 
         await _client.PostAsync("/api/bookings", Json(new
         {
@@ -440,7 +462,7 @@ public class Layer4ApiTests : IAsyncLifetime
     [Fact]
     public async Task Booking_LifecycleEndpoints_ExcludeCheckedOutBookings()
     {
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = FixedToday;
 
         await _client.PostAsync("/api/bookings", Json(new
         {
@@ -471,7 +493,7 @@ public class Layer4ApiTests : IAsyncLifetime
     [Fact]
     public async Task Booking_CheckInEndpoint_RequiresGuestCount_AndPersistsArrival()
     {
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = FixedToday;
         var create = await _client.PostAsync("/api/bookings", Json(new
         {
             Year = 2026,
@@ -502,7 +524,7 @@ public class Layer4ApiTests : IAsyncLifetime
     [Fact]
     public async Task Booking_CheckOutEndpoint_RequiresActualDepartureDate_AndPersistsCheckout()
     {
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = FixedToday;
         var create = await _client.PostAsync("/api/bookings", Json(new
         {
             Year = 2026,
@@ -534,7 +556,7 @@ public class Layer4ApiTests : IAsyncLifetime
     [Fact]
     public async Task Booking_NoShowEndpoint_RequiresNotes_AndSetsStatus()
     {
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = FixedToday;
         var create = await _client.PostAsync("/api/bookings", Json(new
         {
             Year = 2026,

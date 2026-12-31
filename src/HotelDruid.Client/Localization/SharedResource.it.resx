@@ -1456,6 +1456,8 @@
   <data name="chart.role.city-tax" xml:space="preserve"><value>Tassa di soggiorno</value></data>
   <data name="chart.role.output-tax.use" xml:space="preserve"><value>IVA riscossa sugli addebiti agli ospiti. I ricavi camere e gli altri ricavi sono registrati al netto di questa imposta.</value></data>
   <data name="chart.role.city-tax.use" xml:space="preserve"><value>Tassa di soggiorno riscossa per il comune. Non è ricavo camere ed è esclusa dall'IVA.</value></data>
+  <data name="chart.role.accounts-receivable" xml:space="preserve"><value>Crediti verso clienti</value></data>
+  <data name="chart.role.accounts-receivable.use" xml:space="preserve"><value>Importi dovuti da aziende e agenzie dopo l'emissione della fattura. Un pagamento del debitore riduce questo saldo.</value></data>
   <data name="setup.updates" xml:space="preserve"><value>Aggiornamenti</value></data>
   <data name="setup.updatesHelp" xml:space="preserve"><value>Questo computer elenca ogni casa e ogni porta. Un amministratore può cercare una build più recente, prepararla e passare ora o a un orario scelto.</value></data>
   <data name="setup.updatesMissing" xml:space="preserve"><value>HotelDruid Manager non è installato su questo computer. Eseguire una volta il programma di installazione corrente per aggiungere gli aggiornamenti.</value></data>
@@ -1936,6 +1938,32 @@
   <data name="billing.commission" xml:space="preserve"><value>Commissione canale</value></data>
   <data name="billing.credit" xml:space="preserve"><value>Emetti nota di credito</value></data>
   <data name="billing.creditFailed" xml:space="preserve"><value>Non è stato possibile emettere la nota di credito.</value></data>
+  <data name="billing.folios" xml:space="preserve"><value>Conti</value></data>
+  <data name="billing.foliosEmpty" xml:space="preserve"><value>Nessun conto su questa prenotazione.</value></data>
+  <data name="billing.moveLine" xml:space="preserve"><value>Sposta una riga</value></data>
+  <data name="billing.kind.stay" xml:space="preserve"><value>Camera</value></data>
+  <data name="billing.kind.extra" xml:space="preserve"><value>Extra</value></data>
+  <data name="billing.kind.cityTax" xml:space="preserve"><value>Imposta di soggiorno</value></data>
+  <data name="billing.targetFolio" xml:space="preserve"><value>Conto di destinazione</value></data>
+  <data name="billing.splitAmount" xml:space="preserve"><value>Importo da dividere</value></data>
+  <data name="billing.move" xml:space="preserve"><value>Sposta</value></data>
+  <data name="billing.newFolioPayer" xml:space="preserve"><value>Pagatore del nuovo conto</value></data>
+  <data name="billing.addFolio" xml:space="preserve"><value>Aggiungi conto</value></data>
+  <data name="Nav.Debtors" xml:space="preserve"><value>Debitori</value></data>
+  <data name="debtors.title" xml:space="preserve"><value>Debitori</value></data>
+  <data name="debtors.hint" xml:space="preserve"><value>Crediti verso aziende e agenzie. Lo scadenziario usa la data di scadenza della fattura.</value></data>
+  <data name="debtors.empty" xml:space="preserve"><value>Nessun debitore azienda o agenzia.</value></data>
+  <data name="debtors.name" xml:space="preserve"><value>Debitore</value></data>
+  <data name="debtors.kind" xml:space="preserve"><value>Tipo</value></data>
+  <data name="debtors.balance" xml:space="preserve"><value>Saldo</value></data>
+  <data name="debtors.current" xml:space="preserve"><value>Corrente</value></data>
+  <data name="debtors.statement" xml:space="preserve"><value>Estratto conto</value></data>
+  <data name="debtors.invoice" xml:space="preserve"><value>Fattura</value></data>
+  <data name="debtors.due" xml:space="preserve"><value>Scadenza</value></data>
+  <data name="debtors.open" xml:space="preserve"><value>Aperto</value></data>
+  <data name="debtors.allocateTo" xml:space="preserve"><value>Imputa alla fattura</value></data>
+  <data name="debtors.recordPayment" xml:space="preserve"><value>Registra pagamento</value></data>
+  <data name="debtors.paymentFailed" xml:space="preserve"><value>Non è stato possibile registrare il pagamento.</value></data>
   <data name="policy.preview" xml:space="preserve"><value>Politica di cancellazione</value></data>
   <data name="policy.penalty" xml:space="preserve"><value>Penale</value></data>
   <data name="policy.lateArrival" xml:space="preserve"><value>Segna arrivo tardivo</value></data>

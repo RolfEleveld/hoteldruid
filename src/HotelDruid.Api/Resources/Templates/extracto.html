@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Extracto – {{Debtor.Name}}</title>
+<style>
+  body { font-family: Arial, Helvetica, sans-serif; font-size: 12pt; color: #222; margin: 0; padding: 0; }
+  .page { max-width: 750px; margin: 0 auto; padding: 32px 40px; }
+  h1 { font-size: 16pt; color: #2c6e35; margin: 0 0 4px; }
+  .meta { font-size: 9pt; color: #888; margin-bottom: 24px; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
+  th { background: #2c6e35; color: #fff; text-align: left; padding: 6px 10px; font-size: 10pt; }
+  th.right, td.right { text-align: right; }
+  td { padding: 6px 10px; font-size: 10pt; border-bottom: 1px solid #eee; }
+  .total-row td { font-weight: bold; background: #e6f4e8; }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>Extracto de cuenta</h1>
+  <div class="meta">Fecha: {{Statement.Date}} &nbsp;|&nbsp; Deudor: <strong>{{Debtor.Name}}</strong></div>
+  <p>Saldo abierto: {{Debtor.Balance}} {{Invoice.Currency}}</p>
+  <p>Antigüedad: Corriente {{Aging.Current}} · 30 {{Aging.Days30}} · 60 {{Aging.Days60}} · 90+ {{Aging.Days90}}</p>
+  <table>
+    <thead><tr><th>Partida abierta</th><th class="right">Importe ({{Invoice.Currency}})</th></tr></thead>
+    <tbody>
+<!-- FOREACH:Costs -->
+      <tr><td>{{Cost.Description}}</td><td class="right">{{Cost.Amount}}</td></tr>
+<!-- ENDFOREACH:Costs -->
+      <tr class="total-row"><td>Saldo</td><td class="right">{{Debtor.Balance}}</td></tr>
+    </tbody>
+  </table>
+</div>
+</body>
+</html>

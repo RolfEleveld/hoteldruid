@@ -1,0 +1,136 @@
+@page "/debtors"
+@using HotelDruid.Client.Services
+@using HotelDruid.Shared
+@inject IBookingFinanceApiService FinanceApi
+@inject IStringLocalizer<SharedResource> L
+
+<PageTitle>@L["debtors.title", "Debtors"]</PageTitle>
+<div class="container-fluid">
+    <h5 class="mt-2">@L["debtors.title", "Debtors"]</h5>
+    <p class="text-muted small">@L["debtors.hint", "Company and travel-agency receivables. Aging uses the invoice due date."]</p>
+    @if (!string.IsNullOrWhiteSpace(errorMsg))
+    {
+        <div class="alert alert-danger">@errorMsg</div>
+    }
+    @if (debtors is null)
+    {
+        <p><em>@L["common.loading", "Loading..."]</em></p>
+    }
+    else if (debtors.Count == 0)
+    {
+        <p class="text-muted" data-testid="debtors-empty">@L["debtors.empty", "No company or agency debtors yet."]</p>
+    }
+    else
+    {
+        <table class="table table-sm" data-testid="debtors-table">
+            <thead>
+                <tr>
+                    <th>@L["debtors.name", "Debtor"]</th>
+                    <th>@L["debtors.kind", "Kind"]</th>
+                    <th class="text-end">@L["debtors.balance", "Balance"]</th>
+                    <th class="text-end">@L["debtors.current", "Current"]</th>
+                    <th class="text-end">30</th>
+                    <th class="text-end">60</th>
+                    <th class="text-end">90+</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var debtor in debtors)
+                {
+                    <tr class="@(debtor.Id == selected?.Id ? "table-active" : "")" data-testid="debtor-row" @onclick="() => SelectAsync(debtor)">
+                        <td>@debtor.Name</td>
+                        <td>@debtor.Kind</td>
+                        <td class="text-end">@debtor.Balance.ToString("0.00")</td>
+                        <td class="text-end">@debtor.Current.ToString("0.00")</td>
+                        <td class="text-end">@debtor.Days30.ToString("0.00")</td>
+                        <td class="text-end">@debtor.Days60.ToString("0.00")</td>
+                        <td class="text-end">@debtor.Days90.ToString("0.00")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+
+    @if (selected is not null)
+    {
+        <h6>@selected.Name</h6>
+        <p>
+            <a href="@FinanceApi.GetDebtorStatementUrl(selected.Id!, selected.Language)" target="_blank" data-testid="debtor-statement">@L["debtors.statement", "Statement"]</a>
+        </p>
+        <table class="table table-sm" data-testid="debtor-open-items">
+            <thead>
+                <tr>
+                    <th>@L["debtors.invoice", "Invoice"]</th>
+                    <th>@L["debtors.due", "Due"]</th>
+                    <th class="text-end">@L["debtors.open", "Open"]</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in openItems)
+                {
+                    <tr>
+                        <td>@item.Number</td>
+                        <td>@item.DueDate</td>
+                        <td class="text-end">@item.OpenAmount.ToString("0.00")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        <div class="row g-2 mb-3">
+            <div class="col-3">
+                <input class="form-control" type="number" step="0.01" data-testid="debtor-pay-amount" @bind="payAmount" />
+            </div>
+            <div class="col-3">
+                <select class="form-select" data-testid="debtor-pay-invoice" @bind="payInvoiceId">
+                    <option value="">@L["debtors.allocateTo", "Allocate to invoice"]</option>
+                    @foreach (var item in openItems.Where(row => row.OpenAmount > 0))
+                    {
+                        <option value="@item.InvoiceId">@item.Number · @item.OpenAmount.ToString("0.00")</option>
+                    }
+                </select>
+            </div>
+            <div class="col-3">
+                <button type="button" class="btn btn-primary" data-testid="debtor-pay" @onclick="RecordPaymentAsync">@L["debtors.recordPayment", "Record payment"]</button>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private List<BillingDebtorDto>? debtors;
+    private BillingDebtorDto? selected;
+    private List<BillingOpenItemDto> openItems = [];
+    private decimal payAmount;
+    private string payInvoiceId = "";
+    private string errorMsg = "";
+
+    protected override async Task OnInitializedAsync()
+        => debtors = await FinanceApi.ListDebtorsAsync();
+
+    private async Task SelectAsync(BillingDebtorDto debtor)
+    {
+        selected = debtor;
+        openItems = debtor.Id is null ? [] : await FinanceApi.ListDebtorOpenItemsAsync(debtor.Id);
+    }
+
+    private async Task RecordPaymentAsync()
+    {
+        if (selected?.Id is null || payAmount <= 0) return;
+        errorMsg = "";
+        var allocations = string.IsNullOrWhiteSpace(payInvoiceId)
+            ? null
+            : new List<BillingAllocationDto> { new(payInvoiceId, Amount: payAmount) };
+        var recorded = await FinanceApi.RecordDebtorPaymentAsync(selected.Id, new BillingDebtorPaymentRequest(
+            payAmount, "transfer", IdempotencyKey: Guid.NewGuid().ToString("N"), Allocations: allocations));
+        if (recorded is null)
+        {
+            errorMsg = L["debtors.paymentFailed", "The payment could not be recorded."];
+            return;
+        }
+
+        payAmount = 0;
+        debtors = await FinanceApi.ListDebtorsAsync();
+        selected = debtors.FirstOrDefault(row => row.Id == selected.Id) ?? selected;
+        await SelectAsync(selected);
+    }
+}

@@ -9,6 +9,26 @@ public static class BillingCreditMath
     public static List<BillingLineStorage> Full(IEnumerable<BillingLineStorage> original)
         => original.Select(Clone).ToList();
 
+    public static List<BillingLineStorage> Remaining(IReadOnlyList<BillingLineStorage> original, IEnumerable<BillingLineStorage> credited, string currency)
+    {
+        var taken = credited
+            .GroupBy(line => line.ChargeId ?? line.ChargeKind ?? line.Description ?? "")
+            .ToDictionary(group => group.Key, group => group.Sum(line => line.Gross), StringComparer.OrdinalIgnoreCase);
+        var lines = new List<BillingLineStorage>();
+        foreach (var line in original)
+        {
+            var key = line.ChargeId ?? line.ChargeKind ?? line.Description ?? "";
+            if (!taken.TryGetValue(key, out var already) && !string.IsNullOrWhiteSpace(line.ChargeKind))
+                taken.TryGetValue(line.ChargeKind, out already);
+            var left = BillingMoney.Round(line.Gross - already, currency);
+            if (left <= 0)
+                continue;
+            lines.Add(left == line.Gross ? Clone(line) : ScaleLine(line, left, currency));
+        }
+
+        return lines;
+    }
+
     /// <summary>
     /// Allocates a partial credit to stay and adjustment lines first, using each line's own rate.
     /// City tax is credited only for the unstayed share passed in, never mixed into the stay VAT.
@@ -81,6 +101,7 @@ public static class BillingCreditMath
             ExemptionReason = line.ExemptionReason,
             CityTax = line.CityTax,
             ChargeKind = line.ChargeKind,
+            ChargeId = line.ChargeId,
             BaseNet = net,
             BaseTax = tax,
             BaseGross = gross
@@ -100,6 +121,7 @@ public static class BillingCreditMath
         ExemptionReason = line.ExemptionReason,
         CityTax = line.CityTax,
         ChargeKind = line.ChargeKind,
+        ChargeId = line.ChargeId,
         BaseNet = line.BaseNet,
         BaseTax = line.BaseTax,
         BaseGross = line.BaseGross

@@ -38,7 +38,11 @@ public sealed class DocumentTemplateSeeder : IHostedService
         "registration",
         "registration-de",
         "registration-it",
-        "registration-es"
+        "registration-es",
+        "statement",
+        "estratto",
+        "extracto",
+        "kontoauszug"
     ];
 
     private readonly IKeyValueStore _store;

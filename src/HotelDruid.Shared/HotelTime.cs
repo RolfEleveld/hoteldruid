@@ -30,10 +30,19 @@ public static class HotelTime
         TimeZoneInfo.FindSystemTimeZoneById(Resolve(configured));
 
     public static DateTime Now(string? configured) =>
-        TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, Zone(configured));
+        Now(configured, DateTime.UtcNow);
+
+    public static DateTime Now(string? configured, DateTime utcNow)
+    {
+        var utc = utcNow.Kind == DateTimeKind.Utc ? utcNow : DateTime.SpecifyKind(utcNow, DateTimeKind.Utc);
+        return TimeZoneInfo.ConvertTimeFromUtc(utc, Zone(configured));
+    }
 
     public static DateOnly Today(string? configured) =>
-        DateOnly.FromDateTime(Now(configured));
+        Today(configured, DateTime.UtcNow);
+
+    public static DateOnly Today(string? configured, DateTime utcNow) =>
+        DateOnly.FromDateTime(Now(configured, utcNow));
 
     public static DateTime Display(DateTime stored, string? configured)
     {

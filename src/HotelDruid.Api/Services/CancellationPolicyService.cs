@@ -87,6 +87,11 @@ public sealed class CancellationPolicyService
 
     public async Task<PolicyPreviewDto> ApplyAsync(string bookingId, int year, PolicyApplyRequest request, string? actor, bool administrator)
     {
+        return await _billing.RunUnitAsync("hotel", () => ApplyLockedAsync(bookingId, year, request, actor, administrator));
+    }
+
+    private async Task<PolicyPreviewDto> ApplyLockedAsync(string bookingId, int year, PolicyApplyRequest request, string? actor, bool administrator)
+    {
         var eventName = string.IsNullOrWhiteSpace(request.Event) ? StayPolicyEvent.Cancel : request.Event.Trim();
         var preview = await PreviewAsync(bookingId, year, eventName);
         var booking = await LoadAsync(bookingId, year);
@@ -136,8 +141,9 @@ public sealed class CancellationPolicyService
         booking.PolicyOutcome = eventName;
         booking.PolicyPenaltyAmount = penalty;
         await _store.UpdateAsync("bookings", bookingId, booking);
+        await _billing.EnsurePolicyChargesAsync(bookingId, booking.Year);
         if (invoiced)
-            await CreditIfInvoicedAsync(bookingId, booking, preview.StayAmount, penalty, actor);
+            await _billing.CreditPolicyReliefAsync(bookingId, booking.Year, actor);
         await _commissions.RefreshForBookingAsync(bookingId, booking);
         return preview with { PenaltyAmount = penalty, RefundAmount = Math.Max(0, preview.StayAmount - penalty) };
     }
@@ -152,6 +158,7 @@ public sealed class CancellationPolicyService
         var config = await _configStore.GetAsync() ?? new SystemConfiguration();
         var chart = await _charts.CurrentAsync();
         var tax = TaxPolicy.From(config.Settings);
+        var receivable = await ReceivableForBookingAsync(bookingId, booking.Year, chart);
         await _posting.RelieveGuestChargeAsync(
             _clock.UtcNow,
             "booking_policy_adjustment",
@@ -159,14 +166,15 @@ public sealed class CancellationPolicyService
             relieve,
             tax.Stay,
             tax.Inclusive,
-            chart.GuestLedger,
+            receivable.Account,
             "asset",
             chart.RoomRevenue,
             "revenue",
             chart.OutputTax,
             bookingId: bookingId,
             sourceType: "booking-policy",
-            sourceId: bookingId + "-" + eventName);
+            sourceId: bookingId + "-" + eventName,
+            debtorId: receivable.DebtorId);
         booking.TariffTotalPrice = Convert.ToDouble(penalty);
     }
 
@@ -212,6 +220,7 @@ public sealed class CancellationPolicyService
             return;
 
         var config = await _configStore.GetAsync() ?? new SystemConfiguration();
+        var receivable = await ReceivableForBookingAsync(bookingId, booking.Year, chart);
         await _posting.PostBalancedAsync(
             _clock.UtcNow,
             "booking_city_tax_credit",
@@ -219,14 +228,18 @@ public sealed class CancellationPolicyService
             posted,
             chart.CityTax,
             "liability",
-            chart.GuestLedger,
+            receivable.Account,
             "asset",
             bookingId: bookingId,
             sourceType: "booking-policy-city-tax",
-            sourceId: bookingId + "-" + eventName);
+            sourceId: bookingId + "-" + eventName,
+            debtorId: receivable.DebtorId);
         booking.PolicyCityTaxCredit = posted;
         _ = config;
     }
+
+    private static Task<(string Account, string? DebtorId)> ReceivableForBookingAsync(string bookingId, int year, AccountChart chart)
+        => Task.FromResult<(string Account, string? DebtorId)>((chart.GuestLedger, null));
 
     private async Task<BookingStorageModel> LoadAsync(string bookingId, int year)
     {

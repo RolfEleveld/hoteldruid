@@ -69,6 +69,7 @@ public static class BillingRender
             InvoiceDocumentType = DocumentTitle(document.Type, language),
             InvoiceState = StateTitle(document.State, language),
             InvoiceIssueDate = document.IssuedUtc?.ToString("yyyy-MM-dd") ?? "",
+            InvoiceDueDate = document.DueDate?.ToString("yyyy-MM-dd") ?? "",
             InvoicePeriodStart = periodStart,
             InvoicePeriodEnd = periodEnd,
             InvoiceServicePeriod = string.IsNullOrWhiteSpace(periodStart) && string.IsNullOrWhiteSpace(periodEnd) ? "" : periodStart + " – " + periodEnd,
@@ -222,6 +223,33 @@ public static class BillingRender
             + System.Net.WebUtility.HtmlEncode(street) + "<br>"
             + System.Net.WebUtility.HtmlEncode(string.Join(" ", new[] { recipient.PostalCode, recipient.City }.Where(part => !string.IsNullOrWhiteSpace(part))))
             + "</div>";
+    }
+
+    public static DocumentContext Statement(
+        BillingDebtorDto debtor,
+        IReadOnlyList<BillingOpenItemDto> items,
+        string templateType,
+        DateOnly asOf)
+    {
+        var open = items.Where(item => item.OpenAmount > 0).ToList();
+        return new DocumentContext
+        {
+            DocumentTemplateType = templateType,
+            InvoiceCurrency = debtor.Currency ?? "EUR",
+            StatementDate = asOf.ToString("yyyy-MM-dd"),
+            DebtorName = debtor.Name ?? "",
+            DebtorBalance = Money(debtor.Balance, debtor.Currency),
+            AgingCurrent = Money(debtor.Current, debtor.Currency),
+            Aging30 = Money(debtor.Days30, debtor.Currency),
+            Aging60 = Money(debtor.Days60, debtor.Currency),
+            Aging90 = Money(debtor.Days90, debtor.Currency),
+            PayerName = debtor.Name ?? "",
+            Costs = open.Select(item => new CostContextRow
+            {
+                Description = (item.Number ?? item.InvoiceId ?? "") + " · " + (item.DueDate?.ToString("yyyy-MM-dd") ?? ""),
+                Amount = Money(item.OpenAmount, debtor.Currency)
+            }).ToList()
+        };
     }
 
     private static string Money(decimal value, string? currency)

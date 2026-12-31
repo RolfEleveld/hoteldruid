@@ -1462,6 +1462,8 @@
   <data name="chart.role.city-tax" xml:space="preserve"><value>City tax</value></data>
   <data name="chart.role.output-tax.use" xml:space="preserve"><value>Value-added tax collected on guest charges. Room revenue and other income are recorded net of this tax.</value></data>
   <data name="chart.role.city-tax.use" xml:space="preserve"><value>Tourist tax collected for the municipality. It is not room revenue and it is outside value-added tax.</value></data>
+  <data name="chart.role.accounts-receivable" xml:space="preserve"><value>Accounts receivable</value></data>
+  <data name="chart.role.accounts-receivable.use" xml:space="preserve"><value>Amounts owed by companies and travel agencies after an invoice is issued. A debtor payment reduces this balance.</value></data>
   <data name="setup.updates" xml:space="preserve"><value>Updates</value></data>
   <data name="setup.updatesHelp" xml:space="preserve"><value>This machine lists every house and port. An administrator can check for a newer build, stage it, and switch now or at a chosen time.</value></data>
   <data name="setup.updatesMissing" xml:space="preserve"><value>The HotelDruid Manager is not installed on this machine. Run the current installer once to add updates.</value></data>
@@ -1942,6 +1944,32 @@
   <data name="billing.commission" xml:space="preserve"><value>Channel commission</value></data>
   <data name="billing.credit" xml:space="preserve"><value>Issue credit note</value></data>
   <data name="billing.creditFailed" xml:space="preserve"><value>The credit note could not be issued.</value></data>
+  <data name="billing.folios" xml:space="preserve"><value>Folios</value></data>
+  <data name="billing.foliosEmpty" xml:space="preserve"><value>No folios on this booking yet.</value></data>
+  <data name="billing.moveLine" xml:space="preserve"><value>Move a line</value></data>
+  <data name="billing.kind.stay" xml:space="preserve"><value>Room</value></data>
+  <data name="billing.kind.extra" xml:space="preserve"><value>Extras</value></data>
+  <data name="billing.kind.cityTax" xml:space="preserve"><value>City tax</value></data>
+  <data name="billing.targetFolio" xml:space="preserve"><value>Target folio</value></data>
+  <data name="billing.splitAmount" xml:space="preserve"><value>Split amount</value></data>
+  <data name="billing.move" xml:space="preserve"><value>Move</value></data>
+  <data name="billing.newFolioPayer" xml:space="preserve"><value>Payer for a new folio</value></data>
+  <data name="billing.addFolio" xml:space="preserve"><value>Add folio</value></data>
+  <data name="Nav.Debtors" xml:space="preserve"><value>Debtors</value></data>
+  <data name="debtors.title" xml:space="preserve"><value>Debtors</value></data>
+  <data name="debtors.hint" xml:space="preserve"><value>Company and travel-agency receivables. Aging uses the invoice due date.</value></data>
+  <data name="debtors.empty" xml:space="preserve"><value>No company or agency debtors yet.</value></data>
+  <data name="debtors.name" xml:space="preserve"><value>Debtor</value></data>
+  <data name="debtors.kind" xml:space="preserve"><value>Kind</value></data>
+  <data name="debtors.balance" xml:space="preserve"><value>Balance</value></data>
+  <data name="debtors.current" xml:space="preserve"><value>Current</value></data>
+  <data name="debtors.statement" xml:space="preserve"><value>Statement</value></data>
+  <data name="debtors.invoice" xml:space="preserve"><value>Invoice</value></data>
+  <data name="debtors.due" xml:space="preserve"><value>Due</value></data>
+  <data name="debtors.open" xml:space="preserve"><value>Open</value></data>
+  <data name="debtors.allocateTo" xml:space="preserve"><value>Allocate to invoice</value></data>
+  <data name="debtors.recordPayment" xml:space="preserve"><value>Record payment</value></data>
+  <data name="debtors.paymentFailed" xml:space="preserve"><value>The payment could not be recorded.</value></data>
   <data name="policy.preview" xml:space="preserve"><value>Cancellation policy</value></data>
   <data name="policy.penalty" xml:space="preserve"><value>Penalty</value></data>
   <data name="policy.lateArrival" xml:space="preserve"><value>Mark late arrival</value></data>

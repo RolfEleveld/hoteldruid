@@ -161,6 +161,13 @@
             </NavLink>
         </div>
         }
+@if (Can("debtors")) {
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="debtors">
+                @L["Nav.Debtors", "Debtors"]
+            </NavLink>
+        </div>
+        }
 @if (Can("chart-of-accounts")) {
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="chart-of-accounts">

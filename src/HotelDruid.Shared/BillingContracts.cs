@@ -114,7 +114,8 @@ public record BillingLineDto(
     decimal BaseNet = 0,
     decimal BaseTax = 0,
     decimal BaseGross = 0,
-    string? ChargeKind = null);
+    string? ChargeKind = null,
+    string? ChargeId = null);
 
 public record BillingTaxBreakdownDto(
     string? TaxCategory = null,
@@ -186,7 +187,10 @@ public record BillingDocumentDto(
     List<string>? BookingIds = null,
     string? RelatedNumber = null,
     decimal CommissionAmount = 0,
-    string? CommissionChannel = null);
+    string? CommissionChannel = null,
+    DateOnly? DueDate = null,
+    int PaymentTermsDays = 0,
+    string? DebtorId = null);
 
 public record BillingIssueRequest(string? IdempotencyKey = null, string? CreatedBy = null);
 
@@ -198,7 +202,8 @@ public record BillingDraftRequest(
     string? RelatedDocumentId = null,
     string? RelationType = null,
     string? Currency = null,
-    decimal? ExchangeRate = null);
+    decimal? ExchangeRate = null,
+    string? FolioId = null);
 
 public record BillingPayerWriteDto(
     string? Kind = null,

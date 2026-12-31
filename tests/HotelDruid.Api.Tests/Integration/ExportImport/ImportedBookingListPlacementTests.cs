@@ -3,10 +3,13 @@ using System.Text.Json;
 using HotelDruid.Api.Models;
 using HotelDruid.Api.Services;
 using HotelDruid.Api.Services.ExportImport;
-using HotelDruid.Shared;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
+using HotelDruid.Shared.Configuration;
 
 namespace HotelDruid.Api.Tests.Integration.ExportImport;
 
@@ -36,37 +39,23 @@ public class ImportedBookingListPlacementTests : IAsyncLifetime
         return Task.CompletedTask;
     }
 
-    [Fact]
-    public async Task PhpImportedBookings_AppearOnTheMatchingDeskLists()
+    [Theory]
+    [InlineData(2026, 6, 15)]
+    [InlineData(2026, 12, 31)]
+    public async Task PhpImportedBookings_AppearOnTheMatchingDeskLists(int year, int month, int day)
     {
-        var today = HotelTime.Today(null);
-        var year = today.Year;
+        var today = new DateOnly(year, month, day);
         var root = NewRoot();
-        var stayArrival = SameYear(today.AddDays(-2), year);
-        var stayDeparture = SameYear(today.AddDays(2), year);
-        if (stayDeparture <= today)
-            stayDeparture = today < new DateOnly(year, 12, 31) ? today.AddDays(1) : today;
-        var arrivalDeparture = SameYear(today.AddDays(2), year);
-        if (arrivalDeparture <= today)
-            arrivalDeparture = today < new DateOnly(year, 12, 31) ? today.AddDays(1) : today;
-        var departureArrival = SameYear(today.AddDays(-2), year);
-        var laterReservation = today.AddDays(10);
-        var reservationArrival = laterReservation.Year == year ? laterReservation : SameYear(today.AddDays(-12), year);
+        var stayArrival = today.AddDays(-2);
+        var stayDeparture = today.AddDays(2);
+        var arrivalDeparture = today.AddDays(2);
+        var departureArrival = today.AddDays(-2);
+        var reservationArrival = today.AddDays(10);
         var reservationDeparture = reservationArrival.AddDays(2);
-        if (reservationDeparture.Year != year)
-            reservationDeparture = new DateOnly(year, 12, 31);
-        var noShowArrival = SameYear(today.AddDays(-3), year);
-        if (noShowArrival >= today)
-            noShowArrival = today > new DateOnly(year, 1, 1) ? today.AddDays(-1) : today.AddDays(1);
-        var noShowDeparture = noShowArrival.AddDays(2);
-        if (noShowDeparture.Year != year)
-            noShowDeparture = new DateOnly(year, 12, 31);
-        if (noShowDeparture <= noShowArrival)
-            noShowDeparture = noShowArrival < new DateOnly(year, 12, 31) ? noShowArrival.AddDays(1) : noShowArrival;
-        var cancelledArrival = SameYear(today.AddDays(8), year);
-        var cancelledDeparture = SameYear(today.AddDays(10), year);
-        if (cancelledDeparture <= cancelledArrival)
-            cancelledDeparture = cancelledArrival < new DateOnly(year, 12, 31) ? cancelledArrival.AddDays(1) : cancelledArrival;
+        var noShowArrival = today.AddDays(-3);
+        var noShowDeparture = today.AddDays(-1);
+        var cancelledArrival = today.AddDays(8);
+        var cancelledDeparture = today.AddDays(10);
         var otherYearArrival = new DateOnly(year - 1, 6, 10);
         var otherYearDeparture = new DateOnly(year - 1, 6, 12);
 
@@ -94,24 +83,33 @@ public class ImportedBookingListPlacementTests : IAsyncLifetime
                     Row(("unit_id", "104"), ("max_occupancy", 2L)),
                     Row(("unit_id", "105"), ("max_occupancy", 2L)),
                     Row(("unit_id", "106"), ("max_occupancy", 2L))),
-                [$"bookings{year}"] = Table($"bookings{year}",
-                    PhpBooking(11, 1, "101", stayArrival, stayDeparture, checkIn: stayArrival, guests: 2),
-                    PhpBooking(12, 2, "102", today, arrivalDeparture, guests: 2),
-                    PhpBooking(13, 3, "103", departureArrival, today, checkIn: departureArrival, guests: 2),
-                    PhpBooking(14, 4, "104", reservationArrival, reservationDeparture, guests: 2),
-                    PhpBooking(15, 5, "105", noShowArrival, noShowDeparture, notes: "No show", guests: 1)),
                 [$"bookings{year - 1}"] = Table($"bookings{year - 1}",
-                    PhpBooking(21, 6, "106", otherYearArrival, otherYearDeparture, guests: 2)),
-                [$"cancelled_bookings{year}"] = Table($"cancelled_bookings{year}",
-                    PhpBooking(16, 1, "101", cancelledArrival, cancelledDeparture, guests: 2))
+                    PhpBooking(year - 1, 21, 6, "106", otherYearArrival, otherYearDeparture, guests: 2)),
+                [$"cancelled_bookings{cancelledArrival.Year}"] = Table($"cancelled_bookings{cancelledArrival.Year}",
+                    PhpBooking(cancelledArrival.Year, 16, 1, "101", cancelledArrival, cancelledDeparture, guests: 2))
             };
+
+            var yearRows = new List<Dictionary<string, object?>>
+            {
+                PhpBooking(year, 11, 1, "101", stayArrival, stayDeparture, checkIn: stayArrival, guests: 2),
+                PhpBooking(year, 12, 2, "102", today, arrivalDeparture, guests: 2),
+                PhpBooking(year, 13, 3, "103", departureArrival, today, checkIn: departureArrival, guests: 2),
+                PhpBooking(year, 15, 5, "105", noShowArrival, noShowDeparture, notes: "No show", guests: 1)
+            };
+            if (reservationArrival.Year == year)
+                yearRows.Add(PhpBooking(year, 14, 4, "104", reservationArrival, reservationDeparture, guests: 2));
+            else
+                data[$"bookings{reservationArrival.Year}"] = Table($"bookings{reservationArrival.Year}",
+                    PhpBooking(reservationArrival.Year, 14, 4, "104", reservationArrival, reservationDeparture, guests: 2));
+            data[$"bookings{year}"] = Table($"bookings{year}", yearRows.ToArray());
 
             var result = await distributor.DistributeAsync(data);
             Assert.Empty(result.Errors);
         }
 
-        await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder.UseSetting("DataRoot", root));
+        await using var factory = CreateFactory(root, today);
         var client = factory.CreateClient();
+        await UseUtcAsync(client);
 
         var yearBookings = await client.GetFromJsonAsync<List<BookingDto>>($"/api/bookings?year={year}", Json);
         var otherYearBookings = await client.GetFromJsonAsync<List<BookingDto>>($"/api/bookings?year={year - 1}", Json);
@@ -129,15 +127,18 @@ public class ImportedBookingListPlacementTests : IAsyncLifetime
         Assert.True(ordered.Count >= 4);
         Assert.True(ordered[0].ArrivalDate <= ordered[^1].ArrivalDate);
 
-        var reservations = await client.GetFromJsonAsync<List<BookingDto>>($"/api/bookings/reservations?year={year}", Json);
+        var reservations = await client.GetFromJsonAsync<List<BookingDto>>($"/api/bookings/reservations?year={reservationArrival.Year}", Json);
+        var todayReservations = await client.GetFromJsonAsync<List<BookingDto>>($"/api/bookings/reservations?year={year}", Json);
         var arrivals = await client.GetFromJsonAsync<List<BookingDto>>($"/api/bookings/arrivals?year={year}&lookAheadDays=0", Json);
         var stays = await client.GetFromJsonAsync<List<BookingDto>>($"/api/bookings/stays?year={year}", Json);
         var departures = await client.GetFromJsonAsync<List<BookingDto>>($"/api/bookings/departures?year={year}", Json);
 
         Assert.Contains(reservations!, booking => booking.ArrivalDate == reservationArrival);
-        Assert.Contains(reservations!, booking => booking.ArrivalDate == today);
+        Assert.Contains(todayReservations!, booking => booking.ArrivalDate == today);
         Assert.DoesNotContain(reservations!, booking => booking.Status == "NoShow");
+        Assert.DoesNotContain(todayReservations!, booking => booking.Status == "NoShow");
         Assert.DoesNotContain(reservations!, booking => booking.Status == "Cancelled");
+        Assert.DoesNotContain(todayReservations!, booking => booking.Status == "Cancelled");
         Assert.Contains(yearBookings!, booking => booking.Status == "NoShow" && booking.ArrivalDate == noShowArrival);
         Assert.DoesNotContain(arrivals!, booking => booking.Status == "NoShow");
         Assert.DoesNotContain(stays!, booking => booking.Status == "NoShow");
@@ -157,17 +158,20 @@ public class ImportedBookingListPlacementTests : IAsyncLifetime
             $"/api/bookings?from={today:yyyy-MM-dd}&to={today:yyyy-MM-dd}",
             Json);
         Assert.Contains(ranged!, booking => booking.ArrivalDate == today);
-        Assert.DoesNotContain(ranged!, booking => booking.ArrivalDate == reservationArrival && reservationArrival != today && (reservationArrival < today || reservationArrival > today));
+        Assert.DoesNotContain(ranged!, booking => booking.ArrivalDate == reservationArrival);
         Assert.DoesNotContain(ranged!, booking => booking.Year == year - 1);
     }
 
-    [Fact]
-    public async Task HttpImportedBookings_KeepYearStatusAndDatePlacement()
+    [Theory]
+    [InlineData(2026, 6, 15)]
+    [InlineData(2026, 12, 31)]
+    public async Task HttpImportedBookings_KeepYearStatusAndDatePlacement(int year, int month, int day)
     {
-        var today = HotelTime.Today(null);
+        var today = new DateOnly(year, month, day);
         var sourceRoot = NewRoot();
-        await using var sourceFactory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder.UseSetting("DataRoot", sourceRoot));
+        await using var sourceFactory = CreateFactory(sourceRoot, today);
         var source = sourceFactory.CreateClient();
+        await UseUtcAsync(source);
 
         var roomResponse = await source.PostAsJsonAsync("/api/rooms", new { Name = "201", Capacity = 2, FloorNumber = "1" });
         roomResponse.EnsureSuccessStatusCode();
@@ -176,7 +180,7 @@ public class ImportedBookingListPlacementTests : IAsyncLifetime
         clientResponse.EnsureSuccessStatusCode();
         var guest = await clientResponse.Content.ReadFromJsonAsync<IdDto>(Json);
 
-        await CreateBooking(source, today.Year, guest!.Id!, room!.Id!, today.AddDays(12), today.AddDays(14), "Confirmed");
+        await CreateBooking(source, today.AddDays(12).Year, guest!.Id!, room!.Id!, today.AddDays(12), today.AddDays(14), "Confirmed");
         await CreateBooking(source, today.Year, guest.Id!, room.Id!, today, today.AddDays(2), "Confirmed");
         await CreateBooking(source, today.Year - 1, guest.Id!, room.Id!, new DateOnly(today.Year - 1, 3, 1), new DateOnly(today.Year - 1, 3, 4), "Confirmed");
 
@@ -188,8 +192,9 @@ public class ImportedBookingListPlacementTests : IAsyncLifetime
         var zip = await source.GetByteArrayAsync($"/api/export/{export.ExportId}/download");
 
         var destinationRoot = NewRoot();
-        await using var destinationFactory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder.UseSetting("DataRoot", destinationRoot));
+        await using var destinationFactory = CreateFactory(destinationRoot, today);
         var destination = destinationFactory.CreateClient();
+        await UseUtcAsync(destination);
         using var form = new MultipartFormDataContent();
         form.Add(new ByteArrayContent(zip), "file", "hotel.zip");
         var validated = await destination.PostAsync("/api/import/validate", form);
@@ -203,27 +208,48 @@ public class ImportedBookingListPlacementTests : IAsyncLifetime
         await WaitForImport(destination, job!.ImportId);
 
         var currentYear = await destination.GetFromJsonAsync<List<BookingDto>>($"/api/bookings?year={today.Year}", Json);
+        var laterYear = await destination.GetFromJsonAsync<List<BookingDto>>($"/api/bookings?year={today.AddDays(12).Year}", Json);
         var previousYear = await destination.GetFromJsonAsync<List<BookingDto>>($"/api/bookings?year={today.Year - 1}", Json);
-        Assert.Equal(2, currentYear!.Count);
         Assert.Single(previousYear!);
-        Assert.All(currentYear, booking => Assert.Equal(today.Year, booking.Year));
+        Assert.Contains(currentYear!, booking => booking.ArrivalDate == today);
+        if (today.AddDays(12).Year == today.Year)
+        {
+            Assert.Equal(2, currentYear!.Count);
+            Assert.Contains(currentYear, booking => booking.ArrivalDate == today.AddDays(12));
+        }
+        else
+        {
+            Assert.Single(currentYear!);
+            Assert.Contains(laterYear!, booking => booking.ArrivalDate == today.AddDays(12));
+        }
 
-        var ordered = currentYear.OrderBy(booking => booking.ArrivalDate).ThenBy(booking => booking.Id, StringComparer.OrdinalIgnoreCase).ToList();
-        Assert.Equal(today, ordered[0].ArrivalDate);
-        Assert.Equal(today.AddDays(12), ordered[1].ArrivalDate);
-
-        var arrivals = await destination.GetFromJsonAsync<List<BookingDto>>($"/api/bookings/arrivals?lookAheadDays=0", Json);
+        var arrivals = await destination.GetFromJsonAsync<List<BookingDto>>("/api/bookings/arrivals?lookAheadDays=0", Json);
         var reservations = await destination.GetFromJsonAsync<List<BookingDto>>("/api/bookings/reservations", Json);
         Assert.Contains(arrivals!, booking => booking.ArrivalDate == today);
         Assert.Contains(reservations!, booking => booking.ArrivalDate == today.AddDays(12));
         Assert.DoesNotContain(arrivals!, booking => booking.ArrivalDate == today.AddDays(12));
     }
 
-    private static DateOnly SameYear(DateOnly date, int year)
+    private static WebApplicationFactory<Program> CreateFactory(string root, DateOnly today)
+        => new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("DataRoot", root);
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IBillingClock>();
+                services.AddSingleton<IBillingClock>(new FixedBillingClock(today.ToDateTime(new TimeOnly(12, 0), DateTimeKind.Utc)));
+            });
+        });
+
+    private static async Task UseUtcAsync(HttpClient client)
     {
-        if (date.Year == year)
-            return date;
-        return date.Year < year ? new DateOnly(year, 1, 1) : new DateOnly(year, 12, 31);
+        var response = await client.GetAsync("/api/system/configuration");
+        var config = response.IsSuccessStatusCode
+            ? await response.Content.ReadFromJsonAsync<SystemConfiguration>(Json) ?? new SystemConfiguration()
+            : new SystemConfiguration { DefaultCurrency = "EUR" };
+        config.TimeZoneId = "UTC";
+        var save = await client.PutAsJsonAsync("/api/system/configuration", config);
+        save.EnsureSuccessStatusCode();
     }
 
     private string NewRoot()
@@ -283,6 +309,7 @@ public class ImportedBookingListPlacementTests : IAsyncLifetime
     }
 
     private static Dictionary<string, object?> PhpBooking(
+        int year,
         long bookingId,
         long guestId,
         string unitId,
@@ -296,8 +323,8 @@ public class ImportedBookingListPlacementTests : IAsyncLifetime
             ("booking_id", bookingId),
             ("guest_id", guestId),
             ("unit_id", unitId),
-            ("start_date_id", arrival.DayOfYear),
-            ("end_date_id", departure.DayOfYear),
+            ("start_date_id", DayIndex(year, arrival)),
+            ("end_date_id", DayIndex(year, departure)),
             ("guest_count", guests),
             ("total_rate", 100d),
             ("conferma", "S"));
@@ -307,6 +334,9 @@ public class ImportedBookingListPlacementTests : IAsyncLifetime
             row["commento"] = notes;
         return row;
     }
+
+    private static int DayIndex(int year, DateOnly date)
+        => date.DayNumber - new DateOnly(year, 1, 1).DayNumber + 1;
 
     private static CanonicalData Table(string name, params Dictionary<string, object?>[] rows)
         => new(name, rows.Length, rows.ToList(), new List<ColumnDefinition>());

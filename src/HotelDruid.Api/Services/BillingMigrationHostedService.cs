@@ -24,6 +24,7 @@ public sealed class BillingMigrationHostedService : BackgroundService
             var coordinator = _services.GetService<BillingMigrationCoordinator>();
             if (coordinator is not null)
                 _billing.MigrationEntered = _ => coordinator.PauseOnceAsync();
+            await _billing.RecoverWriteAheadAsync();
             await _billing.RunBackgroundMigrationAsync();
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

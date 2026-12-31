@@ -39,6 +39,8 @@ namespace HotelDruid.Shared.Configuration
         public List<string>? AdminEmails { get; set; }
         /// <summary>Property default cancellation and no-show guideline. A tariff may replace it.</summary>
         public CancellationPolicyDto? CancellationPolicy { get; set; }
+        /// <summary>Days from invoice issue to due date for a company or agency debtor. Empty uses 14.</summary>
+        public int? DefaultPaymentTermsDays { get; set; }
         public Dictionary<string, string>? Settings { get; set; }
         // Add more configuration fields as needed
     }

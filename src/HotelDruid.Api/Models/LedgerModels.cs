@@ -77,6 +77,9 @@ public class LedgerEntry
 
     /// <summary>One key per business event. A second post with the same key is ignored.</summary>
     public string? IdempotencyKey { get; set; }
+
+    /// <summary>Company or agency debtor when the line sits on accounts receivable.</summary>
+    public string? DebtorId { get; set; }
 }
 
 /// <summary>

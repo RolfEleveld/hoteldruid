@@ -48,12 +48,13 @@ public sealed class GroupBillingApiTests : IAsyncLifetime
         Assert.True(save.IsSuccessStatusCode, await save.Content.ReadAsStringAsync());
     }
 
-    public Task DisposeAsync()
+    public async Task DisposeAsync()
     {
+        if (_factory is not null)
+            await BillingInvariants.AssertAsync(_factory.Services);
         _client.Dispose();
         _factory.Dispose();
         try { Directory.Delete(_root, recursive: true); } catch { }
-        return Task.CompletedTask;
     }
 
     [Fact]
