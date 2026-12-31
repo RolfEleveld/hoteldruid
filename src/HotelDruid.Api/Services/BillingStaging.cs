@@ -149,55 +149,23 @@ public sealed class BillingStagingStore : IKeyValueStore
                 if (!name.EndsWith(".json", StringComparison.Ordinal))
                     continue;
                 var idLive = Path.GetFileNameWithoutExtension(file);
-                await CommitDocumentAsync(collection, idLive, await File.ReadAllTextAsync(file));
+                await CommitRawAsync(collection, idLive, file);
             }
 
             await _inner.RebuildIndexAsync(collection);
         }
     }
 
-    private async Task CommitDocumentAsync(string collection, string id, string json)
+    private Task CommitRawAsync(string collection, string id, string stagedFile)
     {
-        switch (collection)
-        {
-            case BillingService.ChargeCollection:
-                await PutTyped<BillingChargeStorage>(collection, id, json);
-                break;
-            case BillingService.DocumentCollection:
-                await PutTyped<BillingDocumentStorage>(collection, id, json);
-                break;
-            case BillingService.IssuedCollection:
-                await PutTyped<BillingIssuedSnapshotStorage>(collection, id, json);
-                break;
-            case BillingService.OpenItemCollection:
-                await PutTyped<BillingOpenItemStorage>(collection, id, json);
-                break;
-            case BillingService.FolioCollection:
-                await PutTyped<BillingFolioStorage>(collection, id, json);
-                break;
-            case BillingService.DebtorPaymentCollection:
-                await PutTyped<BillingDebtorPaymentStorage>(collection, id, json);
-                break;
-            case "bookings":
-                await PutTyped<BookingStorageModel>(collection, id, json);
-                break;
-            case "billing_sequences":
-                await PutTyped<BillingSequenceStorage>(collection, id, json);
-                break;
-            case LedgerPostingKey.Collection:
-                await PutTyped<LedgerPostingKeyStorage>(collection, id, json);
-                break;
-            default:
-                await PutTyped<BillingChargeStorage>(collection, id, json);
-                break;
-        }
-    }
-
-    private async Task PutTyped<T>(string collection, string id, string json) where T : class
-    {
-        var document = JsonSerializer.Deserialize<T>(json, Json);
-        if (document is not null)
-            await _inner.PutAsync(collection, id, document, indexKey: id);
+        var directory = Path.Combine(_root.Path, "collections", collection);
+        Directory.CreateDirectory(directory);
+        var destination = StoreLayout.DocumentPath(directory, id);
+        Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+        var temp = destination + ".billing-tmp";
+        File.Copy(stagedFile, temp, overwrite: true);
+        File.Move(temp, destination, overwrite: true);
+        return Task.CompletedTask;
     }
 
     private async Task StageAsync<T>(string collection, string id, T document) where T : class

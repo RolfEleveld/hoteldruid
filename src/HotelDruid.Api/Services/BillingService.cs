@@ -156,6 +156,7 @@ public sealed partial class BillingService
         var payer = parties.FirstOrDefault(party => string.Equals(party.Role, BookingPartyRole.Payer, StringComparison.OrdinalIgnoreCase));
         booking.DefaultBillingPayerId = string.IsNullOrWhiteSpace(payer?.PayerId) ? null : payer.PayerId;
         await _store.UpdateAsync("bookings", bookingId, booking);
+        await SyncDefaultFolioPayerAsync(bookingId, year, booking);
         return BookingParties.Resolve(booking);
     }
 
@@ -200,7 +201,7 @@ public sealed partial class BillingService
             PropertyId = propertyId,
             FiscalYear = booking.Year > 0 ? booking.Year : _clock.UtcNow.Year,
             PayerId = payer.Id,
-            PayerExplicit = !string.IsNullOrWhiteSpace(request.PayerId) || !string.IsNullOrWhiteSpace(folio.PayerId),
+            PayerExplicit = !string.IsNullOrWhiteSpace(request.PayerId),
             RelatedDocumentId = Blank(request.RelatedDocumentId),
             RelationType = Blank(request.RelationType),
             Currency = currency,
@@ -334,7 +335,7 @@ public sealed partial class BillingService
             var folio = string.IsNullOrWhiteSpace(stored.FolioId)
                 ? null
                 : await _store.GetAsync<BillingFolioStorage>(FolioCollection, stored.FolioId);
-            var folioPayer = await ResolveFolioPayerAsync(booking, First(stored.PayerExplicit ? stored.PayerId : null, folio?.PayerId));
+            var folioPayer = await ResolveFolioPayerAsync(booking, stored.PayerExplicit ? stored.PayerId : folio?.PayerId);
             stored.PayerId = folioPayer.Id ?? stored.PayerId;
             stored.Payer = folioPayer.Snapshot;
             stored.InvoiceRecipient = await ResolveRecipientAsync(booking, stored.Payer);
@@ -525,7 +526,8 @@ public sealed partial class BillingService
                 return;
 
             var documentId = MigratedDocumentId(bookingId);
-            var existing = await FindMigratedDocumentAsync(bookingId, number, documentId);
+            var existing = await FindMigratedDocumentAsync(bookingId, number, documentId)
+                ?? await FindIssuedInvoiceAsync(bookingId);
             if (existing is not null)
             {
                 await _sequences.EnsureAtLeastAsync(existing.PropertyId ?? "hotel", BillingDocumentType.Invoice, existing.FiscalYear, BillingSequenceStore.ParseSequence(number));
@@ -549,6 +551,21 @@ public sealed partial class BillingService
         {
             gate.Release();
         }
+    }
+
+    private async Task<BillingDocumentStorage?> FindIssuedInvoiceAsync(string bookingId)
+    {
+        foreach (var id in (await _store.GetIndexAsync(DocumentCollection)).Values.Distinct(StringComparer.Ordinal))
+        {
+            var current = await _store.GetAsync<BillingDocumentStorage>(DocumentCollection, id);
+            if (current is not null
+                && string.Equals(current.BookingId, bookingId, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(current.Type, BillingDocumentType.Invoice, StringComparison.OrdinalIgnoreCase)
+                && BillingDocumentState.IsIssuedFamily(current.State))
+                return current;
+        }
+
+        return null;
     }
 
     private async Task<BillingDocumentStorage?> FindMigratedDocumentAsync(string bookingId, string number, string documentId)
@@ -830,6 +847,20 @@ public sealed partial class BillingService
         var unpostedPrepaid = fieldPrepaid > postedPrepaid ? fieldPrepaid - postedPrepaid : 0m;
         var applied = totals.PaymentsTotal - totals.RefundsTotal + totals.DepositsHeld + unpostedPrepaid;
         return applied < 0 ? 0 : applied;
+    }
+
+    private async Task SyncDefaultFolioPayerAsync(string bookingId, int year, BookingStorageModel booking)
+    {
+        await EnsureBookingFoliosAsync(bookingId, year);
+        var folioId = DefaultFolioId(bookingId);
+        var folio = await _store.GetAsync<BillingFolioStorage>(FolioCollection, folioId);
+        if (folio is null || !folio.IsDefault)
+            return;
+        var payer = await ResolveFolioPayerAsync(booking, booking.DefaultBillingPayerId);
+        folio.PayerId = payer.Id;
+        folio.PayerKind = payer.Snapshot.Kind;
+        folio.Name = payer.Snapshot.Name ?? folio.Name;
+        await _store.UpdateAsync(FolioCollection, folioId, folio);
     }
 
     private async Task<decimal> FolioPrepaidAsync(string bookingId, BookingStorageModel booking, string? folioId)
