@@ -99,6 +99,8 @@ public class TariffStorageModel
     /// <summary>Type of entity this tariff targets. Currently only "Room"; reserved for future "Amenity"/"Service".</summary>
     public string TargetType { get; set; } = "Room";
     public DateTime? CreatedAt { get; set; }
+    /// <summary>Cancellation and no-show guideline for this rate. Empty uses the property default.</summary>
+    public HotelDruid.Shared.CancellationPolicyDto? CancellationPolicy { get; set; }
 }
 
 public class TariffAssignmentStorageModel
@@ -138,7 +140,8 @@ public record TariffDto(
     int? MinGuestCount = null,
     int? ArrivalDaysMask = null,
     int? MaxNights = null,
-    string RateUnit = "Daily"
+    string RateUnit = "Daily",
+    HotelDruid.Shared.CancellationPolicyDto? CancellationPolicy = null
 );
 
 public record TariffAssignmentDto(string? Id = null, string? TariffId = null, string TargetType = "Room", string? TargetId = null, DateTime? CreatedAt = null);
@@ -462,6 +465,21 @@ public class BookingStorageModel
     public string? DefaultBillingPayerId { get; set; }
     /// <summary>Role map for guest, booker, payer, and invoice recipient. Absent means the main guest holds every role.</summary>
     public List<BookingPartyStorage>? BillingParties { get; set; }
+    /// <summary>Cancellation guideline copied at booking time. Later tariff edits do not rewrite it.</summary>
+    public HotelDruid.Shared.CancellationPolicyDto? CancellationPolicy { get; set; }
+    /// <summary>Where the snapshot came from: channel, tariff, or property.</summary>
+    public string? CancellationPolicySource { get; set; }
+    /// <summary>Penalty kept after cancel, no-show, or late arrival.</summary>
+    public decimal? PolicyPenaltyAmount { get; set; }
+    public decimal PolicyCityTaxCredit { get; set; }
+    /// <summary>Cancel, NoShow, or LateArrival once a policy outcome is stored.</summary>
+    public string? PolicyOutcome { get; set; }
+    /// <summary>Administrator override of the computed penalty, when one was logged.</summary>
+    public decimal? PolicyOverrideAmount { get; set; }
+    public string? PolicyOverrideReason { get; set; }
+    public string? PolicyOverrideBy { get; set; }
+    /// <summary>Stay charge at booking time, kept so a later penalty can prorate commission.</summary>
+    public double? OriginalStayAmount { get; set; }
 }
 
 public sealed class BookingPartyStorage

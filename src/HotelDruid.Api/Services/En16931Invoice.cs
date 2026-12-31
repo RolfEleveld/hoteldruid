@@ -59,7 +59,9 @@ public static class En16931Invoice
             taxTotal,
             grand,
             prepaid,
-            due);
+            due,
+            string.Equals(snapshot.Type, BillingDocumentType.CreditNote, StringComparison.OrdinalIgnoreCase) ? "381" : "380",
+            snapshot.RelatedNumber);
     }
 
     public static string Write(DocumentContext ctx)
@@ -130,7 +132,9 @@ public static class En16931Invoice
             taxTotal,
             grand,
             prepaid,
-            due);
+            due,
+            "380",
+            null);
     }
 
     private static string WriteDocument(
@@ -149,7 +153,9 @@ public static class En16931Invoice
         decimal taxTotal,
         decimal grand,
         decimal prepaid,
-        decimal due)
+        decimal due,
+        string typeCode,
+        string? relatedNumber)
     {
         XNamespace rsm = "urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100";
         XNamespace ram = "urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100";
@@ -168,6 +174,11 @@ public static class En16931Invoice
             summation.Add(new XElement(ram + "TotalPrepaidAmount", Money(prepaid)));
         summation.Add(new XElement(ram + "DuePayableAmount", Money(due)));
         settlement.Add(summation);
+        if (!string.IsNullOrWhiteSpace(relatedNumber))
+        {
+            settlement.Add(new XElement(ram + "InvoiceReferencedDocument",
+                new XElement(ram + "IssuerAssignedID", relatedNumber)));
+        }
 
         var document = new XElement(rsm + "CrossIndustryInvoice",
             new XAttribute(XNamespace.Xmlns + "rsm", rsm),
@@ -178,7 +189,7 @@ public static class En16931Invoice
                     new XElement(ram + "ID", "urn:cen.eu:en16931:2017"))),
             new XElement(rsm + "ExchangedDocument",
                 new XElement(ram + "ID", number),
-                new XElement(ram + "TypeCode", "380"),
+                new XElement(ram + "TypeCode", string.IsNullOrWhiteSpace(typeCode) ? "380" : typeCode),
                 new XElement(ram + "IssueDateTime",
                     new XElement(udt + "DateTimeString", new XAttribute("format", "102"), Compact(issueDate)))),
             new XElement(rsm + "SupplyChainTradeTransaction",

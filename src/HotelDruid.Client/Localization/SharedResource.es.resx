@@ -1931,4 +1931,14 @@
   <data name="billing.party.guest" xml:space="preserve"><value>Huésped principal</value></data>
   <data name="billing.party.save" xml:space="preserve"><value>Guardar partes</value></data>
   <data name="billing.party.saved" xml:space="preserve"><value>Partes guardadas</value></data>
+  <data name="billing.groupIssue" xml:space="preserve"><value>Emitir factura de grupo</value></data>
+  <data name="billing.groupFolio" xml:space="preserve"><value>Folio de grupo</value></data>
+  <data name="billing.commission" xml:space="preserve"><value>Comisión del canal</value></data>
+  <data name="billing.credit" xml:space="preserve"><value>Emitir nota de crédito</value></data>
+  <data name="billing.creditFailed" xml:space="preserve"><value>No se pudo emitir la nota de crédito.</value></data>
+  <data name="policy.preview" xml:space="preserve"><value>Política de cancelación</value></data>
+  <data name="policy.penalty" xml:space="preserve"><value>Penalización</value></data>
+  <data name="policy.lateArrival" xml:space="preserve"><value>Marcar llegada tardía</value></data>
+  <data name="policy.confirmCancel" xml:space="preserve"><value>¿Cancelar esta habitación? La política guardada cobra {0}.</value></data>
+  <data name="policy.confirmNoShow" xml:space="preserve"><value>¿Marcar esta habitación como no-show? La política guardada cobra {0}.</value></data>
 </root>

@@ -402,7 +402,15 @@ public sealed class ClientIndexKeyValueStoreDecorator : IKeyValueStore, IIndexed
                 Role = party.Role,
                 ClientId = party.ClientId,
                 PayerId = party.PayerId
-            }).ToList()
+            }).ToList(),
+            CancellationPolicy = source.CancellationPolicy,
+            CancellationPolicySource = source.CancellationPolicySource,
+            PolicyPenaltyAmount = source.PolicyPenaltyAmount,
+            PolicyOutcome = source.PolicyOutcome,
+            PolicyOverrideAmount = source.PolicyOverrideAmount,
+            PolicyOverrideReason = source.PolicyOverrideReason,
+            PolicyOverrideBy = source.PolicyOverrideBy,
+            OriginalStayAmount = source.OriginalStayAmount
         };
     }
 

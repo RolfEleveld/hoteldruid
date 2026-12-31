@@ -33,6 +33,19 @@ public sealed class BillingTemplateRenderTests
         Assert.DoesNotContain("SDI: <br>", html);
     }
 
+    [Theory]
+    [InlineData("invoice", "Credit note")]
+    [InlineData("fattura", "Nota di credito")]
+    [InlineData("factura", "Nota de crédito")]
+    [InlineData("rechnung", "Gutschrift")]
+    public void Credit_note_templates_show_the_related_invoice(string template, string title)
+    {
+        var html = System.Net.WebUtility.HtmlDecode(RenderCredit(template));
+        Assert.Contains(title, html);
+        Assert.Contains("2026-00042", html);
+        Assert.DoesNotContain("{{", html);
+    }
+
     private static string Render(string template)
     {
         var assembly = typeof(DocumentRenderService).Assembly;
@@ -73,7 +86,35 @@ public sealed class BillingTemplateRenderTests
             ]);
 
         var context = BillingRender.Overlay(new DocumentContext { DocumentTemplateType = template, InvoiceCurrency = "EUR" }, document, "Bea Booker");
+        return rendererHtml(reader.ReadToEnd(), context);
+    }
+
+    private static string RenderCredit(string template)
+    {
+        var assembly = typeof(DocumentRenderService).Assembly;
+        using var stream = assembly.GetManifestResourceStream($"HotelDruid.Api.Resources.Templates.{template}.html")
+            ?? throw new InvalidOperationException("Missing template " + template);
+        using var reader = new StreamReader(stream);
+        var document = new BillingDocumentDto(
+            Type: BillingDocumentType.CreditNote,
+            State: BillingDocumentState.Issued,
+            Number: "2026-CN-00001",
+            RelatedNumber: "2026-00042",
+            Currency: "EUR",
+            GrossTotal: 100m,
+            IssuedUtc: new DateTime(2026, 6, 16, 12, 0, 0, DateTimeKind.Utc),
+            ArrivalDate: new DateOnly(2026, 6, 10),
+            DepartureDate: new DateOnly(2026, 6, 12),
+            Payer: new BillingPartySnapshotDto(Name: "Acme GmbH", Kind: BillingPartyKind.Company, Language: "en"),
+            Lines: [new BillingLineDto("Room 101 · Ada · Stay", Net: 90.91m, Tax: 9.09m, Gross: 100m, TaxCategory: "S", TaxRate: 10m)],
+            TaxBreakdown: [new BillingTaxBreakdownDto("S", 10m, 90.91m, 9.09m, 100m)]);
+        var context = BillingRender.Overlay(new DocumentContext { DocumentTemplateType = template, InvoiceCurrency = "EUR" }, document, relatedNumber: "2026-00042");
+        return rendererHtml(reader.ReadToEnd(), context);
+    }
+
+    private static string rendererHtml(string template, DocumentContext context)
+    {
         var renderer = new DocumentRenderService(null!, null!, null!, null!, null!);
-        return renderer.RenderHtml(reader.ReadToEnd(), context);
+        return renderer.RenderHtml(template, context);
     }
 }

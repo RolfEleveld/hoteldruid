@@ -37,6 +37,7 @@ public sealed class BillingLineStorage
     public decimal BaseNet { get; set; }
     public decimal BaseTax { get; set; }
     public decimal BaseGross { get; set; }
+    public string? ChargeKind { get; set; }
 }
 
 public sealed class BillingTaxBreakdownStorage
@@ -111,6 +112,12 @@ public sealed class BillingDocumentStorage
     public DateOnly? DepartureDate { get; set; }
     public bool PayerExplicit { get; set; }
     public BillingPartySnapshotStorage? InvoiceRecipient { get; set; }
+    public string? GroupKey { get; set; }
+    public List<string>? BookingIds { get; set; }
+    public string? RelatedNumber { get; set; }
+    public decimal CommissionAmount { get; set; }
+    public string? CommissionChannel { get; set; }
+    public decimal CreditedAmount { get; set; }
 }
 
 /// <summary>Immutable issued snapshot. Written once. Later reads never rebuild it from the live folio.</summary>
@@ -147,6 +154,39 @@ public sealed class BillingIssuedSnapshotStorage
     public DateOnly? ArrivalDate { get; set; }
     public DateOnly? DepartureDate { get; set; }
     public BillingPartySnapshotStorage? InvoiceRecipient { get; set; }
+    public string? GroupKey { get; set; }
+    public List<string>? BookingIds { get; set; }
+    public string? RelatedNumber { get; set; }
+    public decimal CommissionAmount { get; set; }
+    public string? CommissionChannel { get; set; }
+}
+
+public sealed class GroupFolioStorage
+{
+    public string? GroupKey { get; set; }
+    public string? GroupCode { get; set; }
+    public string? GroupName { get; set; }
+    public string? Channel { get; set; }
+    public string? ExternalReference { get; set; }
+    public string? LeadBookingId { get; set; }
+    public int Year { get; set; }
+    public string? ExtrasRouting { get; set; }
+    public List<BookingPartyStorage>? Parties { get; set; }
+    public string? PayerId { get; set; }
+}
+
+public sealed class ChannelCommissionStorage
+{
+    public string? GroupKey { get; set; }
+    public string? Channel { get; set; }
+    public string? ExternalReference { get; set; }
+    public decimal BaseAmount { get; set; }
+    public decimal RemainingBase { get; set; }
+    public decimal Percent { get; set; }
+    public decimal FixedFee { get; set; }
+    public decimal CommissionAmount { get; set; }
+    public string? Status { get; set; }
+    public DateTime UpdatedUtc { get; set; }
 }
 
 public sealed class BillingSequenceStorage

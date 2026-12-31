@@ -71,6 +71,12 @@ public class LedgerEntry
 
     /// <summary>Invoice number printed in the previous hotel. A print made here does not reuse it.</summary>
     public string? PrintedInvoiceNumber { get; set; }
+
+    /// <summary>Stay, Adjustment, CityTax, Extra, Commission, Reversal, Payment, or Other. Empty on older lines until migration fills it.</summary>
+    public string? ChargeKind { get; set; }
+
+    /// <summary>One key per business event. A second post with the same key is ignored.</summary>
+    public string? IdempotencyKey { get; set; }
 }
 
 /// <summary>

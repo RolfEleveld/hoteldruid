@@ -28,18 +28,23 @@ public static class BillingTax
 
             var described = group.FirstOrDefault(line => !string.IsNullOrWhiteSpace(line.Notes)) ?? group.First();
             var description = string.IsNullOrWhiteSpace(described.Notes) ? "Stay" : described.Notes!;
+            var kind = ResolveKind(group);
 
             if (room != 0 || (postedTax != 0 && other == 0 && city == 0))
             {
                 var net = room;
                 var vat = other == 0 ? postedTax : 0m;
-                built.Add(VatLine(description, net, vat, tax.Stay, tax.Inclusive, currency, baseCurrency, exchangeRate));
+                var line = VatLine(description, net, vat, tax.Stay, tax.Inclusive, currency, baseCurrency, exchangeRate);
+                line.ChargeKind = kind is LedgerChargeKind.Other ? LedgerChargeKind.Stay : kind;
+                built.Add(line);
             }
 
             if (other != 0)
             {
                 var vat = room == 0 ? postedTax : 0m;
-                built.Add(VatLine(description, other, vat, tax.Product ?? tax.Stay, tax.Inclusive, currency, baseCurrency, exchangeRate));
+                var line = VatLine(description, other, vat, tax.Product ?? tax.Stay, tax.Inclusive, currency, baseCurrency, exchangeRate);
+                line.ChargeKind = LedgerChargeKind.Extra;
+                built.Add(line);
             }
 
             if (city != 0)
@@ -59,7 +64,8 @@ public static class BillingTax
                     CityTax = true,
                     BaseNet = BillingMoney.ToBase(amount, exchangeRate, baseCurrency),
                     BaseTax = 0,
-                    BaseGross = BillingMoney.ToBase(amount, exchangeRate, baseCurrency)
+                    BaseGross = BillingMoney.ToBase(amount, exchangeRate, baseCurrency),
+                    ChargeKind = LedgerChargeKind.CityTax
                 });
             }
         }
@@ -156,6 +162,17 @@ public static class BillingTax
             BaseTax = BillingMoney.ToBase(tax, exchangeRate, baseCurrency),
             BaseGross = BillingMoney.ToBase(gross, exchangeRate, baseCurrency)
         };
+    }
+
+    public static string ResolveKind(IEnumerable<LedgerEntry> group)
+    {
+        foreach (var line in group)
+        {
+            if (!string.IsNullOrWhiteSpace(line.ChargeKind))
+                return line.ChargeKind!;
+        }
+
+        return LedgerChargeKind.FromEntryType(group.FirstOrDefault()?.EntryType);
     }
 
     private static decimal Sum(IEnumerable<LedgerEntry> lines, string account)

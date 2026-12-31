@@ -20,6 +20,9 @@ public interface IBookingFinanceApiService
     Task<BookingPartiesDto?> GetBookingPartiesAsync(int year, string bookingId);
     Task<BookingPartiesDto?> SaveBookingPartiesAsync(int year, string bookingId, BookingPartiesDto parties);
     Task<List<BillingPayerDto>> ListBillingPayersAsync();
+    Task<GroupFolioDto?> GetGroupFolioAsync(BookingDto booking);
+    Task<BillingDocumentDto?> CreateGroupInvoiceAsync(BookingDto booking);
+    Task<BillingDocumentDto?> CreateCreditNoteAsync(string invoiceId);
 }
 
 public class BookingFinanceApiService : IBookingFinanceApiService
@@ -154,5 +157,41 @@ public class BookingFinanceApiService : IBookingFinanceApiService
         var response = await _httpClient.GetAsync("/api/billing/payers");
         if (!response.IsSuccessStatusCode) return [];
         return await response.Content.ReadFromJsonAsync<List<BillingPayerDto>>(JsonOptions) ?? [];
+    }
+
+    public async Task<GroupFolioDto?> GetGroupFolioAsync(BookingDto booking)
+    {
+        var key = GroupKey(booking);
+        if (key is null) return null;
+        var response = await _httpClient.GetAsync("/api/billing/groups/" + Uri.EscapeDataString(key));
+        if (!response.IsSuccessStatusCode) return null;
+        return await response.Content.ReadFromJsonAsync<GroupFolioDto>(JsonOptions);
+    }
+
+    public async Task<BillingDocumentDto?> CreateGroupInvoiceAsync(BookingDto booking)
+    {
+        var response = await _httpClient.PostAsJsonAsync("/api/billing/groups/invoice", new GroupInvoiceRequest(
+            GroupCode: booking.GroupCode,
+            Channel: booking.Source,
+            ExternalReference: booking.ExternalReference,
+            Year: booking.Year), JsonOptions);
+        if (!response.IsSuccessStatusCode) return null;
+        return await response.Content.ReadFromJsonAsync<BillingDocumentDto>(JsonOptions);
+    }
+
+    public async Task<BillingDocumentDto?> CreateCreditNoteAsync(string invoiceId)
+    {
+        var response = await _httpClient.PostAsJsonAsync($"/api/billing/documents/{Uri.EscapeDataString(invoiceId)}/credit", new BillingCreditRequest(Full: true), JsonOptions);
+        if (!response.IsSuccessStatusCode) return null;
+        return await response.Content.ReadFromJsonAsync<BillingDocumentDto>(JsonOptions);
+    }
+
+    private static string? GroupKey(BookingDto booking)
+    {
+        if (!string.IsNullOrWhiteSpace(booking.GroupCode))
+            return "g:" + booking.GroupCode.Trim();
+        if (!string.IsNullOrWhiteSpace(booking.Source) && !string.IsNullOrWhiteSpace(booking.ExternalReference))
+            return "o:" + booking.Source.Trim() + ":" + booking.ExternalReference.Trim();
+        return null;
     }
 }

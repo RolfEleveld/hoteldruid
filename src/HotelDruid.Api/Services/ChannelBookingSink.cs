@@ -15,7 +15,9 @@ public sealed class ChannelBookingSink(
     ITariffResolutionService tariffs,
     IEndpointQueryCache queryCache,
     IListPayloadCache payloads,
-    ILedgerRepository ledger) : IChannelBookingSink
+    ILedgerRepository ledger,
+    CancellationPolicyService policies,
+    ChannelCommissionService commissions) : IChannelBookingSink
 {
     public async Task<ChannelBookingAcceptResult?> FindExistingAsync(string channelId, string bookingReference)
     {
@@ -133,6 +135,7 @@ public sealed class ChannelBookingSink(
             TariffId = request.TariffId
         };
         await ResolveTariffAsync(booking);
+        await policies.SnapshotAsync(booking, request.CancellationPolicy);
 
         string bookingId;
         try
@@ -172,6 +175,7 @@ public sealed class ChannelBookingSink(
             return ToResult(bookingId, booking, duplicate: false, ChannelLimits.StatusConflict);
         }
 
+        await commissions.RefreshForBookingAsync(bookingId, booking);
         InvalidateBookings();
         var status = string.IsNullOrWhiteSpace(booking.RoomId)
             ? ChannelLimits.StatusConflict
@@ -324,6 +328,8 @@ public sealed class ChannelBookingSink(
             BookingId = bookingId
         };
         await store.CreateAsync("cancelled_bookings", $"{year}_{Guid.NewGuid():N}", cancelled);
+        await policies.ApplyAsync(bookingId, year, new PolicyApplyRequest(StayPolicyEvent.Cancel, note), "channel", administrator: true);
+        booking = await store.GetAsync<BookingStorageModel>("bookings", bookingId) ?? booking;
         var cited = await ledger.AnyMatchingAsync(line => string.Equals(line.BookingId, bookingId, StringComparison.OrdinalIgnoreCase));
         if (cited)
         {

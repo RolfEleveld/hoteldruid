@@ -82,6 +82,20 @@ public sealed class DeskApi(HttpClient http)
             $"/api/billing/documents?bookingId={Uri.EscapeDataString(bookingId)}&year={year}")
             ?? [];
 
+    public async Task<BookingResponse> CreateGroupedStayAsync(StayScenario stay, DateOnly arrival, DateOnly departure, string groupCode)
+        => await PostAsync<BookingResponse>("/api/bookings", new
+        {
+            Year = arrival.Year,
+            ClientId = stay.ClientId,
+            RoomId = stay.RoomId,
+            ArrivalDate = arrival.ToString("yyyy-MM-dd"),
+            DepartureDate = departure.ToString("yyyy-MM-dd"),
+            Status = "Confirmed",
+            ExpectedGuestCount = 1,
+            GroupCode = groupCode,
+            GroupName = groupCode
+        });
+
     public async Task<JsonElement> GetConfigurationAsync()
         => await GetRequiredAsync<JsonElement>("/api/system/configuration");
 

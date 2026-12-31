@@ -272,9 +272,16 @@ public sealed class BillingFoundationTests : IAsyncLifetime
     {
         var bookingId = await SeedStayAsync("credit", 2026, 50m);
         var draft = await _billing.CreateDraftFromFolioAsync(new BillingDraftRequest(bookingId, 2026, Type: BillingDocumentType.CreditNote, RelatedDocumentId: "inv", RelationType: BillingRelationType.CreditOf));
-        var error = await Assert.ThrowsAsync<BillingException>(() => _billing.IssueAsync(draft.Id!, new BillingIssueRequest(draft.Id)));
-        Assert.Contains("later steps", error.Message);
-        Assert.Equal(BillingRelationType.CreditOf, draft.RelationType);
+        var invoice = await _billing.CreateDraftFromFolioAsync(new BillingDraftRequest(bookingId, 2026));
+        var issued = await _billing.IssueAsync(invoice.Id!, new BillingIssueRequest(invoice.Id, "Clerk"));
+        var credit = await _billing.CreateCreditNoteAsync(issued.Id!, new BillingCreditRequest(Full: true));
+        var credited = await _billing.IssueAsync(credit.Id!, new BillingIssueRequest(credit.Id, "Clerk"));
+        Assert.Equal(BillingDocumentType.CreditNote, credited.Type);
+        Assert.Equal(BillingDocumentState.Issued, credited.State);
+        Assert.False(string.IsNullOrWhiteSpace(credited.Number));
+        Assert.Equal(issued.Number, credited.RelatedNumber);
+        var again = await _billing.IssueAsync(credit.Id!, new BillingIssueRequest(credit.Id, "Clerk"));
+        Assert.Equal(credited.Number, again.Number);
     }
 
     [Fact]

@@ -1937,4 +1937,14 @@
   <data name="billing.party.guest" xml:space="preserve"><value>Hauptgast</value></data>
   <data name="billing.party.save" xml:space="preserve"><value>Beteiligte speichern</value></data>
   <data name="billing.party.saved" xml:space="preserve"><value>Beteiligte gespeichert</value></data>
+  <data name="billing.groupIssue" xml:space="preserve"><value>Gruppenrechnung ausstellen</value></data>
+  <data name="billing.groupFolio" xml:space="preserve"><value>Gruppenfolio</value></data>
+  <data name="billing.commission" xml:space="preserve"><value>Kanalprovision</value></data>
+  <data name="billing.credit" xml:space="preserve"><value>Gutschrift ausstellen</value></data>
+  <data name="billing.creditFailed" xml:space="preserve"><value>Die Gutschrift konnte nicht ausgestellt werden.</value></data>
+  <data name="policy.preview" xml:space="preserve"><value>Stornierungsrichtlinie</value></data>
+  <data name="policy.penalty" xml:space="preserve"><value>Gebühr</value></data>
+  <data name="policy.lateArrival" xml:space="preserve"><value>Späte Anreise markieren</value></data>
+  <data name="policy.confirmCancel" xml:space="preserve"><value>Dieses Zimmer stornieren? Die gespeicherte Richtlinie berechnet {0}.</value></data>
+  <data name="policy.confirmNoShow" xml:space="preserve"><value>Dieses Zimmer als No-Show markieren? Die gespeicherte Richtlinie berechnet {0}.</value></data>
 </root>
