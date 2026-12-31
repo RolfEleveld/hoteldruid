@@ -22,7 +22,6 @@ public sealed partial class BillingService
     private readonly IHttpContextAccessor? _http;
     private readonly BillingWriteAhead? _ahead;
     private readonly SemaphoreSlim _recoverGate = new(1, 1);
-    private bool _recovered;
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _bookingMigrationGates = new(StringComparer.OrdinalIgnoreCase);
     private readonly object _migrationStart = new();
     private Task? _migration;
@@ -56,7 +55,7 @@ public sealed partial class BillingService
 
     public async Task RecoverWriteAheadAsync()
     {
-        if (_ahead is null)
+        if (_ahead is null || BillingUnit.Current is not null)
             return;
         await _recoverGate.WaitAsync();
         try
@@ -86,7 +85,7 @@ public sealed partial class BillingService
         }
         catch (InvalidOperationException ex) when (ex.Message == "Billing write interrupted.")
         {
-            BillingUnit.Current = null;
+            _ahead.DetachUnit(unit);
             throw;
         }
         catch
@@ -637,7 +636,30 @@ public sealed partial class BillingService
         {
             if (existing.Any(line => string.Equals(line.ChargeKind, LedgerChargeKind.Adjustment, StringComparison.OrdinalIgnoreCase)
                 || string.Equals(line.EntryType, "booking_policy_adjustment", StringComparison.OrdinalIgnoreCase)))
+            {
+                if (await IsDebtorDocumentAsync(document))
+                {
+                    var debtor = await ResolveDebtorAsync(document);
+                    await _posting.PostBalancedAsync(
+                        when,
+                        "billing_credit_note",
+                        "Credit note " + document.Number,
+                        document.GrossTotal,
+                        chart.GuestLedger,
+                        "asset",
+                        chart.AccountsReceivable,
+                        "asset",
+                        bookingId: document.BookingId,
+                        payerName: document.Payer?.Name,
+                        sourceType: "billing-document",
+                        sourceId: documentId,
+                        createdBy: document.IssuedBy,
+                        printedInvoiceNumber: document.Number,
+                        debtorId: debtor?.Id);
+                }
+
                 return;
+            }
 
             await PostCreditReversalAsync(documentId, document, when);
             return;

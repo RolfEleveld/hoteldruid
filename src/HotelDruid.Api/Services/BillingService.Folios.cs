@@ -89,6 +89,14 @@ public sealed partial class BillingService
     internal async Task EnsurePolicyChargesAsync(string bookingId, int year)
         => await EnsureBookingFoliosAsync(bookingId, year);
 
+    internal async Task SyncChargesIfPresentAsync(string bookingId, int year)
+    {
+        var existing = await ChargesForBookingAsync(bookingId);
+        if (existing.Count == 0)
+            return;
+        await EnsureBookingFoliosAsync(bookingId, year);
+    }
+
     internal async Task EnsureBookingFoliosAsync(string bookingId, int year)
     {
         var booking = await LoadBookingAsync(bookingId, year);
@@ -106,6 +114,8 @@ public sealed partial class BillingService
             return;
         await EnsureBookingFoliosAsync(document.BookingId, document.Year);
         var charges = await ChargesForFolioAsync(document.FolioId);
+        if (string.IsNullOrWhiteSpace(document.GroupKey))
+            charges = charges.Where(row => string.Equals(row.Charge.BookingId, document.BookingId, StringComparison.OrdinalIgnoreCase)).ToList();
         var open = charges.Where(row => BillingChargeMath.RemainingBillable(row.Charge) > 0).ToList();
         document.Lines = open.Select(row => ChargeToLine(row.Charge, row.Id, BillingChargeMath.RemainingBillable(row.Charge))).ToList();
         BillingTax.StampTotals(document);

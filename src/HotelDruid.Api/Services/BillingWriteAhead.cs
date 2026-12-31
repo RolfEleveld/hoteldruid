@@ -1,15 +1,23 @@
+using System.Collections.Concurrent;
 using System.Text.Json;
 
 namespace HotelDruid.Api.Services;
 
 /// <summary>
-/// Per-property write-ahead intent. A billing mutation writes the intent with a temp file and an atomic rename.
-/// Startup restores the saved documents when the intent is still open.
+/// Per-property write-ahead intent. A billing mutation stages every document and ledger write,
+/// writes a durable manifest with a temp file and atomic rename, then applies through the store
+/// and ledger. Startup replays any durable manifest idempotently and discards incomplete ones.
 /// </summary>
 public sealed class BillingWriteAhead
 {
-    private static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, WriteIndented = true };
+    private static readonly JsonSerializerOptions Json = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        PropertyNameCaseInsensitive = true,
+        WriteIndented = true
+    };
     private readonly string _directory;
+    private readonly ConcurrentDictionary<string, byte> _active = new(StringComparer.OrdinalIgnoreCase);
 
     public BillingWriteAhead(HotelDataRoot root)
     {
@@ -42,21 +50,37 @@ public sealed class BillingWriteAhead
     {
         var directory = Path.Combine(_directory, Sanitize(propertyId) + "-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
+        _active[directory] = 0;
         var unit = new BillingUnit(directory);
         BillingUnit.Current = unit;
         return unit;
     }
 
+    public void DetachUnit(BillingUnit unit)
+    {
+        BillingUnit.Current = null;
+        _active.TryRemove(unit.Directory, out _);
+    }
+
     public async Task CommitUnitAsync(BillingUnit unit, BillingStagingStore store, BillingStagingLedger ledger)
     {
         unit.Ready = true;
-        var manifest = Path.Combine(unit.Directory, "intent.json");
-        var temp = manifest + ".tmp";
-        await File.WriteAllTextAsync(temp, JsonSerializer.Serialize(new { unit.Id, unit.Ready, unit.Staged }, Json));
-        File.Move(temp, manifest, overwrite: true);
-        await store.CommitAsync(unit);
-        await ledger.CommitAsync(unit);
+        var manifest = new BillingUnitManifest
+        {
+            Id = unit.Id,
+            Ready = true,
+            Documents = unit.Documents.ToList(),
+            Ledger = unit.Ledger.ToList()
+        };
+        var manifestPath = Path.Combine(unit.Directory, "intent.json");
+        var temp = manifestPath + ".tmp";
+        await File.WriteAllTextAsync(temp, JsonSerializer.Serialize(manifest, Json));
+        File.Move(temp, manifestPath, overwrite: true);
+
+        await store.CommitAsync(unit, manifest);
+        await ledger.CommitAsync(unit, manifest);
         BillingUnit.Current = null;
+        _active.TryRemove(unit.Directory, out _);
         if (Directory.Exists(unit.Directory))
             Directory.Delete(unit.Directory, recursive: true);
     }
@@ -64,6 +88,7 @@ public sealed class BillingWriteAhead
     public Task RollbackUnitAsync(BillingUnit unit)
     {
         BillingUnit.Current = null;
+        _active.TryRemove(unit.Directory, out _);
         if (Directory.Exists(unit.Directory))
             Directory.Delete(unit.Directory, recursive: true);
         return Task.CompletedTask;
@@ -73,18 +98,42 @@ public sealed class BillingWriteAhead
     {
         if (!Directory.Exists(_directory))
             return;
-        foreach (var directory in Directory.GetDirectories(_directory))
+
+        var rolledForward = false;
+        foreach (var directory in Directory.GetDirectories(_directory).OrderBy(path => path, StringComparer.Ordinal))
         {
-            var manifest = Path.Combine(directory, "intent.json");
-            var ready = File.Exists(manifest) && (await File.ReadAllTextAsync(manifest)).Contains("\"ready\":true", StringComparison.OrdinalIgnoreCase);
-            var unit = new BillingUnit(directory) { Ready = ready };
-            if (ready)
+            if (_active.ContainsKey(directory))
+                continue;
+            BillingUnitManifest? manifest = null;
+            var manifestPath = Path.Combine(directory, "intent.json");
+            if (File.Exists(manifestPath))
             {
-                await store.CommitAsync(unit);
-                await ledger.CommitAsync(unit);
+                try
+                {
+                    manifest = JsonSerializer.Deserialize<BillingUnitManifest>(await File.ReadAllTextAsync(manifestPath), Json);
+                }
+                catch (JsonException)
+                {
+                    manifest = null;
+                }
             }
 
-            Directory.Delete(directory, recursive: true);
+            if (manifest is { Ready: true })
+            {
+                var unit = new BillingUnit(directory) { Ready = true };
+                await store.CommitAsync(unit, manifest);
+                await ledger.CommitAsync(unit, manifest);
+                rolledForward = true;
+            }
+
+            if (Directory.Exists(directory))
+                Directory.Delete(directory, recursive: true);
+        }
+
+        if (rolledForward)
+        {
+            await store.ReloadAsync();
+            await ledger.ReloadAsync();
         }
     }
 
@@ -135,6 +184,9 @@ public sealed class BillingWriteAhead
     {
         switch (image.Collection)
         {
+            case BillingService.PayerCollection:
+                await PutAsync<Models.BillingPayerStorage>(store, image);
+                break;
             case BillingService.ChargeCollection:
                 await PutAsync<Models.BillingChargeStorage>(store, image);
                 break;

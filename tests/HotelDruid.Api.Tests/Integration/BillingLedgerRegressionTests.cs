@@ -197,6 +197,13 @@ public sealed class BillingLedgerRegressionTests : IAsyncLifetime
         Assert.Equal(room.Gross - 22.00m, rebilled.GrossTotal);
         if (taxPricing == "Exclusive")
             Assert.Equal(198.00m, rebilled.GrossTotal);
+
+        var movedBack = await _client.PostAsJsonAsync($"/api/billing/folios/{target.Id}/move", new BillingChargeMoveRequest(TargetFolioId: guest.Id, ChargeId: room.Id));
+        Assert.True(movedBack.IsSuccessStatusCode, await movedBack.Content.ReadAsStringAsync());
+        var rebilledBack = await IssueAsync((await DraftAsync(stay, guest.Id)).Id!);
+        Assert.Equal(room.Gross - 22.00m, rebilledBack.GrossTotal);
+        if (taxPricing == "Exclusive")
+            Assert.Equal(198.00m, rebilledBack.GrossTotal);
         await BillingInvariants.AssertAsync(_factory.Services);
     }
 
@@ -338,6 +345,254 @@ public sealed class BillingLedgerRegressionTests : IAsyncLifetime
 
             await BillingInvariants.AssertAsync(_factory.Services);
         }
+
+        // Also exercise policy events (cancel, no-show, late-arrival) on separate stays in the same sequence
+        var cancelStay = await SeedStayAsync(arrival: FixedNow.Date.AddDays(5), departure: FixedNow.Date.AddDays(7));
+        await IssueAsync((await DraftAsync(cancelStay, Assert.Single(await FoliosAsync(cancelStay)).Id)).Id!);
+        var cancelResp = await _client.PostAsync($"/api/bookings/{cancelStay.Year}/{cancelStay.BookingId}/cancel", null);
+        Assert.True(cancelResp.IsSuccessStatusCode, await cancelResp.Content.ReadAsStringAsync());
+        await BillingInvariants.AssertAsync(_factory.Services);
+
+        var lateStay = await SeedStayAsync(arrival: FixedNow.Date.AddDays(-1), departure: FixedNow.Date.AddDays(2));
+        await _client.PostAsJsonAsync($"/api/bookings/{lateStay.Year}/{lateStay.BookingId}/no-show", new { Notes = "late", Status = "NoShow" });
+        var lateResp = await _client.PostAsJsonAsync($"/api/bookings/{lateStay.Year}/{lateStay.BookingId}/late-arrival", new PolicyApplyRequest(StayPolicyEvent.LateArrival, "next day"));
+        Assert.True(lateResp.IsSuccessStatusCode, await lateResp.Content.ReadAsStringAsync());
+        await BillingInvariants.AssertAsync(_factory.Services);
+    }
+
+
+    [Theory]
+    [InlineData("Exclusive")]
+    [InlineData("Inclusive")]
+    public async Task Single_booking_split_invoiced_then_cancelled_at_50_percent_agrees_with_ledger(string taxPricing)
+    {
+        await StartAsync(taxPricing);
+        var stay = await SeedStayAsync(arrival: FixedNow.Date.AddDays(5), departure: FixedNow.Date.AddDays(7), addExtra: false);
+        var guest = Assert.Single(await FoliosAsync(stay));
+        var room = guest.Charges!.Single(charge => charge.ChargeKind == LedgerChargeKind.Stay);
+        var company = await PostAsync<BillingPayerDto>("/api/billing/payers", new BillingPayerWriteDto(Kind: BillingPartyKind.Company, Name: "SplitCancel Co", Currency: "EUR"));
+        var target = await PostAsync<BillingFolioDto>("/api/billing/folios", new BillingFolioWriteDto(stay.BookingId, stay.Year, PayerId: company.Id, Name: "SplitCancel Co"));
+        var split = await _client.PostAsJsonAsync($"/api/billing/folios/{guest.Id}/move", new BillingChargeMoveRequest(TargetFolioId: target.Id, ChargeId: room.Id, Percent: 50m));
+        Assert.True(split.IsSuccessStatusCode, await split.Content.ReadAsStringAsync());
+
+        var guestInv = await IssueAsync((await DraftAsync(stay, guest.Id)).Id!);
+        var compInv = await IssueAsync((await DraftAsync(stay, target.Id)).Id!);
+
+        var cancel = await _client.PostAsync($"/api/bookings/{stay.Year}/{stay.BookingId}/cancel", null);
+        Assert.True(cancel.IsSuccessStatusCode, await cancel.Content.ReadAsStringAsync());
+
+        var docs = await DocumentsAsync(stay);
+        var credits = docs.Where(row => row.Type == BillingDocumentType.CreditNote && row.State == BillingDocumentState.Issued).ToList();
+        Assert.Contains(credits, row => row.RelatedDocumentId == guestInv.Id);
+        Assert.Contains(credits, row => row.RelatedDocumentId == compInv.Id);
+        await BillingInvariants.AssertAsync(_factory.Services);
+    }
+
+    [Theory]
+    [InlineData("Exclusive")]
+    [InlineData("Inclusive")]
+    public async Task Split_unbilled_stay_cancelled_reduces_both_parts_pro_rata(string taxPricing)
+    {
+        await StartAsync(taxPricing);
+        var stay = await SeedStayAsync(arrival: FixedNow.Date.AddDays(5), departure: FixedNow.Date.AddDays(7), addExtra: false);
+        var guest = Assert.Single(await FoliosAsync(stay));
+        var room = guest.Charges!.Single(charge => charge.ChargeKind == LedgerChargeKind.Stay);
+        var company = await PostAsync<BillingPayerDto>("/api/billing/payers", new BillingPayerWriteDto(Kind: BillingPartyKind.Company, Name: "UnbilledSplit Co", Currency: "EUR"));
+        var target = await PostAsync<BillingFolioDto>("/api/billing/folios", new BillingFolioWriteDto(stay.BookingId, stay.Year, PayerId: company.Id, Name: "UnbilledSplit Co"));
+        var split = await _client.PostAsJsonAsync($"/api/billing/folios/{guest.Id}/move", new BillingChargeMoveRequest(TargetFolioId: target.Id, ChargeId: room.Id, Percent: 50m));
+        Assert.True(split.IsSuccessStatusCode, await split.Content.ReadAsStringAsync());
+
+        var cancel = await _client.PostAsync($"/api/bookings/{stay.Year}/{stay.BookingId}/cancel", null);
+        Assert.True(cancel.IsSuccessStatusCode, await cancel.Content.ReadAsStringAsync());
+
+        var guestInv = await IssueAsync((await DraftAsync(stay, guest.Id)).Id!);
+        var compInv = await IssueAsync((await DraftAsync(stay, target.Id)).Id!);
+        var expectedStayTotal = taxPricing == "Exclusive" ? 110.00m : 100.00m;
+        Assert.Equal(expectedStayTotal, guestInv.GrossTotal + compInv.GrossTotal);
+        await BillingInvariants.AssertAsync(_factory.Services);
+    }
+
+    [Theory]
+    [InlineData("Exclusive")]
+    [InlineData("Inclusive")]
+    public async Task Group_with_half_room_B_on_company_folio_both_invoiced_then_room_B_cancelled(string taxPricing)
+    {
+        await StartAsync(taxPricing);
+        var arr = FixedNow.Date.AddDays(5);
+        var dep = FixedNow.Date.AddDays(7);
+        var roomA = await SeedStayAsync(arr, dep, groupCode: "grp-half-b", addExtra: false);
+        var roomB = await SeedStayAsync(arr, dep, groupCode: "grp-half-b", addExtra: false);
+
+        var groupFolios = await _client.GetFromJsonAsync<List<BillingFolioDto>>($"/api/billing/groups/{Uri.EscapeDataString("g:grp-half-b")}/folios", Json) ?? [];
+        var mainFolio = groupFolios.First(folio => folio.IsDefault);
+        var roomBStay = mainFolio.Charges!.Single(charge => charge.BookingId == roomB.BookingId && charge.ChargeKind == LedgerChargeKind.Stay);
+
+        var company = await PostAsync<BillingPayerDto>("/api/billing/payers", new BillingPayerWriteDto(Kind: BillingPartyKind.Company, Name: "HalfB Co", Currency: "EUR"));
+        var compFolio = await PostAsync<BillingFolioDto>("/api/billing/folios", new BillingFolioWriteDto(roomB.BookingId, roomB.Year, GroupKey: "g:grp-half-b", PayerId: company.Id, Name: "HalfB Co"));
+        var split = await _client.PostAsJsonAsync($"/api/billing/folios/{mainFolio.Id}/move", new BillingChargeMoveRequest(TargetFolioId: compFolio.Id, ChargeId: roomBStay.Id, Percent: 50m));
+        Assert.True(split.IsSuccessStatusCode, await split.Content.ReadAsStringAsync());
+
+        var groupDraft = await PostAsync<BillingDocumentDto>("/api/billing/groups/invoice", new GroupInvoiceRequest(GroupCode: "grp-half-b", Year: roomA.Year));
+        var groupIssued = await IssueAsync(groupDraft.Id!);
+        var compIssued = await IssueAsync((await DraftAsync(roomB, compFolio.Id)).Id!);
+
+        var cancel = await _client.PostAsync($"/api/bookings/{roomB.Year}/{roomB.BookingId}/cancel", null);
+        Assert.True(cancel.IsSuccessStatusCode, await cancel.Content.ReadAsStringAsync());
+
+        var docsB = await DocumentsAsync(roomB);
+        var credits = docsB.Where(row => row.Type == BillingDocumentType.CreditNote && row.State == BillingDocumentState.Issued).ToList();
+        Assert.Contains(credits, row => row.RelatedDocumentId == groupIssued.Id);
+        Assert.Contains(credits, row => row.RelatedDocumentId == compIssued.Id);
+        await BillingInvariants.AssertAsync(_factory.Services);
+    }
+
+    [Theory]
+    [InlineData("Exclusive")]
+    [InlineData("Inclusive")]
+    public async Task Group_cancel_before_invoice_bills_300_stay_for_two_200_rooms(string taxPricing)
+    {
+        await StartAsync(taxPricing);
+        var arr = FixedNow.Date.AddDays(5);
+        var dep = FixedNow.Date.AddDays(7);
+        var keep = await SeedStayAsync(arr, dep, groupCode: "grp-pre-cancel", addExtra: false);
+        var drop = await SeedStayAsync(arr, dep, groupCode: "grp-pre-cancel", addExtra: false);
+
+        var cancel = await _client.PostAsync($"/api/bookings/{drop.Year}/{drop.BookingId}/cancel", null);
+        Assert.True(cancel.IsSuccessStatusCode, await cancel.Content.ReadAsStringAsync());
+
+        var draft = await PostAsync<BillingDocumentDto>("/api/billing/groups/invoice", new GroupInvoiceRequest(GroupCode: "grp-pre-cancel", Year: keep.Year));
+        var issued = await IssueAsync(draft.Id!);
+        var stayGross = issued.Lines!.Where(line => !line.CityTax).Sum(line => line.Gross);
+        Assert.Equal(taxPricing == "Exclusive" ? 330.00m : 300.00m, stayGross);
+        await BillingInvariants.AssertAsync(_factory.Services);
+    }
+
+    [Theory]
+    [InlineData("Exclusive")]
+    [InlineData("Inclusive")]
+    public async Task Prepayment_100_on_250_with_company_and_guest_folios_is_deducted_once(string taxPricing)
+    {
+        await StartAsync(taxPricing);
+        var stay = await SeedStayAsync(prepaidAmount: 100.0, addExtra: true);
+        var guest = Assert.Single(await FoliosAsync(stay));
+        var room = guest.Charges!.Single(charge => charge.ChargeKind == LedgerChargeKind.Stay);
+
+        var company = await PostAsync<BillingPayerDto>("/api/billing/payers", new BillingPayerWriteDto(Kind: BillingPartyKind.Company, Name: "Prepaid Co", Currency: "EUR"));
+        var compFolio = await PostAsync<BillingFolioDto>("/api/billing/folios", new BillingFolioWriteDto(stay.BookingId, stay.Year, PayerId: company.Id, Name: "Prepaid Co"));
+        var move = await _client.PostAsJsonAsync($"/api/billing/folios/{guest.Id}/move", new BillingChargeMoveRequest(TargetFolioId: compFolio.Id, ChargeId: room.Id));
+        Assert.True(move.IsSuccessStatusCode, await move.Content.ReadAsStringAsync());
+
+        var compInv = await IssueAsync((await DraftAsync(stay, compFolio.Id)).Id!);
+        var guestInv = await IssueAsync((await DraftAsync(stay, guest.Id)).Id!);
+
+        Assert.Equal(100.00m, compInv.PrepaidAmount);
+        Assert.Equal(0m, guestInv.PrepaidAmount);
+        var openItems = await _client.GetFromJsonAsync<List<BillingOpenItemDto>>($"/api/billing/debtors/{compInv.DebtorId}/open-items", Json) ?? [];
+        var item = Assert.Single(openItems, row => row.InvoiceId == compInv.Id);
+        Assert.Equal(compInv.GrossTotal - 100.00m, item.OpenAmount);
+        await BillingInvariants.AssertAsync(_factory.Services);
+    }
+
+    [Theory]
+    [InlineData("Exclusive")]
+    [InlineData("Inclusive")]
+    public async Task Concurrent_double_submits_issue_and_credit_once(string taxPricing)
+    {
+        await StartAsync(taxPricing);
+        var stay = await SeedStayAsync();
+        var guest = Assert.Single(await FoliosAsync(stay));
+        var draft = await DraftAsync(stay, guest.Id);
+
+        var issueTasks = new[]
+        {
+            _client.PostAsJsonAsync($"/api/billing/documents/{draft.Id}/issue", new BillingIssueRequest(draft.Id, "Desk-1")),
+            _client.PostAsJsonAsync($"/api/billing/documents/{draft.Id}/issue", new BillingIssueRequest(draft.Id, "Desk-2"))
+        };
+        var issueResults = await Task.WhenAll(issueTasks);
+        Assert.Contains(issueResults, r => r.IsSuccessStatusCode);
+
+        var issued = Assert.Single(await DocumentsAsync(stay), row => row.Type == BillingDocumentType.Invoice && row.State == BillingDocumentState.Issued);
+        var c1 = await PostAsync<BillingDocumentDto>($"/api/billing/documents/{issued.Id}/credit", new BillingCreditRequest(Full: true));
+        var c2 = await PostAsync<BillingDocumentDto>($"/api/billing/documents/{issued.Id}/credit", new BillingCreditRequest(Full: true));
+        var creditResults = await Task.WhenAll(
+            _client.PostAsJsonAsync($"/api/billing/documents/{c1.Id}/issue", new BillingIssueRequest(c1.Id, "Desk-1")),
+            _client.PostAsJsonAsync($"/api/billing/documents/{c2.Id}/issue", new BillingIssueRequest(c2.Id, "Desk-2")));
+        Assert.Single(creditResults, r => r.IsSuccessStatusCode);
+        await BillingInvariants.AssertAsync(_factory.Services);
+    }
+
+    [Theory]
+    [InlineData("Exclusive", false)]
+    [InlineData("Inclusive", false)]
+    [InlineData("Exclusive", true)]
+    [InlineData("Inclusive", true)]
+    public async Task Crash_injection_during_split_move_issue_payment_and_cancel_recovers_cleanly(string taxPricing, bool failDuringCommit)
+    {
+        await StartAsync(taxPricing);
+        var stay = await SeedStayAsync(arrival: FixedNow.Date.AddDays(5), departure: FixedNow.Date.AddDays(7));
+        var guest = Assert.Single(await FoliosAsync(stay));
+        var room = guest.Charges!.Single(charge => charge.ChargeKind == LedgerChargeKind.Stay);
+        var company = await PostAsync<BillingPayerDto>("/api/billing/payers", new BillingPayerWriteDto(Kind: BillingPartyKind.Company, Name: "Fault Co", Currency: "EUR"));
+        var target = await PostAsync<BillingFolioDto>("/api/billing/folios", new BillingFolioWriteDto(stay.BookingId, stay.Year, PayerId: company.Id, Name: "Fault Co"));
+
+        async Task ArmAndRestartAsync(Func<Task<HttpResponseMessage>> op)
+        {
+            var fault = _factory.Services.GetRequiredService<BillingFault>();
+            if (failDuringCommit)
+                fault.FailAfterCommitWrites = fault.CommitWrites + 1;
+            else
+                fault.FailAfterWrites = fault.Writes + 1;
+            var resp = await op();
+            Assert.False(resp.IsSuccessStatusCode);
+            _client.Dispose();
+            _factory.Dispose();
+            await StartAsync(taxPricing, _root);
+            await _factory.Services.GetRequiredService<BillingService>().RecoverWriteAheadAsync();
+            await BillingInvariants.AssertAsync(_factory.Services);
+        }
+
+        // 1. Crash during split
+        await ArmAndRestartAsync(() => _client.PostAsJsonAsync($"/api/billing/folios/{guest.Id}/move", new BillingChargeMoveRequest(TargetFolioId: target.Id, ChargeId: room.Id, Percent: 50m)));
+
+        // Ensure split is done (either rolled forward or retry after rollback)
+        var afterSplit = await FoliosAsync(stay);
+        var targetAfterSplit = afterSplit.Single(f => f.Id == target.Id);
+        if ((targetAfterSplit.Charges?.Count ?? 0) == 0)
+        {
+            var r = await _client.PostAsJsonAsync($"/api/billing/folios/{guest.Id}/move", new BillingChargeMoveRequest(TargetFolioId: target.Id, ChargeId: room.Id, Percent: 50m));
+            Assert.True(r.IsSuccessStatusCode, await r.Content.ReadAsStringAsync());
+        }
+
+        // 2. Crash during issue
+        var compDraft = await DraftAsync(stay, target.Id);
+        await ArmAndRestartAsync(() => _client.PostAsJsonAsync($"/api/billing/documents/{compDraft.Id}/issue", new BillingIssueRequest(compDraft.Id, "Desk")));
+
+        var docsAfterIssue = await DocumentsAsync(stay);
+        var compIssued = docsAfterIssue.FirstOrDefault(d => d.Id == compDraft.Id && d.State == BillingDocumentState.Issued)
+            ?? await IssueAsync(compDraft.Id!);
+
+        // 3. Crash during move of invoiced charge
+        var compCharge = (await FoliosAsync(stay)).Single(f => f.Id == target.Id).Charges!.First(c => c.Gross > 0);
+        await ArmAndRestartAsync(() => _client.PostAsJsonAsync($"/api/billing/folios/{target.Id}/move", new BillingChargeMoveRequest(TargetFolioId: guest.Id, ChargeId: compCharge.Id)));
+
+        // Re-invoice company folio if move rolled forward
+        var freshComp = (await FoliosAsync(stay)).Single(f => f.Id == target.Id);
+        if ((freshComp.Charges?.Count ?? 0) == 0)
+        {
+            var moveBack = await _client.PostAsJsonAsync($"/api/billing/folios/{guest.Id}/move", new BillingChargeMoveRequest(TargetFolioId: target.Id, ChargeId: compCharge.Id));
+            Assert.True(moveBack.IsSuccessStatusCode, await moveBack.Content.ReadAsStringAsync());
+            compIssued = await IssueAsync((await DraftAsync(stay, target.Id)).Id!);
+        }
+
+        // 4. Crash during debtor payment
+        var debtorId = compIssued.DebtorId!;
+        var openItems = await _client.GetFromJsonAsync<List<BillingOpenItemDto>>($"/api/billing/debtors/{debtorId}/open-items", Json) ?? [];
+        var openItem = openItems.First(i => i.OpenAmount > 0);
+        await ArmAndRestartAsync(() => _client.PostAsJsonAsync($"/api/billing/debtors/{debtorId}/payments", new BillingDebtorPaymentRequest(
+            10.00m, "transfer", "CRASH-PAY", "crash-pay-1", [new BillingAllocationDto(openItem.InvoiceId!, Amount: 10.00m)])));
+
+        // 5. Crash during cancellation
+        await ArmAndRestartAsync(() => _client.PostAsync($"/api/bookings/{stay.Year}/{stay.BookingId}/cancel", null));
     }
 
     private async Task StartAsync(string taxPricing, string? root = null)
@@ -373,8 +628,15 @@ public sealed class BillingLedgerRegressionTests : IAsyncLifetime
         Assert.True(save.IsSuccessStatusCode, await save.Content.ReadAsStringAsync());
     }
 
-    private async Task<(string BookingId, int Year)> SeedStayAsync()
+    private async Task<(string BookingId, int Year)> SeedStayAsync(
+        DateTime? arrival = null,
+        DateTime? departure = null,
+        string? groupCode = null,
+        double? prepaidAmount = null,
+        bool addExtra = true)
     {
+        var arr = (arrival ?? new DateTime(2026, 6, 10)).ToString("yyyy-MM-dd");
+        var dep = (departure ?? new DateTime(2026, 6, 12)).ToString("yyyy-MM-dd");
         var room = await PostAsync<IdName>("/api/rooms", new { Name = "LG-" + Guid.NewGuid().ToString("N")[..6], Capacity = 2 });
         var tariff = await PostAsync<IdName>("/api/tariffs", new { Year = 2026, Name = "Rack " + room.Id, ApplicabilityMode = "AnyDay", PricePerNight = 100.0, IsActive = true });
         var assign = await _client.PostAsJsonAsync("/api/tariff-assignments", new { TariffId = tariff.Id, TargetType = "Room", TargetId = room.Id });
@@ -385,13 +647,18 @@ public sealed class BillingLedgerRegressionTests : IAsyncLifetime
             Year = 2026,
             ClientId = client.Id,
             RoomId = room.Id,
-            ArrivalDate = "2026-06-10",
-            DepartureDate = "2026-06-12",
+            ArrivalDate = arr,
+            DepartureDate = dep,
             Status = "Confirmed",
-            ExpectedGuestCount = 1
+            ExpectedGuestCount = 1,
+            GroupCode = groupCode,
+            PrepaidAmount = prepaidAmount
         });
-        var cost = await _client.PostAsJsonAsync("/api/booking-costs", new { Year = 2026, BookingId = booking.Id, Amount = 50.0, Description = "Breakfast" });
-        Assert.True(cost.IsSuccessStatusCode, await cost.Content.ReadAsStringAsync());
+        if (addExtra)
+        {
+            var cost = await _client.PostAsJsonAsync("/api/booking-costs", new { Year = 2026, BookingId = booking.Id, Amount = 50.0, Description = "Breakfast" });
+            Assert.True(cost.IsSuccessStatusCode, await cost.Content.ReadAsStringAsync());
+        }
         return (booking.Id!, 2026);
     }
 

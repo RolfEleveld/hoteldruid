@@ -149,42 +149,85 @@ public static class BillingInvariants
             }
         }
 
-        foreach (var booking in charges.GroupBy(row => row.Charge.BookingId ?? ""))
-        {
-            if (string.IsNullOrWhiteSpace(booking.Key))
-                continue;
-            var chargeable = booking.Sum(row => row.Charge.Gross);
-            var bookingInvoices = documents.Where(row =>
-                string.Equals(row.Doc.Type, BillingDocumentType.Invoice, StringComparison.OrdinalIgnoreCase)
-                && BillingDocumentState.IsIssuedFamily(row.Doc.State)
-                && (string.Equals(row.Doc.BookingId, booking.Key, StringComparison.OrdinalIgnoreCase)
-                    || row.Doc.BookingIds?.Contains(booking.Key, StringComparer.OrdinalIgnoreCase) == true)).ToList();
-            if (bookingInvoices.Count == 0)
-                continue;
-            var invoiced = 0m;
-            foreach (var invoice in bookingInvoices)
-            {
-                var snapshot = await store.GetAsync<BillingIssuedSnapshotStorage>(BillingService.IssuedCollection, invoice.Id);
-                invoiced += snapshot?.GrossTotal ?? invoice.Doc.GrossTotal;
-                invoiced -= documents.Where(row =>
-                    string.Equals(row.Doc.Type, BillingDocumentType.CreditNote, StringComparison.OrdinalIgnoreCase)
-                    && BillingDocumentState.IsIssuedFamily(row.Doc.State)
-                    && string.Equals(row.Doc.RelatedDocumentId, invoice.Id, StringComparison.OrdinalIgnoreCase))
-                    .Sum(row => row.Doc.GrossTotal);
-            }
+        var chargesByBooking = charges
+            .Where(row => !string.IsNullOrWhiteSpace(row.Charge.BookingId))
+            .GroupBy(row => row.Charge.BookingId!, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(group => group.Key, group => group.ToList(), StringComparer.OrdinalIgnoreCase);
 
-            foreach (var charge in booking.Where(row => row.Charge.Gross > 0))
+        foreach (var (bookingId, bookingCharges) in chargesByBooking)
+        {
+            foreach (var charge in bookingCharges.Where(row => row.Charge.Gross > 0))
             {
                 var billed = charge.Charge.Allocations?.Where(row => !row.Reopened).Sum(row => row.InvoicedGross - row.CreditedGross) ?? 0m;
                 Assert.True(billed >= -0.02m && billed - charge.Charge.Gross <= 0.02m,
                     "Charge " + charge.Id + " billed " + billed + " is outside 0.." + charge.Charge.Gross + ".");
             }
 
-            Assert.True(invoiced - chargeable <= 0.05m,
-                "Booking " + booking.Key + " folio invoices minus credit notes " + invoiced + " exceed chargeable " + chargeable + ".");
+            var chargeable = bookingCharges.Sum(row => row.Charge.Gross);
+            var singleInvoices = documents.Where(row =>
+                string.Equals(row.Doc.Type, BillingDocumentType.Invoice, StringComparison.OrdinalIgnoreCase)
+                && BillingDocumentState.IsIssuedFamily(row.Doc.State)
+                && string.IsNullOrWhiteSpace(row.Doc.GroupKey)
+                && string.Equals(row.Doc.BookingId, bookingId, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (singleInvoices.Count > 0)
+            {
+                var invoiced = 0m;
+                foreach (var invoice in singleInvoices)
+                {
+                    var snapshot = await store.GetAsync<BillingIssuedSnapshotStorage>(BillingService.IssuedCollection, invoice.Id);
+                    invoiced += snapshot?.GrossTotal ?? invoice.Doc.GrossTotal;
+                    invoiced -= documents.Where(row =>
+                        string.Equals(row.Doc.Type, BillingDocumentType.CreditNote, StringComparison.OrdinalIgnoreCase)
+                        && BillingDocumentState.IsIssuedFamily(row.Doc.State)
+                        && string.Equals(row.Doc.RelatedDocumentId, invoice.Id, StringComparison.OrdinalIgnoreCase))
+                        .Sum(row => row.Doc.GrossTotal);
+                }
 
-            var prepaidDocs = bookingInvoices.Count(row => row.Doc.PrepaidAmount > 0 && string.IsNullOrWhiteSpace(row.Doc.GroupKey));
-            Assert.True(prepaidDocs <= 1, "Booking " + booking.Key + " deducted the same prepayment on more than one folio invoice.");
+                Assert.True(invoiced - chargeable <= 0.05m,
+                    "Booking " + bookingId + " folio invoices minus credit notes " + invoiced + " exceed chargeable " + chargeable + ".");
+
+                var prepaidDocs = singleInvoices.Count(row => row.Doc.PrepaidAmount > 0);
+                Assert.True(prepaidDocs <= 1, "Booking " + bookingId + " deducted the same prepayment on more than one folio invoice.");
+            }
+        }
+
+        var groupInvoices = documents.Where(row =>
+            string.Equals(row.Doc.Type, BillingDocumentType.Invoice, StringComparison.OrdinalIgnoreCase)
+            && BillingDocumentState.IsIssuedFamily(row.Doc.State)
+            && !string.IsNullOrWhiteSpace(row.Doc.GroupKey)).ToList();
+        foreach (var group in groupInvoices.GroupBy(row => row.Doc.GroupKey!, StringComparer.OrdinalIgnoreCase))
+        {
+            var memberIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var invoice in group)
+            {
+                if (!string.IsNullOrWhiteSpace(invoice.Doc.BookingId))
+                    memberIds.Add(invoice.Doc.BookingId);
+                if (invoice.Doc.BookingIds is not null)
+                    foreach (var bid in invoice.Doc.BookingIds)
+                        if (!string.IsNullOrWhiteSpace(bid))
+                            memberIds.Add(bid);
+            }
+
+            var groupChargeable = memberIds.Sum(bid => chargesByBooking.TryGetValue(bid, out var list) ? list.Sum(row => row.Charge.Gross) : 0m);
+            var relatedInvoices = documents.Where(row =>
+                string.Equals(row.Doc.Type, BillingDocumentType.Invoice, StringComparison.OrdinalIgnoreCase)
+                && BillingDocumentState.IsIssuedFamily(row.Doc.State)
+                && (string.Equals(row.Doc.GroupKey, group.Key, StringComparison.OrdinalIgnoreCase)
+                    || (!string.IsNullOrWhiteSpace(row.Doc.BookingId) && memberIds.Contains(row.Doc.BookingId)))).ToList();
+            var groupInvoiced = 0m;
+            foreach (var invoice in relatedInvoices)
+            {
+                var snapshot = await store.GetAsync<BillingIssuedSnapshotStorage>(BillingService.IssuedCollection, invoice.Id);
+                groupInvoiced += snapshot?.GrossTotal ?? invoice.Doc.GrossTotal;
+                groupInvoiced -= documents.Where(row =>
+                    string.Equals(row.Doc.Type, BillingDocumentType.CreditNote, StringComparison.OrdinalIgnoreCase)
+                    && BillingDocumentState.IsIssuedFamily(row.Doc.State)
+                    && string.Equals(row.Doc.RelatedDocumentId, invoice.Id, StringComparison.OrdinalIgnoreCase))
+                    .Sum(row => row.Doc.GrossTotal);
+            }
+
+            Assert.True(groupInvoiced - groupChargeable <= 0.05m,
+                "Group " + group.Key + " invoices minus credit notes " + groupInvoiced + " exceed chargeable " + groupChargeable + ".");
         }
 
         foreach (var id in (await store.GetIndexAsync(BillingService.DebtorCollection)).Values.Distinct(StringComparer.Ordinal))

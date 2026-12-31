@@ -238,18 +238,8 @@ public sealed class CancellationPolicyService
         _ = config;
     }
 
-    private async Task<(string Account, string? DebtorId)> ReceivableForBookingAsync(string bookingId, int year, AccountChart chart)
-    {
-        var issued = (await _billing.ListDocumentsAsync(bookingId, year))
-            .Where(row => string.Equals(row.Type, BillingDocumentType.Invoice, StringComparison.OrdinalIgnoreCase)
-                && BillingDocumentState.IsIssuedFamily(row.State)
-                && !string.Equals(row.State, BillingDocumentState.Credited, StringComparison.OrdinalIgnoreCase))
-            .OrderByDescending(row => row.IssuedUtc)
-            .FirstOrDefault();
-        if (!string.IsNullOrWhiteSpace(issued?.DebtorId))
-            return (chart.AccountsReceivable, issued.DebtorId);
-        return (chart.GuestLedger, null);
-    }
+    private static Task<(string Account, string? DebtorId)> ReceivableForBookingAsync(string bookingId, int year, AccountChart chart)
+        => Task.FromResult<(string Account, string? DebtorId)>((chart.GuestLedger, null));
 
     private async Task<BookingStorageModel> LoadAsync(string bookingId, int year)
     {

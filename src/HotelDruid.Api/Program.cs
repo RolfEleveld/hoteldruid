@@ -3439,7 +3439,8 @@ app.MapPost("/api/bookings/{year:int}/{id}/move", async (
     ILedgerRepository ledgerReader,
     IAccountChart accountChart,
     ISystemConfigurationStore configurationStore,
-    BookingService bookings) =>
+    BookingService bookings,
+    BillingService billing) =>
 {
     var origin = await store.GetAsync<BookingStorageModel>("bookings", id);
     if (origin is null || origin.Year != year)
@@ -3600,6 +3601,7 @@ app.MapPost("/api/bookings/{year:int}/{id}/move", async (
     if (due < 0)
         await ledger.PostTransferAsync(when, "booking_payment", $"Payment carried from {oldRoomName} to {newRoomName}", -due, chart.GuestLedger, "asset", id, newId, "booking", newId);
 
+    await billing.SyncChargesIfPresentAsync(id, origin.Year);
     queryCache.InvalidateTag("bookings");
     return Results.Ok(ToBookingDto(newId, continued));
 }).WithName("MoveBooking");
