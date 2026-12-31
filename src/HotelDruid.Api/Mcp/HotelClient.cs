@@ -19,6 +19,11 @@ public sealed class HotelCallException(int status, string body) : Exception(Trim
     }
 }
 
+public sealed record HotelRawResponse(int StatusCode, string? ContentType, string Body)
+{
+    public bool IsSuccess => StatusCode is >= 200 and < 300;
+}
+
 public sealed class HotelClient(HttpClient http, IHttpContextAccessor? httpContextAccessor = null)
 {
     public static readonly JsonSerializerOptions Write = new()
@@ -55,6 +60,35 @@ public sealed class HotelClient(HttpClient http, IHttpContextAccessor? httpConte
             return null;
         using var document = JsonDocument.Parse(text);
         return document.RootElement.Clone();
+    }
+
+    public async Task<HotelRawResponse> SendRawAsync(
+        HttpMethod method,
+        string path,
+        string? jsonBody,
+        CancellationToken cancellationToken,
+        IReadOnlyDictionary<string, string>? headers = null)
+    {
+        using var request = new HttpRequestMessage(method, path.TrimStart('/'));
+        if (headers is not null)
+        {
+            foreach (var header in headers)
+                request.Headers.TryAddWithoutValidation(header.Key, header.Value);
+        }
+        ForwardCaller(request);
+        if (httpContextAccessor?.HttpContext?.Items[PatLimits.SecretItem] is string pat
+            && !string.IsNullOrWhiteSpace(pat)
+            && !request.Headers.Contains("Authorization"))
+        {
+            request.Headers.TryAddWithoutValidation("Authorization", PatCredential.BasicHeader(pat));
+        }
+        if (jsonBody is not null)
+            request.Content = new StringContent(jsonBody, Encoding.UTF8, "application/json");
+
+        using var response = await http.SendAsync(request, cancellationToken);
+        var text = await response.Content.ReadAsStringAsync(cancellationToken);
+        var contentType = response.Content.Headers.ContentType?.MediaType;
+        return new HotelRawResponse((int)response.StatusCode, contentType, text);
     }
 
     /// <summary>

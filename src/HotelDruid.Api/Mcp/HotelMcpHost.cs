@@ -1,4 +1,7 @@
 using System.Net.Security;
+using HotelDruid.Shared;
+using Microsoft.Extensions.DependencyInjection;
+using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 
 namespace HotelDruid.Mcp;
@@ -40,9 +43,73 @@ public static class HotelMcpHost
             var http = slot.Override ?? CreateLoopback(configuration);
             return new HotelClient(http, sp.GetService<Microsoft.AspNetCore.Http.IHttpContextAccessor>());
         });
+        services.AddSingleton<IMcpEndpointToolBuilder, McpEndpointToolBuilder>();
+        services.AddSingleton<EndpointMcpCatalog>();
 
         var assembly = typeof(HotelMcpHost).Assembly;
-        services.AddMcpServer(options => options.ServerInstructions = Instructions)
+        services.AddMcpServer(options =>
+            {
+                options.ServerInstructions = Instructions;
+                options.Filters.Request.ListToolsFilters.Add(next => async (request, ct) =>
+                {
+                    var result = await next(request, ct);
+                    var sp = request.Services;
+                    var catalog = sp?.GetService<EndpointMcpCatalog>();
+                    if (catalog is null)
+                        return result;
+
+                    var (dynamicTools, disabledStatic, _) = await catalog.EvaluateAsync(ct);
+
+                    var merged = new List<Tool>();
+                    var seen = new HashSet<string>(StringComparer.Ordinal);
+
+                    if (result.Tools is not null)
+                    {
+                        foreach (var tool in result.Tools)
+                        {
+                            if (disabledStatic.Contains(tool.Name))
+                                continue;
+                            if (seen.Add(tool.Name))
+                                merged.Add(tool);
+                        }
+                    }
+
+                    foreach (var def in dynamicTools)
+                    {
+                        if (seen.Add(def.Name))
+                            merged.Add(EndpointMcpCatalog.ToProtocolTool(def));
+                    }
+
+                    result.Tools = merged;
+                    return result;
+                });
+
+                options.Filters.Request.CallToolFilters.Add(next => async (request, ct) =>
+                {
+                    var toolName = request.Params?.Name;
+                    var sp = request.Services;
+                    var catalog = sp?.GetService<EndpointMcpCatalog>();
+                    if (string.IsNullOrWhiteSpace(toolName) || catalog is null)
+                        return await next(request, ct);
+
+                    var (dynamicTools, disabledStatic, disabledAddOnTools) = await catalog.EvaluateAsync(ct);
+
+                    if (disabledStatic.Contains(toolName))
+                    {
+                        var addOn = disabledAddOnTools.TryGetValue(toolName, out var id) ? id : "add-on";
+                        return EndpointMcpCatalog.ErrorResult($"Tool '{toolName}' is not available because the '{addOn}' add-on is disabled.");
+                    }
+
+                    var matched = dynamicTools.FirstOrDefault(t => string.Equals(t.Name, toolName, StringComparison.Ordinal));
+                    if (matched is not null)
+                    {
+                        var client = sp!.GetRequiredService<HotelClient>();
+                        return await EndpointMcpCatalog.InvokeAsync(matched, request.Params?.Arguments, client, ct);
+                    }
+
+                    return await next(request, ct);
+                });
+            })
             .WithHttpTransport()
             .WithToolsFromAssembly(assembly)
             .WithResourcesFromAssembly(assembly)

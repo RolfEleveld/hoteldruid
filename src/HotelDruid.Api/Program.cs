@@ -168,6 +168,7 @@ builder.Services.AddSingleton<BillingService>();
 builder.Services.AddSingleton<BillingAddOnLoader>();
 builder.Services.AddSingleton<IEInvoiceFormat, FatturaPaAddOnFormat>();
 builder.Services.AddSingleton<IEInvoiceTransmissionService, FatturaPaAddOnTransmission>();
+builder.Services.AddSingleton<IMcpToolContributor, FatturaPaAddOnMcpContributor>();
 builder.Services.AddSingleton<ChannelCommissionService>();
 builder.Services.AddSingleton<CancellationPolicyService>();
 builder.Services.AddHostedService<BillingMigrationHostedService>();
