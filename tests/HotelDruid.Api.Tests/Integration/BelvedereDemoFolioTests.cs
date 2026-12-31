@@ -2,6 +2,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using HotelDruid.Api;
 using HotelDruid.Api.Services;
+using HotelDruid.Shared.Configuration;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -27,7 +28,8 @@ public sealed class BelvedereDemoFolioTests
                 today.AddMonths(2),
                 20,
                 0.67,
-                20261114));
+                20261114,
+                today));
 
             await using var factory = new WebApplicationFactory<Program>()
                 .WithWebHostBuilder(builder =>
@@ -40,6 +42,13 @@ public sealed class BelvedereDemoFolioTests
                     });
                 });
             var client = factory.CreateClient();
+            var configResponse = await client.GetAsync("/api/system/configuration");
+            var config = configResponse.IsSuccessStatusCode
+                ? await configResponse.Content.ReadFromJsonAsync<SystemConfiguration>(Json) ?? new SystemConfiguration()
+                : new SystemConfiguration { DefaultCurrency = "EUR" };
+            config.TimeZoneId = "UTC";
+            var save = await client.PutAsJsonAsync("/api/system/configuration", config);
+            save.EnsureSuccessStatusCode();
 
             var stays = await client.GetFromJsonAsync<List<Stay>>("/api/bookings/stays", Json) ?? [];
             Assert.NotEmpty(stays);

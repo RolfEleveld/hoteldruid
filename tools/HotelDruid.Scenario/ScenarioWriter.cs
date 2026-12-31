@@ -3,7 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 
-public sealed record ScenarioRequest(DateOnly Start, DateOnly End, int Rooms, double Occupancy, int Seed);
+public sealed record ScenarioRequest(DateOnly Start, DateOnly End, int Rooms, double Occupancy, int Seed, DateOnly? AsOf = null);
 
 public sealed record ScenarioResult(
     string HotelName,
@@ -1015,7 +1015,7 @@ public static class ScenarioWriter
             }
         }
 
-        var asOf = DateOnly.FromDateTime(DateTime.Today);
+        var asOf = request.AsOf ?? DateOnly.FromDateTime(DateTime.Today);
         foreach (var stay in stays.Where(s => s.Arrival < asOf && s.Nights > 1 && rng.NextDouble() < 0.025))
         {
             for (var i = 1; i < stay.Nights; i++)
