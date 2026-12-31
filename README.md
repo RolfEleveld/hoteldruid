@@ -94,6 +94,7 @@ OTA implementation is complete. The following items are parked for later:
 
 - **Partner certification and live onboarding** for Booking.com, Google Hotels, Expedia, and Airbnb. Dry-run stays on until a live hotel needs them.
 - **Card-payments add-on.** OTA payment-detail exchange stays locked off.
+- **Italian FatturaPA add-on.** It ships in the same package but stays unloaded and inactive until a hotel enables it with a valid Partita IVA and SDI registration ID. SDI transmission stays dry-run.
 
 ## Where it came from
 
