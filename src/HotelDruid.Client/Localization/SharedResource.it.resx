@@ -1969,4 +1969,34 @@
   <data name="policy.lateArrival" xml:space="preserve"><value>Segna arrivo tardivo</value></data>
   <data name="policy.confirmCancel" xml:space="preserve"><value>Cancellare questa camera? La politica memorizzata addebita {0}.</value></data>
   <data name="policy.confirmNoShow" xml:space="preserve"><value>Segnare questa camera come no-show? La politica memorizzata addebita {0}.</value></data>
+  <data name="dunning.title" xml:space="preserve">
+    <value>Solleciti</value>
+  </data>
+  <data name="dunning.preview" xml:space="preserve">
+    <value>Anteprima scaduti</value>
+  </data>
+  <data name="dunning.run" xml:space="preserve">
+    <value>Emetti solleciti</value>
+  </data>
+  <data name="dunning.pause" xml:space="preserve">
+    <value>Sospendi solleciti</value>
+  </data>
+  <data name="dunning.resume" xml:space="preserve">
+    <value>Riprendi solleciti</value>
+  </data>
+  <data name="dunning.overdue" xml:space="preserve">
+    <value>Giorni scaduti</value>
+  </data>
+  <data name="dunning.level" xml:space="preserve">
+    <value>Livello</value>
+  </data>
+  <data name="dunning.ref" xml:space="preserve">
+    <value>Riferimento</value>
+  </data>
+  <data name="dunning.total" xml:space="preserve">
+    <value>Totale dovuto</value>
+  </data>
+  <data name="dunning.view" xml:space="preserve">
+    <value>Visualizza</value>
+  </data>
 </root>

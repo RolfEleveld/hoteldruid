@@ -1975,4 +1975,34 @@
   <data name="policy.lateArrival" xml:space="preserve"><value>Späte Anreise markieren</value></data>
   <data name="policy.confirmCancel" xml:space="preserve"><value>Dieses Zimmer stornieren? Die gespeicherte Richtlinie berechnet {0}.</value></data>
   <data name="policy.confirmNoShow" xml:space="preserve"><value>Dieses Zimmer als No-Show markieren? Die gespeicherte Richtlinie berechnet {0}.</value></data>
+  <data name="dunning.title" xml:space="preserve">
+    <value>Mahnwesen</value>
+  </data>
+  <data name="dunning.preview" xml:space="preserve">
+    <value>Überfällige prüfen</value>
+  </data>
+  <data name="dunning.run" xml:space="preserve">
+    <value>Mahnungen erstellen</value>
+  </data>
+  <data name="dunning.pause" xml:space="preserve">
+    <value>Mahnung pausieren</value>
+  </data>
+  <data name="dunning.resume" xml:space="preserve">
+    <value>Mahnung fortsetzen</value>
+  </data>
+  <data name="dunning.overdue" xml:space="preserve">
+    <value>Tage überfällig</value>
+  </data>
+  <data name="dunning.level" xml:space="preserve">
+    <value>Stufe</value>
+  </data>
+  <data name="dunning.ref" xml:space="preserve">
+    <value>Referenz</value>
+  </data>
+  <data name="dunning.total" xml:space="preserve">
+    <value>Gesamtbetrag</value>
+  </data>
+  <data name="dunning.view" xml:space="preserve">
+    <value>Ansehen</value>
+  </data>
 </root>

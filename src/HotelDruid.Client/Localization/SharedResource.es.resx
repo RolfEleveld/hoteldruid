@@ -1969,4 +1969,34 @@
   <data name="policy.lateArrival" xml:space="preserve"><value>Marcar llegada tardía</value></data>
   <data name="policy.confirmCancel" xml:space="preserve"><value>¿Cancelar esta habitación? La política guardada cobra {0}.</value></data>
   <data name="policy.confirmNoShow" xml:space="preserve"><value>¿Marcar esta habitación como no-show? La política guardada cobra {0}.</value></data>
+  <data name="dunning.title" xml:space="preserve">
+    <value>Reclamaciones</value>
+  </data>
+  <data name="dunning.preview" xml:space="preserve">
+    <value>Vista previa vencidos</value>
+  </data>
+  <data name="dunning.run" xml:space="preserve">
+    <value>Emitir reclamaciones</value>
+  </data>
+  <data name="dunning.pause" xml:space="preserve">
+    <value>Pausar reclamaciones</value>
+  </data>
+  <data name="dunning.resume" xml:space="preserve">
+    <value>Reanudar reclamaciones</value>
+  </data>
+  <data name="dunning.overdue" xml:space="preserve">
+    <value>Días vencidos</value>
+  </data>
+  <data name="dunning.level" xml:space="preserve">
+    <value>Nivel</value>
+  </data>
+  <data name="dunning.ref" xml:space="preserve">
+    <value>Referencia</value>
+  </data>
+  <data name="dunning.total" xml:space="preserve">
+    <value>Total a pagar</value>
+  </data>
+  <data name="dunning.view" xml:space="preserve">
+    <value>Ver</value>
+  </data>
 </root>

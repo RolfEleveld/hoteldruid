@@ -190,7 +190,13 @@ public sealed partial class BillingService
                 OriginalAmount = due,
                 OpenAmount = due,
                 BookingId = document.BookingId,
-                Year = document.Year
+                Year = document.Year,
+                PayerId = document.PayerId,
+                PayerName = document.Payer?.Name ?? debtor.Value.Stored.Name,
+                PayerKind = document.Payer?.Kind ?? debtor.Value.Stored.Kind,
+                Currency = document.Currency ?? debtor.Value.Stored.Currency ?? "EUR",
+                Language = document.Payer?.Language ?? debtor.Value.Stored.Language ?? "en",
+                PropertyId = document.PropertyId ?? "hotel"
             }, indexKey: itemId);
         }
     }
@@ -400,7 +406,8 @@ public sealed partial class BillingService
         var balance = (await ListOpenItemsAsync(id)).Sum(row => row.OpenAmount);
         return new BillingDebtorDto(
             id, stored.PayerId, stored.Kind, stored.Name, stored.PaymentTermsDays, balance,
-            aging.Current, aging.Days30, aging.Days60, aging.Days90, stored.Language, stored.Currency);
+            aging.Current, aging.Days30, aging.Days60, aging.Days90, stored.Language, stored.Currency,
+            stored.DunningPaused, stored.DunningPauseReason);
     }
 
     private async Task<(string Id, BillingDebtorStorage Stored)?> FindDebtorByPayerAsync(string payerId)
@@ -413,7 +420,9 @@ public sealed partial class BillingService
     private static BillingOpenItemDto ToOpenItemDto(BillingOpenItemStorage stored) => new(
         stored.InvoiceId, stored.DebtorId, stored.Number, stored.IssueDate, stored.DueDate,
         stored.OriginalAmount, stored.OpenAmount, stored.BookingId, stored.Year,
-        stored.Allocations.Select(row => new BillingAllocationDto(row.InvoiceId, row.PaymentId, row.CreditNoteId, row.Amount, row.AllocatedUtc)).ToList());
+        stored.Allocations.Select(row => new BillingAllocationDto(row.InvoiceId, row.PaymentId, row.CreditNoteId, row.Amount, row.AllocatedUtc)).ToList(),
+        stored.DunningPaused, stored.DunningPauseReason, stored.DunningLevel,
+        stored.DunningHistory.Select(h => new BillingDunningHistoryDto(h.Level, h.LevelName, h.Date, h.DunningDocumentId, h.ReferenceNumber, h.FeeAmount, h.InterestAmount)).ToList());
 
     private static BillingDebtorPaymentDto ToPaymentDto(string id, BillingDebtorPaymentStorage stored) => new(
         id, stored.DebtorId, stored.Amount, stored.Unallocated, stored.Method, stored.Reference, stored.PostedUtc, stored.IdempotencyKey,

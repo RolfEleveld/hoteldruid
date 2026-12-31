@@ -42,7 +42,11 @@ public sealed class DocumentTemplateSeeder : IHostedService
         "statement",
         "estratto",
         "extracto",
-        "kontoauszug"
+        "kontoauszug",
+        "dunning",
+        "sollecito",
+        "reclamacion",
+        "mahnung"
     ];
 
     private readonly IKeyValueStore _store;

@@ -226,6 +226,54 @@ public static class BillingEndpoints
             Results.Ok(await billing.AgingAsync(id)))
             .HasRole(DeskRole.Administrator).WithName("GetDebtorAging");
 
+        app.MapGet("/api/billing/dunning/preview", async (string? propertyId, BillingService billing) =>
+        {
+            try { return Results.Ok(await billing.PreviewDunningAsync(propertyId)); }
+            catch (BillingException ex) { return Error(ex); }
+        }).HasRole(DeskRole.Administrator).WithName("PreviewDunning");
+
+        app.MapPost("/api/billing/dunning/run", async (string? propertyId, BillingService billing) =>
+        {
+            try { return Results.Ok(await billing.RunDunningAsync(propertyId)); }
+            catch (BillingException ex) { return Error(ex); }
+        }).HasRole(DeskRole.Administrator).WithName("RunDunning");
+
+        app.MapGet("/api/billing/dunning/documents", async (string? debtorId, string? invoiceId, BillingService billing) =>
+            Results.Ok(await billing.ListDunningDocumentsAsync(debtorId, invoiceId)))
+            .HasRole(DeskRole.Administrator).WithName("ListDunningDocuments");
+
+        app.MapGet("/api/billing/dunning/documents/{id}/render", async (
+            string id,
+            string? language,
+            BillingService billing,
+            IDocumentRenderService renderer,
+            IKeyValueStore store) =>
+        {
+            var doc = await billing.GetDunningDocumentAsync(id);
+            if (doc is null) return Results.NotFound();
+            var lang = BillingService.NormalizeLanguage(language ?? doc.Language);
+            var templateType = BillingService.DunningTemplateFor(lang);
+            var templateIdx = await store.GetIndexAsync("contract_templates");
+            if (!templateIdx.TryGetValue(templateType + "_1", out var templateGuid)) return Results.NotFound();
+            var template = await store.GetAsync<ContractTemplateStorageModel>("contract_templates", templateGuid);
+            if (template is null) return Results.NotFound();
+            var context = BillingRender.Dunning(doc, templateType);
+            var html = renderer.RenderHtml(template.Content ?? string.Empty, context);
+            return Results.Content(html, "text/html; charset=utf-8");
+        }).HasRole(DeskRole.Administrator).WithName("RenderDunningDocument");
+
+        app.MapPut("/api/billing/debtors/{id}/dunning-pause", async (string id, BillingDunningPauseRequest request, BillingService billing) =>
+        {
+            try { return Results.Ok(await billing.PauseDebtorDunningAsync(id, request)); }
+            catch (BillingException ex) { return Error(ex); }
+        }).HasRole(DeskRole.Administrator).WithName("PauseDebtorDunning");
+
+        app.MapPut("/api/billing/open-items/{invoiceId}/dunning-pause", async (string invoiceId, BillingDunningPauseRequest request, BillingService billing) =>
+        {
+            try { return Results.Ok(await billing.PauseOpenItemDunningAsync(invoiceId, request)); }
+            catch (BillingException ex) { return Error(ex); }
+        }).HasRole(DeskRole.Administrator).WithName("PauseOpenItemDunning");
+
         app.MapGet("/api/billing/aging", async (BillingService billing) =>
             Results.Ok(await billing.AgingAsync()))
             .HasRole(DeskRole.Administrator).WithName("GetBillingAging");

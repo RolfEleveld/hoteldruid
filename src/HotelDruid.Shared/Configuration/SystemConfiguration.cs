@@ -43,6 +43,10 @@ namespace HotelDruid.Shared.Configuration
         public int? DefaultPaymentTermsDays { get; set; }
         /// <summary>Whether VAT is charged on advance/prepayment invoices (Italy/EU default true). Per-property override via Settings["VatOnPrepayments:{propertyId}"].</summary>
         public bool? VatOnPrepayments { get; set; }
+        /// <summary>Default dunning schedule and optional fee/interest settings. Fees and interest default off.</summary>
+        public BillingDunningSettingsDto? Dunning { get; set; }
+        /// <summary>Optional per-property dunning overrides keyed by sanitized property id.</summary>
+        public Dictionary<string, BillingDunningSettingsDto>? DunningByProperty { get; set; }
         public Dictionary<string, string>? Settings { get; set; }
         // Add more configuration fields as needed
     }

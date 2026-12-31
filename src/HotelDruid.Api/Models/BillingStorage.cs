@@ -283,6 +283,8 @@ public sealed class BillingDebtorStorage
     public string? Language { get; set; }
     public string? Currency { get; set; }
     public DateTime CreatedUtc { get; set; }
+    public bool DunningPaused { get; set; }
+    public string? DunningPauseReason { get; set; }
 }
 
 public sealed class BillingOpenItemStorage
@@ -296,7 +298,56 @@ public sealed class BillingOpenItemStorage
     public decimal OpenAmount { get; set; }
     public string? BookingId { get; set; }
     public int Year { get; set; }
+    public string? PayerId { get; set; }
+    public string? PayerName { get; set; }
+    public string? PayerKind { get; set; }
+    public string? Currency { get; set; }
+    public string? Language { get; set; }
+    public string? PropertyId { get; set; }
+    public bool DunningPaused { get; set; }
+    public string? DunningPauseReason { get; set; }
+    public int DunningLevel { get; set; }
+    public DateTime? LastDunnedUtc { get; set; }
+    public List<BillingDunningHistoryStorage> DunningHistory { get; set; } = [];
     public List<BillingAllocationStorage> Allocations { get; set; } = [];
+}
+
+public sealed class BillingDunningHistoryStorage
+{
+    public int Level { get; set; }
+    public string? LevelName { get; set; }
+    public DateOnly Date { get; set; }
+    public string? DunningDocumentId { get; set; }
+    public string? ReferenceNumber { get; set; }
+    public decimal FeeAmount { get; set; }
+    public decimal InterestAmount { get; set; }
+}
+
+public sealed class BillingDunningDocumentStorage
+{
+    public string? ReferenceNumber { get; set; }
+    public string? InvoiceId { get; set; }
+    public string? InvoiceNumber { get; set; }
+    public string? DebtorId { get; set; }
+    public string? PayerId { get; set; }
+    public string? PayerName { get; set; }
+    public string? PayerKind { get; set; }
+    public string? BookingId { get; set; }
+    public int Year { get; set; }
+    public string? PropertyId { get; set; }
+    public int Level { get; set; }
+    public string? LevelName { get; set; }
+    public DateOnly IssueDate { get; set; }
+    public DateOnly DueDate { get; set; }
+    public int DaysOverdue { get; set; }
+    public decimal OpenAmount { get; set; }
+    public decimal FeeAmount { get; set; }
+    public decimal InterestAmount { get; set; }
+    public decimal TotalDue { get; set; }
+    public string? Currency { get; set; }
+    public string? Language { get; set; }
+    public DateTime CreatedUtc { get; set; }
+    public string? CreatedBy { get; set; }
 }
 
 public sealed class BillingAllocationStorage

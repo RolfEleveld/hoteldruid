@@ -371,6 +371,11 @@ public sealed class BillingLedgerRegressionTests : IAsyncLifetime
             prepayStay.BookingId, prepayStay.Year));
         await IssueAsync(finalDraft.Id!);
         await BillingInvariants.AssertAsync(_factory.Services);
+
+        // Dunning preview and run on open items keep invariants intact
+        var dunRun = await _client.PostAsync("/api/billing/dunning/run", null);
+        Assert.True(dunRun.IsSuccessStatusCode, await dunRun.Content.ReadAsStringAsync());
+        await BillingInvariants.AssertAsync(_factory.Services);
         await BillingInvariants.AssertAsync(_factory.Services);
     }
 

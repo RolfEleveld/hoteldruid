@@ -33,6 +33,12 @@ public interface IBookingFinanceApiService
     Task<BillingDebtorPaymentDto?> RecordDebtorPaymentAsync(string debtorId, BillingDebtorPaymentRequest request);
     Task<BillingDebtorPaymentDto?> AllocateDebtorPaymentAsync(string paymentId, BillingAllocateRequest request);
     string GetDebtorStatementUrl(string debtorId, string? language = null);
+    Task<List<BillingDunningPreviewItemDto>> PreviewDunningAsync();
+    Task<BillingDunningRunResultDto?> RunDunningAsync();
+    Task<List<BillingDunningDocumentDto>> ListDunningDocumentsAsync();
+    Task<BillingDebtorDto?> PauseDebtorDunningAsync(string debtorId, BillingDunningPauseRequest request);
+    Task<BillingOpenItemDto?> PauseOpenItemDunningAsync(string invoiceId, BillingDunningPauseRequest request);
+    string GetDunningDocumentRenderUrl(string documentId, string? language = null);
 }
 
 public class BookingFinanceApiService : IBookingFinanceApiService
@@ -258,6 +264,41 @@ public class BookingFinanceApiService : IBookingFinanceApiService
     public string GetDebtorStatementUrl(string debtorId, string? language = null)
     {
         var url = "/api/billing/debtors/" + Uri.EscapeDataString(debtorId) + "/statement";
+        if (!string.IsNullOrWhiteSpace(language))
+            url += "?language=" + Uri.EscapeDataString(language);
+        return url;
+    }
+
+    public async Task<List<BillingDunningPreviewItemDto>> PreviewDunningAsync()
+        => await _httpClient.GetFromJsonAsync<List<BillingDunningPreviewItemDto>>("/api/billing/dunning/preview", JsonOptions) ?? [];
+
+    public async Task<BillingDunningRunResultDto?> RunDunningAsync()
+    {
+        var response = await _httpClient.PostAsync("/api/billing/dunning/run", null);
+        if (!response.IsSuccessStatusCode) return null;
+        return await response.Content.ReadFromJsonAsync<BillingDunningRunResultDto>(JsonOptions);
+    }
+
+    public async Task<List<BillingDunningDocumentDto>> ListDunningDocumentsAsync()
+        => await _httpClient.GetFromJsonAsync<List<BillingDunningDocumentDto>>("/api/billing/dunning/documents", JsonOptions) ?? [];
+
+    public async Task<BillingDebtorDto?> PauseDebtorDunningAsync(string debtorId, BillingDunningPauseRequest request)
+    {
+        var response = await _httpClient.PutAsJsonAsync("/api/billing/debtors/" + Uri.EscapeDataString(debtorId) + "/dunning-pause", request, JsonOptions);
+        if (!response.IsSuccessStatusCode) return null;
+        return await response.Content.ReadFromJsonAsync<BillingDebtorDto>(JsonOptions);
+    }
+
+    public async Task<BillingOpenItemDto?> PauseOpenItemDunningAsync(string invoiceId, BillingDunningPauseRequest request)
+    {
+        var response = await _httpClient.PutAsJsonAsync("/api/billing/open-items/" + Uri.EscapeDataString(invoiceId) + "/dunning-pause", request, JsonOptions);
+        if (!response.IsSuccessStatusCode) return null;
+        return await response.Content.ReadFromJsonAsync<BillingOpenItemDto>(JsonOptions);
+    }
+
+    public string GetDunningDocumentRenderUrl(string documentId, string? language = null)
+    {
+        var url = "/api/billing/dunning/documents/" + Uri.EscapeDataString(documentId) + "/render";
         if (!string.IsNullOrWhiteSpace(language))
             url += "?language=" + Uri.EscapeDataString(language);
         return url;

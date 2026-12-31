@@ -12,6 +12,7 @@ public static class LedgerChargeKind
     public const string Payment = "Payment";
     public const string Prepayment = "Prepayment";
     public const string PrepaymentDeduction = "PrepaymentDeduction";
+    public const string DunningFee = "DunningFee";
     public const string Other = "Other";
 
     public static string FromEntryType(string? entryType)
