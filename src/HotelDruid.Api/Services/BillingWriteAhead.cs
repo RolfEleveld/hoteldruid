@@ -38,6 +38,56 @@ public sealed class BillingWriteAhead
         return Task.CompletedTask;
     }
 
+    public BillingUnit BeginUnit(string propertyId)
+    {
+        var directory = Path.Combine(_directory, Sanitize(propertyId) + "-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        var unit = new BillingUnit(directory);
+        BillingUnit.Current = unit;
+        return unit;
+    }
+
+    public async Task CommitUnitAsync(BillingUnit unit, BillingStagingStore store, BillingStagingLedger ledger)
+    {
+        unit.Ready = true;
+        var manifest = Path.Combine(unit.Directory, "intent.json");
+        var temp = manifest + ".tmp";
+        await File.WriteAllTextAsync(temp, JsonSerializer.Serialize(new { unit.Id, unit.Ready, unit.Staged }, Json));
+        File.Move(temp, manifest, overwrite: true);
+        await store.CommitAsync(unit);
+        await ledger.CommitAsync(unit);
+        BillingUnit.Current = null;
+        if (Directory.Exists(unit.Directory))
+            Directory.Delete(unit.Directory, recursive: true);
+    }
+
+    public Task RollbackUnitAsync(BillingUnit unit)
+    {
+        BillingUnit.Current = null;
+        if (Directory.Exists(unit.Directory))
+            Directory.Delete(unit.Directory, recursive: true);
+        return Task.CompletedTask;
+    }
+
+    public async Task RecoverUnitsAsync(BillingStagingStore store, BillingStagingLedger ledger)
+    {
+        if (!Directory.Exists(_directory))
+            return;
+        foreach (var directory in Directory.GetDirectories(_directory))
+        {
+            var manifest = Path.Combine(directory, "intent.json");
+            var ready = File.Exists(manifest) && (await File.ReadAllTextAsync(manifest)).Contains("\"ready\":true", StringComparison.OrdinalIgnoreCase);
+            var unit = new BillingUnit(directory) { Ready = ready };
+            if (ready)
+            {
+                await store.CommitAsync(unit);
+                await ledger.CommitAsync(unit);
+            }
+
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
     public async Task RecoverAsync(IKeyValueStore store)
     {
         if (!Directory.Exists(_directory))

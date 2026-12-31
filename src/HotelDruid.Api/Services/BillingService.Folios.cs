@@ -78,13 +78,16 @@ public sealed partial class BillingService
         await gate.WaitAsync();
         try
         {
-            return await MoveOrSplitLockedAsync(folioId, folio, request);
+            return await RunUnitAsync(propertyId, () => MoveOrSplitLockedAsync(folioId, folio, request));
         }
         finally
         {
             gate.Release();
         }
     }
+
+    internal async Task EnsurePolicyChargesAsync(string bookingId, int year)
+        => await EnsureBookingFoliosAsync(bookingId, year);
 
     internal async Task EnsureBookingFoliosAsync(string bookingId, int year)
     {
@@ -270,7 +273,8 @@ public sealed partial class BillingService
                 }
                 else if (BillingChargeMath.ActiveInvoiced(charge) > 0)
                 {
-                    await CreditAndReleaseChargeAsync(chargeId, charge, BillingChargeMath.ActiveInvoiced(charge), reopen: true);
+                    var reopenAmount = BillingChargeMath.ActiveInvoiced(charge);
+                    await CreditAndReleaseChargeAsync(chargeId, charge, reopenAmount, reopen: true);
                     charge = await _store.GetAsync<BillingChargeStorage>(ChargeCollection, chargeId) ?? charge;
                 }
 
@@ -451,7 +455,7 @@ public sealed partial class BillingService
         await IssueLockedAsync(credit.Id!, creditStored, new BillingIssueRequest(credit.Id, "folio-move"), credit.Id!);
         charge = await _store.GetAsync<BillingChargeStorage>(ChargeCollection, chargeId) ?? charge;
         if (reopen)
-            BillingChargeMath.Reopen(charge);
+            BillingChargeMath.Reopen(charge, amount);
         await _store.UpdateAsync(ChargeCollection, chargeId, charge);
     }
 
@@ -631,26 +635,52 @@ public sealed partial class BillingService
 
     private async Task ApplyChargeReductionAsync(string bookingId, BillingLineStorage line)
     {
-        var charges = await ChargesForBookingAsync(bookingId);
-        var match = charges.FirstOrDefault(row =>
-            string.Equals(row.Charge.ChargeKind, line.ChargeKind, StringComparison.OrdinalIgnoreCase)
-            || (line.CityTax && row.Charge.CityTax));
-        if (match.Charge is null)
-            return;
-        if (BillingChargeMath.ActiveInvoiced(match.Charge) > 0)
+        var charges = (await ChargesForBookingAsync(bookingId))
+            .Where(row => row.Charge.Gross > 0)
+            .ToList();
+        var city = line.CityTax || string.Equals(line.ChargeKind, LedgerChargeKind.CityTax, StringComparison.OrdinalIgnoreCase);
+        var targets = city
+            ? charges.Where(row => row.Charge.CityTax || string.Equals(row.Charge.ChargeKind, LedgerChargeKind.CityTax, StringComparison.OrdinalIgnoreCase)).ToList()
+            : charges.Where(row => string.Equals(row.Charge.ChargeKind, LedgerChargeKind.Stay, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(row.Charge.ChargeKind, LedgerChargeKind.Adjustment, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (targets.Count == 0)
             return;
 
         var currency = "EUR";
-        match.Charge.Gross = BillingMoney.Round(match.Charge.Gross + line.Gross, currency);
-        match.Charge.Net = BillingMoney.Round(match.Charge.Net + line.Net, currency);
-        match.Charge.Tax = BillingMoney.Round(match.Charge.Tax + line.Tax, currency);
-        if (match.Charge.Gross < 0 || match.Charge.Net < 0 || match.Charge.Tax < 0)
-            throw new BillingException("A charge line cannot become negative.");
-        match.Charge.UnitAmount = match.Charge.Gross;
-        match.Charge.BaseGross = match.Charge.Gross;
-        match.Charge.BaseNet = match.Charge.Net;
-        match.Charge.BaseTax = match.Charge.Tax;
-        await _store.UpdateAsync(ChargeCollection, match.Id, match.Charge);
+        var reliefGross = Math.Abs(line.Gross);
+        var reliefNet = Math.Abs(line.Net);
+        var reliefTax = Math.Abs(line.Tax);
+        var basis = targets.Sum(row => row.Charge.Gross);
+        if (basis <= 0)
+            return;
+
+        var leftGross = reliefGross;
+        var leftNet = reliefNet;
+        var leftTax = reliefTax;
+        for (var i = 0; i < targets.Count; i++)
+        {
+            var charge = targets[i].Charge;
+            var last = i == targets.Count - 1;
+            var takeGross = last ? leftGross : BillingMoney.Round(reliefGross * charge.Gross / basis, currency);
+            var takeNet = last ? leftNet : BillingMoney.Round(reliefNet * charge.Gross / basis, currency);
+            var takeTax = last ? leftTax : BillingMoney.Round(takeGross - takeNet, currency);
+            takeGross = Math.Min(takeGross, charge.Gross);
+            takeNet = Math.Min(takeNet, charge.Net);
+            takeTax = Math.Min(takeTax, charge.Tax);
+            charge.Gross = BillingMoney.Round(charge.Gross - takeGross, currency);
+            charge.Net = BillingMoney.Round(charge.Net - takeNet, currency);
+            charge.Tax = BillingMoney.Round(charge.Tax - takeTax, currency);
+            if (charge.Gross < 0 || charge.Net < 0 || charge.Tax < 0)
+                throw new BillingException("A charge line cannot become negative.");
+            charge.UnitAmount = charge.Gross;
+            charge.BaseGross = charge.Gross;
+            charge.BaseNet = charge.Net;
+            charge.BaseTax = charge.Tax;
+            await _store.UpdateAsync(ChargeCollection, targets[i].Id, charge);
+            leftGross -= takeGross;
+            leftNet -= takeNet;
+            leftTax -= takeTax;
+        }
     }
 
     private async Task<string> DefaultFolioForChargeAsync(string bookingId, int year, string? groupKey, string? kind, bool extrasToGuest)

@@ -88,7 +88,7 @@ public sealed partial class BillingService
         await gate.WaitAsync();
         try
         {
-            return await RecordDebtorPaymentLockedAsync(debtorId, debtor, request);
+            return await RunUnitAsync("hotel", () => RecordDebtorPaymentLockedAsync(debtorId, debtor, request));
         }
         finally
         {

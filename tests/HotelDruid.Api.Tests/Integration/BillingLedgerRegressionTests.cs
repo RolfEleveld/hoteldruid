@@ -91,7 +91,7 @@ public sealed class BillingLedgerRegressionTests : IAsyncLifetime
         var room = guest.Charges!.Single(charge => charge.ChargeKind == LedgerChargeKind.Stay);
         var issued = await IssueAsync((await DraftAsync(stay, guest.Id)).Id!);
 
-        var creditDraft = await PostAsync<BillingDocumentDto>($"/api/billing/documents/{issued.Id}/credit", new BillingCreditRequest(Amount: 22.00m));
+        var creditDraft = await PostAsync<BillingDocumentDto>($"/api/billing/documents/{issued.Id}/credit", new BillingCreditRequest(Full: false, Amount: 22.00m));
         var credit = await IssueAsync(creditDraft.Id!);
         Assert.Equal(22.00m, credit.GrossTotal);
 
@@ -178,6 +178,96 @@ public sealed class BillingLedgerRegressionTests : IAsyncLifetime
     [Theory]
     [InlineData("Exclusive")]
     [InlineData("Inclusive")]
+    public async Task Moving_a_partially_credited_stay_rebills_only_the_credited_back_amount(string taxPricing)
+    {
+        await StartAsync(taxPricing);
+        var stay = await SeedStayAsync();
+        var guest = Assert.Single(await FoliosAsync(stay));
+        var room = guest.Charges!.Single(charge => charge.ChargeKind == LedgerChargeKind.Stay);
+        var issued = await IssueAsync((await DraftAsync(stay, guest.Id)).Id!);
+        var credit = await IssueAsync((await PostAsync<BillingDocumentDto>($"/api/billing/documents/{issued.Id}/credit", new BillingCreditRequest(Full: false, Amount: 22.00m))).Id!);
+        Assert.Equal(22.00m, credit.GrossTotal);
+
+        var company = await PostAsync<BillingPayerDto>("/api/billing/payers", new BillingPayerWriteDto(Kind: BillingPartyKind.Company, Name: "Partial Co", Currency: "EUR"));
+        var target = await PostAsync<BillingFolioDto>("/api/billing/folios", new BillingFolioWriteDto(stay.BookingId, stay.Year, PayerId: company.Id, Name: "Partial Co"));
+        var moved = await _client.PostAsJsonAsync($"/api/billing/folios/{guest.Id}/move", new BillingChargeMoveRequest(TargetFolioId: target.Id, ChargeId: room.Id));
+        Assert.True(moved.IsSuccessStatusCode, await moved.Content.ReadAsStringAsync());
+
+        var rebilled = await IssueAsync((await DraftAsync(stay, target.Id)).Id!);
+        Assert.Equal(room.Gross - 22.00m, rebilled.GrossTotal);
+        if (taxPricing == "Exclusive")
+            Assert.Equal(198.00m, rebilled.GrossTotal);
+        await BillingInvariants.AssertAsync(_factory.Services);
+    }
+
+    [Theory]
+    [InlineData("Exclusive")]
+    [InlineData("Inclusive")]
+    public async Task A_full_credit_after_a_partial_credit_takes_the_remaining_open_amount(string taxPricing)
+    {
+        await StartAsync(taxPricing);
+        var stay = await SeedStayAsync();
+        var guest = Assert.Single(await FoliosAsync(stay));
+        var issued = await IssueAsync((await DraftAsync(stay, guest.Id)).Id!);
+        await IssueAsync((await PostAsync<BillingDocumentDto>($"/api/billing/documents/{issued.Id}/credit", new BillingCreditRequest(Full: false, Amount: 22.00m))).Id!);
+        var full = await IssueAsync((await PostAsync<BillingDocumentDto>($"/api/billing/documents/{issued.Id}/credit", new BillingCreditRequest(Full: true))).Id!);
+        Assert.Equal(issued.GrossTotal - 22.00m, full.GrossTotal);
+        await BillingInvariants.AssertAsync(_factory.Services);
+    }
+
+    [Theory]
+    [InlineData("Exclusive")]
+    [InlineData("Inclusive")]
+    public async Task A_company_folio_draft_without_a_payer_id_still_bills_the_company(string taxPricing)
+    {
+        await StartAsync(taxPricing);
+        var stay = await SeedStayAsync();
+        var guest = Assert.Single(await FoliosAsync(stay));
+        var room = guest.Charges!.Single(charge => charge.ChargeKind == LedgerChargeKind.Stay);
+        var company = await PostAsync<BillingPayerDto>("/api/billing/payers", new BillingPayerWriteDto(Kind: BillingPartyKind.Company, Name: "Payer Co", Currency: "EUR"));
+        var folio = await PostAsync<BillingFolioDto>("/api/billing/folios", new BillingFolioWriteDto(stay.BookingId, stay.Year, PayerId: company.Id, Name: "Payer Co"));
+        var moved = await _client.PostAsJsonAsync($"/api/billing/folios/{guest.Id}/move", new BillingChargeMoveRequest(TargetFolioId: folio.Id, ChargeId: room.Id));
+        Assert.True(moved.IsSuccessStatusCode, await moved.Content.ReadAsStringAsync());
+        var issued = await IssueAsync((await DraftAsync(stay, folio.Id)).Id!);
+        Assert.Equal(company.Id, issued.PayerId);
+        Assert.False(string.IsNullOrWhiteSpace(issued.DebtorId));
+        if (taxPricing == "Exclusive")
+            Assert.Equal(220.00m, issued.GrossTotal);
+        await BillingInvariants.AssertAsync(_factory.Services);
+    }
+
+    [Theory]
+    [InlineData("Exclusive")]
+    [InlineData("Inclusive")]
+    public async Task An_interrupted_move_leaves_the_stay_billable_after_restart(string taxPricing)
+    {
+        await StartAsync(taxPricing);
+        var stay = await SeedStayAsync();
+        var guest = Assert.Single(await FoliosAsync(stay));
+        var room = guest.Charges!.Single(charge => charge.ChargeKind == LedgerChargeKind.Stay);
+        await IssueAsync((await DraftAsync(stay, guest.Id)).Id!);
+        var company = await PostAsync<BillingPayerDto>("/api/billing/payers", new BillingPayerWriteDto(Kind: BillingPartyKind.Company, Name: "Crash Co", Currency: "EUR"));
+        var target = await PostAsync<BillingFolioDto>("/api/billing/folios", new BillingFolioWriteDto(stay.BookingId, stay.Year, PayerId: company.Id, Name: "Crash Co"));
+        var fault = _factory.Services.GetRequiredService<BillingFault>();
+        fault.FailAfterWrites = fault.Writes + 1;
+        var interrupted = await _client.PostAsJsonAsync($"/api/billing/folios/{guest.Id}/move", new BillingChargeMoveRequest(TargetFolioId: target.Id, ChargeId: room.Id));
+        Assert.False(interrupted.IsSuccessStatusCode);
+
+        _client.Dispose();
+        _factory.Dispose();
+        fault.FailAfterWrites = null;
+        await StartAsync(taxPricing, _root);
+        var billing = _factory.Services.GetRequiredService<BillingService>();
+        await billing.RecoverWriteAheadAsync();
+        var folios = await FoliosAsync(stay);
+        var charges = folios.SelectMany(folio => folio.Charges ?? []).Where(charge => charge.Gross > 0).ToList();
+        Assert.Contains(charges, charge => charge.ChargeKind == LedgerChargeKind.Stay && charge.Gross == room.Gross);
+        await BillingInvariants.AssertAsync(_factory.Services);
+    }
+
+    [Theory]
+    [InlineData("Exclusive")]
+    [InlineData("Inclusive")]
     public async Task Seeded_billing_sequence_keeps_the_invariants_after_every_step(string taxPricing)
     {
         await StartAsync(taxPricing);
@@ -220,7 +310,7 @@ public sealed class BillingLedgerRegressionTests : IAsyncLifetime
                     row.Type == BillingDocumentType.Invoice && row.State == BillingDocumentState.Issued);
                 if (issued?.Id is not null)
                 {
-                    var creditResponse = await _client.PostAsJsonAsync($"/api/billing/documents/{issued.Id}/credit", new BillingCreditRequest(Amount: 10.00m));
+                    var creditResponse = await _client.PostAsJsonAsync($"/api/billing/documents/{issued.Id}/credit", new BillingCreditRequest(Full: false, Amount: 10.00m));
                     if (creditResponse.IsSuccessStatusCode)
                     {
                         var credit = await creditResponse.Content.ReadFromJsonAsync<BillingDocumentDto>(Json);
@@ -250,10 +340,10 @@ public sealed class BillingLedgerRegressionTests : IAsyncLifetime
         }
     }
 
-    private async Task StartAsync(string taxPricing)
+    private async Task StartAsync(string taxPricing, string? root = null)
     {
         _taxPricing = taxPricing;
-        _root = Path.Combine(Path.GetTempPath(), "api-billing-ledger-" + Guid.NewGuid().ToString("N"));
+        _root = root ?? Path.Combine(Path.GetTempPath(), "api-billing-ledger-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(_root);
         _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {

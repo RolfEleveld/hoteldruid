@@ -56,19 +56,43 @@ public sealed partial class BillingService
 
     public async Task RecoverWriteAheadAsync()
     {
-        if (_ahead is null || _recovered)
+        if (_ahead is null)
             return;
         await _recoverGate.WaitAsync();
         try
         {
-            if (_recovered)
-                return;
-            await _ahead.RecoverAsync(_store);
-            _recovered = true;
+            if (_store is BillingStagingStore staging && _ledger is BillingStagingLedger ledger)
+                await _ahead.RecoverUnitsAsync(staging, ledger);
+            else
+                await _ahead.RecoverAsync(_store);
         }
         finally
         {
             _recoverGate.Release();
+        }
+    }
+
+    internal async Task<T> RunUnitAsync<T>(string propertyId, Func<Task<T>> action)
+    {
+        if (_ahead is null || BillingUnit.Current is not null || _store is not BillingStagingStore staging || _ledger is not BillingStagingLedger ledger)
+            return await action();
+
+        var unit = _ahead.BeginUnit(propertyId);
+        try
+        {
+            var result = await action();
+            await _ahead.CommitUnitAsync(unit, staging, ledger);
+            return result;
+        }
+        catch (InvalidOperationException ex) when (ex.Message == "Billing write interrupted.")
+        {
+            BillingUnit.Current = null;
+            throw;
+        }
+        catch
+        {
+            await _ahead.RollbackUnitAsync(unit);
+            throw;
         }
     }
 
@@ -161,7 +185,7 @@ public sealed partial class BillingService
         var folio = await _store.GetAsync<BillingFolioStorage>(FolioCollection, folioId)
             ?? throw new BillingException("Folio not found.", 404);
 
-        var payer = await ResolveFolioPayerAsync(booking, First(request.PayerId, folio?.PayerId));
+        var payer = await ResolveFolioPayerAsync(booking, First(request.PayerId, folio.PayerId));
         await _store.UpdateAsync("bookings", request.BookingId!, booking);
         var propertyId = await PropertyIdAsync(booking);
         var type = string.IsNullOrWhiteSpace(request.Type) ? BillingDocumentType.Invoice : request.Type.Trim();
@@ -176,7 +200,7 @@ public sealed partial class BillingService
             PropertyId = propertyId,
             FiscalYear = booking.Year > 0 ? booking.Year : _clock.UtcNow.Year,
             PayerId = payer.Id,
-            PayerExplicit = !string.IsNullOrWhiteSpace(request.PayerId),
+            PayerExplicit = !string.IsNullOrWhiteSpace(request.PayerId) || !string.IsNullOrWhiteSpace(folio.PayerId),
             RelatedDocumentId = Blank(request.RelatedDocumentId),
             RelationType = Blank(request.RelationType),
             Currency = currency,
@@ -186,7 +210,7 @@ public sealed partial class BillingService
             CreatedUtc = _clock.UtcNow,
             Payer = payer.Snapshot,
             Seller = SellerFrom(config),
-            PrepaidAmount = await AppliedAmountAsync(request.BookingId!, booking),
+            PrepaidAmount = await FolioPrepaidAsync(request.BookingId!, booking, folioId),
             ArrivalDate = booking.ActualArrivalDate ?? booking.ArrivalDate,
             DepartureDate = booking.ActualDepartureDate ?? booking.DepartureDate,
             InvoiceRecipient = await ResolveRecipientAsync(booking, payer.Snapshot)
@@ -279,7 +303,7 @@ public sealed partial class BillingService
         await issueGate.WaitAsync();
         try
         {
-            return await IssueLockedAsync(id, stored, request, idempotency);
+            return await RunUnitAsync(stored.PropertyId ?? "hotel", () => IssueLockedAsync(id, stored, request, idempotency));
         }
         finally
         {
@@ -307,11 +331,14 @@ public sealed partial class BillingService
         var booking = await LoadBookingAsync(stored.BookingId!, stored.Year);
         if (string.IsNullOrWhiteSpace(stored.GroupKey))
         {
-            var folioPayer = await ResolveFolioPayerAsync(booking, stored.PayerExplicit ? stored.PayerId : null);
+            var folio = string.IsNullOrWhiteSpace(stored.FolioId)
+                ? null
+                : await _store.GetAsync<BillingFolioStorage>(FolioCollection, stored.FolioId);
+            var folioPayer = await ResolveFolioPayerAsync(booking, First(stored.PayerExplicit ? stored.PayerId : null, folio?.PayerId));
             stored.PayerId = folioPayer.Id ?? stored.PayerId;
             stored.Payer = folioPayer.Snapshot;
             stored.InvoiceRecipient = await ResolveRecipientAsync(booking, stored.Payer);
-            stored.PrepaidAmount = await AppliedAmountAsync(stored.BookingId!, booking);
+            stored.PrepaidAmount = await FolioPrepaidAsync(stored.BookingId!, booking, stored.FolioId);
             stored.ArrivalDate = booking.ActualArrivalDate ?? booking.ArrivalDate;
             stored.DepartureDate = booking.ActualDepartureDate ?? booking.DepartureDate;
             stored.FolioId = await ResolveInvoiceFolioAsync(stored.BookingId!, stored.Year, stored.FolioId);
@@ -505,11 +532,7 @@ public sealed partial class BillingService
                 return;
             }
 
-            var draft = await CreateDraftFromFolioAsync(new BillingDraftRequest(bookingId, year, Type: BillingDocumentType.Invoice));
-            var stored = await _store.GetAsync<BillingDocumentStorage>(DocumentCollection, draft.Id!);
-            if (stored is null)
-                return;
-
+            var stored = await BuildMigratedDocumentAsync(bookingId, year, booking);
             stored.Number = number;
             stored.State = BillingDocumentState.Issued;
             stored.IssuedUtc = _clock.UtcNow;
@@ -520,8 +543,6 @@ public sealed partial class BillingService
                 await _store.PutAsync(DocumentCollection, documentId, stored, indexKey: MigratedIndexName(bookingId));
             if (!await _store.ExistsAsync(IssuedCollection, documentId))
                 await _store.PutAsync(IssuedCollection, documentId, snapshot, indexKey: documentId);
-            if (!string.Equals(draft.Id, documentId, StringComparison.Ordinal))
-                await _store.DeleteAsync(DocumentCollection, draft.Id!);
             await _sequences.EnsureAtLeastAsync(stored.PropertyId ?? "hotel", BillingDocumentType.Invoice, stored.FiscalYear, BillingSequenceStore.ParseSequence(number));
         }
         finally
@@ -809,6 +830,99 @@ public sealed partial class BillingService
         var unpostedPrepaid = fieldPrepaid > postedPrepaid ? fieldPrepaid - postedPrepaid : 0m;
         var applied = totals.PaymentsTotal - totals.RefundsTotal + totals.DepositsHeld + unpostedPrepaid;
         return applied < 0 ? 0 : applied;
+    }
+
+    private async Task<decimal> FolioPrepaidAsync(string bookingId, BookingStorageModel booking, string? folioId)
+    {
+        var applied = await AppliedAmountAsync(bookingId, booking);
+        if (applied <= 0)
+            return 0;
+
+        var already = 0m;
+        foreach (var id in (await _store.GetIndexAsync(DocumentCollection)).Values.Distinct(StringComparer.Ordinal))
+        {
+            var document = await _store.GetAsync<BillingDocumentStorage>(DocumentCollection, id);
+            if (document is null
+                || !string.Equals(document.BookingId, bookingId, StringComparison.OrdinalIgnoreCase)
+                || !string.Equals(document.Type, BillingDocumentType.Invoice, StringComparison.OrdinalIgnoreCase)
+                || !BillingDocumentState.IsIssuedFamily(document.State))
+                continue;
+            already += document.PrepaidAmount;
+        }
+
+        var available = applied - already;
+        if (available <= 0)
+            return 0;
+
+        var charges = await ChargesForBookingAsync(bookingId);
+        var roomFolio = charges.FirstOrDefault(row =>
+            row.Charge.Gross > 0
+            && (string.Equals(row.Charge.ChargeKind, LedgerChargeKind.Stay, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(row.Charge.ChargeKind, LedgerChargeKind.Adjustment, StringComparison.OrdinalIgnoreCase))).Charge?.FolioId;
+        if (string.IsNullOrWhiteSpace(roomFolio) || string.Equals(roomFolio, folioId, StringComparison.OrdinalIgnoreCase))
+            return available;
+
+        var roomStillOpen = charges.Any(row =>
+            string.Equals(row.Charge.FolioId, roomFolio, StringComparison.OrdinalIgnoreCase)
+            && BillingChargeMath.RemainingBillable(row.Charge) > 0);
+        return roomStillOpen ? 0 : available;
+    }
+
+    private async Task<BillingDocumentStorage> BuildMigratedDocumentAsync(string bookingId, int year, BookingStorageModel booking)
+    {
+        var config = await _configStore.GetAsync() ?? new SystemConfiguration();
+        var currency = First(config.DefaultCurrency, config.Settings?.GetValueOrDefault("Currency"), "EUR")!;
+        await EnsureBookingFoliosAsync(bookingId, year);
+        var folioId = await ResolveInvoiceFolioAsync(bookingId, year, null);
+        var folio = await _store.GetAsync<BillingFolioStorage>(FolioCollection, folioId);
+        var payer = await ResolveFolioPayerAsync(booking, folio?.PayerId);
+        var document = new BillingDocumentStorage
+        {
+            Type = BillingDocumentType.Invoice,
+            State = BillingDocumentState.Draft,
+            BookingId = bookingId,
+            Year = year,
+            FolioId = folioId,
+            PropertyId = await PropertyIdAsync(booking),
+            FiscalYear = booking.Year > 0 ? booking.Year : _clock.UtcNow.Year,
+            PayerId = payer.Id,
+            PayerExplicit = true,
+            Currency = currency,
+            BaseCurrency = currency,
+            ExchangeRate = 1,
+            CurrencyDecimals = BillingMoney.Decimals(currency),
+            CreatedUtc = _clock.UtcNow,
+            Payer = payer.Snapshot,
+            Seller = SellerFrom(config),
+            PrepaidAmount = await FolioPrepaidAsync(bookingId, booking, folioId),
+            ArrivalDate = booking.ActualArrivalDate ?? booking.ArrivalDate,
+            DepartureDate = booking.ActualDepartureDate ?? booking.DepartureDate
+        };
+        await FillFromFolioChargesAsync(document);
+        if (document.Lines.Count == 0 || document.GrossTotal <= 0)
+        {
+            var gross = Convert.ToDecimal(booking.TariffTotalPrice ?? 0);
+            if (gross <= 0)
+                gross = 0.01m;
+            document.Lines =
+            [
+                new BillingLineStorage
+                {
+                    Description = "Migrated invoice",
+                    Quantity = 1,
+                    UnitAmount = gross,
+                    Net = gross,
+                    Tax = 0,
+                    Gross = gross,
+                    ChargeKind = LedgerChargeKind.Stay,
+                    BaseNet = gross,
+                    BaseGross = gross
+                }
+            ];
+            BillingTax.StampTotals(document);
+        }
+
+        return document;
     }
 
     private async Task<BillingPartySnapshotStorage?> ResolveRecipientAsync(BookingStorageModel booking, BillingPartySnapshotStorage? payer)

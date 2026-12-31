@@ -133,17 +133,19 @@ public static class BillingInvariants
                 continue;
             var chargeNet = booking.Where(row => row.Charge.Gross > 0 && !row.Charge.CityTax).Sum(row => row.Charge.Net);
             var chargeTax = booking.Where(row => row.Charge.Gross > 0).Sum(row => row.Charge.Tax);
+            var chargeCity = booking.Where(row => row.Charge.Gross > 0 && row.Charge.CityTax).Sum(row => row.Charge.Gross);
             var bookingLedger = lines.Where(line => string.Equals(line.BookingId, booking.Key, StringComparison.OrdinalIgnoreCase)).ToList();
             var originating = bookingLedger.Where(line =>
                 !string.Equals(line.SourceType, "billing-document", StringComparison.OrdinalIgnoreCase)
                 && !(line.EntryType ?? "").Contains("billing_", StringComparison.OrdinalIgnoreCase)).ToList();
             var ledgerNet = originating.Where(line => line.AccountCode == chartNow.RoomRevenue || line.AccountCode == chartNow.OtherIncome).Sum(line => line.Credit - line.Debit);
             var ledgerTax = originating.Where(line => line.AccountCode == chartNow.OutputTax).Sum(line => line.Credit - line.Debit);
-            if (booking.Any(row => row.Charge.Gross > 0)
-                && !bookingLedger.Any(line => string.Equals(line.EntryType, "booking_policy_adjustment", StringComparison.OrdinalIgnoreCase)))
+            var ledgerCity = originating.Where(line => line.AccountCode == chartNow.CityTax).Sum(line => line.Credit - line.Debit);
+            if (booking.Any(row => row.Charge.Gross > 0))
             {
                 Assert.True(Math.Abs(ledgerNet - chargeNet) < 0.05m, "Booking " + booking.Key + " ledger revenue " + ledgerNet + " != charge net " + chargeNet + ".");
                 Assert.True(Math.Abs(ledgerTax - chargeTax) < 0.05m, "Booking " + booking.Key + " ledger VAT " + ledgerTax + " != charge tax " + chargeTax + ".");
+                Assert.True(Math.Abs(ledgerCity - chargeCity) < 0.05m, "Booking " + booking.Key + " ledger city tax " + ledgerCity + " != charge city tax " + chargeCity + ".");
             }
         }
 
@@ -171,9 +173,18 @@ public static class BillingInvariants
                     .Sum(row => row.Doc.GrossTotal);
             }
 
-            if (bookingInvoices.All(row => string.IsNullOrWhiteSpace(row.Doc.GroupKey)))
-                Assert.True(invoiced - chargeable <= 0.05m,
-                    "Booking " + booking.Key + " folio invoices minus credit notes " + invoiced + " exceed chargeable " + chargeable + ".");
+            foreach (var charge in booking.Where(row => row.Charge.Gross > 0))
+            {
+                var billed = charge.Charge.Allocations?.Where(row => !row.Reopened).Sum(row => row.InvoicedGross - row.CreditedGross) ?? 0m;
+                Assert.True(billed >= -0.02m && billed - charge.Charge.Gross <= 0.02m,
+                    "Charge " + charge.Id + " billed " + billed + " is outside 0.." + charge.Charge.Gross + ".");
+            }
+
+            Assert.True(invoiced - chargeable <= 0.05m,
+                "Booking " + booking.Key + " folio invoices minus credit notes " + invoiced + " exceed chargeable " + chargeable + ".");
+
+            var prepaidDocs = bookingInvoices.Count(row => row.Doc.PrepaidAmount > 0 && string.IsNullOrWhiteSpace(row.Doc.GroupKey));
+            Assert.True(prepaidDocs <= 1, "Booking " + booking.Key + " deducted the same prepayment on more than one folio invoice.");
         }
 
         foreach (var id in (await store.GetIndexAsync(BillingService.DebtorCollection)).Values.Distinct(StringComparer.Ordinal))

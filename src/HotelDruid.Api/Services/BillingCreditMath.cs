@@ -9,6 +9,25 @@ public static class BillingCreditMath
     public static List<BillingLineStorage> Full(IEnumerable<BillingLineStorage> original)
         => original.Select(Clone).ToList();
 
+    public static List<BillingLineStorage> Remaining(IReadOnlyList<BillingLineStorage> original, IEnumerable<BillingLineStorage> credited, string currency)
+    {
+        var taken = credited
+            .GroupBy(line => line.ChargeId ?? line.Description ?? "")
+            .ToDictionary(group => group.Key, group => group.Sum(line => line.Gross), StringComparer.OrdinalIgnoreCase);
+        var lines = new List<BillingLineStorage>();
+        foreach (var line in original)
+        {
+            var key = line.ChargeId ?? line.Description ?? "";
+            taken.TryGetValue(key, out var already);
+            var left = BillingMoney.Round(line.Gross - already, currency);
+            if (left <= 0)
+                continue;
+            lines.Add(left == line.Gross ? Clone(line) : ScaleLine(line, left, currency));
+        }
+
+        return lines;
+    }
+
     /// <summary>
     /// Allocates a partial credit to stay and adjustment lines first, using each line's own rate.
     /// City tax is credited only for the unstayed share passed in, never mixed into the stay VAT.

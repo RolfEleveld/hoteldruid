@@ -115,7 +115,10 @@ builder.Services.AddSingleton<IKeyValueStore>(sp =>
         sp.GetRequiredService<IListPayloadCache>(),
         secure);
 
-    return new ReplicatingKeyValueStore(store, sp.GetRequiredService<LinkHub>());
+    return new BillingStagingStore(
+        new ReplicatingKeyValueStore(store, sp.GetRequiredService<LinkHub>()),
+        new HotelDataRoot(resolvedDataRoot),
+        sp.GetRequiredService<BillingFault>());
 });
 
 // Register a simple file-backed store for development (legacy support)
@@ -148,7 +151,8 @@ builder.Services.AddSingleton<ILedgerRepository>(sp =>
         resolvedDataRoot,
         cacheLogger,
         sp.GetRequiredService<IListPayloadCache>());
-    return new ReplicatingLedgerRepository(cachedLedger, sp.GetRequiredService<LinkHub>());
+    var replicated = new ReplicatingLedgerRepository(cachedLedger, sp.GetRequiredService<LinkHub>());
+    return new BillingStagingLedger(replicated, sp.GetRequiredService<BillingFault>());
 });
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton<ISystemEventSink, LoggerSystemEventSink>();
@@ -156,6 +160,7 @@ builder.Services.AddSingleton<ISystemEventLogger, WindowsEventLogger>();
 builder.Services.AddSingleton<IFinancialPostingService, FinancialPostingService>();
 builder.Services.AddSingleton<IBillingClock, SystemBillingClock>();
 builder.Services.AddSingleton<BillingSequenceStore>();
+builder.Services.AddSingleton<BillingFault>();
 builder.Services.AddSingleton<BillingWriteAhead>();
 builder.Services.AddSingleton<BillingService>();
 builder.Services.AddSingleton<ChannelCommissionService>();

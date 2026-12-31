@@ -74,11 +74,20 @@ internal static class BillingChargeMath
         charge.InvoicedDocumentId = ActiveDocumentId(charge);
     }
 
-    public static void Reopen(BillingChargeStorage charge)
+    public static void Reopen(BillingChargeStorage charge, decimal amount)
     {
         Normalize(charge);
-        foreach (var row in charge.Allocations)
-            row.Reopened = true;
-        charge.InvoicedDocumentId = null;
+        var left = amount;
+        foreach (var row in charge.Allocations.Where(item => !item.Reopened))
+        {
+            if (left <= 0)
+                break;
+            var credited = Math.Min(row.CreditedGross, left);
+            row.CreditedGross -= credited;
+            row.InvoicedGross -= credited;
+            left -= credited;
+        }
+
+        charge.InvoicedDocumentId = ActiveDocumentId(charge);
     }
 }
