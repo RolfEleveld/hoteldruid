@@ -1382,9 +1382,9 @@ Current order:
    1. Foundation: payers, document lifecycle, gap-free numbering, tax breakdown, issued snapshots, ledger stamp, Admin API, desk Billing view.
    2. Credit notes and cancellation invoices, using `relatedDocumentId` and relation type. Credit notes now issue, reverse the ledger once, and export as CII TypeCode 381. Cancellation and no-show guidelines snapshot onto the booking.
    3. Split and group folios, plus company and agency debtor accounts with receivables. Group invoices bill rooms that share a group code or one channel reservation.
-   4. Prepayment and deposit invoices, then final invoices that settle them.
-   5. Dunning on open issued documents.
-   6. Country output: Swiss QR-bill, Italian FatturaPA/SDI, German XRechnung/ZUGFeRD, Spanish Verifactu/Facturae, on top of the existing EN 16931 file.
+   4. Prepayment and deposit invoices, then final invoices that settle them (shipped: `PrepaymentInvoice` / `FinalInvoice`, configurable `VatOnPrepayments`, `GuestDeposits` 2400 liability, line-wise net/VAT deductions, cancellation refunds retaining non-refundable penalties).
+   5. Dunning on open issued documents (shipped: configurable per-property levels, debtor & guest open items, idempotent dunning runs, dispute pauses, optional fees/interest off by default, en/it/es/de notices).
+   6. Country output: Italian FatturaPA/SDI add-on shipped (`HotelDruid.Billing.FatturaPA` behind `IEInvoiceFormat`, inactive until enabled with valid Partita IVA + SDI registration ID; XML v1.2.4 validated against official XSD; SDI live transmission parked in dry-run). Swiss QR-bill, German XRechnung/ZUGFeRD, and Spanish Verifactu/Facturae follow when needed.
 2. Integration APIs
 3. Container/cloud deployment. Multi-instance would need distributed locking or a message queue. The ledger and snapshots make a cloud move natural. CI shows Linux is faster for the file-heavy store: API tests take 4m35s on Linux versus 7m32s on Windows, which favours Linux containers.
 

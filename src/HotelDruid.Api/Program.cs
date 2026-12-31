@@ -163,6 +163,7 @@ builder.Services.AddSingleton<BillingSequenceStore>();
 builder.Services.AddSingleton<BillingFault>();
 builder.Services.AddSingleton<BillingWriteAhead>();
 builder.Services.AddSingleton<BillingService>();
+HotelDruid.Billing.FatturaPA.FatturaPaServiceCollectionExtensions.AddFatturaPaBillingAddOn(builder.Services);
 builder.Services.AddSingleton<ChannelCommissionService>();
 builder.Services.AddSingleton<CancellationPolicyService>();
 builder.Services.AddHostedService<BillingMigrationHostedService>();

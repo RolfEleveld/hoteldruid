@@ -274,6 +274,74 @@ public static class BillingEndpoints
             catch (BillingException ex) { return Error(ex); }
         }).HasRole(DeskRole.Administrator).WithName("PauseOpenItemDunning");
 
+        app.MapGet("/api/billing/documents/{id}/einvoice/{format}", async (
+            string id,
+            string format,
+            string? progressiveId,
+            BillingService billing,
+            ISystemConfigurationStore configStore,
+            IEnumerable<IEInvoiceFormat> formats) =>
+        {
+            var fmt = formats.FirstOrDefault(f => string.Equals(f.FormatId, format, StringComparison.OrdinalIgnoreCase));
+            var config = await configStore.GetAsync() ?? new HotelDruid.Shared.Configuration.SystemConfiguration();
+            if (fmt is null || !fmt.IsActive(config))
+                return Results.NotFound();
+
+            var doc = await billing.GetDocumentAsync(id);
+            if (doc is null) return Results.NotFound();
+            if (!BillingDocumentState.IsIssuedFamily(doc.State))
+                return Results.Conflict(new { error = "Only issued documents can be exported as e-invoices." });
+
+            var generated = fmt.Generate(doc, config, progressiveId);
+            return Results.File(System.Text.Encoding.UTF8.GetBytes(generated.Xml), generated.ContentType, generated.FileName);
+        }).HasRole(DeskRole.Administrator).WithName("DownloadBillingEInvoice");
+
+        app.MapGet("/api/billing/documents/{id}/fatturapa", async (
+            string id,
+            string? progressiveId,
+            BillingService billing,
+            ISystemConfigurationStore configStore,
+            IEnumerable<IEInvoiceFormat> formats) =>
+        {
+            var fmt = formats.FirstOrDefault(f => string.Equals(f.FormatId, "fatturapa", StringComparison.OrdinalIgnoreCase));
+            var config = await configStore.GetAsync() ?? new HotelDruid.Shared.Configuration.SystemConfiguration();
+            if (fmt is null || !fmt.IsActive(config))
+                return Results.NotFound();
+
+            var doc = await billing.GetDocumentAsync(id);
+            if (doc is null) return Results.NotFound();
+            if (!BillingDocumentState.IsIssuedFamily(doc.State))
+                return Results.Conflict(new { error = "Only issued documents can be exported as FatturaPA." });
+
+            var generated = fmt.Generate(doc, config, progressiveId);
+            return Results.File(System.Text.Encoding.UTF8.GetBytes(generated.Xml), generated.ContentType, generated.FileName);
+        }).HasRole(DeskRole.Administrator).WithName("DownloadBillingFatturaPa");
+
+        app.MapPost("/api/billing/documents/{id}/einvoice/{format}/transmit", async (
+            string id,
+            string format,
+            string? progressiveId,
+            BillingService billing,
+            ISystemConfigurationStore configStore,
+            IEnumerable<IEInvoiceFormat> formats,
+            IEnumerable<IEInvoiceTransmissionService> transmitters,
+            CancellationToken ct) =>
+        {
+            var fmt = formats.FirstOrDefault(f => string.Equals(f.FormatId, format, StringComparison.OrdinalIgnoreCase));
+            var tx = transmitters.FirstOrDefault(t => string.Equals(t.FormatId, format, StringComparison.OrdinalIgnoreCase));
+            var config = await configStore.GetAsync() ?? new HotelDruid.Shared.Configuration.SystemConfiguration();
+            if (fmt is null || tx is null || !fmt.IsActive(config))
+                return Results.NotFound();
+
+            var doc = await billing.GetDocumentAsync(id);
+            if (doc is null) return Results.NotFound();
+            if (!BillingDocumentState.IsIssuedFamily(doc.State))
+                return Results.Conflict(new { error = "Only issued documents can be transmitted." });
+
+            var generated = fmt.Generate(doc, config, progressiveId);
+            return Results.Ok(await tx.TransmitAsync(generated, config, ct));
+        }).HasRole(DeskRole.Administrator).WithName("TransmitBillingEInvoice");
+
         app.MapGet("/api/billing/aging", async (BillingService billing) =>
             Results.Ok(await billing.AgingAsync()))
             .HasRole(DeskRole.Administrator).WithName("GetBillingAging");

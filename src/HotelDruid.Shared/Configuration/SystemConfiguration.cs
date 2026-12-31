@@ -47,6 +47,8 @@ namespace HotelDruid.Shared.Configuration
         public BillingDunningSettingsDto? Dunning { get; set; }
         /// <summary>Optional per-property dunning overrides keyed by sanitized property id.</summary>
         public Dictionary<string, BillingDunningSettingsDto>? DunningByProperty { get; set; }
+        /// <summary>Optional Italian FatturaPA add-on settings. Inactive until enabled with valid Partita IVA and SDI registration ID.</summary>
+        public FatturaPaSettingsDto? FatturaPa { get; set; }
         public Dictionary<string, string>? Settings { get; set; }
         // Add more configuration fields as needed
     }

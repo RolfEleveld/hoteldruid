@@ -1,0 +1,11 @@
+Vendored official XML schemas for offline FatturaPA validation tests:
+
+1. Schema_VFPR12_v1.2.4.xsd
+   - Source: https://www.fatturapa.gov.it/export/documenti/fatturapa/v1.5/Schema_VFPR12_v1.2.4.xsd
+   - Publisher: Agenzia delle Entrate (Italian Revenue Agency) — Official FatturaPA B2B/PA Ordinary Invoice XSD v1.2.4
+   - Terms: Public Italian government technical specification published at fatturapa.gov.it for e-invoicing compliance.
+
+2. xmldsig-core-schema.xsd
+   - Source: https://www.w3.org/TR/2002/REC-xmldsig-core-20020212/xmldsig-core-schema.xsd
+   - Publisher: World Wide Web Consortium (W3C) — XML-Signature Syntax and Processing
+   - Terms: W3C Software and Document License (bundled to enable 100% offline XSD validation without network fetches).
