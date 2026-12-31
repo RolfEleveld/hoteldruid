@@ -135,10 +135,9 @@ public static class BillingInvariants
                 unallocated += payment.Unallocated;
             }
 
-            var ledger = services.GetRequiredService<ILedgerRepository>();
             var charts = services.GetRequiredService<IAccountChart>();
             var chart = await charts.CurrentAsync();
-            var receivable = (await ledger.ReadAllAsync())
+            var receivable = lines
                 .Where(line => string.Equals(line.AccountCode, chart.AccountsReceivable, StringComparison.OrdinalIgnoreCase)
                     && string.Equals(line.DebtorId, id, StringComparison.OrdinalIgnoreCase))
                 .Sum(line => line.Debit - line.Credit);
