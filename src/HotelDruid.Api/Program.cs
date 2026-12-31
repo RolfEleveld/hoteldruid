@@ -2906,9 +2906,9 @@ app.MapGet("/api/bookings", async (IKeyValueStore store, IListPayloadCache paylo
     });
 }).WithName("ListBookings");
 
-app.MapGet("/api/bookings/stays", async (IKeyValueStore store, IEndpointQueryCache queryCache, ISystemConfigurationStore configurationStore, BookingOpenDue openDue, int? year) =>
+app.MapGet("/api/bookings/stays", async (IKeyValueStore store, IEndpointQueryCache queryCache, ISystemConfigurationStore configurationStore, IBillingClock clock, BookingOpenDue openDue, int? year) =>
 {
-    var today = HotelTime.Today((await configurationStore.GetAsync())?.TimeZoneId);
+    var today = HotelTime.Today((await configurationStore.GetAsync())?.TimeZoneId, clock.UtcNow);
     var key = year.HasValue ? $"bookings:stays:year:{year.Value}:day:{today:yyyy-MM-dd}" : $"bookings:stays:all:day:{today:yyyy-MM-dd}";
     var result = await queryCache.GetOrCreateAsync(key, new[] { "bookings" }, async () =>
     {
@@ -2967,10 +2967,10 @@ app.MapGet("/api/bookings/reservations", async (IKeyValueStore store, IEndpointQ
     return Results.Ok(await openDue.StampAsync(result));
 }).WithName("ListBookingReservations");
 
-app.MapGet("/api/bookings/arrivals", async (IKeyValueStore store, IEndpointQueryCache queryCache, ISystemConfigurationStore configurationStore, BookingOpenDue openDue, int? year, int? lookAheadDays) =>
+app.MapGet("/api/bookings/arrivals", async (IKeyValueStore store, IEndpointQueryCache queryCache, ISystemConfigurationStore configurationStore, IBillingClock clock, BookingOpenDue openDue, int? year, int? lookAheadDays) =>
 {
     var effectiveLookAheadDays = Math.Max(0, lookAheadDays ?? 0);
-    var today = HotelTime.Today((await configurationStore.GetAsync())?.TimeZoneId);
+    var today = HotelTime.Today((await configurationStore.GetAsync())?.TimeZoneId, clock.UtcNow);
     var key = year.HasValue
         ? $"bookings:arrivals:year:{year.Value}:lookahead:{effectiveLookAheadDays}:day:{today:yyyy-MM-dd}"
         : $"bookings:arrivals:all:lookahead:{effectiveLookAheadDays}:day:{today:yyyy-MM-dd}";
@@ -3002,9 +3002,9 @@ app.MapGet("/api/bookings/arrivals", async (IKeyValueStore store, IEndpointQuery
     return Results.Ok(await openDue.StampAsync(result));
 }).WithName("ListBookingArrivals");
 
-app.MapGet("/api/bookings/departures", async (IKeyValueStore store, IEndpointQueryCache queryCache, ISystemConfigurationStore configurationStore, BookingOpenDue openDue, int? year) =>
+app.MapGet("/api/bookings/departures", async (IKeyValueStore store, IEndpointQueryCache queryCache, ISystemConfigurationStore configurationStore, IBillingClock clock, BookingOpenDue openDue, int? year) =>
 {
-    var today = HotelTime.Today((await configurationStore.GetAsync())?.TimeZoneId);
+    var today = HotelTime.Today((await configurationStore.GetAsync())?.TimeZoneId, clock.UtcNow);
     var key = year.HasValue ? $"bookings:departures:year:{year.Value}:day:{today:yyyy-MM-dd}" : $"bookings:departures:all:day:{today:yyyy-MM-dd}";
     var result = await queryCache.GetOrCreateAsync(key, new[] { "bookings" }, async () =>
     {

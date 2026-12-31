@@ -1,7 +1,11 @@
 using System.Net.Http.Json;
 using System.Text.Json;
 using HotelDruid.Api;
+using HotelDruid.Api.Services;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace HotelDruid.Api.Tests.Integration;
 
@@ -17,7 +21,7 @@ public sealed class BelvedereDemoFolioTests
         Directory.CreateDirectory(root);
         try
         {
-            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            var today = new DateOnly(2026, 6, 15);
             ScenarioWriter.Write(root, new ScenarioRequest(
                 today.AddYears(-1),
                 today.AddMonths(2),
@@ -26,7 +30,15 @@ public sealed class BelvedereDemoFolioTests
                 20261114));
 
             await using var factory = new WebApplicationFactory<Program>()
-                .WithWebHostBuilder(builder => builder.UseSetting("DataRoot", root));
+                .WithWebHostBuilder(builder =>
+                {
+                    builder.UseSetting("DataRoot", root);
+                    builder.ConfigureTestServices(services =>
+                    {
+                        services.RemoveAll<IBillingClock>();
+                        services.AddSingleton<IBillingClock>(new FixedBillingClock(today.ToDateTime(new TimeOnly(12, 0), DateTimeKind.Utc)));
+                    });
+                });
             var client = factory.CreateClient();
 
             var stays = await client.GetFromJsonAsync<List<Stay>>("/api/bookings/stays", Json) ?? [];
