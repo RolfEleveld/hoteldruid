@@ -135,25 +135,25 @@ public sealed partial class BillingService
         decimal prepaid = 0;
         DateOnly? arrival = null;
         DateOnly? departure = null;
-        var chart = await _charts.CurrentAsync();
-        var tax = TaxPolicy.From(config.Settings);
-
         foreach (var member in members)
         {
-            var bookingLines = await BookingTransactionProjection.LoadAsync(_ledger, _ledgerIndex, member.Id, DateTime.MinValue, DateTime.MaxValue);
-            var built = BillingTax.FromLedger(bookingLines, chart, tax, currency, currency, 1);
+            await EnsureBookingFoliosAsync(member.Id, member.Booking.Year);
             var room = string.IsNullOrWhiteSpace(member.Booking.RoomId)
                 ? member.Id
                 : (await _store.GetAsync<RoomStorageModel>("rooms", member.Booking.RoomId))?.Name ?? member.Booking.RoomId;
             var guest = await GuestNameAsync(member.Booking.ClientId);
             var dates = (member.Booking.ArrivalDate?.ToString("yyyy-MM-dd") ?? "") + "–" + (member.Booking.DepartureDate?.ToString("yyyy-MM-dd") ?? "");
-            foreach (var line in built.Lines)
+            foreach (var row in await ChargesForBookingAsync(member.Id))
             {
-                if (string.Equals(line.ChargeKind, LedgerChargeKind.Commission, StringComparison.OrdinalIgnoreCase))
+                var billable = BillingChargeMath.RemainingBillable(row.Charge);
+                if (billable <= 0 || row.Charge.Gross <= 0)
                     continue;
-                var extra = string.Equals(line.ChargeKind, LedgerChargeKind.Extra, StringComparison.OrdinalIgnoreCase);
+                var extra = string.Equals(row.Charge.ChargeKind, LedgerChargeKind.Extra, StringComparison.OrdinalIgnoreCase);
                 if (extra && extrasToGuest)
                     continue;
+                if (!extra && !string.Equals(row.Charge.FolioId, GroupFolioId(groupKey), StringComparison.OrdinalIgnoreCase))
+                    continue;
+                var line = ChargeToLine(row.Charge, row.Id, billable);
                 line.Description = room + " · " + guest + " · " + dates + " · " + (line.Description ?? "Stay");
                 lines.Add(line);
             }
@@ -226,6 +226,8 @@ public sealed partial class BillingService
         stored.InvoiceRecipient = related.InvoiceRecipient;
         if (stored.Lines.Count == 0)
             throw new BillingException("The credit note has nothing to credit.");
+        if (stored.Lines.Any(line => line.Gross < 0 || line.Net < 0 || line.Tax < 0) || stored.GrossTotal <= 0)
+            throw new BillingException("A credit note gross must be greater than zero.");
 
         await AssertCreditAllowedAsync(stored);
 

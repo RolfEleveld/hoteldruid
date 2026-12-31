@@ -1,10 +1,13 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using HotelDruid.Api.Services;
 using HotelDruid.Api.Tests.Services;
 using HotelDruid.Shared;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace HotelDruid.Api.Tests.Integration;
 
@@ -21,7 +24,15 @@ public sealed class BillingApiTests : IAsyncLifetime
     {
         _root = Path.Combine(Path.GetTempPath(), "api-billing-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(_root);
-        _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder.UseSetting("DataRoot", _root));
+        _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("DataRoot", _root);
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IBillingClock>();
+                services.AddSingleton<IBillingClock>(new FixedBillingClock(new DateTime(2026, 6, 15, 12, 0, 0, DateTimeKind.Utc)));
+            });
+        });
         _client = _factory.CreateClient();
         return Task.CompletedTask;
     }

@@ -231,6 +231,17 @@ public sealed class BillingChargeStorage
     public decimal BaseGross { get; set; }
     public string? InvoicedDocumentId { get; set; }
     public string? SplitParentId { get; set; }
+    public List<BillingChargeAllocationStorage> Allocations { get; set; } = [];
+}
+
+/// <summary>How much of one charge an issued invoice still holds, after credits.</summary>
+public sealed class BillingChargeAllocationStorage
+{
+    public string? DocumentId { get; set; }
+    public int Line { get; set; }
+    public decimal InvoicedGross { get; set; }
+    public decimal CreditedGross { get; set; }
+    public bool Reopened { get; set; }
 }
 
 public sealed class BillingDebtorStorage

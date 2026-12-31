@@ -176,7 +176,7 @@ public sealed partial class BillingService
         await _store.UpdateAsync(DocumentCollection, documentId, document);
 
         var issued = DateOnly.FromDateTime(document.IssuedUtc ?? _clock.UtcNow);
-        var due = document.GrossTotal;
+        var due = DebtorDue(document);
         var itemId = OpenItemId(documentId);
         if (!await _store.ExistsAsync(OpenItemCollection, itemId))
         {
@@ -193,6 +193,12 @@ public sealed partial class BillingService
                 Year = document.Year
             }, indexKey: itemId);
         }
+    }
+
+    internal static decimal DebtorDue(BillingDocumentStorage document)
+    {
+        var due = document.GrossTotal - document.PrepaidAmount;
+        return due < 0 ? 0 : due;
     }
 
     internal async Task ApplyDebtorCreditAsync(string creditId, BillingDocumentStorage credit)

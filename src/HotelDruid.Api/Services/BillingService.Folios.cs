@@ -73,6 +73,7 @@ public sealed partial class BillingService
             propertyId = await PropertyIdAsync(booking);
         }
 
+        await RecoverWriteAheadAsync();
         var gate = IssueGate(propertyId);
         await gate.WaitAsync();
         try
@@ -102,11 +103,8 @@ public sealed partial class BillingService
             return;
         await EnsureBookingFoliosAsync(document.BookingId, document.Year);
         var charges = await ChargesForFolioAsync(document.FolioId);
-        var open = charges.Where(row => string.IsNullOrWhiteSpace(row.Charge.InvoicedDocumentId)).ToList();
-        if (open.Count == 0 && charges.Count == 0)
-            return;
-
-        document.Lines = open.Select(row => ChargeToLine(row.Charge, row.Id)).ToList();
+        var open = charges.Where(row => BillingChargeMath.RemainingBillable(row.Charge) > 0).ToList();
+        document.Lines = open.Select(row => ChargeToLine(row.Charge, row.Id, BillingChargeMath.RemainingBillable(row.Charge))).ToList();
         BillingTax.StampTotals(document);
     }
 
@@ -123,7 +121,7 @@ public sealed partial class BillingService
             var charge = await _store.GetAsync<BillingChargeStorage>(ChargeCollection, line.ChargeId);
             if (charge is null)
                 continue;
-            charge.InvoicedDocumentId = documentId;
+            BillingChargeMath.StampInvoice(charge, documentId, document.Lines.IndexOf(line) + 1, line.Gross);
             if (!string.IsNullOrWhiteSpace(document.FolioId) && await _store.ExistsAsync(FolioCollection, document.FolioId))
                 charge.FolioId = document.FolioId;
             await _store.UpdateAsync(ChargeCollection, line.ChargeId, charge);
@@ -149,9 +147,11 @@ public sealed partial class BillingService
         else
             return;
 
-        foreach (var row in charges.Where(item => string.IsNullOrWhiteSpace(item.Charge.InvoicedDocumentId)))
+        var lineNumber = 0;
+        foreach (var row in charges.Where(item => BillingChargeMath.RemainingBillable(item.Charge) > 0))
         {
-            row.Charge.InvoicedDocumentId = documentId;
+            lineNumber++;
+            BillingChargeMath.StampInvoice(row.Charge, documentId, lineNumber, BillingChargeMath.RemainingBillable(row.Charge));
             await _store.UpdateAsync(ChargeCollection, row.Id, row.Charge);
         }
     }
@@ -171,7 +171,10 @@ public sealed partial class BillingService
 
     internal async Task ReleaseCreditedChargesAsync(BillingDocumentStorage credit)
     {
-        var released = false;
+        if (string.IsNullOrWhiteSpace(credit.RelatedDocumentId))
+            return;
+
+        var applied = false;
         foreach (var line in credit.Lines)
         {
             if (string.IsNullOrWhiteSpace(line.ChargeId))
@@ -179,15 +182,12 @@ public sealed partial class BillingService
             var charge = await _store.GetAsync<BillingChargeStorage>(ChargeCollection, line.ChargeId);
             if (charge is null)
                 continue;
-            if (!string.Equals(charge.InvoicedDocumentId, credit.RelatedDocumentId, StringComparison.OrdinalIgnoreCase)
-                && !string.IsNullOrWhiteSpace(charge.InvoicedDocumentId))
-                continue;
-            charge.InvoicedDocumentId = null;
+            BillingChargeMath.ApplyCredit(charge, credit.RelatedDocumentId, line.Gross);
             await _store.UpdateAsync(ChargeCollection, line.ChargeId, charge);
-            released = true;
+            applied = true;
         }
 
-        if (released || string.IsNullOrWhiteSpace(credit.RelatedDocumentId))
+        if (applied)
             return;
 
         foreach (var id in (await _store.GetIndexAsync(ChargeCollection)).Values.Distinct(StringComparer.Ordinal))
@@ -195,14 +195,18 @@ public sealed partial class BillingService
             var charge = await _store.GetAsync<BillingChargeStorage>(ChargeCollection, id);
             if (charge is null)
                 continue;
-            if (!string.Equals(charge.InvoicedDocumentId, credit.RelatedDocumentId, StringComparison.OrdinalIgnoreCase))
+            BillingChargeMath.Normalize(charge);
+            if (!charge.Allocations.Any(row => string.Equals(row.DocumentId, credit.RelatedDocumentId, StringComparison.OrdinalIgnoreCase)))
                 continue;
             if (credit.Lines.Count > 0
                 && !credit.Lines.Any(line =>
                     string.Equals(line.ChargeKind, charge.ChargeKind, StringComparison.OrdinalIgnoreCase)
                     || (line.CityTax && charge.CityTax)))
                 continue;
-            charge.InvoicedDocumentId = null;
+            var share = credit.Lines.Where(line =>
+                string.Equals(line.ChargeKind, charge.ChargeKind, StringComparison.OrdinalIgnoreCase)
+                || (line.CityTax && charge.CityTax)).Sum(line => line.Gross);
+            BillingChargeMath.ApplyCredit(charge, credit.RelatedDocumentId, share > 0 ? share : charge.Gross);
             await _store.UpdateAsync(ChargeCollection, id, charge);
         }
     }
@@ -211,7 +215,7 @@ public sealed partial class BillingService
     {
         await EnsureBookingFoliosAsync(bookingId, year);
         var charges = await ChargesForBookingAsync(bookingId);
-        var invoiced = charges.Where(row => !string.IsNullOrWhiteSpace(row.Charge.InvoicedDocumentId)).ToList();
+        var invoiced = charges.Where(row => BillingChargeMath.ActiveInvoiced(row.Charge) > 0).ToList();
         if (invoiced.Count == 0)
             return false;
         return invoiced.All(row => string.Equals(row.Charge.ChargeKind, LedgerChargeKind.Extra, StringComparison.OrdinalIgnoreCase));
@@ -236,24 +240,52 @@ public sealed partial class BillingService
         if (!SameFolioOwner(folio, target))
             throw new BillingException("Charges can move only between folios of the same booking or group.");
 
+        var splitting = request.Amount is > 0 || request.Percent is > 0;
         foreach (var row in targets)
+            ValidateMove(row.Charge, request, splitting);
+
+        var intent = await BeginChargeIntentAsync(folio, targets);
+        try
         {
-            var chargeId = row.Id;
-            var charge = row.Charge;
-            if (request.Amount is > 0 || request.Percent is > 0)
+            foreach (var row in targets)
             {
-                var splitId = await SplitChargeAsync(chargeId, charge, request);
-                chargeId = splitId;
-                charge = await _store.GetAsync<BillingChargeStorage>(ChargeCollection, splitId)
-                    ?? throw new BillingException("The split line was not stored.");
+                var chargeId = row.Id;
+                var charge = await _store.GetAsync<BillingChargeStorage>(ChargeCollection, chargeId) ?? row.Charge;
+                if (splitting && BillingChargeMath.ActiveInvoiced(charge) > 0)
+                {
+                    var take = SplitAmount(charge, request);
+                    await CreditAndReleaseChargeAsync(chargeId, charge, take, reopen: false);
+                    charge = await _store.GetAsync<BillingChargeStorage>(ChargeCollection, chargeId) ?? charge;
+                    var splitId = await SplitChargeAsync(chargeId, charge, request, invoicedSplit: true);
+                    chargeId = splitId;
+                    charge = await _store.GetAsync<BillingChargeStorage>(ChargeCollection, splitId)
+                        ?? throw new BillingException("The split line was not stored.");
+                }
+                else if (splitting)
+                {
+                    var splitId = await SplitChargeAsync(chargeId, charge, request, invoicedSplit: false);
+                    chargeId = splitId;
+                    charge = await _store.GetAsync<BillingChargeStorage>(ChargeCollection, splitId)
+                        ?? throw new BillingException("The split line was not stored.");
+                }
+                else if (BillingChargeMath.ActiveInvoiced(charge) > 0)
+                {
+                    await CreditAndReleaseChargeAsync(chargeId, charge, BillingChargeMath.ActiveInvoiced(charge), reopen: true);
+                    charge = await _store.GetAsync<BillingChargeStorage>(ChargeCollection, chargeId) ?? charge;
+                }
+
+                charge.FolioId = targetFolioId;
+                await _store.UpdateAsync(ChargeCollection, chargeId, charge);
             }
 
-            if (!string.IsNullOrWhiteSpace(charge.InvoicedDocumentId))
-                await CreditAndReleaseChargeAsync(chargeId, charge);
-
-            charge = await _store.GetAsync<BillingChargeStorage>(ChargeCollection, chargeId) ?? charge;
-            charge.FolioId = targetFolioId;
-            await _store.UpdateAsync(ChargeCollection, chargeId, charge);
+            if (intent is not null && _ahead is not null)
+                await _ahead.CommitAsync(intent);
+        }
+        catch
+        {
+            if (intent is not null && _ahead is not null)
+                await _ahead.RecoverAsync(_store);
+            throw;
         }
 
         return await ToFolioDtoAsync(folioId, folio);
@@ -290,7 +322,16 @@ public sealed partial class BillingService
         return rows;
     }
 
-    private async Task<string> SplitChargeAsync(string chargeId, BillingChargeStorage charge, BillingChargeMoveRequest request)
+    private static void ValidateMove(BillingChargeStorage charge, BillingChargeMoveRequest request, bool splitting)
+    {
+        if (charge.Gross <= 0)
+            throw new BillingException("A charge line must be greater than zero.");
+        if (!splitting)
+            return;
+        _ = SplitAmount(charge, request);
+    }
+
+    private static decimal SplitAmount(BillingChargeStorage charge, BillingChargeMoveRequest request)
     {
         var currency = "EUR";
         decimal take;
@@ -307,7 +348,26 @@ public sealed partial class BillingService
 
         if (take <= 0 || take >= charge.Gross)
             throw new BillingException("A split needs an amount or percent that leaves a remainder on the original line.");
+        return take;
+    }
 
+    private async Task<BillingIntent?> BeginChargeIntentAsync(BillingFolioStorage folio, List<(string Id, BillingChargeStorage Charge)> targets)
+    {
+        if (_ahead is null)
+            return null;
+        var before = new List<BillingIntentImage>();
+        foreach (var row in targets)
+            before.Add(await _ahead.CaptureAsync<BillingChargeStorage>(_store, ChargeCollection, row.Id));
+        var propertyId = "hotel";
+        if (!string.IsNullOrWhiteSpace(folio.BookingId) && folio.Year > 0)
+            propertyId = await PropertyIdAsync(await LoadBookingAsync(folio.BookingId, folio.Year));
+        return await _ahead.BeginAsync(propertyId, "move", before);
+    }
+
+    private async Task<string> SplitChargeAsync(string chargeId, BillingChargeStorage charge, BillingChargeMoveRequest request, bool invoicedSplit)
+    {
+        var currency = "EUR";
+        var take = SplitAmount(charge, request);
         var factor = take / charge.Gross;
         var moved = CloneCharge(charge);
         moved.Net = BillingMoney.Round(charge.Net * factor, currency);
@@ -318,7 +378,17 @@ public sealed partial class BillingService
         moved.BaseTax = moved.Tax;
         moved.BaseGross = moved.Gross;
         moved.SplitParentId = chargeId;
-        moved.InvoicedDocumentId = charge.InvoicedDocumentId;
+        moved.InvoicedDocumentId = null;
+        moved.Allocations = [];
+        if (invoicedSplit)
+        {
+            foreach (var row in charge.Allocations.Where(item => !item.Reopened))
+            {
+                row.InvoicedGross = BillingMoney.Round(Math.Max(0, row.InvoicedGross - take), currency);
+                if (row.CreditedGross > row.InvoicedGross)
+                    row.CreditedGross = row.InvoicedGross;
+            }
+        }
 
         charge.Net = BillingMoney.Round(charge.Net - moved.Net, currency);
         charge.Tax = BillingMoney.Round(charge.Tax - moved.Tax, currency);
@@ -331,9 +401,10 @@ public sealed partial class BillingService
         return await _store.CreateAsync(ChargeCollection, ChargeIndexName(moved), moved);
     }
 
-    private async Task CreditAndReleaseChargeAsync(string chargeId, BillingChargeStorage charge)
+    private async Task CreditAndReleaseChargeAsync(string chargeId, BillingChargeStorage charge, decimal amount, bool reopen)
     {
-        var invoiceId = charge.InvoicedDocumentId!;
+        var invoiceId = BillingChargeMath.ActiveDocumentId(charge)
+            ?? throw new BillingException("The issued invoice for this line was not found.", 404);
         var invoice = await _store.GetAsync<BillingDocumentStorage>(DocumentCollection, invoiceId)
             ?? throw new BillingException("The issued invoice for this line was not found.", 404);
         if (!BillingDocumentState.IsIssuedFamily(invoice.State))
@@ -348,25 +419,39 @@ public sealed partial class BillingService
         if (source is null)
             throw new BillingException("The issued invoice has no matching line to credit.");
 
+        var creditGross = BillingMoney.Round(amount, snapshot.Currency ?? "EUR");
+        if (creditGross <= 0 || creditGross - source.Gross > 0.02m)
+            throw new BillingException("The credit amount does not match the invoiced line.", 409);
         var remaining = snapshot.GrossTotal - invoice.CreditedAmount;
-        if (source.Gross - remaining > 0.02m)
+        if (creditGross - remaining > 0.02m)
             throw new BillingException("The invoice no longer has enough open amount to credit this line.", 409);
+
+        var factor = source.Gross == 0 ? 0 : creditGross / source.Gross;
+        var creditNet = BillingMoney.Round(source.Net * factor, snapshot.Currency ?? "EUR");
+        var creditTax = BillingMoney.Round(creditGross - creditNet, snapshot.Currency ?? "EUR");
+        if (creditGross == source.Gross)
+        {
+            creditNet = source.Net;
+            creditTax = source.Tax;
+        }
 
         var credit = await CreateCreditNoteAsync(invoiceId, new BillingCreditRequest(
             Full: false,
-            Amount: source.CityTax ? 0 : source.Gross,
-            CityTaxAmount: source.CityTax ? source.Gross : 0,
+            Amount: source.CityTax ? 0 : creditGross,
+            CityTaxAmount: source.CityTax ? creditGross : 0,
             Lines:
             [
                 new BillingLineDto(
-                    source.Description, source.Quantity, source.UnitAmount, source.Net, source.Tax, source.Gross,
+                    source.Description, source.Quantity, creditGross, creditNet, creditTax, creditGross,
                     source.TaxCategory, source.TaxRate, source.ExemptionReason, source.CityTax,
-                    source.BaseNet, source.BaseTax, source.BaseGross, source.ChargeKind, source.ChargeId ?? chargeId)
+                    creditNet, creditTax, creditGross, source.ChargeKind, source.ChargeId ?? chargeId)
             ]));
         var creditStored = await _store.GetAsync<BillingDocumentStorage>(DocumentCollection, credit.Id!)
             ?? throw new BillingException("Credit note draft was not stored.");
         await IssueLockedAsync(credit.Id!, creditStored, new BillingIssueRequest(credit.Id, "folio-move"), credit.Id!);
-        charge.InvoicedDocumentId = null;
+        charge = await _store.GetAsync<BillingChargeStorage>(ChargeCollection, chargeId) ?? charge;
+        if (reopen)
+            BillingChargeMath.Reopen(charge);
         await _store.UpdateAsync(ChargeCollection, chargeId, charge);
     }
 
@@ -453,7 +538,8 @@ public sealed partial class BillingService
             extrasToGuest = GroupExtrasRouting.Normalize(group.ExtrasRouting) == GroupExtrasRouting.Guest;
         }
 
-        foreach (var journal in lines.GroupBy(line => string.IsNullOrWhiteSpace(line.JournalId) ? line.Id ?? "" : line.JournalId))
+        var reductions = new List<(string ChargeId, BillingLineStorage Line)>();
+        foreach (var journal in lines.Where(IsOriginatingCharge).GroupBy(line => string.IsNullOrWhiteSpace(line.JournalId) ? line.Id ?? "" : line.JournalId))
         {
             if (string.IsNullOrWhiteSpace(journal.Key))
                 continue;
@@ -464,6 +550,13 @@ public sealed partial class BillingService
                 index++;
                 var chargeId = ChargeStoreId(bookingId, journal.Key, line.ChargeKind, index);
                 if (await _store.ExistsAsync(ChargeCollection, chargeId))
+                    continue;
+                if (line.Gross < 0)
+                {
+                    reductions.Add((chargeId, line));
+                    continue;
+                }
+                if (line.Gross == 0)
                     continue;
 
                 var folioId = await DefaultFolioForChargeAsync(bookingId, year, groupKey, line.ChargeKind, extrasToGuest);
@@ -493,7 +586,71 @@ public sealed partial class BillingService
             }
         }
 
+        foreach (var reduction in reductions)
+        {
+            await ApplyChargeReductionAsync(bookingId, reduction.Line);
+            await _store.PutAsync(ChargeCollection, reduction.ChargeId, new BillingChargeStorage
+            {
+                FolioId = await DefaultFolioForChargeAsync(bookingId, year, groupKey, reduction.Line.ChargeKind, extrasToGuest),
+                BookingId = bookingId,
+                Year = year,
+                GroupKey = groupKey,
+                JournalId = reduction.ChargeId,
+                ChargeKind = reduction.Line.ChargeKind,
+                Description = reduction.Line.Description,
+                Gross = 0,
+                Net = 0,
+                Tax = 0
+            }, indexKey: reduction.ChargeId);
+        }
+
         _ = booking;
+    }
+
+    private static bool IsOriginatingCharge(LedgerEntry line)
+    {
+        if (string.Equals(line.SourceType, "billing-document", StringComparison.OrdinalIgnoreCase))
+            return false;
+        var type = line.EntryType ?? "";
+        if (type.Contains("billing_invoice", StringComparison.OrdinalIgnoreCase)
+            || type.Contains("billing_credit", StringComparison.OrdinalIgnoreCase)
+            || type.Contains("payment", StringComparison.OrdinalIgnoreCase)
+            || type.Contains("allocation", StringComparison.OrdinalIgnoreCase)
+            || type.Contains("deposit", StringComparison.OrdinalIgnoreCase)
+            || type.Contains("refund", StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        var kind = string.IsNullOrWhiteSpace(line.ChargeKind) ? LedgerChargeKind.FromEntryType(type) : line.ChargeKind;
+        return kind is LedgerChargeKind.Stay or LedgerChargeKind.Extra or LedgerChargeKind.CityTax or LedgerChargeKind.Adjustment
+            || type.Contains("stay_charge", StringComparison.OrdinalIgnoreCase)
+            || type.Contains("extra", StringComparison.OrdinalIgnoreCase)
+            || type.Contains("city_tax", StringComparison.OrdinalIgnoreCase)
+            || type.Contains("policy_adjustment", StringComparison.OrdinalIgnoreCase)
+            || type.Contains("penalty", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private async Task ApplyChargeReductionAsync(string bookingId, BillingLineStorage line)
+    {
+        var charges = await ChargesForBookingAsync(bookingId);
+        var match = charges.FirstOrDefault(row =>
+            string.Equals(row.Charge.ChargeKind, line.ChargeKind, StringComparison.OrdinalIgnoreCase)
+            || (line.CityTax && row.Charge.CityTax));
+        if (match.Charge is null)
+            return;
+        if (BillingChargeMath.ActiveInvoiced(match.Charge) > 0)
+            return;
+
+        var currency = "EUR";
+        match.Charge.Gross = BillingMoney.Round(match.Charge.Gross + line.Gross, currency);
+        match.Charge.Net = BillingMoney.Round(match.Charge.Net + line.Net, currency);
+        match.Charge.Tax = BillingMoney.Round(match.Charge.Tax + line.Tax, currency);
+        if (match.Charge.Gross < 0 || match.Charge.Net < 0 || match.Charge.Tax < 0)
+            throw new BillingException("A charge line cannot become negative.");
+        match.Charge.UnitAmount = match.Charge.Gross;
+        match.Charge.BaseGross = match.Charge.Gross;
+        match.Charge.BaseNet = match.Charge.Net;
+        match.Charge.BaseTax = match.Charge.Tax;
+        await _store.UpdateAsync(ChargeCollection, match.Id, match.Charge);
     }
 
     private async Task<string> DefaultFolioForChargeAsync(string bookingId, int year, string? groupKey, string? kind, bool extrasToGuest)
@@ -533,7 +690,7 @@ public sealed partial class BillingService
             stored.Name,
             stored.IsDefault,
             charges.Sum(row => row.Charge.Gross),
-            charges.Where(row => string.IsNullOrWhiteSpace(row.Charge.InvoicedDocumentId)).Sum(row => row.Charge.Gross),
+            charges.Sum(row => BillingChargeMath.RemainingBillable(row.Charge)),
             charges.Select(row => ToChargeDto(row.Id, row.Charge)).ToList());
     }
 
@@ -543,7 +700,7 @@ public sealed partial class BillingService
         foreach (var id in (await _store.GetIndexAsync(ChargeCollection)).Values.Distinct(StringComparer.Ordinal))
         {
             var stored = await _store.GetAsync<BillingChargeStorage>(ChargeCollection, id);
-            if (stored is not null && string.Equals(stored.FolioId, folioId, StringComparison.OrdinalIgnoreCase))
+            if (stored is not null && stored.Gross > 0 && string.Equals(stored.FolioId, folioId, StringComparison.OrdinalIgnoreCase))
                 rows.Add((id, stored));
         }
 
@@ -570,28 +727,35 @@ public sealed partial class BillingService
         return await _store.GetAsync<BillingFolioStorage>(FolioCollection, DefaultFolioId(bookingId));
     }
 
-    private static BillingLineStorage ChargeToLine(BillingChargeStorage charge, string chargeId) => new()
+    private static BillingLineStorage ChargeToLine(BillingChargeStorage charge, string chargeId, decimal? billable = null)
     {
-        Description = charge.Description,
-        Quantity = charge.Quantity,
-        UnitAmount = charge.UnitAmount,
-        Net = charge.Net,
-        Tax = charge.Tax,
-        Gross = charge.Gross,
-        TaxCategory = charge.TaxCategory,
-        TaxRate = charge.TaxRate,
-        ExemptionReason = charge.ExemptionReason,
-        CityTax = charge.CityTax,
-        BaseNet = charge.BaseNet,
-        BaseTax = charge.BaseTax,
-        BaseGross = charge.BaseGross,
-        ChargeKind = charge.ChargeKind,
-        ChargeId = chargeId
-    };
+        var gross = billable ?? charge.Gross;
+        var factor = charge.Gross == 0 ? 0 : gross / charge.Gross;
+        var net = gross == charge.Gross ? charge.Net : BillingMoney.Round(charge.Net * factor, "EUR");
+        var tax = gross == charge.Gross ? charge.Tax : BillingMoney.Round(gross - net, "EUR");
+        return new BillingLineStorage
+        {
+            Description = charge.Description,
+            Quantity = charge.Quantity,
+            UnitAmount = gross,
+            Net = net,
+            Tax = tax,
+            Gross = gross,
+            TaxCategory = charge.TaxCategory,
+            TaxRate = charge.TaxRate,
+            ExemptionReason = charge.ExemptionReason,
+            CityTax = charge.CityTax,
+            BaseNet = net,
+            BaseTax = tax,
+            BaseGross = gross,
+            ChargeKind = charge.ChargeKind,
+            ChargeId = chargeId
+        };
+    }
 
     private static BillingChargeDto ToChargeDto(string id, BillingChargeStorage charge) => new(
         id, charge.FolioId, charge.BookingId, charge.JournalId, charge.ChargeKind, charge.Description,
-        charge.Net, charge.Tax, charge.Gross, charge.TaxRate, charge.CityTax, charge.InvoicedDocumentId, charge.SplitParentId);
+        charge.Net, charge.Tax, charge.Gross, charge.TaxRate, charge.CityTax, BillingChargeMath.ActiveDocumentId(charge), charge.SplitParentId);
 
     private static BillingChargeStorage CloneCharge(BillingChargeStorage charge) => new()
     {
@@ -615,7 +779,15 @@ public sealed partial class BillingService
         BaseTax = charge.BaseTax,
         BaseGross = charge.BaseGross,
         InvoicedDocumentId = charge.InvoicedDocumentId,
-        SplitParentId = charge.SplitParentId
+        SplitParentId = charge.SplitParentId,
+        Allocations = charge.Allocations?.Select(row => new BillingChargeAllocationStorage
+        {
+            DocumentId = row.DocumentId,
+            Line = row.Line,
+            InvoicedGross = row.InvoicedGross,
+            CreditedGross = row.CreditedGross,
+            Reopened = row.Reopened
+        }).ToList() ?? []
     };
 
     private static bool SameFolioOwner(BillingFolioStorage left, BillingFolioStorage right)

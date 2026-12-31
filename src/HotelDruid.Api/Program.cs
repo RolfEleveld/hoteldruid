@@ -156,6 +156,7 @@ builder.Services.AddSingleton<ISystemEventLogger, WindowsEventLogger>();
 builder.Services.AddSingleton<IFinancialPostingService, FinancialPostingService>();
 builder.Services.AddSingleton<IBillingClock, SystemBillingClock>();
 builder.Services.AddSingleton<BillingSequenceStore>();
+builder.Services.AddSingleton<BillingWriteAhead>();
 builder.Services.AddSingleton<BillingService>();
 builder.Services.AddSingleton<ChannelCommissionService>();
 builder.Services.AddSingleton<CancellationPolicyService>();

@@ -35,6 +35,12 @@ public interface IFinancialPostingService
     /// </summary>
     Task<decimal> RelieveGuestChargeAsync(DateTime date, string entryType, string description, decimal quoted, decimal? rate, bool inclusive, string creditAccount, string creditGroup, string revenueAccount, string revenueGroup, string outputTaxAccount, string? bookingId = null, string? cashRegisterId = null, string? payerName = null, string? sourceType = null, string? sourceId = null, string? createdBy = null, string? debtorId = null);
 
+    /// <summary>
+    /// Reverses one issued document line from its snapshotted net, tax, and gross.
+    /// The amounts are posted as stored. VAT is not split again.
+    /// </summary>
+    Task ReverseExactAsync(DateTime date, string entryType, string description, BillingMoneyValue money, bool cityTax, string receivableAccount, string receivableGroup, string revenueAccount, string revenueGroup, string outputTaxAccount, string cityTaxAccount, string? bookingId = null, string? sourceType = null, string? sourceId = null, string? createdBy = null, string? debtorId = null);
+
     /// <summary>Moves one balance from one booking to another. Cash does not move.</summary>
     Task PostTransferAsync(DateTime date, string entryType, string description, decimal amount, string account, string group, string debitBookingId, string creditBookingId, string? sourceType = null, string? sourceId = null, string? createdBy = null);
 
@@ -239,6 +245,54 @@ public class FinancialPostingService : IFinancialPostingService
         await AppendAsync(when, bookingId, lines);
         await RememberAsync(sourceType, sourceId, entryType, bookingId, journalId, description, guest);
         return guest;
+    }
+
+    public async Task ReverseExactAsync(
+        DateTime date,
+        string entryType,
+        string description,
+        BillingMoneyValue money,
+        bool cityTax,
+        string receivableAccount,
+        string receivableGroup,
+        string revenueAccount,
+        string revenueGroup,
+        string outputTaxAccount,
+        string cityTaxAccount,
+        string? bookingId = null,
+        string? sourceType = null,
+        string? sourceId = null,
+        string? createdBy = null,
+        string? debtorId = null)
+    {
+        var exact = cityTax
+            ? BillingMoneyValue.CityTax(money.Gross)
+            : BillingMoneyValue.From(money.Net, money.Tax, money.Gross);
+        if (exact.Gross == 0)
+            return;
+        if (await AlreadyPostedAsync(sourceType, sourceId, entryType, bookingId, description, exact.Gross))
+            return;
+        if (string.IsNullOrWhiteSpace(createdBy))
+            createdBy = RequestActor.KnownName(_httpContextAccessor?.HttpContext);
+
+        var journalId = Guid.NewGuid().ToString("N");
+        var when = date == default ? DateTime.UtcNow : date;
+        var lines = new List<LedgerEntry>();
+        if (cityTax)
+        {
+            lines.Add(Line(journalId, when, entryType, description, bookingId, null, null, sourceType, sourceId, createdBy, null, cityTaxAccount, "liability", exact.Gross, 0, debtorId: debtorId));
+        }
+        else
+        {
+            if (exact.Net != 0)
+                lines.Add(Line(journalId, when, entryType, description, bookingId, null, null, sourceType, sourceId, createdBy, null, revenueAccount, revenueGroup, exact.Net, 0, debtorId: debtorId));
+            if (exact.Tax != 0)
+                lines.Add(Line(journalId, when, entryType, description, bookingId, null, null, sourceType, sourceId, createdBy, null, outputTaxAccount, "liability", exact.Tax, 0, debtorId: debtorId));
+        }
+
+        lines.Add(Line(journalId, when, entryType, description, bookingId, null, null, sourceType, sourceId, createdBy, null, receivableAccount, receivableGroup, 0, exact.Gross, debtorId: debtorId));
+        await AppendAsync(when, bookingId, lines);
+        await RememberAsync(sourceType, sourceId, entryType, bookingId, journalId, description, exact.Gross);
     }
 
     public async Task PostTransferAsync(

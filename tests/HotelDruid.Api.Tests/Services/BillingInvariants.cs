@@ -75,7 +75,77 @@ public static class BillingInvariants
         }
 
         foreach (var charge in charges)
+        {
             Assert.False(string.IsNullOrWhiteSpace(charge.Charge.FolioId), "Charge " + charge.Id + " is not on a folio.");
+            Assert.True(charge.Charge.Gross >= 0 && charge.Charge.Net >= 0 && charge.Charge.Tax >= 0, "Charge " + charge.Id + " is negative.");
+            if (charge.Charge.Gross == 0)
+                continue;
+            var active = charge.Charge.Allocations?.Where(row => !row.Reopened).Sum(row => row.InvoicedGross - row.CreditedGross) ?? 0m;
+            if ((charge.Charge.Allocations is null || charge.Charge.Allocations.Count == 0) && !string.IsNullOrWhiteSpace(charge.Charge.InvoicedDocumentId))
+                active = charge.Charge.Gross;
+            Assert.True(active >= -0.001m && active - charge.Charge.Gross <= 0.02m,
+                "Charge " + charge.Id + " invoiced cover " + active + " is outside 0.." + charge.Charge.Gross + ".");
+        }
+
+        foreach (var issued in documents.Where(row => BillingDocumentState.IsIssuedFamily(row.Doc.State)))
+        {
+            var snapshot = await store.GetAsync<BillingIssuedSnapshotStorage>(BillingService.IssuedCollection, issued.Id);
+            var gross = snapshot?.GrossTotal ?? issued.Doc.GrossTotal;
+            Assert.True(gross > 0, "Issued document " + issued.Id + " has gross " + gross + ".");
+            var issuedLines = snapshot?.Lines ?? issued.Doc.Lines;
+            Assert.DoesNotContain(issuedLines, line => line.Gross < 0 || line.Net < 0 || line.Tax < 0);
+        }
+
+        var chartNow = await services.GetRequiredService<IAccountChart>().CurrentAsync();
+        foreach (var credit in documents.Where(row =>
+            string.Equals(row.Doc.Type, BillingDocumentType.CreditNote, StringComparison.OrdinalIgnoreCase)
+            && BillingDocumentState.IsIssuedFamily(row.Doc.State)))
+        {
+            var snapshot = await store.GetAsync<BillingIssuedSnapshotStorage>(BillingService.IssuedCollection, credit.Id);
+            var creditLines = snapshot?.Lines ?? credit.Doc.Lines;
+            var bookingId = credit.Doc.BookingId;
+            if (string.IsNullOrWhiteSpace(bookingId))
+                continue;
+            var bookingLedger = lines.Where(line => string.Equals(line.BookingId, bookingId, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (bookingLedger.Any(line => string.Equals(line.EntryType, "booking_policy_adjustment", StringComparison.OrdinalIgnoreCase)))
+                continue;
+
+            var posted = bookingLedger.Where(line =>
+                string.Equals(line.EntryType, "billing_credit_note", StringComparison.OrdinalIgnoreCase)
+                && (line.SourceId ?? "").StartsWith(credit.Id, StringComparison.OrdinalIgnoreCase)).ToList();
+            var net = creditLines.Where(line => !line.CityTax).Sum(line => line.Net);
+            var tax = creditLines.Sum(line => line.Tax);
+            var city = creditLines.Where(line => line.CityTax).Sum(line => line.Gross);
+            var gross = creditLines.Sum(line => line.Gross);
+            var postedNet = posted.Where(line => line.AccountCode == chartNow.RoomRevenue || line.AccountCode == chartNow.OtherIncome).Sum(line => line.Debit - line.Credit);
+            var postedTax = posted.Where(line => line.AccountCode == chartNow.OutputTax).Sum(line => line.Debit - line.Credit);
+            var postedCity = posted.Where(line => line.AccountCode == chartNow.CityTax).Sum(line => line.Debit - line.Credit);
+            var postedGross = posted.Where(line => line.AccountCode == chartNow.GuestLedger || line.AccountCode == chartNow.AccountsReceivable).Sum(line => line.Credit - line.Debit);
+            Assert.True(Math.Abs(postedNet - net) < 0.02m, "Credit " + credit.Id + " ledger net " + postedNet + " != document net " + net + ".");
+            Assert.True(Math.Abs(postedTax - tax) < 0.02m, "Credit " + credit.Id + " ledger tax " + postedTax + " != document tax " + tax + ".");
+            Assert.True(Math.Abs(postedCity - city) < 0.02m, "Credit " + credit.Id + " ledger city tax " + postedCity + " != document city tax " + city + ".");
+            Assert.True(Math.Abs(postedGross - gross) < 0.02m, "Credit " + credit.Id + " ledger gross " + postedGross + " != document gross " + gross + ".");
+        }
+
+        foreach (var booking in charges.GroupBy(row => row.Charge.BookingId ?? ""))
+        {
+            if (string.IsNullOrWhiteSpace(booking.Key))
+                continue;
+            var chargeNet = booking.Where(row => row.Charge.Gross > 0 && !row.Charge.CityTax).Sum(row => row.Charge.Net);
+            var chargeTax = booking.Where(row => row.Charge.Gross > 0).Sum(row => row.Charge.Tax);
+            var bookingLedger = lines.Where(line => string.Equals(line.BookingId, booking.Key, StringComparison.OrdinalIgnoreCase)).ToList();
+            var originating = bookingLedger.Where(line =>
+                !string.Equals(line.SourceType, "billing-document", StringComparison.OrdinalIgnoreCase)
+                && !(line.EntryType ?? "").Contains("billing_", StringComparison.OrdinalIgnoreCase)).ToList();
+            var ledgerNet = originating.Where(line => line.AccountCode == chartNow.RoomRevenue || line.AccountCode == chartNow.OtherIncome).Sum(line => line.Credit - line.Debit);
+            var ledgerTax = originating.Where(line => line.AccountCode == chartNow.OutputTax).Sum(line => line.Credit - line.Debit);
+            if (booking.Any(row => row.Charge.Gross > 0)
+                && !bookingLedger.Any(line => string.Equals(line.EntryType, "booking_policy_adjustment", StringComparison.OrdinalIgnoreCase)))
+            {
+                Assert.True(Math.Abs(ledgerNet - chargeNet) < 0.05m, "Booking " + booking.Key + " ledger revenue " + ledgerNet + " != charge net " + chargeNet + ".");
+                Assert.True(Math.Abs(ledgerTax - chargeTax) < 0.05m, "Booking " + booking.Key + " ledger VAT " + ledgerTax + " != charge tax " + chargeTax + ".");
+            }
+        }
 
         foreach (var booking in charges.GroupBy(row => row.Charge.BookingId ?? ""))
         {
@@ -101,10 +171,9 @@ public static class BillingInvariants
                     .Sum(row => row.Doc.GrossTotal);
             }
 
-            if (booking.All(row => !string.IsNullOrWhiteSpace(row.Charge.InvoicedDocumentId))
-                && bookingInvoices.All(row => string.IsNullOrWhiteSpace(row.Doc.GroupKey)))
-                Assert.True(Math.Abs(invoiced - chargeable) < 0.05m,
-                    "Booking " + booking.Key + " folio invoices minus credit notes " + invoiced + " do not match chargeable " + chargeable + ".");
+            if (bookingInvoices.All(row => string.IsNullOrWhiteSpace(row.Doc.GroupKey)))
+                Assert.True(invoiced - chargeable <= 0.05m,
+                    "Booking " + booking.Key + " folio invoices minus credit notes " + invoiced + " exceed chargeable " + chargeable + ".");
         }
 
         foreach (var id in (await store.GetIndexAsync(BillingService.DebtorCollection)).Values.Distinct(StringComparer.Ordinal))
