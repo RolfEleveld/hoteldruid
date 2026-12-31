@@ -180,7 +180,11 @@ public record BillingDunningDocumentDto(
     decimal TotalDue = 0,
     string? Currency = null,
     string? Language = null,
-    DateTime CreatedUtc = default);
+    DateTime CreatedUtc = default,
+    DateTime? SentUtc = null,
+    string? SentBy = null,
+    string? SentChannel = null,
+    string? SentNote = null);
 
 public record BillingDunningPreviewItemDto(
     string? InvoiceId = null,
@@ -210,3 +214,18 @@ public record BillingDunningRunResultDto(
 public record BillingDunningPauseRequest(
     bool Paused = true,
     string? Reason = null);
+
+public record BillingDunningSentRequest(
+    string? Channel = null,
+    string? Note = null);
+
+public record BillingDunningRunRecordDto(
+    string? Id = null,
+    DateTime RunUtc = default,
+    DateOnly AsOf = default,
+    string? TriggeredBy = null,
+    string? PropertyId = null,
+    int EvaluatedCount = 0,
+    int IssuedCount = 0,
+    int SkippedPausedCount = 0,
+    List<string>? DocumentIds = null);

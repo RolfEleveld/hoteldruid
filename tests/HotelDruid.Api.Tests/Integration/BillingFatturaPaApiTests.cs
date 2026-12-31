@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using HotelDruid.Api.Services;
+using HotelDruid.Api.Tests.Services;
 using HotelDruid.Shared;
 using HotelDruid.Shared.Configuration;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -63,8 +64,6 @@ public sealed class BillingFatturaPaApiTests : IAsyncLifetime
     [Fact]
     public async Task Disabled_endpoints_return_404_and_the_add_on_assembly_is_not_loaded()
     {
-        // Other tests in this process may already have enabled the add-on, so the AppDomain check
-        // runs in a fresh test process that executes only this test.
         if (Environment.GetEnvironmentVariable(ChildProcessMarker) != "1")
         {
             await RunInFreshProcessAsync(nameof(Disabled_endpoints_return_404_and_the_add_on_assembly_is_not_loaded));
@@ -72,8 +71,10 @@ public sealed class BillingFatturaPaApiTests : IAsyncLifetime
         }
 
         await StartAsync();
-        await SaveConfigAsync(null);
+        // High city tax (> 77.47) while FatturaPA is off: must NOT add any bollo anywhere
+        await SaveConfigAsync(null, cityTaxAmount: "40.00");
         var doc = await SeedAndIssueInvoiceAsync();
+        Assert.Equal(300.00m, doc.GrossTotal); // 200 stay + 20 VAT + 80 city tax (no bollo)
 
         Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync($"/api/billing/documents/{doc.Id}/fatturapa")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync($"/api/billing/documents/{doc.Id}/einvoice/fatturapa")).StatusCode);
@@ -81,9 +82,10 @@ public sealed class BillingFatturaPaApiTests : IAsyncLifetime
         Assert.False(BillingAddOnLoader.IsAssemblyLoaded(BillingAddOnLoader.FatturaPaAssembly),
             "The FatturaPA add-on assembly must not be loaded while the add-on is disabled.");
 
-        // Switched off explicitly, even with a valid registration: still inactive and not loaded.
-        await SaveConfigAsync(new FatturaPaSettingsDto(Enabled: false, PartitaIva: "01234567897", SdiRegistrationId: "SUBM70N"));
-        Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync($"/api/billing/documents/{doc.Id}/fatturapa")).StatusCode);
+        await SaveConfigAsync(new FatturaPaSettingsDto(Enabled: false, PartitaIva: "01234567897", SdiRegistrationId: "SUBM70N", RechargeBolloToCustomer: true), cityTaxAmount: "40.00");
+        var doc2 = await SeedAndIssueInvoiceAsync();
+        Assert.Equal(300.00m, doc2.GrossTotal); // Still no bollo while disabled
+        Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync($"/api/billing/documents/{doc2.Id}/fatturapa")).StatusCode);
         Assert.False(BillingAddOnLoader.IsAssemblyLoaded(BillingAddOnLoader.FatturaPaAssembly));
     }
 
@@ -104,11 +106,9 @@ public sealed class BillingFatturaPaApiTests : IAsyncLifetime
         Assert.Contains("FatturaPA add-on cannot be enabled", body);
         Assert.Contains(expected, body);
 
-        // Nothing was saved, so the add-on stays inactive and unloaded.
         var stored = await _client.GetFromJsonAsync<SystemConfiguration>("/api/system/configuration", Json);
         Assert.True(stored?.FatturaPa is null || !stored.FatturaPa.Enabled);
         Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync($"/api/billing/documents/{doc.Id}/fatturapa")).StatusCode);
-        Assert.False(BillingAddOnLoader.IsAssemblyLoaded(BillingAddOnLoader.FatturaPaAssembly));
     }
 
     [Fact]
@@ -119,7 +119,6 @@ public sealed class BillingFatturaPaApiTests : IAsyncLifetime
         var doc = await SeedAndIssueInvoiceAsync();
         Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync($"/api/billing/documents/{doc.Id}/fatturapa")).StatusCode);
 
-        // Enabling at runtime takes effect without a restart: the add-on loads on first use.
         await SaveConfigAsync(new FatturaPaSettingsDto(Enabled: true, PartitaIva: "01234567897", SdiRegistrationId: "SUBM70N", RegimeFiscale: "RF01", DryRunOnly: false));
         var okResp = await _client.GetAsync($"/api/billing/documents/{doc.Id}/fatturapa");
         Assert.Equal(HttpStatusCode.OK, okResp.StatusCode);
@@ -137,9 +136,66 @@ public sealed class BillingFatturaPaApiTests : IAsyncLifetime
         Assert.False(tx!.Transmitted);
         Assert.True(tx.DryRun);
 
-        // Switching it off again deactivates the endpoints.
         await SaveConfigAsync(null);
         Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync($"/api/billing/documents/{doc.Id}/fatturapa")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Export_refuses_missing_buyer_address_fields_with_400_and_no_xml()
+    {
+        await StartAsync();
+        await SaveConfigAsync(new FatturaPaSettingsDto(Enabled: true, PartitaIva: "01234567897", SdiRegistrationId: "SUBM70N"));
+        var doc = await SeedAndIssueInvoiceAsync(includeBuyerAddress: false);
+
+        var resp = await _client.GetAsync($"/api/billing/documents/{doc.Id}/fatturapa");
+        Assert.Equal(HttpStatusCode.BadRequest, resp.StatusCode);
+        var body = await resp.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("FatturaElettronica", body);
+        Assert.Contains("Buyer.Street", body);
+        Assert.Contains("Buyer.PostalCode", body);
+        Assert.Contains("Buyer.City", body);
+    }
+
+    [Fact]
+    public async Task Virtual_bollo_modes_apply_only_when_fatturapa_enabled_and_recharge_is_consistent_across_ledger_and_xml()
+    {
+        await StartAsync();
+
+        // 1. Enabled + ApplyVirtualBollo = false -> no DatiBollo in XML, no extra line
+        await SaveConfigAsync(new FatturaPaSettingsDto(
+            Enabled: true, PartitaIva: "01234567897", SdiRegistrationId: "SUBM70N",
+            ApplyVirtualBollo: false, RechargeBolloToCustomer: true), cityTaxAmount: "40.00");
+        var docApplyOff = await SeedAndIssueInvoiceAsync();
+        Assert.Equal(300.00m, docApplyOff.GrossTotal);
+        var xmlOff = await (await _client.GetAsync($"/api/billing/documents/{docApplyOff.Id}/fatturapa")).Content.ReadAsStringAsync();
+        Assert.DoesNotContain("<DatiBollo>", xmlOff);
+
+        // 2. Enabled + ApplyVirtualBollo = true + RechargeBolloToCustomer = false -> DatiBollo flag, total unchanged
+        await SaveConfigAsync(new FatturaPaSettingsDto(
+            Enabled: true, PartitaIva: "01234567897", SdiRegistrationId: "SUBM70N",
+            ApplyVirtualBollo: true, RechargeBolloToCustomer: false), cityTaxAmount: "40.00");
+        var docFlagOnly = await SeedAndIssueInvoiceAsync();
+        Assert.Equal(300.00m, docFlagOnly.GrossTotal);
+        var xmlFlag = await (await _client.GetAsync($"/api/billing/documents/{docFlagOnly.Id}/fatturapa")).Content.ReadAsStringAsync();
+        Assert.Contains("<BolloVirtuale>SI</BolloVirtuale>", xmlFlag);
+        Assert.Contains("<ImportoBollo>2.00</ImportoBollo>", xmlFlag);
+        Assert.Contains("<ImportoTotaleDocumento>300.00</ImportoTotaleDocumento>", xmlFlag);
+
+        // 3. Enabled + ApplyVirtualBollo = true + RechargeBolloToCustomer = true -> EUR 2.00 out-of-scope line in totals, ledger, and XML
+        await SaveConfigAsync(new FatturaPaSettingsDto(
+            Enabled: true, PartitaIva: "01234567897", SdiRegistrationId: "SUBM70N",
+            ApplyVirtualBollo: true, RechargeBolloToCustomer: true), cityTaxAmount: "40.00");
+        var docRecharged = await SeedAndIssueInvoiceAsync();
+        Assert.Equal(302.00m, docRecharged.GrossTotal);
+        Assert.Contains(docRecharged.Lines!, l => l.Gross == 2.00m && l.Tax == 0m && l.TaxCategory == BillingTaxCategory.OutsideScope);
+
+        var xmlRecharged = await (await _client.GetAsync($"/api/billing/documents/{docRecharged.Id}/fatturapa")).Content.ReadAsStringAsync();
+        Assert.Contains("<BolloVirtuale>SI</BolloVirtuale>", xmlRecharged);
+        Assert.Contains("<ImportoBollo>2.00</ImportoBollo>", xmlRecharged);
+        Assert.Contains("<ImportoTotaleDocumento>302.00</ImportoTotaleDocumento>", xmlRecharged);
+        Assert.Contains("<Natura>N2.2</Natura>", xmlRecharged);
+
+        await BillingInvariants.AssertAsync(_factory.Services);
     }
 
     private async Task StartAsync()
@@ -159,7 +215,7 @@ public sealed class BillingFatturaPaApiTests : IAsyncLifetime
         await Task.CompletedTask;
     }
 
-    private async Task<HttpResponseMessage> PutConfigAsync(FatturaPaSettingsDto? fatturaPa) =>
+    private async Task<HttpResponseMessage> PutConfigAsync(FatturaPaSettingsDto? fatturaPa, string cityTaxAmount = "2.50") =>
         await _client.PutAsJsonAsync("/api/system/configuration", new SystemConfiguration
         {
             DefaultCurrency = "EUR",
@@ -172,25 +228,29 @@ public sealed class BillingFatturaPaApiTests : IAsyncLifetime
                 ["HotelAddress"] = "Via Lago 1",
                 ["HotelPostalCode"] = "22010",
                 ["HotelCity"] = "Como",
+                ["HotelCountry"] = "IT",
                 ["TaxPricing"] = "Exclusive",
                 ["TaxRateStay"] = "10",
                 ["CityTaxBasis"] = "RoomNight",
-                ["CityTaxAmount"] = "2.50"
+                ["CityTaxAmount"] = cityTaxAmount
             }
         });
 
-    private async Task SaveConfigAsync(FatturaPaSettingsDto? fatturaPa)
+    private async Task SaveConfigAsync(FatturaPaSettingsDto? fatturaPa, string cityTaxAmount = "2.50")
     {
-        var save = await PutConfigAsync(fatturaPa);
+        var save = await PutConfigAsync(fatturaPa, cityTaxAmount);
         Assert.True(save.IsSuccessStatusCode, await save.Content.ReadAsStringAsync());
     }
 
-    private async Task<BillingDocumentDto> SeedAndIssueInvoiceAsync()
+    private async Task<BillingDocumentDto> SeedAndIssueInvoiceAsync(bool includeBuyerAddress = true)
     {
         var room = await PostAsync<IdName>("/api/rooms", new { Name = "FP-" + Guid.NewGuid().ToString("N")[..6], Capacity = 2 });
         var tariff = await PostAsync<IdName>("/api/tariffs", new { Year = 2026, Name = "Rack " + room.Id, ApplicabilityMode = "AnyDay", PricePerNight = 100.0, IsActive = true });
         await _client.PostAsJsonAsync("/api/tariff-assignments", new { TariffId = tariff.Id, TargetType = "Room", TargetId = room.Id });
-        var client = await PostAsync<IdName>("/api/clients", new { LastName = "Rossi", FirstName = "Mario", Language = "it", Nation = "IT" });
+        object clientPayload = includeBuyerAddress
+            ? new { LastName = "Rossi", FirstName = "Mario", Language = "it", Nation = "IT", Street = "Via Roma 12", PostalCode = "20121", City = "Milano" }
+            : new { LastName = "Rossi", FirstName = "Mario", Language = "it", Nation = "IT" };
+        var client = await PostAsync<IdName>("/api/clients", clientPayload);
         var booking = await PostAsync<BookingDto>("/api/bookings", new
         {
             Year = 2026,

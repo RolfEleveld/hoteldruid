@@ -1999,4 +1999,26 @@
   <data name="dunning.view" xml:space="preserve">
     <value>Ver</value>
   </data>
+  <data name="Nav.Dunning" xml:space="preserve"><value>Reclamaciones</value></data>
+  <data name="dunning.hint" xml:space="preserve"><value>Procesa manualmente las facturas vencidas por nivel o ejecuta la misma acción idempotente desde el planificador del sistema (cron, Programador de tareas, CronJob). Nunca se envían correos automáticamente.</value></data>
+  <data name="dunning.filterAll" xml:space="preserve"><value>Todas</value></data>
+  <data name="dunning.paused" xml:space="preserve"><value>En pausa</value></data>
+  <data name="dunning.overdueList" xml:space="preserve"><value>Facturas vencidas por nivel</value></data>
+  <data name="dunning.empty" xml:space="preserve"><value>No hay facturas vencidas para el filtro seleccionado.</value></data>
+  <data name="dunning.status" xml:space="preserve"><value>Estado</value></data>
+  <data name="dunning.eligible" xml:space="preserve"><value>Pendiente de aviso</value></data>
+  <data name="dunning.currentLevel" xml:space="preserve"><value>Al día</value></data>
+  <data name="dunning.advance" xml:space="preserve"><value>Subir nivel</value></data>
+  <data name="dunning.notices" xml:space="preserve"><value>Avisos generados</value></data>
+  <data name="dunning.noNotices" xml:space="preserve"><value>Aún no se han generado avisos.</value></data>
+  <data name="dunning.sentStatus" xml:space="preserve"><value>Envío</value></data>
+  <data name="dunning.sent" xml:space="preserve"><value>Enviado</value></data>
+  <data name="dunning.notSent" xml:space="preserve"><value>No enviado</value></data>
+  <data name="dunning.markSent" xml:space="preserve"><value>Marcar enviado</value></data>
+  <data name="dunning.runFailed" xml:space="preserve"><value>Error al ejecutar las reclamaciones.</value></data>
+  <data name="dunning.runSummary" xml:space="preserve"><value>Evaluadas {0} partidas vencidas; emitidos {1} aviso(s); omitidas {2} en pausa.</value></data>
+  <data name="dunning.advanceFailed" xml:space="preserve"><value>No se pudo subir el nivel de reclamación.</value></data>
+  <data name="dunning.advanced" xml:space="preserve"><value>Emitido {0} (nivel {1}) para la factura {2}.</value></data>
+  <data name="dunning.markSentFailed" xml:space="preserve"><value>No se pudo registrar el envío del aviso.</value></data>
+  <data name="dunning.markedSent" xml:space="preserve"><value>Aviso {0} registrado como enviado.</value></data>
 </root>

@@ -7,6 +7,7 @@ namespace HotelDruid.Api.Services;
 public sealed partial class BillingService
 {
     public const string DunningDocumentCollection = "billing_dunning_documents";
+    public const string DunningRunCollection = "billing_dunning_runs";
     public const string DunningDocumentTypeName = "Dunning";
 
     public static readonly IReadOnlyList<BillingDunningLevelDto> DefaultDunningLevels =
@@ -125,8 +126,8 @@ public sealed partial class BillingService
             if (!eval.Preview.Eligible)
                 continue;
 
-            // Idempotency: skip if this open item already has a dunning document at this level
-            if (item.DunningHistory.Any(h => h.Level == eval.Preview.NextLevel))
+            // Idempotency: skip if already dunned at this level or already dunned today
+            if (item.DunningHistory.Any(h => h.Level == eval.Preview.NextLevel || h.Date == asOf))
                 continue;
 
             var currency = item.Currency ?? First(config.DefaultCurrency, config.Settings?.GetValueOrDefault("Currency"), "EUR")!;
@@ -229,7 +230,36 @@ public sealed partial class BillingService
             issuedDocs.Add(ToDunningDocumentDto(docId, doc));
         }
 
+        var runRecord = new BillingDunningRunStorage
+        {
+            RunUtc = _clock.UtcNow,
+            AsOf = asOf,
+            TriggeredBy = actor,
+            PropertyId = string.IsNullOrWhiteSpace(propertyId) ? null : BillingSequenceStore.Sanitize(propertyId),
+            EvaluatedCount = evaluated,
+            IssuedCount = issuedDocs.Count,
+            SkippedPausedCount = skippedPaused,
+            DocumentIds = issuedDocs.Select(d => d.Id!).Where(x => !string.IsNullOrWhiteSpace(x)).ToList()
+        };
+        var runKey = $"run-{asOf:yyyyMMdd}-{Guid.NewGuid():N}";
+        await _store.CreateAsync(DunningRunCollection, runKey, runRecord);
+
         return new BillingDunningRunResultDto(asOf, evaluated, issuedDocs.Count, skippedPaused, issuedDocs);
+    }
+
+    public async Task<List<BillingDunningRunRecordDto>> ListDunningRunsAsync()
+    {
+        var list = new List<BillingDunningRunRecordDto>();
+        foreach (var id in (await _store.GetIndexAsync(DunningRunCollection)).Values.Distinct(StringComparer.Ordinal))
+        {
+            var row = await _store.GetAsync<BillingDunningRunStorage>(DunningRunCollection, id);
+            if (row is null)
+                continue;
+            list.Add(new BillingDunningRunRecordDto(
+                id, row.RunUtc, row.AsOf, row.TriggeredBy, row.PropertyId,
+                row.EvaluatedCount, row.IssuedCount, row.SkippedPausedCount, row.DocumentIds));
+        }
+        return list.OrderByDescending(r => r.RunUtc).ToList();
     }
 
     public async Task<List<BillingDunningDocumentDto>> ListDunningDocumentsAsync(string? debtorId = null, string? invoiceId = null)
@@ -253,6 +283,192 @@ public sealed partial class BillingService
     {
         var doc = await _store.GetAsync<BillingDunningDocumentStorage>(DunningDocumentCollection, id);
         return doc is null ? null : ToDunningDocumentDto(id, doc);
+    }
+
+    /// <summary>Advances a single overdue open item to its next dunning level, idempotently per level and per day.</summary>
+    public async Task<BillingDunningDocumentDto> AdvanceOpenItemDunningAsync(string invoiceId, string? createdBy = null)
+    {
+        await RecoverWriteAheadAsync();
+        await EnsureGuestOpenItemForInvoiceAsync(invoiceId);
+        var itemId = OpenItemId(invoiceId);
+        var item = await _store.GetAsync<BillingOpenItemStorage>(OpenItemCollection, itemId)
+            ?? throw new BillingException("Open item not found.", 404);
+        var scope = string.IsNullOrWhiteSpace(item.PropertyId) ? "hotel" : BillingSequenceStore.Sanitize(item.PropertyId);
+        var gate = IssueGate("dunning:" + scope);
+        await gate.WaitAsync();
+        try
+        {
+            return await RunUnitAsync("dunning-adv-" + SanitizeId(invoiceId), () => AdvanceOpenItemDunningLockedAsync(itemId, createdBy));
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    private async Task<BillingDunningDocumentDto> AdvanceOpenItemDunningLockedAsync(string itemId, string? createdBy)
+    {
+        var item = await _store.GetAsync<BillingOpenItemStorage>(OpenItemCollection, itemId)
+            ?? throw new BillingException("Open item not found.", 404);
+        if (item.OpenAmount <= 0)
+            throw new BillingException("Open item has no remaining balance.", 409);
+
+        var asOf = AsOfDate();
+        var config = await _configStore.GetAsync() ?? new SystemConfiguration();
+        var itemProp = string.IsNullOrWhiteSpace(item.PropertyId) ? "hotel" : BillingSequenceStore.Sanitize(item.PropertyId);
+        var settings = ResolveDunningSettings(config, itemProp);
+        if (!settings.Enabled)
+            throw new BillingException("Dunning is disabled for this property.", 409);
+
+        BillingDebtorStorage? debtor = null;
+        if (!string.IsNullOrWhiteSpace(item.DebtorId))
+            debtor = await _store.GetAsync<BillingDebtorStorage>(DebtorCollection, item.DebtorId);
+
+        if (item.DunningPaused || (debtor?.DunningPaused ?? false))
+            throw new BillingException("Dunning is paused for dispute.", 409);
+
+        var daysOverdue = asOf.DayNumber - item.DueDate.DayNumber;
+        if (daysOverdue <= 0)
+            throw new BillingException("Invoice is not yet overdue.", 409);
+
+        var levels = (settings.Levels is { Count: > 0 } ? settings.Levels : DefaultDunningLevels)
+            .OrderBy(l => l.Level)
+            .ToList();
+
+        // Pick the next level strictly above the current level (must not repeat today or repeat a level)
+        if (item.DunningHistory.Any(h => h.Date == asOf))
+        {
+            var todayEntry = item.DunningHistory.Last(h => h.Date == asOf);
+            if (!string.IsNullOrWhiteSpace(todayEntry.DunningDocumentId))
+            {
+                var existingToday = await _store.GetAsync<BillingDunningDocumentStorage>(DunningDocumentCollection, todayEntry.DunningDocumentId);
+                if (existingToday is not null)
+                    return ToDunningDocumentDto(todayEntry.DunningDocumentId, existingToday);
+            }
+            throw new BillingException("A dunning notice was already issued for this invoice today.", 409);
+        }
+
+        var nextLevel = levels.FirstOrDefault(l => l.Level > item.DunningLevel && !item.DunningHistory.Any(h => h.Level == l.Level));
+        if (nextLevel is null)
+            throw new BillingException("Invoice is already at the highest dunning level.", 409);
+
+        var chart = await _charts.CurrentAsync();
+        var actor = First(createdBy, RequestActor.KnownName(_http?.HttpContext), "billing");
+        var currency = item.Currency ?? debtor?.Currency ?? First(config.DefaultCurrency, config.Settings?.GetValueOrDefault("Currency"), "EUR")!;
+        var payerName = item.PayerName ?? debtor?.Name;
+        var payerKind = item.PayerKind ?? debtor?.Kind ?? BillingPartyKind.Guest;
+        var language = item.Language ?? debtor?.Language ?? "en";
+
+        var fee = settings.FeesEnabled && nextLevel.FeeAmount > 0 ? BillingMoney.Round(nextLevel.FeeAmount, currency) : 0m;
+        var interest = settings.InterestEnabled && settings.AnnualInterestRatePercent > 0
+            ? BillingMoney.Round(item.OpenAmount * (settings.AnnualInterestRatePercent / 100m) * (daysOverdue / 365m), currency)
+            : 0m;
+        var totalDue = BillingMoney.Round(item.OpenAmount + fee + interest, currency);
+
+        var (_, refNumber) = await _sequences.AllocateAsync(
+            itemProp,
+            DunningDocumentTypeName,
+            asOf.Year,
+            "DUN-",
+            "{prefix}{year}-{sequence:00000}");
+
+        var doc = new BillingDunningDocumentStorage
+        {
+            ReferenceNumber = refNumber,
+            InvoiceId = item.InvoiceId,
+            InvoiceNumber = item.Number,
+            DebtorId = item.DebtorId,
+            PayerId = item.PayerId,
+            PayerName = payerName,
+            PayerKind = payerKind,
+            BookingId = item.BookingId,
+            Year = item.Year,
+            PropertyId = itemProp,
+            Level = nextLevel.Level,
+            LevelName = nextLevel.Name,
+            IssueDate = asOf,
+            DueDate = item.DueDate,
+            DaysOverdue = daysOverdue,
+            OpenAmount = item.OpenAmount,
+            FeeAmount = fee,
+            InterestAmount = interest,
+            TotalDue = totalDue,
+            Currency = currency,
+            Language = NormalizeLanguage(language),
+            CreatedUtc = _clock.UtcNow,
+            CreatedBy = actor
+        };
+
+        var docId = await _store.CreateAsync(DunningDocumentCollection, "dun-" + SanitizeId(item.InvoiceId!) + "-l" + doc.Level, doc);
+
+        var receivableAccount = !string.IsNullOrWhiteSpace(item.DebtorId) ? chart.AccountsReceivable : chart.GuestLedger;
+        if (fee > 0)
+        {
+            await _posting.PostBalancedAsync(
+                doc.CreatedUtc,
+                "billing_dunning_fee",
+                $"Dunning fee ({doc.LevelName}) {doc.ReferenceNumber}",
+                fee,
+                receivableAccount,
+                "asset",
+                chart.OtherIncome,
+                "revenue",
+                bookingId: item.BookingId,
+                payerName: doc.PayerName,
+                sourceType: "billing-dunning",
+                sourceId: docId + ":fee",
+                createdBy: actor,
+                debtorId: item.DebtorId);
+            item.OpenAmount = BillingMoney.Round(item.OpenAmount + fee, currency);
+        }
+
+        if (interest > 0)
+        {
+            await _posting.PostBalancedAsync(
+                doc.CreatedUtc,
+                "billing_dunning_interest",
+                $"Late interest ({doc.LevelName}) {doc.ReferenceNumber}",
+                interest,
+                receivableAccount,
+                "asset",
+                chart.OtherIncome,
+                "revenue",
+                bookingId: item.BookingId,
+                payerName: doc.PayerName,
+                sourceType: "billing-dunning",
+                sourceId: docId + ":interest",
+                createdBy: actor,
+                debtorId: item.DebtorId);
+            item.OpenAmount = BillingMoney.Round(item.OpenAmount + interest, currency);
+        }
+
+        item.DunningLevel = doc.Level;
+        item.LastDunnedUtc = doc.CreatedUtc;
+        item.DunningHistory.Add(new BillingDunningHistoryStorage
+        {
+            Level = doc.Level,
+            LevelName = doc.LevelName,
+            Date = asOf,
+            DunningDocumentId = docId,
+            ReferenceNumber = refNumber,
+            FeeAmount = fee,
+            InterestAmount = interest
+        });
+        await _store.UpdateAsync(OpenItemCollection, itemId, item);
+        return ToDunningDocumentDto(docId, doc);
+    }
+
+    /// <summary>Records that a generated dunning notice was manually sent (no automatic email).</summary>
+    public async Task<BillingDunningDocumentDto> RecordDunningDocumentSentAsync(string documentId, BillingDunningSentRequest request, string? actor = null)
+    {
+        var doc = await _store.GetAsync<BillingDunningDocumentStorage>(DunningDocumentCollection, documentId)
+            ?? throw new BillingException("Dunning document not found.", 404);
+        doc.SentUtc = _clock.UtcNow;
+        doc.SentBy = First(actor, RequestActor.KnownName(_http?.HttpContext), "admin");
+        doc.SentChannel = Blank(request.Channel) ?? "manual";
+        doc.SentNote = Blank(request.Note);
+        await _store.UpdateAsync(DunningDocumentCollection, documentId, doc);
+        return ToDunningDocumentDto(documentId, doc);
     }
 
     private sealed record DunningEval(BillingDunningPreviewItemDto Preview, string Language);
@@ -421,5 +637,9 @@ public sealed partial class BillingService
             stored.TotalDue,
             stored.Currency,
             stored.Language,
-            stored.CreatedUtc);
+            stored.CreatedUtc,
+            stored.SentUtc,
+            stored.SentBy,
+            stored.SentChannel,
+            stored.SentNote);
 }

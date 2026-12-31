@@ -182,6 +182,64 @@ public sealed class BillingDunningTests : IAsyncLifetime
         Assert.Equal(expectedInterest, intPosted);
     }
 
+
+    [Fact]
+    public async Task Dunning_has_no_in_app_timer_persists_run_records_and_is_idempotent_same_day()
+    {
+        await StartAsync("Exclusive", feesEnabled: true, interestEnabled: false, feeAmount: 10m);
+
+        // Purely event-based: no dunning hosted service / timer is registered in DI
+        var hosted = _factory.Services.GetServices<Microsoft.Extensions.Hosting.IHostedService>();
+        Assert.DoesNotContain(hosted, svc => svc.GetType().Name.Contains("Dunning", StringComparison.OrdinalIgnoreCase));
+
+        var (bookingId, year) = await SeedStayAsync();
+        var payer = await PostAsync<BillingPayerDto>("/api/billing/payers", new BillingPayerWriteDto(
+            Kind: BillingPartyKind.Company, Name: "Scheduled GmbH", Language: "de"));
+        var draft = await PostAsync<BillingDocumentDto>("/api/billing/documents/draft", new BillingDraftRequest(bookingId, year, PayerId: payer.Id));
+        var invoice = await IssueAsync(draft.Id!);
+
+        // Move to 25 days after issue (11 days overdue, past +7d reminder)
+        _clock.UtcNow = new DateTime(2026, 6, 26, 8, 30, 0, DateTimeKind.Utc);
+
+        // 1. First one-shot run issues 1 notice + 1 fee and persists a run record
+        var first = await PostAsync<BillingDunningRunResultDto>("/api/billing/dunning/run", new { });
+        Assert.Equal(1, first.IssuedCount);
+
+        // 2. Second run on the same day is idempotent (no double-advance, no double-fee) and also persists a run record
+        var second = await PostAsync<BillingDunningRunResultDto>("/api/billing/dunning/run", new { });
+        Assert.Equal(0, second.IssuedCount);
+
+        var runs = await _client.GetFromJsonAsync<List<BillingDunningRunRecordDto>>("/api/billing/dunning/runs", Json);
+        Assert.NotNull(runs);
+        Assert.Equal(2, runs!.Count);
+        Assert.Contains(runs, r => r.IssuedCount == 1 && r.AsOf == new DateOnly(2026, 6, 26) && r.DocumentIds is { Count: 1 });
+        Assert.Contains(runs, r => r.IssuedCount == 0 && r.AsOf == new DateOnly(2026, 6, 26));
+
+        var docs = await _client.GetFromJsonAsync<List<BillingDunningDocumentDto>>($"/api/billing/dunning/documents?invoiceId={invoice.Id}", Json);
+        Assert.Single(docs!);
+        Assert.Equal(10m, docs![0].FeeAmount);
+
+        // 3. Record notice as manually sent
+        var sentResp = await _client.PostAsJsonAsync($"/api/billing/dunning/documents/{docs[0].Id}/sent", new BillingDunningSentRequest("post", "Mailed by desk"));
+        Assert.True(sentResp.IsSuccessStatusCode, await sentResp.Content.ReadAsStringAsync());
+        var sentDoc = await sentResp.Content.ReadFromJsonAsync<BillingDunningDocumentDto>(Json);
+        Assert.NotNull(sentDoc!.SentUtc);
+        Assert.Equal("post", sentDoc.SentChannel);
+        Assert.Equal("Mailed by desk", sentDoc.SentNote);
+
+        // 4. Advance same day returns existing today notice (no double-advance/fee)
+        var advSameDay = await PostAsync<BillingDunningDocumentDto>($"/api/billing/open-items/{invoice.Id}/dunning/advance", new { });
+        Assert.Equal(docs[0].Id, advSameDay.Id);
+        Assert.Equal(1, advSameDay.Level);
+
+        // 5. Next day manual advance moves to Level 2
+        _clock.UtcNow = new DateTime(2026, 6, 27, 9, 0, 0, DateTimeKind.Utc);
+        var advNextDay = await PostAsync<BillingDunningDocumentDto>($"/api/billing/open-items/{invoice.Id}/dunning/advance", new { });
+        Assert.Equal(2, advNextDay.Level);
+
+        await BillingInvariants.AssertAsync(_factory.Services);
+    }
+
     private async Task StartAsync(string taxPricing, bool feesEnabled, bool interestEnabled, decimal feeAmount = 0m, decimal annualRate = 0m)
     {
         _root = Path.Combine(Path.GetTempPath(), "api-billing-dunning-" + Guid.NewGuid().ToString("N"));

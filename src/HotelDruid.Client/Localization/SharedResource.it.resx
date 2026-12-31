@@ -1999,4 +1999,26 @@
   <data name="dunning.view" xml:space="preserve">
     <value>Visualizza</value>
   </data>
+  <data name="Nav.Dunning" xml:space="preserve"><value>Solleciti</value></data>
+  <data name="dunning.hint" xml:space="preserve"><value>Gestisci manualmente le fatture scadute per livello di sollecito oppure avvia la stessa azione idempotente dallo scheduler di sistema (cron, Utilità di pianificazione, CronJob). Nessuna email viene inviata automaticamente.</value></data>
+  <data name="dunning.filterAll" xml:space="preserve"><value>Tutti</value></data>
+  <data name="dunning.paused" xml:space="preserve"><value>In pausa</value></data>
+  <data name="dunning.overdueList" xml:space="preserve"><value>Fatture scadute per livello</value></data>
+  <data name="dunning.empty" xml:space="preserve"><value>Nessuna fattura scaduta per il filtro selezionato.</value></data>
+  <data name="dunning.status" xml:space="preserve"><value>Stato</value></data>
+  <data name="dunning.eligible" xml:space="preserve"><value>Da sollecitare</value></data>
+  <data name="dunning.currentLevel" xml:space="preserve"><value>Aggiornato</value></data>
+  <data name="dunning.advance" xml:space="preserve"><value>Avanza livello</value></data>
+  <data name="dunning.notices" xml:space="preserve"><value>Avvisi generati</value></data>
+  <data name="dunning.noNotices" xml:space="preserve"><value>Nessun avviso di sollecito generato.</value></data>
+  <data name="dunning.sentStatus" xml:space="preserve"><value>Invio</value></data>
+  <data name="dunning.sent" xml:space="preserve"><value>Inviato</value></data>
+  <data name="dunning.notSent" xml:space="preserve"><value>Non inviato</value></data>
+  <data name="dunning.markSent" xml:space="preserve"><value>Segna inviato</value></data>
+  <data name="dunning.runFailed" xml:space="preserve"><value>Esecuzione solleciti non riuscita.</value></data>
+  <data name="dunning.runSummary" xml:space="preserve"><value>Valutate {0} partite scadute; emessi {1} avvisi; saltati {2} in pausa.</value></data>
+  <data name="dunning.advanceFailed" xml:space="preserve"><value>Impossibile avanzare il livello di sollecito.</value></data>
+  <data name="dunning.advanced" xml:space="preserve"><value>Emesso {0} (livello {1}) per la fattura {2}.</value></data>
+  <data name="dunning.markSentFailed" xml:space="preserve"><value>Impossibile registrare l'invio dell'avviso.</value></data>
+  <data name="dunning.markedSent" xml:space="preserve"><value>Avviso {0} registrato come inviato.</value></data>
 </root>

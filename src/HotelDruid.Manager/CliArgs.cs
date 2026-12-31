@@ -17,7 +17,7 @@ public static class CliArgs
         var positional = new List<string>();
         for (var i = 0; i < args.Length; i++)
         {
-            if (args[i] == "--root")
+            if (args[i] is "--root" or "--url" or "--token" or "--property")
             {
                 i++;
                 continue;

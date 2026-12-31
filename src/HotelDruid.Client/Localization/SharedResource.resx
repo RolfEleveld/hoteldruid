@@ -2005,4 +2005,26 @@
   <data name="dunning.view" xml:space="preserve">
     <value>View</value>
   </data>
+  <data name="Nav.Dunning" xml:space="preserve"><value>Dunning</value></data>
+  <data name="dunning.hint" xml:space="preserve"><value>Process overdue invoices by dunning level manually from this screen, or trigger the same idempotent action from your OS scheduler (cron, Windows Task Scheduler, or CronJob). Notices are never emailed automatically.</value></data>
+  <data name="dunning.filterAll" xml:space="preserve"><value>All</value></data>
+  <data name="dunning.paused" xml:space="preserve"><value>Paused</value></data>
+  <data name="dunning.overdueList" xml:space="preserve"><value>Overdue invoices by level</value></data>
+  <data name="dunning.empty" xml:space="preserve"><value>No overdue invoices match the selected filter.</value></data>
+  <data name="dunning.status" xml:space="preserve"><value>Status</value></data>
+  <data name="dunning.eligible" xml:space="preserve"><value>Due for notice</value></data>
+  <data name="dunning.currentLevel" xml:space="preserve"><value>Up to date</value></data>
+  <data name="dunning.advance" xml:space="preserve"><value>Advance level</value></data>
+  <data name="dunning.notices" xml:space="preserve"><value>Generated notices</value></data>
+  <data name="dunning.noNotices" xml:space="preserve"><value>No dunning notices have been generated yet.</value></data>
+  <data name="dunning.sentStatus" xml:space="preserve"><value>Delivery</value></data>
+  <data name="dunning.sent" xml:space="preserve"><value>Sent</value></data>
+  <data name="dunning.notSent" xml:space="preserve"><value>Not sent</value></data>
+  <data name="dunning.markSent" xml:space="preserve"><value>Mark sent</value></data>
+  <data name="dunning.runFailed" xml:space="preserve"><value>Dunning run failed.</value></data>
+  <data name="dunning.runSummary" xml:space="preserve"><value>Evaluated {0} overdue items; issued {1} notice(s); skipped {2} paused.</value></data>
+  <data name="dunning.advanceFailed" xml:space="preserve"><value>Could not advance dunning level for this invoice.</value></data>
+  <data name="dunning.advanced" xml:space="preserve"><value>Issued {0} (level {1}) for invoice {2}.</value></data>
+  <data name="dunning.markSentFailed" xml:space="preserve"><value>Could not record notice delivery.</value></data>
+  <data name="dunning.markedSent" xml:space="preserve"><value>Recorded notice {0} as sent.</value></data>
 </root>

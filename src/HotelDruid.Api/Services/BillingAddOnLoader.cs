@@ -124,6 +124,12 @@ public sealed class FatturaPaAddOnFormat : IEInvoiceFormat
             ?? throw new InvalidOperationException(ValidateConfiguration(config) ?? "FatturaPA add-on is not available.");
         return format.Generate(document, config, progressiveId);
     }
+
+    public IReadOnlyList<EInvoiceAdditionalLine> GetAdditionalInvoiceLines(BillingDocumentDto document, SystemConfiguration config)
+    {
+        var format = _loader.GetFatturaPaFormat(config);
+        return format is null ? Array.Empty<EInvoiceAdditionalLine>() : format.GetAdditionalInvoiceLines(document, config);
+    }
 }
 
 /// <summary>Core stand-in for the FatturaPA SDI channel. Live transmission stays off; the add-on only dry-runs.</summary>

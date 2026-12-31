@@ -94,7 +94,54 @@ OTA implementation is complete. The following items are parked for later:
 
 - **Partner certification and live onboarding** for Booking.com, Google Hotels, Expedia, and Airbnb. Dry-run stays on until a live hotel needs them.
 - **Card-payments add-on.** OTA payment-detail exchange stays locked off.
-- **Italian FatturaPA add-on.** It ships in the same package but stays unloaded and inactive until a hotel enables it with a valid Partita IVA and SDI registration ID. SDI transmission stays dry-run.
+
+### Optional add-ons
+
+Features a hotel does not need ship in the same package but stay unloaded and inactive until enabled:
+
+- **Italian FatturaPA add-on** ([src/HotelDruid.Billing.FatturaPA](src/HotelDruid.Billing.FatturaPA/README.md)): unloaded and inactive until enabled with a valid Italian Partita IVA and SDI registration ID. SDI transmission stays dry-run. Italy-specific city tax (`N1`) and virtual stamp duty (*bollo*) rules live exclusively inside this add-on.
+
+### Billing and dunning modes
+
+HotelDruid stays purely event-based ("no events, no compute, everything stored"): nothing inside the app runs on a timer. Dunning on overdue invoices supports two operating modes, both calling the same idempotent one-shot action (`POST /api/billing/dunning/run`, using `IBillingClock`, persisting a run record to file storage; notices are never emailed automatically):
+
+- **Manual (default):** an administrator opens `/dunning` in the desk UI to review overdue invoices by level, preview or generate notices, advance levels, pause disputes, view/print notices, and record when a notice was sent.
+- **Automated via external scheduler:** schedule `HotelDruid.Manager dunning-run` with an Administrator Personal Access Token (`HOTELDRUID_URL` and `HOTELDRUID_PAT`):
+  - **Linux `cron`** (daily at 08:00):
+    ```cron
+    0 8 * * * HOTELDRUID_URL=https://desk.hotel.local HOTELDRUID_PAT=<admin-pat> /opt/hoteldruid/manager/HotelDruid.Manager dunning-run >> /var/log/hoteldruid-dunning.log 2>&1
+    ```
+  - **Windows Task Scheduler** (daily at 08:00):
+    ```powershell
+    $action = New-ScheduledTaskAction -Execute "C:\ProgramData\HotelDruid\manager\HotelDruid.Manager.exe" -Argument "dunning-run --url https://desk.hotel.local"
+    $trigger = New-ScheduledTaskTrigger -Daily -At 8am
+    Register-ScheduledTask -TaskName "HotelDruid-Dunning" -Action $action -Trigger $trigger
+    ```
+    (Set `HOTELDRUID_PAT` in the task account's environment or pass `--token <admin-pat>`.)
+  - **Container / Kubernetes `CronJob`**:
+    ```yaml
+    apiVersion: batch/v1
+    kind: CronJob
+    metadata:
+      name: hoteldruid-dunning
+    spec:
+      schedule: "0 8 * * *"
+      jobTemplate:
+        spec:
+          template:
+            spec:
+              restartPolicy: OnFailure
+              containers:
+                - name: dunning
+                  image: curlimages/curl:latest
+                  env:
+                    - name: HOTELDRUID_PAT
+                      valueFrom:
+                        secretKeyRef:
+                          name: hoteldruid-dunning-pat
+                          key: token
+                  command: ["sh", "-c", "curl -fsS -X POST -H \"Authorization: Bearer $HOTELDRUID_PAT\" https://hoteldruid/api/billing/dunning/run"]
+    ```
 
 ## Where it came from
 

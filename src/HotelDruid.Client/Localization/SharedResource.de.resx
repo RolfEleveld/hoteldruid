@@ -2005,4 +2005,26 @@
   <data name="dunning.view" xml:space="preserve">
     <value>Ansehen</value>
   </data>
+  <data name="Nav.Dunning" xml:space="preserve"><value>Mahnwesen</value></data>
+  <data name="dunning.hint" xml:space="preserve"><value>Überfällige Rechnungen nach Mahnstufe manuell bearbeiten oder denselben idempotenten Lauf über den Systemplaner (cron, Aufgabenplanung, CronJob) auslösen. Es werden keine E-Mails automatisch versendet.</value></data>
+  <data name="dunning.filterAll" xml:space="preserve"><value>Alle</value></data>
+  <data name="dunning.paused" xml:space="preserve"><value>Pausiert</value></data>
+  <data name="dunning.overdueList" xml:space="preserve"><value>Überfällige Rechnungen nach Stufe</value></data>
+  <data name="dunning.empty" xml:space="preserve"><value>Keine überfälligen Rechnungen für diesen Filter.</value></data>
+  <data name="dunning.status" xml:space="preserve"><value>Status</value></data>
+  <data name="dunning.eligible" xml:space="preserve"><value>Mahnung fällig</value></data>
+  <data name="dunning.currentLevel" xml:space="preserve"><value>Aktuell</value></data>
+  <data name="dunning.advance" xml:space="preserve"><value>Stufe erhöhen</value></data>
+  <data name="dunning.notices" xml:space="preserve"><value>Erstellte Mahnungen</value></data>
+  <data name="dunning.noNotices" xml:space="preserve"><value>Noch keine Mahnungen erstellt.</value></data>
+  <data name="dunning.sentStatus" xml:space="preserve"><value>Versand</value></data>
+  <data name="dunning.sent" xml:space="preserve"><value>Gesendet</value></data>
+  <data name="dunning.notSent" xml:space="preserve"><value>Nicht gesendet</value></data>
+  <data name="dunning.markSent" xml:space="preserve"><value>Als gesendet markieren</value></data>
+  <data name="dunning.runFailed" xml:space="preserve"><value>Mahnlauf fehlgeschlagen.</value></data>
+  <data name="dunning.runSummary" xml:space="preserve"><value>{0} überfällige Posten geprüft; {1} Mahnung(en) erstellt; {2} pausiert übersprungen.</value></data>
+  <data name="dunning.advanceFailed" xml:space="preserve"><value>Mahnstufe konnte nicht erhöht werden.</value></data>
+  <data name="dunning.advanced" xml:space="preserve"><value>{0} (Stufe {1}) für Rechnung {2} erstellt.</value></data>
+  <data name="dunning.markSentFailed" xml:space="preserve"><value>Versand konnte nicht gespeichert werden.</value></data>
+  <data name="dunning.markedSent" xml:space="preserve"><value>Mahnung {0} als gesendet markiert.</value></data>
 </root>

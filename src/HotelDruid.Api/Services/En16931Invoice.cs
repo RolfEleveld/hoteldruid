@@ -274,7 +274,7 @@ public static class En16931Invoice
         address.Add(new XElement(ram + "CountryID", Country(party?.Country)));
 
         var element = new XElement(ram + name,
-            new XElement(ram + "Name", string.IsNullOrWhiteSpace(party?.Name) ? "Guest" : party.Name),
+            new XElement(ram + "Name", party?.Name ?? ""),
             address);
         if (!string.IsNullOrWhiteSpace(party?.VatNumber))
         {

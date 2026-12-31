@@ -22,6 +22,13 @@ public record EInvoiceTransmissionResult(
 /// Core billing builds and runs without any add-on installed; an add-on stays inactive
 /// until enabled in configuration with its required fiscal registration numbers.
 /// </summary>
+/// <summary>An optional extra line contributed by an active country add-on when an invoice is issued.</summary>
+public record EInvoiceAdditionalLine(
+    string Description,
+    decimal Amount,
+    string TaxCategory,
+    string? ExemptionReason = null);
+
 public interface IEInvoiceFormat
 {
     string FormatId { get; }
@@ -29,6 +36,9 @@ public interface IEInvoiceFormat
     bool IsActive(SystemConfiguration config);
     string? ValidateConfiguration(SystemConfiguration config);
     EInvoiceDocumentResult Generate(BillingDocumentDto document, SystemConfiguration config, string? progressiveId = null);
+    /// <summary>Optional statutory surcharge/fee lines contributed by this active add-on on invoice issue. Inactive add-ons return none.</summary>
+    IReadOnlyList<EInvoiceAdditionalLine> GetAdditionalInvoiceLines(BillingDocumentDto document, SystemConfiguration config)
+        => Array.Empty<EInvoiceAdditionalLine>();
 }
 
 /// <summary>Extension point for e-invoice transmission channels (e.g. Italian SDI).</summary>
@@ -46,7 +56,9 @@ public record FatturaPaSettingsDto(
     string? SdiRegistrationId = null,
     string? RegimeFiscale = "RF01",
     string? CodiceFiscale = null,
-    bool DryRunOnly = true);
+    bool DryRunOnly = true,
+    bool ApplyVirtualBollo = true,
+    bool RechargeBolloToCustomer = false);
 
 /// <summary>
 /// Registration gate for the optional Italian FatturaPA add-on. Lives in Shared so core can refuse

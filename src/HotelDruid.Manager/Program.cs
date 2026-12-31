@@ -57,8 +57,17 @@ try
         case "status":
             Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(store.Load(), ManagerStore.Json));
             break;
+        case "dunning-run":
+        {
+            var url = CliArgs.Option(args, "--url") ?? Environment.GetEnvironmentVariable("HOTELDRUID_URL") ?? "";
+            var token = CliArgs.Option(args, "--token") ?? Environment.GetEnvironmentVariable("HOTELDRUID_PAT") ?? "";
+            var propertyId = CliArgs.Option(args, "--property");
+            var output = await DunningCli.RunAsync(http, url, token, propertyId, cancellation);
+            Console.WriteLine(output);
+            break;
+        }
         default:
-            Console.Error.WriteLine("Usage: HotelDruid.Manager [tick|check|switch|retest|retry|rollback-all|confirm-mixed|recover|status] [--root path]");
+            Console.Error.WriteLine("Usage: HotelDruid.Manager [tick|check|switch|retest|retry|rollback-all|confirm-mixed|recover|status|dunning-run] [--root path] [--url url --token pat --property id]");
             return 1;
     }
 }

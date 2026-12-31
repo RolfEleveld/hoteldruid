@@ -348,6 +348,22 @@ public sealed class BillingDunningDocumentStorage
     public string? Language { get; set; }
     public DateTime CreatedUtc { get; set; }
     public string? CreatedBy { get; set; }
+    public DateTime? SentUtc { get; set; }
+    public string? SentBy { get; set; }
+    public string? SentChannel { get; set; }
+    public string? SentNote { get; set; }
+}
+
+public sealed class BillingDunningRunStorage
+{
+    public DateTime RunUtc { get; set; }
+    public DateOnly AsOf { get; set; }
+    public string? TriggeredBy { get; set; }
+    public string? PropertyId { get; set; }
+    public int EvaluatedCount { get; set; }
+    public int IssuedCount { get; set; }
+    public int SkippedPausedCount { get; set; }
+    public List<string> DocumentIds { get; set; } = [];
 }
 
 public sealed class BillingAllocationStorage

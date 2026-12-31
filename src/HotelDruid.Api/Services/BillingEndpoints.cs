@@ -238,6 +238,10 @@ public static class BillingEndpoints
             catch (BillingException ex) { return Error(ex); }
         }).HasRole(DeskRole.Administrator).WithName("RunDunning");
 
+        app.MapGet("/api/billing/dunning/runs", async (BillingService billing) =>
+            Results.Ok(await billing.ListDunningRunsAsync()))
+            .HasRole(DeskRole.Administrator).WithName("ListDunningRuns");
+
         app.MapGet("/api/billing/dunning/documents", async (string? debtorId, string? invoiceId, BillingService billing) =>
             Results.Ok(await billing.ListDunningDocumentsAsync(debtorId, invoiceId)))
             .HasRole(DeskRole.Administrator).WithName("ListDunningDocuments");
@@ -274,6 +278,18 @@ public static class BillingEndpoints
             catch (BillingException ex) { return Error(ex); }
         }).HasRole(DeskRole.Administrator).WithName("PauseOpenItemDunning");
 
+        app.MapPost("/api/billing/open-items/{invoiceId}/dunning/advance", async (string invoiceId, BillingService billing) =>
+        {
+            try { return Results.Ok(await billing.AdvanceOpenItemDunningAsync(invoiceId)); }
+            catch (BillingException ex) { return Error(ex); }
+        }).HasRole(DeskRole.Administrator).WithName("AdvanceOpenItemDunning");
+
+        app.MapPost("/api/billing/dunning/documents/{id}/sent", async (string id, BillingDunningSentRequest? request, BillingService billing) =>
+        {
+            try { return Results.Ok(await billing.RecordDunningDocumentSentAsync(id, request ?? new BillingDunningSentRequest())); }
+            catch (BillingException ex) { return Error(ex); }
+        }).HasRole(DeskRole.Administrator).WithName("RecordDunningDocumentSent");
+
         app.MapGet("/api/billing/documents/{id}/einvoice/{format}", async (
             string id,
             string format,
@@ -292,8 +308,15 @@ public static class BillingEndpoints
             if (!BillingDocumentState.IsIssuedFamily(doc.State))
                 return Results.Conflict(new { error = "Only issued documents can be exported as e-invoices." });
 
-            var generated = fmt.Generate(doc, config, progressiveId);
-            return Results.File(System.Text.Encoding.UTF8.GetBytes(generated.Xml), generated.ContentType, generated.FileName);
+            try
+            {
+                var generated = fmt.Generate(doc, config, progressiveId);
+                return Results.File(System.Text.Encoding.UTF8.GetBytes(generated.Xml), generated.ContentType, generated.FileName);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
         }).HasRole(DeskRole.Administrator).WithName("DownloadBillingEInvoice");
 
         app.MapGet("/api/billing/documents/{id}/fatturapa", async (
@@ -313,8 +336,15 @@ public static class BillingEndpoints
             if (!BillingDocumentState.IsIssuedFamily(doc.State))
                 return Results.Conflict(new { error = "Only issued documents can be exported as FatturaPA." });
 
-            var generated = fmt.Generate(doc, config, progressiveId);
-            return Results.File(System.Text.Encoding.UTF8.GetBytes(generated.Xml), generated.ContentType, generated.FileName);
+            try
+            {
+                var generated = fmt.Generate(doc, config, progressiveId);
+                return Results.File(System.Text.Encoding.UTF8.GetBytes(generated.Xml), generated.ContentType, generated.FileName);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
         }).HasRole(DeskRole.Administrator).WithName("DownloadBillingFatturaPa");
 
         app.MapPost("/api/billing/documents/{id}/einvoice/{format}/transmit", async (
@@ -338,8 +368,15 @@ public static class BillingEndpoints
             if (!BillingDocumentState.IsIssuedFamily(doc.State))
                 return Results.Conflict(new { error = "Only issued documents can be transmitted." });
 
-            var generated = fmt.Generate(doc, config, progressiveId);
-            return Results.Ok(await tx.TransmitAsync(generated, config, ct));
+            try
+            {
+                var generated = fmt.Generate(doc, config, progressiveId);
+                return Results.Ok(await tx.TransmitAsync(generated, config, ct));
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
         }).HasRole(DeskRole.Administrator).WithName("TransmitBillingEInvoice");
 
         app.MapGet("/api/billing/aging", async (BillingService billing) =>

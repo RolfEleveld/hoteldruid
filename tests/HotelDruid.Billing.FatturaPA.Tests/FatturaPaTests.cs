@@ -215,7 +215,7 @@ public sealed class FatturaPaTests
             GrossTotal: 110.00m,
             IssuedUtc: new DateTime(2026, 6, 10, 12, 0, 0, DateTimeKind.Utc),
             Seller: Seller(),
-            Payer: new BillingPartySnapshotDto(Name: "Guest", Country: "IT", CodiceFiscale: "RSSMRA80A01F205X"),
+            Payer: new BillingPartySnapshotDto(Name: "Mario Rossi", Street: "Via Garibaldi 3", PostalCode: "20100", City: "Milano", Country: "IT", CodiceFiscale: "RSSMRA80A01F205X"),
             Lines: [new BillingLineDto("Acconto soggiorno", 1, 100.00m, 100.00m, 10.00m, 110.00m, BillingTaxCategory.Standard, 10m)]);
         var preRes = format.Generate(prepay, ActiveConfig(), progressiveId: "A0001");
         Assert.Equal($"IT{ValidPiva}_A0001.xml", preRes.FileName);
@@ -272,7 +272,7 @@ public sealed class FatturaPaTests
             GrossTotal: 110.00m,
             IssuedUtc: new DateTime(2026, 6, 15, 12, 0, 0, DateTimeKind.Utc),
             Seller: Seller(),
-            Payer: new BillingPartySnapshotDto(Name: "Mario Rossi", Country: "IT", CodiceFiscale: "RSSMRA80A01F205X"),
+            Payer: new BillingPartySnapshotDto(Name: "Mario Rossi", Street: "Via Garibaldi 3", PostalCode: "20100", City: "Milano", Country: "IT", CodiceFiscale: "RSSMRA80A01F205X"),
             Lines:
             [
                 new BillingLineDto("Room stay (2 nights)", 2, 100.00m, 200.00m, 20.00m, 220.00m, BillingTaxCategory.Standard, 10m),
@@ -309,7 +309,7 @@ public sealed class FatturaPaTests
             GrossTotal: 110.00m,
             IssuedUtc: new DateTime(2026, 6, 15, 12, 0, 0, DateTimeKind.Utc),
             Seller: Seller(),
-            Payer: new BillingPartySnapshotDto(Name: "Guest", Country: "IT", CodiceFiscale: "RSSMRA80A01F205X"),
+            Payer: new BillingPartySnapshotDto(Name: "Mario Rossi", Street: "Via Garibaldi 3", PostalCode: "20100", City: "Milano", Country: "IT", CodiceFiscale: "RSSMRA80A01F205X"),
             Lines: [new BillingLineDto("Stay", 1, 100.00m, 100.00m, 10.00m, 110.00m, BillingTaxCategory.Standard, 10m)]);
         var xml = format.Generate(doc, cfg);
         var result = await sdi.TransmitAsync(xml, cfg);
@@ -317,5 +317,79 @@ public sealed class FatturaPaTests
         Assert.False(result.Transmitted);
         Assert.True(result.DryRun);
         Assert.Equal("DryRun", result.Status);
+    }
+
+    [Fact]
+    public void Refuses_missing_seller_or_buyer_address_fields_without_inventing_placeholders()
+    {
+        var format = new FatturaPaFormat();
+        var cfg = ActiveConfig();
+        cfg.Settings!.Remove("HotelAddress");
+        cfg.Settings!.Remove("HotelPostalCode");
+
+        var doc = new BillingDocumentDto(
+            Id: "doc-missing",
+            Type: BillingDocumentType.Invoice,
+            State: BillingDocumentState.Issued,
+            Number: "2026-00099",
+            Currency: "EUR",
+            NetTotal: 100m,
+            TaxTotal: 10m,
+            GrossTotal: 110m,
+            IssuedUtc: new DateTime(2026, 6, 15, 10, 0, 0, DateTimeKind.Utc),
+            Seller: new BillingPartySnapshotDto(Name: "Villa Annunziata S.r.l.", City: "Como", Country: "IT"),
+            Payer: new BillingPartySnapshotDto(Name: "Mario Rossi", Country: "IT"),
+            Lines: [new BillingLineDto("Room", 1, 100m, 100m, 10m, 110m, BillingTaxCategory.Standard, 10m)]);
+
+        var ex = Assert.Throws<InvalidOperationException>(() => format.Generate(doc, cfg));
+        Assert.Contains("Seller.Street", ex.Message);
+        Assert.Contains("Seller.PostalCode", ex.Message);
+        Assert.Contains("Buyer.Street", ex.Message);
+        Assert.Contains("Buyer.PostalCode", ex.Message);
+        Assert.Contains("Buyer.City", ex.Message);
+    }
+
+    [Fact]
+    public void Virtual_bollo_settings_control_xml_flag_and_customer_recharge_line()
+    {
+        var format = new FatturaPaFormat();
+        var doc = new BillingDocumentDto(
+            Id: "doc-bollo-cfg",
+            Type: BillingDocumentType.Invoice,
+            State: BillingDocumentState.Issued,
+            Number: "2026-00100",
+            Currency: "EUR",
+            NetTotal: 80m,
+            TaxTotal: 0m,
+            CityTaxTotal: 80m,
+            GrossTotal: 80m,
+            IssuedUtc: new DateTime(2026, 6, 15, 10, 0, 0, DateTimeKind.Utc),
+            Seller: Seller(),
+            Payer: new BillingPartySnapshotDto(Name: "Mario Rossi", Street: "Via Garibaldi 3", PostalCode: "20100", City: "Milano", Country: "IT", CodiceFiscale: "RSSMRA80A01F205X"),
+            Lines: [new BillingLineDto("City tax", 1, 80m, 80m, 0m, 80m, BillingTaxCategory.CityTax, 0m, CityTax: true)]);
+
+        // 1. ApplyVirtualBollo = false -> no DatiBollo in XML and no additional line
+        var cfgApplyOff = ActiveConfig();
+        cfgApplyOff.FatturaPa = cfgApplyOff.FatturaPa! with { ApplyVirtualBollo = false, RechargeBolloToCustomer = true };
+        var resOff = format.Generate(doc, cfgApplyOff);
+        AssertValidAgainstOfficialXsd(resOff.Xml);
+        Assert.DoesNotContain("<DatiBollo>", resOff.Xml);
+        Assert.Empty(format.GetAdditionalInvoiceLines(doc, cfgApplyOff));
+
+        // 2. ApplyVirtualBollo = true, RechargeBolloToCustomer = false (defaults) -> DatiBollo present, no recharge line
+        var cfgDefault = ActiveConfig();
+        var resDefault = format.Generate(doc, cfgDefault);
+        AssertValidAgainstOfficialXsd(resDefault.Xml);
+        Assert.Contains("<BolloVirtuale>SI</BolloVirtuale>", resDefault.Xml);
+        Assert.Contains("<ImportoBollo>2.00</ImportoBollo>", resDefault.Xml);
+        Assert.Empty(format.GetAdditionalInvoiceLines(doc, cfgDefault));
+
+        // 3. ApplyVirtualBollo = true, RechargeBolloToCustomer = true -> contributes EUR 2.00 out-of-scope line
+        var cfgRecharge = ActiveConfig();
+        cfgRecharge.FatturaPa = cfgRecharge.FatturaPa! with { ApplyVirtualBollo = true, RechargeBolloToCustomer = true };
+        var extras = format.GetAdditionalInvoiceLines(doc, cfgRecharge);
+        var line = Assert.Single(extras);
+        Assert.Equal(2.00m, line.Amount);
+        Assert.Equal(BillingTaxCategory.OutsideScope, line.TaxCategory);
     }
 }

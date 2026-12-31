@@ -21,6 +21,7 @@ public sealed partial class BillingService
     private readonly IBillingClock _clock;
     private readonly IHttpContextAccessor? _http;
     private readonly BillingWriteAhead? _ahead;
+    private readonly IReadOnlyList<IEInvoiceFormat> _einvoiceFormats;
     private readonly SemaphoreSlim _recoverGate = new(1, 1);
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _bookingMigrationGates = new(StringComparer.OrdinalIgnoreCase);
     private readonly object _migrationStart = new();
@@ -39,7 +40,8 @@ public sealed partial class BillingService
         BillingSequenceStore sequences,
         IBillingClock clock,
         IHttpContextAccessor? http = null,
-        BillingWriteAhead? ahead = null)
+        BillingWriteAhead? ahead = null,
+        IEnumerable<IEInvoiceFormat>? einvoiceFormats = null)
     {
         _store = store;
         _configStore = configStore;
@@ -51,6 +53,7 @@ public sealed partial class BillingService
         _clock = clock;
         _http = http;
         _ahead = ahead;
+        _einvoiceFormats = einvoiceFormats?.ToList() ?? [];
     }
 
     public async Task RecoverWriteAheadAsync()
@@ -392,6 +395,7 @@ public sealed partial class BillingService
                 stored.Payer = Snapshot(payer);
         }
 
+        await ApplyActiveAddOnLinesAsync(id, stored, config, clerk);
         await StampDebtorDueDateAsync(stored);
 
         var snapshot = ToSnapshot(id, stored);
@@ -857,6 +861,12 @@ public sealed partial class BillingService
                 return (payerId, Snapshot(stored));
         }
 
+        // If no explicit payer was given: if a booker exists, the invoice belongs to the booker
+        // (and if the booker/booking is an OTA with a contract, the OTA is invoiced).
+        var bookerOrOta = await ResolveBookerOrOtaPayerAsync(booking);
+        if (bookerOrOta is not null)
+            return bookerOrOta.Value;
+
         var guestId = booking.ClientId;
         if (!string.IsNullOrWhiteSpace(guestId))
         {
@@ -869,16 +879,13 @@ public sealed partial class BillingService
             booking.BillingPayerIds ??= [];
             if (!booking.BillingPayerIds.Contains(created.Id!, StringComparer.OrdinalIgnoreCase))
                 booking.BillingPayerIds.Add(created.Id!);
-            if (!string.IsNullOrWhiteSpace(booking.ClientId))
-            {
-                // booking is updated by the caller after draft create when needed
-            }
 
             var snapshot = await _store.GetAsync<BillingPayerStorage>(PayerCollection, created.Id!);
             return (created.Id, Snapshot(snapshot ?? new BillingPayerStorage { Name = created.Name, Kind = created.Kind }));
         }
 
-        return (null, new BillingPartySnapshotStorage { Name = "Guest", Language = "en" });
+        // Empty stays empty: never invent a placeholder party name or address.
+        return (null, new BillingPartySnapshotStorage());
     }
 
     private async Task<decimal> AppliedAmountAsync(string bookingId, BookingStorageModel booking)
@@ -1008,43 +1015,236 @@ public sealed partial class BillingService
         return document;
     }
 
+    /// <summary>
+    /// Resolves the invoice recipient:
+    /// 1. Explicit InvoiceRecipient party role if given.
+    /// 2. Else if a booker exists, the invoice belongs to the booker (and if the booker/channel is an OTA with a contract, the OTA is invoiced).
+    /// 3. Else the guest is the payer/recipient (returns null when identical to payer).
+    /// </summary>
     private async Task<BillingPartySnapshotStorage?> ResolveRecipientAsync(BookingStorageModel booking, BillingPartySnapshotStorage? payer)
     {
-        var role = BookingParties.Find(BookingParties.Resolve(booking), BookingPartyRole.InvoiceRecipient);
-        if (role is null)
-            return null;
-
-        BillingPartySnapshotStorage? recipient = null;
-        if (!string.IsNullOrWhiteSpace(role.PayerId))
+        var explicitParties = booking.BillingParties is { Count: > 0 };
+        if (explicitParties)
         {
-            var stored = await _store.GetAsync<BillingPayerStorage>(PayerCollection, role.PayerId);
-            if (stored is not null)
-                recipient = Snapshot(stored);
-        }
-        else if (!string.IsNullOrWhiteSpace(role.ClientId))
-        {
-            var client = await _store.GetAsync<ClientStorageModel>("clients", role.ClientId);
-            if (client is not null)
+            var explicitRole = BookingParties.Find(BookingParties.Resolve(booking), BookingPartyRole.InvoiceRecipient);
+            if (explicitRole is not null)
             {
-                recipient = new BillingPartySnapshotStorage
-                {
-                    Name = string.Join(" ", new[] { client.FirstName, client.LastName }.Where(part => !string.IsNullOrWhiteSpace(part))),
-                    Street = client.Street,
-                    StreetNumber = client.StreetNumber,
-                    PostalCode = client.PostalCode,
-                    City = client.City,
-                    Region = client.Region,
-                    Country = client.Nation,
-                    VatNumber = client.VatNumber,
-                    TaxId = client.TaxCode,
-                    Language = client.Language
-                };
+                var explicitRecipient = await ResolvePartySnapshotAsync(explicitRole.PayerId, explicitRole.ClientId);
+                if (explicitRecipient is not null && !SameParty(explicitRecipient, payer))
+                    return explicitRecipient;
+                return null;
             }
         }
 
-        if (recipient is null || SameParty(recipient, payer))
-            return null;
-        return recipient;
+        var bookerOrOta = await ResolveBookerOrOtaPayerAsync(booking);
+        if (bookerOrOta is not null && !SameParty(bookerOrOta.Value.Snapshot, payer))
+            return bookerOrOta.Value.Snapshot;
+
+        return null;
+    }
+
+    private async Task<BillingPartySnapshotStorage?> ResolvePartySnapshotAsync(string? payerId, string? clientId)
+    {
+        if (!string.IsNullOrWhiteSpace(payerId))
+        {
+            var stored = await _store.GetAsync<BillingPayerStorage>(PayerCollection, payerId);
+            if (stored is not null)
+                return Snapshot(stored);
+        }
+        else if (!string.IsNullOrWhiteSpace(clientId))
+        {
+            var client = await _store.GetAsync<ClientStorageModel>("clients", clientId);
+            if (client is not null)
+            {
+                return new BillingPartySnapshotStorage
+                {
+                    Name = Blank(string.Join(" ", new[] { client.FirstName, client.LastName }.Where(part => !string.IsNullOrWhiteSpace(part)))),
+                    Street = Blank(client.Street),
+                    StreetNumber = Blank(client.StreetNumber),
+                    PostalCode = Blank(client.PostalCode),
+                    City = Blank(client.City),
+                    Region = Blank(client.Region),
+                    Country = Blank(client.Nation),
+                    VatNumber = Blank(client.VatNumber),
+                    TaxId = Blank(client.TaxCode),
+                    CodiceFiscale = Blank(client.TaxCode),
+                    Language = Blank(client.Language)
+                };
+            }
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Resolves the booker or contracted OTA payer for a booking when no explicit payer was supplied:
+    /// - Explicit Booker role in BillingParties (if it points to an OTA payer or another payer/client).
+    /// - OTA channel booking with a contracted OTA payer (Kind = Ota matching booking.Source).
+    /// - Non-empty booking.BookerId differing from the guest.
+    /// </summary>
+    private async Task<(string? Id, BillingPartySnapshotStorage Snapshot)?> ResolveBookerOrOtaPayerAsync(BookingStorageModel booking)
+    {
+        // 1. Explicit Booker role in BillingParties
+        if (booking.BillingParties is { Count: > 0 })
+        {
+            var bookerRole = BookingParties.Find(BookingParties.Resolve(booking), BookingPartyRole.Booker);
+            if (bookerRole is not null)
+            {
+                if (!string.IsNullOrWhiteSpace(bookerRole.PayerId))
+                {
+                    var stored = await _store.GetAsync<BillingPayerStorage>(PayerCollection, bookerRole.PayerId);
+                    if (stored is not null)
+                        return (bookerRole.PayerId, Snapshot(stored));
+                }
+                else if (!string.IsNullOrWhiteSpace(bookerRole.ClientId)
+                    && !string.Equals(bookerRole.ClientId, booking.ClientId, StringComparison.OrdinalIgnoreCase))
+                {
+                    return await FindOrCreateClientPayerAsync(bookerRole.ClientId);
+                }
+            }
+        }
+
+        // 2. Contracted OTA channel (booking.Source matches an OTA payer with ChannelCode)
+        if (!string.IsNullOrWhiteSpace(booking.Source))
+        {
+            var otaPayer = await FindOtaPayerByChannelAsync(booking.Source);
+            if (otaPayer is not null)
+                return otaPayer;
+        }
+
+        // 3. BookerId set on the booking (and different from the guest)
+        if (!string.IsNullOrWhiteSpace(booking.BookerId)
+            && !string.Equals(booking.BookerId, booking.ClientId, StringComparison.OrdinalIgnoreCase))
+        {
+            return await FindOrCreateClientPayerAsync(booking.BookerId);
+        }
+
+        return null;
+    }
+
+    private async Task<(string? Id, BillingPartySnapshotStorage Snapshot)?> FindOtaPayerByChannelAsync(string channelSource)
+    {
+        var source = channelSource.Trim();
+        foreach (var id in (await _store.GetIndexAsync(PayerCollection)).Values.Distinct(StringComparer.Ordinal))
+        {
+            var stored = await _store.GetAsync<BillingPayerStorage>(PayerCollection, id);
+            if (stored is null || !string.Equals(stored.Kind, BillingPartyKind.Channel, StringComparison.OrdinalIgnoreCase))
+                continue;
+            if (!string.IsNullOrWhiteSpace(stored.ChannelCode)
+                && string.Equals(stored.ChannelCode.Trim(), source, StringComparison.OrdinalIgnoreCase))
+                return (id, Snapshot(stored));
+        }
+        return null;
+    }
+
+    private async Task<(string? Id, BillingPartySnapshotStorage Snapshot)> FindOrCreateClientPayerAsync(string clientId)
+    {
+        var existing = await FindAnyPayerByClientAsync(clientId);
+        if (existing is not null)
+            return existing.Value;
+        var client = await _store.GetAsync<ClientStorageModel>("clients", clientId);
+        var kind = client is { CommissionPercent: > 0 } ? BillingPartyKind.TravelAgency : BillingPartyKind.Guest;
+        var created = await CreatePayerAsync(new BillingPayerWriteDto(Kind: kind, ClientId: clientId));
+        var stored = await _store.GetAsync<BillingPayerStorage>(PayerCollection, created.Id!);
+        return (created.Id, Snapshot(stored ?? new BillingPayerStorage { Name = created.Name, Kind = created.Kind }));
+    }
+
+    private async Task ApplyActiveAddOnLinesAsync(string documentId, BillingDocumentStorage stored, SystemConfiguration config, string clerk)
+    {
+        if (_einvoiceFormats.Count == 0 || !IsInvoiceOrFinal(stored.Type))
+            return;
+
+        var currency = stored.Currency ?? "EUR";
+        var baseCurrency = stored.BaseCurrency ?? currency;
+        var previewDto = await ToDocumentDtoAsync(documentId, stored);
+        var addedAny = false;
+        var addonIdx = 0;
+
+        foreach (var format in _einvoiceFormats)
+        {
+            if (!format.IsActive(config))
+                continue;
+            var extras = format.GetAdditionalInvoiceLines(previewDto, config);
+            if (extras is not { Count: > 0 })
+                continue;
+
+            var chart = await _charts.CurrentAsync();
+            foreach (var extra in extras)
+            {
+                var amount = BillingMoney.Round(extra.Amount, currency);
+                if (amount <= 0)
+                    continue;
+
+                var lineNumber = stored.Lines.Count + 1;
+                var baseAmt = BillingMoney.ToBase(amount, stored.ExchangeRate, baseCurrency);
+                stored.Lines.Add(new BillingLineStorage
+                {
+                    Description = extra.Description,
+                    Quantity = 1,
+                    UnitAmount = amount,
+                    Net = amount,
+                    Tax = 0m,
+                    Gross = amount,
+                    TaxCategory = extra.TaxCategory,
+                    TaxRate = 0m,
+                    ExemptionReason = extra.ExemptionReason,
+                    CityTax = false,
+                    BaseNet = baseAmt,
+                    BaseTax = 0m,
+                    BaseGross = baseAmt,
+                    ChargeKind = LedgerChargeKind.Other
+                });
+
+                if (!string.IsNullOrWhiteSpace(stored.FolioId))
+                {
+                    var chargeKey = "ch-addon-" + SanitizeId(documentId) + "-" + addonIdx;
+                    var charge = new BillingChargeStorage
+                    {
+                        FolioId = stored.FolioId,
+                        BookingId = stored.BookingId,
+                        Year = stored.Year,
+                        GroupKey = stored.GroupKey,
+                        ChargeKind = LedgerChargeKind.Other,
+                        Description = extra.Description,
+                        Quantity = 1,
+                        UnitAmount = amount,
+                        Net = amount,
+                        Tax = 0m,
+                        Gross = amount,
+                        TaxCategory = extra.TaxCategory,
+                        TaxRate = 0m,
+                        ExemptionReason = extra.ExemptionReason,
+                        CityTax = false,
+                        BaseNet = baseAmt,
+                        BaseTax = 0m,
+                        BaseGross = baseAmt,
+                        InvoicedDocumentId = documentId,
+                        Allocations = [new BillingChargeAllocationStorage { DocumentId = documentId, Line = lineNumber, InvoicedGross = amount }]
+                    };
+                    await _store.PutAsync(ChargeCollection, chargeKey, charge, indexKey: chargeKey);
+                }
+
+                await _posting.PostBalancedAsync(
+                    stored.IssuedUtc ?? _clock.UtcNow,
+                    "addon_surcharge",
+                    extra.Description,
+                    amount,
+                    chart.GuestLedger,
+                    "asset",
+                    chart.OtherIncome,
+                    "revenue",
+                    bookingId: stored.BookingId,
+                    payerName: stored.Payer?.Name,
+                    sourceType: "addon-surcharge",
+                    sourceId: documentId + ":addon:" + addonIdx,
+                    createdBy: clerk);
+
+                addonIdx++;
+                addedAny = true;
+            }
+        }
+
+        if (addedAny)
+            BillingTax.StampTotals(stored);
     }
 
     private static bool SameParty(BillingPartySnapshotStorage left, BillingPartySnapshotStorage? right)
@@ -1124,7 +1324,7 @@ public sealed partial class BillingService
         }
 
         stored.Language = NormalizeLanguage(stored.Language);
-        stored.Name ??= stored.ChannelCode ?? stored.ClientId ?? "Payer";
+        stored.Name ??= stored.ChannelCode;
         return stored;
     }
 

@@ -10,12 +10,18 @@ namespace HotelDruid.Billing.FatturaPA;
 /// <summary>
 /// Generates Italian FatturaPA XML conforming to Agenzia delle Entrate schema v1.2.4 (FPR12).
 /// Supports TD01 (invoice / final invoice), TD02 (prepayment / acconto), TD04 (credit note),
-/// Natura codes (N1 for imposta di soggiorno, N2.2 outside scope, N4 exempt, N6.9 reverse charge),
-/// and automatic virtual stamp duty (DatiBollo) when exempt/non-subject lines exceed EUR 77.47.
+/// Italy-specific Natura codes (N1 for imposta di soggiorno, N2.2 outside scope, N4 exempt, N6.9 reverse charge),
+/// and virtual stamp duty (DatiBollo) controlled by ApplyVirtualBollo (default on) and
+/// RechargeBolloToCustomer (default off). Never invents placeholder addresses or names.
 /// </summary>
 public sealed class FatturaPaFormat : IEInvoiceFormat
 {
     public const string Id = "fatturapa";
+    public const decimal BolloThresholdEur = 77.47m;
+    public const decimal BolloAmountEur = 2.00m;
+    public const string BolloLineDescription = "Imposta di bollo virtuale";
+    public const string BolloExemptionReason = "Imposta di bollo virtuale ex art. 15 DPR 633/72";
+
     private static readonly XNamespace FatturaNs = "http://ivaservizi.agenziaentrate.gov.it/docs/xsd/fatture/v1.2";
     private static readonly XNamespace DsNs = "http://www.w3.org/2000/09/xmldsig#";
     private static readonly XNamespace XsiNs = "http://www.w3.org/2001/XMLSchema-instance";
@@ -34,6 +40,37 @@ public sealed class FatturaPaFormat : IEInvoiceFormat
     public string? ValidateConfiguration(SystemConfiguration config)
         => FatturaPaValidator.ValidateSettings(config?.FatturaPa);
 
+    public IReadOnlyList<EInvoiceAdditionalLine> GetAdditionalInvoiceLines(BillingDocumentDto document, SystemConfiguration config)
+    {
+        if (!IsActive(config))
+            return Array.Empty<EInvoiceAdditionalLine>();
+
+        var settings = config.FatturaPa!;
+        if (!settings.ApplyVirtualBollo || !settings.RechargeBolloToCustomer)
+            return Array.Empty<EInvoiceAdditionalLine>();
+
+        if (!string.Equals(document.Type, BillingDocumentType.Invoice, StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(document.Type, BillingDocumentType.FinalInvoice, StringComparison.OrdinalIgnoreCase))
+            return Array.Empty<EInvoiceAdditionalLine>();
+
+        var lines = document.Lines ?? [];
+        if (lines.Any(IsBolloLine))
+            return Array.Empty<EInvoiceAdditionalLine>();
+
+        var bolloBase = ComputeBolloBase(lines);
+        if (bolloBase <= BolloThresholdEur)
+            return Array.Empty<EInvoiceAdditionalLine>();
+
+        return
+        [
+            new EInvoiceAdditionalLine(
+                Description: BolloLineDescription,
+                Amount: BolloAmountEur,
+                TaxCategory: BillingTaxCategory.OutsideScope,
+                ExemptionReason: BolloExemptionReason)
+        ];
+    }
+
     public EInvoiceDocumentResult Generate(BillingDocumentDto document, SystemConfiguration config, string? progressiveId = null)
     {
         var error = ValidateConfiguration(config);
@@ -46,8 +83,55 @@ public sealed class FatturaPaFormat : IEInvoiceFormat
         var fileName = $"IT{sellerPiva}_{progressive}.xml";
         var regime = string.IsNullOrWhiteSpace(settings.RegimeFiscale) ? "RF01" : settings.RegimeFiscale.Trim().ToUpperInvariant();
 
-        var buyerCountry = NormalizeCountry(document.Payer?.Country);
+        var seller = document.Seller;
+        var sellerName = FirstNonEmpty(seller?.Name, config.Settings?.GetValueOrDefault("HotelName"));
+        var sellerStreet = FirstNonEmpty(CombineStreet(seller?.Street, seller?.StreetNumber), config.Settings?.GetValueOrDefault("HotelAddress"));
+        var sellerCapRaw = FirstNonEmpty(seller?.PostalCode, config.Settings?.GetValueOrDefault("HotelPostalCode"), config.Settings?.GetValueOrDefault("HotelPostcode"));
+        var sellerCity = FirstNonEmpty(seller?.City, config.Settings?.GetValueOrDefault("HotelCity"));
+        var sellerCountry = NormalizeCountry(FirstNonEmpty(seller?.Country, config.Settings?.GetValueOrDefault("HotelCountry"), config.Settings?.GetValueOrDefault("Country")));
+
+        var buyer = document.InvoiceRecipient ?? document.Payer;
+        var buyerName = FirstNonEmpty(buyer?.Name);
+        var buyerStreet = FirstNonEmpty(CombineStreet(buyer?.Street, buyer?.StreetNumber));
+        var buyerCapRaw = FirstNonEmpty(buyer?.PostalCode);
+        var buyerCity = FirstNonEmpty(buyer?.City);
+        var buyerCountry = NormalizeCountry(buyer?.Country);
+
+        var missing = new List<string>();
+        if (string.IsNullOrWhiteSpace(sellerName)) missing.Add("Seller.Name");
+        if (string.IsNullOrWhiteSpace(sellerStreet)) missing.Add("Seller.Street");
+        if (string.IsNullOrWhiteSpace(sellerCapRaw) || !IsFiveDigits(sellerCapRaw)) missing.Add("Seller.PostalCode");
+        if (string.IsNullOrWhiteSpace(sellerCity)) missing.Add("Seller.City");
+        if (string.IsNullOrWhiteSpace(sellerCountry)) missing.Add("Seller.Country");
+
+        if (string.IsNullOrWhiteSpace(buyerName)) missing.Add("Buyer.Name");
+        if (string.IsNullOrWhiteSpace(buyerStreet)) missing.Add("Buyer.Street");
+        if (string.IsNullOrWhiteSpace(buyerCountry))
+        {
+            missing.Add("Buyer.Country");
+            if (string.IsNullOrWhiteSpace(buyerCapRaw))
+                missing.Add("Buyer.PostalCode");
+        }
+        else if (string.Equals(buyerCountry, "IT", StringComparison.OrdinalIgnoreCase))
+        {
+            if (string.IsNullOrWhiteSpace(buyerCapRaw) || !IsFiveDigits(buyerCapRaw))
+                missing.Add("Buyer.PostalCode");
+        }
+        else
+        {
+            if (string.IsNullOrWhiteSpace(buyerCapRaw))
+                missing.Add("Buyer.PostalCode");
+        }
+        if (string.IsNullOrWhiteSpace(buyerCity)) missing.Add("Buyer.City");
+
+        if (missing.Count > 0)
+            throw new InvalidOperationException("Cannot generate FatturaPA XML: missing required fields: " + string.Join(", ", missing) + ".");
+
         var isForeignBuyer = !string.Equals(buyerCountry, "IT", StringComparison.OrdinalIgnoreCase);
+        var sellerCap = DigitsOnly(sellerCapRaw);
+        var buyerCap = isForeignBuyer
+            ? (IsFiveDigits(buyerCapRaw) ? DigitsOnly(buyerCapRaw) : "00000")
+            : DigitsOnly(buyerCapRaw);
 
         string codiceDestinatario;
         string? pecDestinatario = null;
@@ -55,64 +139,51 @@ public sealed class FatturaPaFormat : IEInvoiceFormat
         {
             codiceDestinatario = "XXXXXXX";
         }
-        else if (FatturaPaValidator.IsValidCodiceDestinatario(document.Payer?.SdiCode))
+        else if (FatturaPaValidator.IsValidCodiceDestinatario(buyer?.SdiCode))
         {
-            codiceDestinatario = document.Payer!.SdiCode!.Trim().ToUpperInvariant();
+            codiceDestinatario = buyer!.SdiCode!.Trim().ToUpperInvariant();
         }
         else
         {
             codiceDestinatario = "0000000";
-            if (!string.IsNullOrWhiteSpace(document.Payer?.Pec))
-                pecDestinatario = document.Payer.Pec.Trim();
+            if (!string.IsNullOrWhiteSpace(buyer?.Pec))
+                pecDestinatario = buyer.Pec.Trim();
         }
 
-        var seller = document.Seller;
-        var sellerName = FirstNonEmpty(seller?.Name, config.Settings?.GetValueOrDefault("HotelName"), "Hotel");
-        var sellerStreet = FirstNonEmpty(seller?.Street, config.Settings?.GetValueOrDefault("HotelAddress"), "Via Roma 1");
-        var sellerCap = NormalizeItalianCap(FirstNonEmpty(seller?.PostalCode, config.Settings?.GetValueOrDefault("HotelPostalCode"), "00100"));
-        var sellerCity = FirstNonEmpty(seller?.City, config.Settings?.GetValueOrDefault("HotelCity"), "Roma");
-
-        var buyer = document.Payer;
-        var buyerName = FirstNonEmpty(buyer?.Name, "Cliente");
-        var buyerStreet = FirstNonEmpty(CombineStreet(buyer?.Street, buyer?.StreetNumber), "N/D");
-        var buyerCap = isForeignBuyer ? "00000" : NormalizeItalianCap(buyer?.PostalCode);
-        var buyerCity = FirstNonEmpty(buyer?.City, "Roma");
-
         var tipoDocumento = MapTipoDocumento(document.Type);
-        var issueDate = (document.IssuedUtc ?? document.CreatedUtc ?? DateTime.UtcNow).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var currency = string.IsNullOrWhiteSpace(document.Currency) ? "EUR" : document.Currency.Trim().ToUpperInvariant();
+        var issueDate = (document.IssuedUtc ?? DateTime.UtcNow).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         var docNumber = FirstNonEmpty(document.Number, document.Id, "1");
-        var currency = FirstNonEmpty(document.Currency, "EUR").ToUpperInvariant();
-
-        var lines = (document.Lines is { Count: > 0 }
-            ? document.Lines
-            : [new BillingLineDto("Stay", 1, document.NetTotal, document.NetTotal, document.TaxTotal, document.GrossTotal, BillingTaxCategory.Standard, 0)])
-            .ToList();
 
         // Map each line to FatturaPA rate + Natura
-        var mappedLines = lines.Select((line, idx) =>
+        var mappedLines = new List<MappedLine>();
+        var rawLines = document.Lines ?? [];
+        var lineNo = 1;
+        foreach (var line in rawLines)
         {
-            var rate = line.CityTax ? 0m : Math.Max(0m, line.TaxRate);
+            var rate = Math.Round(line.TaxRate, 2, MidpointRounding.AwayFromZero);
             var natura = rate == 0m ? MapNatura(line) : null;
-            var qty = line.Quantity <= 0 ? 1m : line.Quantity;
-            var total = line.Net;
-            var unit = qty == 1m ? total : decimal.Round(total / qty, 2, MidpointRounding.AwayFromZero);
-            return new MappedLine(
-                idx + 1,
-                Truncate(FirstNonEmpty(line.Description, "Servizio alberghiero"), 1000),
+            var qty = line.Quantity == 0m ? 1m : line.Quantity;
+            var lineTotal = line.Net;
+            var unitPrice = qty == 1m ? lineTotal : Math.Round(lineTotal / qty, 2, MidpointRounding.AwayFromZero);
+            mappedLines.Add(new MappedLine(
+                lineNo++,
+                Truncate(FirstNonEmpty(line.Description, "Soggiorno"), 1000),
                 qty,
-                unit,
-                total,
+                unitPrice,
+                lineTotal,
+                line.Tax,
                 rate,
-                line.CityTax ? 0m : line.Tax,
                 natura,
-                MapReferenceNorm(line, natura));
-        }).ToList();
+                MapReferenceNorm(line, natura),
+                IsBolloLine(line)));
+        }
 
-        // Bollo virtuale: EUR 2.00 when sum of exempt/non-subject lines (N1, N2.1, N2.2, N3.5, N3.6, N4) > 77.47
+        // Virtual stamp duty (Bollo virtuale): EUR 2.00 when ApplyVirtualBollo is on and non-bollo exempt/non-subject lines > 77.47
         var bolloBase = mappedLines
-            .Where(l => l.Natura is not null && BolloNaturaCodes.Contains(l.Natura))
+            .Where(l => !l.IsBollo && l.Natura is not null && BolloNaturaCodes.Contains(l.Natura))
             .Sum(l => l.Total);
-        var requiresBollo = bolloBase > 77.47m;
+        var requiresBollo = settings.ApplyVirtualBollo && bolloBase > BolloThresholdEur;
 
         // Build Header
         var datiTrasmissione = new XElement("DatiTrasmissione",
@@ -127,7 +198,7 @@ public sealed class FatturaPaFormat : IEInvoiceFormat
 
         var cedenteAnag = new XElement("DatiAnagrafici",
             new XElement("IdFiscaleIVA",
-                new XElement("IdPaese", "IT"),
+                new XElement("IdPaese", sellerCountry),
                 new XElement("IdCodice", sellerPiva)));
         if (!string.IsNullOrWhiteSpace(settings.CodiceFiscale))
             cedenteAnag.Add(new XElement("CodiceFiscale", settings.CodiceFiscale.Trim().ToUpperInvariant()));
@@ -141,7 +212,7 @@ public sealed class FatturaPaFormat : IEInvoiceFormat
                 new XElement("Indirizzo", Truncate(sellerStreet, 60)),
                 new XElement("CAP", sellerCap),
                 new XElement("Comune", Truncate(sellerCity, 60)),
-                new XElement("Nazione", "IT")));
+                new XElement("Nazione", sellerCountry)));
 
         var cessionarioAnag = new XElement("DatiAnagrafici");
         var buyerVat = ExtractVatCode(buyer?.VatNumber, buyerCountry);
@@ -158,7 +229,6 @@ public sealed class FatturaPaFormat : IEInvoiceFormat
         }
         else if (string.IsNullOrWhiteSpace(buyerVat) && isForeignBuyer)
         {
-            // Foreign private guest without VAT/CF: FatturaPA allows IdFiscaleIVA with country + "99999999999" or "0000000"
             cessionarioAnag.Add(new XElement("IdFiscaleIVA",
                 new XElement("IdPaese", buyerCountry),
                 new XElement("IdCodice", "99999999999")));
@@ -185,13 +255,12 @@ public sealed class FatturaPaFormat : IEInvoiceFormat
         {
             datiGenDoc.Add(new XElement("DatiBollo",
                 new XElement("BolloVirtuale", "SI"),
-                new XElement("ImportoBollo", "2.00")));
+                new XElement("ImportoBollo", Amt(BolloAmountEur))));
         }
         datiGenDoc.Add(new XElement("ImportoTotaleDocumento", Amt(document.GrossTotal)));
 
         var datiGenerali = new XElement("DatiGenerali", datiGenDoc);
 
-        // Linked invoices: CreditNote -> RelatedNumber; FinalInvoice -> settled prepayment numbers
         if (!string.IsNullOrWhiteSpace(document.RelatedNumber))
         {
             datiGenerali.Add(new XElement("DatiFattureCollegate",
@@ -226,41 +295,37 @@ public sealed class FatturaPaFormat : IEInvoiceFormat
 
         foreach (var grp in mappedLines.GroupBy(l => (l.VatRate, l.Natura)))
         {
-            var imponibile = grp.Sum(l => l.Total);
-            var imposta = grp.Sum(l => l.Tax);
             var riep = new XElement("DatiRiepilogo",
                 new XElement("AliquotaIVA", Amt(grp.Key.VatRate)));
             if (grp.Key.Natura is not null)
                 riep.Add(new XElement("Natura", grp.Key.Natura));
             riep.Add(
-                new XElement("ImponibileImporto", Amt(imponibile)),
-                new XElement("Imposta", Amt(imposta)));
-            if (grp.Key.VatRate > 0)
+                new XElement("ImponibileImporto", Amt(grp.Sum(l => l.Total))),
+                new XElement("Imposta", Amt(grp.Sum(l => l.Tax))));
+            if (grp.Key.Natura is null)
             {
                 riep.Add(new XElement("EsigibilitaIVA", "I"));
             }
             else
             {
-                var norm = grp.Select(l => l.ReferenceNorm).FirstOrDefault(r => !string.IsNullOrWhiteSpace(r));
+                var norm = grp.Select(l => l.ReferenceNorm).FirstOrDefault(n => !string.IsNullOrWhiteSpace(n));
                 if (!string.IsNullOrWhiteSpace(norm))
                     riep.Add(new XElement("RiferimentoNormativo", Truncate(norm, 100)));
             }
             datiBeniServizi.Add(riep);
         }
 
-        var detPag = new XElement("DettaglioPagamento",
-            new XElement("ModalitaPagamento", "MP05"));
-        if (document.DueDate is not null)
-            detPag.Add(new XElement("DataScadenzaPagamento", document.DueDate.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)));
-        var payable = document.GrossTotal - document.PrepaidAmount;
-        if (payable < 0) payable = 0m;
-        detPag.Add(new XElement("ImportoPagamento", Amt(payable)));
-
-        var datiPagamento = new XElement("DatiPagamento",
-            new XElement("CondizioniPagamento", "TP02"),
-            detPag);
-
-        var body = new XElement("FatturaElettronicaBody", datiGenerali, datiBeniServizi, datiPagamento);
+        var body = new XElement("FatturaElettronicaBody", datiGenerali, datiBeniServizi);
+        if (document.GrossTotal > 0m)
+        {
+            var due = document.DueDate ?? DateOnly.FromDateTime(document.IssuedUtc ?? DateTime.UtcNow);
+            body.Add(new XElement("DatiPagamento",
+                new XElement("CondizioniPagamento", "TP02"),
+                new XElement("DettaglioPagamento",
+                    new XElement("ModalitaPagamento", "MP05"),
+                    new XElement("DataScadenzaPagamento", due.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)),
+                    new XElement("ImportoPagamento", Amt(document.GrossTotal)))));
+        }
 
         var root = new XElement(FatturaNs + "FatturaElettronica",
             new XAttribute(XNamespace.Xmlns + "p", FatturaNs.NamespaceName),
@@ -270,13 +335,17 @@ public sealed class FatturaPaFormat : IEInvoiceFormat
             header,
             body);
 
-        var xdoc = new XDocument(new XDeclaration("1.0", "utf-8", null), root);
-        var sb = new StringBuilder();
-        using (var writer = XmlWriter.Create(sb, new XmlWriterSettings { Indent = true, Encoding = new UTF8Encoding(false), OmitXmlDeclaration = false }))
-        {
-            xdoc.Save(writer);
-        }
-        return new EInvoiceDocumentResult(Id, fileName, "application/xml; charset=utf-8", sb.ToString());
+        var xdoc = new XDocument(new XDeclaration("1.0", "UTF-8", null), root);
+        using var sw = new Utf8StringWriter();
+        using (var xw = XmlWriter.Create(sw, new XmlWriterSettings { Indent = true, Encoding = Encoding.UTF8, OmitXmlDeclaration = false }))
+            xdoc.Save(xw);
+
+        return new EInvoiceDocumentResult(Id, fileName, "application/xml; charset=utf-8", sw.ToString());
+    }
+
+    private sealed class Utf8StringWriter : StringWriter
+    {
+        public override Encoding Encoding => Encoding.UTF8;
     }
 
     private sealed record MappedLine(
@@ -285,12 +354,34 @@ public sealed class FatturaPaFormat : IEInvoiceFormat
         decimal Quantity,
         decimal UnitPrice,
         decimal Total,
-        decimal VatRate,
         decimal Tax,
+        decimal VatRate,
         string? Natura,
-        string? ReferenceNorm);
+        string ReferenceNorm,
+        bool IsBollo);
 
-    private static string MapTipoDocumento(string? type) => type switch
+    private static decimal ComputeBolloBase(IEnumerable<BillingLineDto> lines)
+    {
+        var total = 0m;
+        foreach (var line in lines)
+        {
+            if (IsBolloLine(line))
+                continue;
+            var rate = Math.Round(line.TaxRate, 2, MidpointRounding.AwayFromZero);
+            if (rate != 0m)
+                continue;
+            var natura = MapNatura(line);
+            if (BolloNaturaCodes.Contains(natura))
+                total += line.Net;
+        }
+        return total;
+    }
+
+    private static bool IsBolloLine(BillingLineDto line)
+        => string.Equals(line.Description, BolloLineDescription, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(line.ExemptionReason, BolloExemptionReason, StringComparison.OrdinalIgnoreCase);
+
+    private static string MapTipoDocumento(string? docType) => docType switch
     {
         BillingDocumentType.CreditNote => "TD04",
         BillingDocumentType.PrepaymentInvoice => "TD02",
@@ -333,22 +424,32 @@ public sealed class FatturaPaFormat : IEInvoiceFormat
         if (string.IsNullOrWhiteSpace(vat)) return "";
         var clean = vat.Trim().Replace(" ", "").Replace("-", "").ToUpperInvariant();
         if (clean.Length > 2 && clean.StartsWith(country, StringComparison.OrdinalIgnoreCase))
-            clean = clean[2..];
-        return clean.Length > 28 ? clean[..28] : clean;
+            return clean[2..];
+        return clean;
     }
 
     private static string NormalizeCountry(string? country)
     {
-        if (string.IsNullOrWhiteSpace(country)) return "IT";
+        if (string.IsNullOrWhiteSpace(country)) return "";
         var c = country.Trim().ToUpperInvariant();
-        return c.Length == 2 ? c : "IT";
+        if (c.Length == 2) return c;
+        return c switch
+        {
+            "ITALY" or "ITALIA" => "IT",
+            "GERMANY" or "DEUTSCHLAND" => "DE",
+            "AUSTRIA" or "ÖSTERREICH" or "OSTERREICH" => "AT",
+            "SWITZERLAND" or "SCHWEIZ" or "SUISSE" or "SVIZZERA" => "CH",
+            "SPAIN" or "ESPAÑA" or "ESPANA" => "ES",
+            "FRANCE" => "FR",
+            _ => ""
+        };
     }
 
-    private static string NormalizeItalianCap(string? cap)
-    {
-        var digits = new string((cap ?? "").Where(char.IsDigit).ToArray());
-        return digits.Length == 5 ? digits : "00100";
-    }
+    private static string DigitsOnly(string value)
+        => new(value.Where(char.IsDigit).ToArray());
+
+    private static bool IsFiveDigits(string? value)
+        => !string.IsNullOrWhiteSpace(value) && DigitsOnly(value).Length == 5;
 
     private static string? CombineStreet(string? street, string? number)
         => string.IsNullOrWhiteSpace(street) ? null

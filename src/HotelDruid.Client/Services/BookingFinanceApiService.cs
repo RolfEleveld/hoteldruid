@@ -312,4 +312,18 @@ public class BookingFinanceApiService : IBookingFinanceApiService
             return "o:" + booking.Source.Trim() + ":" + booking.ExternalReference.Trim();
         return null;
     }
+
+    public async Task<BillingDunningDocumentDto?> AdvanceOpenItemDunningAsync(string invoiceId)
+    {
+        var response = await _httpClient.PostAsync("/api/billing/open-items/" + Uri.EscapeDataString(invoiceId) + "/dunning/advance", null);
+        if (!response.IsSuccessStatusCode) return null;
+        return await response.Content.ReadFromJsonAsync<BillingDunningDocumentDto>(JsonOptions);
+    }
+
+    public async Task<BillingDunningDocumentDto?> RecordDunningSentAsync(string documentId, BillingDunningSentRequest request)
+    {
+        var response = await _httpClient.PostAsJsonAsync("/api/billing/dunning/documents/" + Uri.EscapeDataString(documentId) + "/sent", request, JsonOptions);
+        if (!response.IsSuccessStatusCode) return null;
+        return await response.Content.ReadFromJsonAsync<BillingDunningDocumentDto>(JsonOptions);
+    }
 }
