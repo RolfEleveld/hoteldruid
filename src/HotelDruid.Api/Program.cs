@@ -187,6 +187,7 @@ builder.Services.AddSingleton<DataMaintenanceService>(sp => new DataMaintenanceS
     sp.GetService<IEndpointQueryCache>(),
     sp.GetService<BookingOpenDue>(),
     sp.GetService<HotelDruid.Api.Services.SecurePath.SecurePathService>(),
+    sp.GetService<BillingService>(),
     sp.GetService<IEventPublisher>()));
 builder.Services.AddSingleton<BillingService>();
 // Optional billing add-ons (e.g. Italian FatturaPA) are not referenced at compile time and are not
@@ -3263,7 +3264,7 @@ app.MapPost("/api/bookings", async (BookingDto request, IKeyValueStore store, IE
     return Results.Created($"/api/bookings/{request.Year}/{id}", ToBookingDto(id, storage));
 }).WithName("CreateBooking");
 
-app.MapPut("/api/bookings/{year:int}/{id}", async (int year, string id, BookingDto request, IKeyValueStore store, IEndpointQueryCache queryCache, ITariffResolutionService resolver, IFinancialPostingService ledger, ILedgerRepository ledgerReader, IAccountChart accountChart, BookingService bookings, IEventPublisher events, HttpContext http) =>
+app.MapPut("/api/bookings/{year:int}/{id}", async (int year, string id, BookingDto request, IKeyValueStore store, IEndpointQueryCache queryCache, ITariffResolutionService resolver, IFinancialPostingService ledger, ILedgerRepository ledgerReader, IAccountChart accountChart, BookingService bookings, BillingService billing, IEventPublisher events, HttpContext http) =>
 {
     var b = await store.GetAsync<BookingStorageModel>("bookings", id);
     if (b is null || b.Year != year) return Results.NotFound();
@@ -3341,12 +3342,17 @@ app.MapPut("/api/bookings/{year:int}/{id}", async (int year, string id, BookingD
     {
         var whenUpd = DateTime.UtcNow;
         var desc = prepaidDelta > 0 ? "Prepaid amount increased" : "Prepaid amount decreased";
-        await ledger.PostBalancedAsync(whenUpd, "booking_prepaid", desc, Math.Abs(prepaidDelta),
-            prepaidDelta > 0 ? chart.Cash : chart.GuestDeposits,
-            prepaidDelta > 0 ? "asset" : "liability",
-            prepaidDelta > 0 ? chart.GuestDeposits : chart.Cash,
-            prepaidDelta > 0 ? "liability" : "asset",
-            bookingId: id, sourceType: "booking", sourceId: id);
+        await billing.RunUnitAsync("hotel", async () =>
+        {
+            await ledger.PostBalancedAsync(whenUpd, "booking_prepaid", desc, Math.Abs(prepaidDelta),
+                prepaidDelta > 0 ? chart.Cash : chart.GuestDeposits,
+                prepaidDelta > 0 ? "asset" : "liability",
+                prepaidDelta > 0 ? chart.GuestDeposits : chart.Cash,
+                prepaidDelta > 0 ? "liability" : "asset",
+                bookingId: id, sourceType: "booking", sourceId: id);
+            await billing.AllocateBookingMoneyAsync(id);
+            return 0;
+        });
     }
 
     if (b.ActualDepartureDate == null && request.ActualDepartureDate.HasValue)
@@ -3640,6 +3646,9 @@ app.MapPost("/api/bookings/{year:int}/{id}/move", async (
     var chart = await accountChart.CurrentAsync();
     var tax = await CurrentTaxAsync(configurationStore);
     var when = DateTime.UtcNow;
+    // Charges, carried payments and deposits, and the open-item allocations of both bookings commit as one unit.
+    await billing.RunUnitAsync("hotel", async () =>
+    {
     var posted = await ledgerReader.GetEntriesForBookingAsync(id, DateTime.MinValue, DateTime.MaxValue);
     if (movedPrice > 0)
     {
@@ -3702,6 +3711,10 @@ app.MapPost("/api/bookings/{year:int}/{id}/move", async (
         await ledger.PostTransferAsync(when, "booking_payment", $"Payment carried from {oldRoomName} to {newRoomName}", -due, chart.GuestLedger, "asset", id, newId, "booking", newId);
 
     await billing.SyncChargesIfPresentAsync(id, origin.Year);
+    await billing.AllocateBookingMoneyAsync(id);
+    await billing.AllocateBookingMoneyAsync(newId);
+    return 0;
+    });
     queryCache.InvalidateTag("bookings");
     return Results.Ok(ToBookingDto(newId, continued));
 }).WithName("MoveBooking");
@@ -4856,7 +4869,7 @@ app.MapGet("/api/bookings/{year:int}/{id}/transactions", async (int year, string
     return Results.Ok(BookingTransactionProjection.Project(lines));
 }).WithName("ListBookingTransactions");
 
-app.MapPost("/api/bookings/{year:int}/{id}/transactions", async (int year, string id, BookingTransactionWriteDto request, IKeyValueStore store, IFinancialPostingService posting, ILedgerRepository ledger, IBookingLedgerIndexRepository indexRepo, IAccountChart accountChart, IEventPublisher events, HttpContext http) =>
+app.MapPost("/api/bookings/{year:int}/{id}/transactions", async (int year, string id, BookingTransactionWriteDto request, IKeyValueStore store, IFinancialPostingService posting, ILedgerRepository ledger, IBookingLedgerIndexRepository indexRepo, IAccountChart accountChart, BillingService billing, IEventPublisher events, HttpContext http) =>
 {
     if (request is null || string.IsNullOrWhiteSpace(request.Type))
         return Results.BadRequest(new { error = "Transaction type is required" });
@@ -4875,14 +4888,7 @@ app.MapPost("/api/bookings/{year:int}/{id}/transactions", async (int year, strin
     var method = string.IsNullOrWhiteSpace(request.Method) ? null : request.Method.Trim();
     var reference = string.IsNullOrWhiteSpace(request.Reference) ? null : request.Reference.Trim();
 
-    LedgerEntry createdEntry;
-    if (isRefund)
-        createdEntry = await posting.PostBalancedAsync(when, "booking_refund", request.Description ?? "Booking refund", request.Amount, isDeposit ? chart.GuestDeposits : chart.GuestLedger, isDeposit ? "liability" : "asset", chart.Cash, "asset", bookingId: id, sourceType: "booking-transaction", sourceId: sourceId, createdBy: request.CreatedBy, appliedTo: appliedTo, method: method, reference: reference);
-    else if (isDeposit)
-        createdEntry = await posting.PostBalancedAsync(when, "booking_deposit", request.Description ?? "Booking deposit", request.Amount, chart.Cash, "asset", chart.GuestDeposits, "liability", bookingId: id, sourceType: "booking-transaction", sourceId: sourceId, createdBy: request.CreatedBy, appliedTo: appliedTo, method: method, reference: reference);
-    else
-        createdEntry = await posting.PostBalancedAsync(when, "booking_payment", request.Description ?? "Booking payment", request.Amount, chart.Cash, "asset", chart.GuestLedger, "asset", bookingId: id, sourceType: "booking-transaction", sourceId: sourceId, createdBy: request.CreatedBy, appliedTo: appliedTo, method: method, reference: reference);
-
+    var createdEntry = await billing.PostBookingTransactionAsync(id, when, request.Type, request.Amount, request.Description, appliedTo, isDeposit, isRefund, request.CreatedBy, method, reference, sourceId);
     var lines = await BookingTransactionProjection.LoadAsync(ledger, indexRepo, id, DateTime.MinValue, DateTime.MaxValue);
     var dto = BookingTransactionProjection.ProjectJournal(lines, createdEntry.JournalId)
         ?? new BookingTransactionDto(id, 0, when, request.Type, Math.Abs(request.Amount), request.Description, appliedTo, request.CreatedBy, method, reference);

@@ -563,55 +563,13 @@ public sealed partial class BillingService
         if (await IsDebtorDocumentAsync(doc))
             return;
 
-        var currency = doc.Currency ?? "EUR";
-        var open = BillingMoney.Round(doc.GrossTotal - doc.PrepaidAmount - doc.CreditedAmount - doc.PaidAmount, currency);
-        if (open > 0 && !string.IsNullOrWhiteSpace(doc.BookingId) && !IsPrepayment(doc.Type))
-        {
-            var lines = await _ledger.GetEntriesForBookingAsync(doc.BookingId, DateTime.MinValue, DateTime.MaxValue);
-            var chart = await _charts.CurrentAsync();
-            var totals = BookingLedgerTotals.From(lines, chart);
-            var netPaid = Math.Max(0m, totals.PaymentsTotal - totals.RefundsTotal);
-            open = Math.Max(0m, BillingMoney.Round(open - netPaid, currency));
-        }
-
-        var itemId = OpenItemId(docId);
-        var existing = await _store.GetAsync<BillingOpenItemStorage>(OpenItemCollection, itemId);
-        if (existing is not null)
-        {
-            // Keep open amount synced with base open plus any posted dunning fees/interest
-            var dunningExtras = existing.DunningHistory.Sum(h => h.FeeAmount + h.InterestAmount);
-            var syncedOpen = open <= 0 ? 0m : BillingMoney.Round(open + dunningExtras, currency);
-            if (existing.OpenAmount != syncedOpen)
-            {
-                existing.OpenAmount = syncedOpen;
-                await _store.UpdateAsync(OpenItemCollection, itemId, existing);
-            }
+        // The open item is derived from allocations, never estimated from the lead booking's ledger.
+        // An item stored before allocations existed is brought up to date here for this document and the
+        // invoices that share its bookings; afterwards the stored item is already derived and is left as is.
+        var existing = await _store.GetAsync<BillingOpenItemStorage>(OpenItemCollection, OpenItemId(docId));
+        if (existing is not null && (existing.Allocations.Count > 0 || doc.PaidAmount > 0))
             return;
-        }
-
-        if (open <= 0)
-            return;
-
-        var issued = DateOnly.FromDateTime(doc.IssuedUtc ?? _clock.UtcNow);
-        var due = doc.DueDate ?? issued;
-        await _store.PutAsync(OpenItemCollection, itemId, new BillingOpenItemStorage
-        {
-            InvoiceId = docId,
-            DebtorId = null,
-            Number = doc.Number,
-            IssueDate = issued,
-            DueDate = due,
-            OriginalAmount = open,
-            OpenAmount = open,
-            BookingId = doc.BookingId,
-            Year = doc.Year,
-            PayerId = doc.PayerId,
-            PayerName = doc.Payer?.Name ?? "Guest",
-            PayerKind = doc.Payer?.Kind ?? BillingPartyKind.Guest,
-            Currency = currency,
-            Language = doc.Payer?.Language ?? "en",
-            PropertyId = doc.PropertyId ?? "hotel"
-        }, indexKey: itemId);
+        await SettleIssuedDocumentAsync(docId);
     }
 
     private static BillingDunningDocumentDto ToDunningDocumentDto(string id, BillingDunningDocumentStorage stored)
