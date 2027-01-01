@@ -22,6 +22,7 @@ public static class PrivacyRecordCategory
     public const string Message = "message";
     public const string AccessPrincipal = "access-principal";
     public const string LinkReplication = "link-replication";
+    public const string IntegrationEvent = "integration-event";
 }
 
 public static class PrivacyRequestType

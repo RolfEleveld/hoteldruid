@@ -46,7 +46,7 @@
                     <div class="d-flex align-items-center gap-2">
                         <label class="form-label mb-0 small" for="batchSizeInput">@L["maintenance.batchSize"]</label>
                         <input id="batchSizeInput" type="number" min="1" max="1000" class="form-control form-control-sm" style="width: 90px;" @bind="_batchSize" />
-                        <button class="btn btn-primary btn-sm" @onclick="RunNextBatchAsync" disabled="@(_busy || (_preview.TotalExpiredChains == 0 && ActiveCheckpoint is null && TotalIndexIssues(_preview.IndexAndCacheReport) == 0))">
+                        <button class="btn btn-primary btn-sm" @onclick="RunNextBatchAsync" disabled="@(_busy || (_preview.TotalExpiredChains == 0 && _preview.IntegrationEvents.TotalEvents == 0 && _preview.IntegrationEvents.TotalDeliveries == 0 && ActiveCheckpoint is null && TotalIndexIssues(_preview.IndexAndCacheReport) == 0))">
                             @(ActiveCheckpoint is not null
                                 ? L["maintenance.resumeBatch"]
                                 : L["maintenance.runBatch"])
@@ -91,6 +91,11 @@
                             </div>
                         </div>
                     </div>
+                </div>
+                <div class="small text-muted mt-3" data-testid="maintenance-integration-events">
+                    @L["maintenance.integrationEventsSummary",
+                        _preview.IntegrationEvents.ChainEvents, _preview.IntegrationEvents.ChainEventDeliveries,
+                        _preview.IntegrationEvents.ExpiredEvents, _preview.IntegrationEvents.ExpiredEventDeliveries]
                 </div>
             </div>
         </div>
@@ -158,6 +163,7 @@
                             <th>@L["maintenance.colMode"]</th>
                             <th>@L["maintenance.colChains"]</th>
                             <th>@L["maintenance.colGuests"]</th>
+                            <th>@L["maintenance.colIntegrationEvents"]</th>
                             <th>@L["maintenance.colBlocked"]</th>
                             <th>@L["maintenance.colIndexes"]</th>
                             <th>@L["maintenance.colDuration"]</th>
@@ -172,6 +178,7 @@
                                 <td>@(r.DryRun ? L["maintenance.modePreview"] : L["maintenance.modeLive"])</td>
                                 <td>@r.ChainsProcessed @(r.Completed ? "" : $"({r.RemainingChains} left)")</td>
                                 <td>@r.GuestsRemoved</td>
+                                <td>@L["maintenance.integrationEventsHistory", (r.IntegrationEvents ?? new()).TotalEvents, (r.IntegrationEvents ?? new()).TotalDeliveries]</td>
                                 <td>@r.BlockedCount</td>
                                 <td>@r.IndexAndCacheIssuesFixed / @r.IndexAndCacheIssuesFound</td>
                                 <td>@r.DurationMs ms</td>
@@ -247,12 +254,18 @@
                     result.GuestsRemoved,
                     result.CarryForwardEntriesWritten,
                     result.IndexAndCacheReport.IssuesFixed].Value;
+                _statusMessage += " " + L["maintenance.integrationEventsSummary",
+                    result.IntegrationEvents.ChainEvents, result.IntegrationEvents.ChainEventDeliveries,
+                    result.IntegrationEvents.ExpiredEvents, result.IntegrationEvents.ExpiredEventDeliveries].Value;
             }
             else
             {
                 _statusMessage = L["maintenance.batchPaused",
                     result.TotalChainsProcessed,
                     result.RemainingChains].Value;
+                _statusMessage += " " + L["maintenance.integrationEventsSummary",
+                    result.IntegrationEvents.ChainEvents, result.IntegrationEvents.ChainEventDeliveries,
+                    result.IntegrationEvents.ExpiredEvents, result.IntegrationEvents.ExpiredEventDeliveries].Value;
             }
 
             await LoadAllAsync();

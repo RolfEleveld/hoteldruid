@@ -81,7 +81,10 @@ public sealed record MaintenancePreviewDto(
     List<MaintenanceBlockedItemDto> BlockedItems,
     List<MaintenanceChainSummaryDto> SampleExpiredChains,
     List<MaintenanceGuestCandidateDto> SampleGuestsToRemove,
-    MaintenanceIndexCacheReportDto IndexAndCacheReport);
+    MaintenanceIndexCacheReportDto IndexAndCacheReport)
+{
+    public MaintenanceIntegrationEventsDto IntegrationEvents { get; init; } = new();
+}
 
 public sealed record MaintenanceCheckpointDto(
     string ResumeToken,
@@ -125,7 +128,11 @@ public sealed record MaintenanceRunResultDto(
     int BlockedCount,
     List<MaintenanceBlockedItemDto> BlockedItems,
     MaintenanceIndexCacheReportDto IndexAndCacheReport,
-    bool IdempotentNoOp);
+    bool IdempotentNoOp)
+{
+    /// <summary>Removed in this batch for a live run; planned removals for a dry run.</summary>
+    public MaintenanceIntegrationEventsDto IntegrationEvents { get; init; } = new();
+}
 
 public sealed record MaintenanceRunHistoryItemDto(
     string RunId,
@@ -151,4 +158,18 @@ public sealed record MaintenanceRunHistoryItemDto(
     int GuestsRemoved,
     int BlockedCount,
     int IndexAndCacheIssuesFound,
-    int IndexAndCacheIssuesFixed);
+    int IndexAndCacheIssuesFixed)
+{
+    public MaintenanceIntegrationEventsDto IntegrationEvents { get; init; } = new();
+}
+
+public sealed record MaintenanceIntegrationEventsDto(
+    int ChainEvents = 0,
+    int ChainEventDeliveries = 0,
+    int ExpiredEvents = 0,
+    int ExpiredEventDeliveries = 0,
+    int RemainingExpiredEvents = 0)
+{
+    public int TotalEvents => ChainEvents + ExpiredEvents;
+    public int TotalDeliveries => ChainEventDeliveries + ExpiredEventDeliveries;
+}

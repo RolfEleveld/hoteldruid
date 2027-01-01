@@ -324,7 +324,8 @@ public static class BillingEndpoints
             string? progressiveId,
             BillingService billing,
             ISystemConfigurationStore configStore,
-            IEnumerable<IEInvoiceFormat> formats) =>
+            IEnumerable<IEInvoiceFormat> formats,
+            IEventPublisher events) =>
         {
             var fmt = formats.FirstOrDefault(f => string.Equals(f.FormatId, "fatturapa", StringComparison.OrdinalIgnoreCase));
             var config = await configStore.GetAsync() ?? new HotelDruid.Shared.Configuration.SystemConfiguration();
@@ -339,6 +340,17 @@ public static class BillingEndpoints
             try
             {
                 var generated = fmt.Generate(doc, config, progressiveId);
+                await events.PublishAsync(
+                    FatturaPaEventTypeContributor.XmlGenerated,
+                    "hoteldruid.addon.fatturapa",
+                    entityType: "billing_document",
+                    entityId: id,
+                    payload: new Dictionary<string, object?>
+                    {
+                        ["documentId"] = id,
+                        ["documentNumber"] = doc.Number,
+                        ["fileName"] = generated.FileName
+                    });
                 return Results.File(System.Text.Encoding.UTF8.GetBytes(generated.Xml), generated.ContentType, generated.FileName);
             }
             catch (InvalidOperationException ex)
@@ -355,6 +367,7 @@ public static class BillingEndpoints
             ISystemConfigurationStore configStore,
             IEnumerable<IEInvoiceFormat> formats,
             IEnumerable<IEInvoiceTransmissionService> transmitters,
+            IEventPublisher events,
             CancellationToken ct) =>
         {
             var fmt = formats.FirstOrDefault(f => string.Equals(f.FormatId, format, StringComparison.OrdinalIgnoreCase));
@@ -371,7 +384,25 @@ public static class BillingEndpoints
             try
             {
                 var generated = fmt.Generate(doc, config, progressiveId);
-                return Results.Ok(await tx.TransmitAsync(generated, config, ct));
+                var txResult = await tx.TransmitAsync(generated, config, ct);
+                if (string.Equals(format, "fatturapa", StringComparison.OrdinalIgnoreCase))
+                {
+                    await events.PublishAsync(
+                        FatturaPaEventTypeContributor.SdiDryRunPrepared,
+                        "hoteldruid.addon.fatturapa",
+                        entityType: "billing_document",
+                        entityId: id,
+                        payload: new Dictionary<string, object?>
+                        {
+                            ["documentId"] = id,
+                            ["documentNumber"] = doc.Number,
+                            ["fileName"] = generated.FileName,
+                            ["dryRun"] = txResult.DryRun,
+                            ["transmitted"] = txResult.Transmitted
+                        },
+                        cancellationToken: ct);
+                }
+                return Results.Ok(txResult);
             }
             catch (InvalidOperationException ex)
             {

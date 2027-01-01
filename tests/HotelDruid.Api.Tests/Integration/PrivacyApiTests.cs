@@ -15,7 +15,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 namespace HotelDruid.Api.Tests.Integration;
 
 [Collection("Sequential")]
-public sealed class PrivacyApiTests : IAsyncLifetime
+public sealed partial class PrivacyApiTests : IAsyncLifetime
 {
     private static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true };
 

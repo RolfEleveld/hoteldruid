@@ -14,7 +14,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 namespace HotelDruid.Api.Tests.Integration;
 
 [Collection("Sequential")]
-public sealed class DataMaintenanceApiTests : IAsyncLifetime
+public sealed partial class DataMaintenanceApiTests : IAsyncLifetime
 {
     private static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true };
 
@@ -108,6 +108,65 @@ public sealed class DataMaintenanceApiTests : IAsyncLifetime
         var lateActivityGuest = await PostAsync<IdName>("/api/clients", new { FirstName = "Late", LastName = "Activity", Email = "late@example.test" });
         var lateActivityBookingId = await SeedSettledBookingChainAsync(store, ledger, chart, lateActivityGuest.Id, room.Id, 2015, month: 3, amount: 150m, paymentYearOverride: 2020);
 
+        // Integration events: a recent event still goes away with the booking or sale it references.
+        var removedChainEvents = new List<string>();
+        var removedExpiredEvents = new List<string>();
+        var keptEvents = new List<string>();
+        var oldEventTime = new DateTime(2016, 6, 1, 10, 0, 0, DateTimeKind.Utc);
+        var recentEventTime = new DateTime(2025, 6, 1, 10, 0, 0, DateTimeKind.Utc);
+        var allLedgerBefore = await ledger.ReadAllAsync();
+
+        foreach (var bid in repeatExpiredBookingIds.Concat(oneTimeOldBookingIds))
+        {
+            var id = "evt_booking_" + bid;
+            await SeedEventAsync(store, id, recentEventTime, "booking", bid, new { bookingId = bid });
+            removedChainEvents.Add(id);
+        }
+        foreach (var pid in repeatExpiredPosIds)
+        {
+            var id = "evt_sale_" + pid;
+            await SeedEventAsync(store, id, recentEventTime, payload: new { details = new { saleId = pid } });
+            removedChainEvents.Add(id);
+        }
+        var paymentJournal = allLedgerBefore.First(e => e.BookingId == repeatExpiredBookingIds[0] && e.EntryType == "payment").JournalId!;
+        await SeedEventAsync(store, "evt_old_payment", oldEventTime, "payment", paymentJournal, new { journalId = paymentJournal });
+        removedChainEvents.Add("evt_old_payment");
+
+        await SeedEventAsync(store, "evt_expired_guest", oldEventTime, "client", repeatGuestIds[0], new { clientId = repeatGuestIds[0] });
+        removedExpiredEvents.Add("evt_expired_guest");
+        await SeedEventAsync(store, "evt_expired_standalone", new DateTime(2016, 12, 31, 23, 59, 59, DateTimeKind.Utc));
+        removedExpiredEvents.Add("evt_expired_standalone");
+        // Events of blocked or not-yet-expired chains remain as long as those chains remain.
+        await SeedEventAsync(store, "evt_old_blocked", oldEventTime, "booking", blockedBookingId);
+        keptEvents.Add("evt_old_blocked");
+        await SeedEventAsync(store, "evt_old_late_activity", oldEventTime, "booking", lateActivityBookingId);
+        keptEvents.Add("evt_old_late_activity");
+
+        foreach (var bid in repeatRecentBookingIds.Concat(new[] { blockedBookingId, lateActivityBookingId }))
+        {
+            var id = "evt_kept_" + bid;
+            await SeedEventAsync(store, id, recentEventTime, "booking", bid, new { bookingId = bid });
+            keptEvents.Add(id);
+        }
+        foreach (var pid in repeatRecentPosIds)
+        {
+            var id = "evt_kept_" + pid;
+            await SeedEventAsync(store, id, recentEventTime, "pos_sale", pid);
+            keptEvents.Add(id);
+        }
+        // The repeat guest remains; an event about the guest alone is not part of an expired booking chain.
+        await SeedEventAsync(store, "evt_kept_guest", recentEventTime, "client", repeatGuestIds[0], new { clientId = repeatGuestIds[0] });
+        keptEvents.Add("evt_kept_guest");
+        await SeedEventAsync(store, "evt_kept_boundary", new DateTime(2017, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        keptEvents.Add("evt_kept_boundary");
+
+        var expectedEvents = new MaintenanceIntegrationEventsDto(
+            ChainEvents: removedChainEvents.Count,
+            ChainEventDeliveries: removedChainEvents.Count * 2,
+            ExpiredEvents: removedExpiredEvents.Count,
+            ExpiredEventDeliveries: removedExpiredEvents.Count * 2);
+        Assert.Equal(13, expectedEvents.ChainEvents);
+
         // Reload caches so store/ledger see all seeded records cleanly
         if (store is ICacheReload sr) await sr.ReloadAsync();
         if (ledger is ICacheReload lr) await lr.ReloadAsync();
@@ -130,6 +189,16 @@ public sealed class DataMaintenanceApiTests : IAsyncLifetime
         Assert.Equal(repeatGuestIds.Count + 2, preview.GuestsKeptCount); // 3 repeat + blocked + lateActivity = 5
         Assert.Contains(2015, preview.PurgedFiscalYears);
         Assert.Contains(2016, preview.PurgedFiscalYears);
+        Assert.Equal(expectedEvents, preview.IntegrationEvents);
+
+        var dryEvents = await PostAsync<MaintenanceRunResultDto>("/api/maintenance/run",
+            new MaintenanceRunRequest(DryRun: true, BatchSize: 100, IncludeRetention: true, IncludeIndexAndCacheValidation: true));
+        Assert.Equal(expectedEvents, dryEvents.IntegrationEvents);
+        foreach (var id in removedChainEvents.Concat(removedExpiredEvents).Concat(keptEvents))
+        {
+            Assert.True(await store.ExistsAsync(IntegrationEventService.EventsCollection, id));
+            Assert.True(await store.ExistsAsync(IntegrationEventService.DeliveriesCollection, id + "_d0"));
+        }
 
         // 2. Execute live maintenance run
         var runResp = await _client.PostAsJsonAsync("/api/maintenance/run", new MaintenanceRunRequest(
@@ -150,6 +219,20 @@ public sealed class DataMaintenanceApiTests : IAsyncLifetime
         Assert.Contains(2015, runResult.CarryForwardFiscalYears);
         Assert.Contains(2016, runResult.CarryForwardFiscalYears);
         Assert.True(runResult.IndexAndCacheReport.MemoryCachesReloaded);
+        Assert.Equal(expectedEvents, runResult.IntegrationEvents);
+        foreach (var id in removedChainEvents.Concat(removedExpiredEvents))
+        {
+            Assert.False(await store.ExistsAsync(IntegrationEventService.EventsCollection, id));
+            Assert.False(await store.ExistsAsync(IntegrationEventService.DeliveriesCollection, id + "_d0"));
+            Assert.False(await store.ExistsAsync(IntegrationEventService.DeliveriesCollection, id + "_d1"));
+            Assert.DoesNotContain(id, (await store.GetIndexAsync(IntegrationEventService.EventsCollection)).Values);
+        }
+        foreach (var id in keptEvents)
+        {
+            Assert.True(await store.ExistsAsync(IntegrationEventService.EventsCollection, id));
+            Assert.True(await store.ExistsAsync(IntegrationEventService.DeliveriesCollection, id + "_d0"));
+            Assert.True(await store.ExistsAsync(IntegrationEventService.DeliveriesCollection, id + "_d1"));
+        }
 
         // Verify repeat guests are ALL kept
         foreach (var gid in repeatGuestIds)
@@ -199,11 +282,14 @@ public sealed class DataMaintenanceApiTests : IAsyncLifetime
         Assert.Equal(0, secondResult.ExpiredPosSalesRemoved);
         Assert.Equal(0, secondResult.GuestsRemoved);
         Assert.Equal(0, secondResult.LedgerEntriesRemoved);
+        Assert.Equal(new MaintenanceIntegrationEventsDto(), secondResult.IntegrationEvents);
 
         // Verify run history was persisted
         var history = await _client.GetFromJsonAsync<List<MaintenanceRunHistoryItemDto>>("/api/maintenance/runs", Json);
         Assert.NotNull(history);
         Assert.True(history.Count >= 2);
+        Assert.Equal(expectedEvents, Assert.Single(history, h => h.RunId == dryEvents.RunId).IntegrationEvents);
+        Assert.Equal(expectedEvents, Assert.Single(history, h => h.RunId == runResult.RunId).IntegrationEvents);
     }
 
     [Fact]

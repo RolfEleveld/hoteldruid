@@ -81,6 +81,20 @@ try
             Console.WriteLine(output);
             break;
         }
+        case "events-retry":
+        {
+            var url = CliArgs.Option(args, "--url") ?? Environment.GetEnvironmentVariable("HOTELDRUID_URL") ?? "";
+            var token = CliArgs.Option(args, "--token") ?? Environment.GetEnvironmentVariable("HOTELDRUID_PAT") ?? "";
+            var subscriptionId = CliArgs.Option(args, "--subscription");
+            var deliveryId = CliArgs.Option(args, "--delivery");
+            var limitRaw = CliArgs.Option(args, "--limit");
+            int? limit = int.TryParse(limitRaw, out var parsedLimit) ? parsedLimit : null;
+            var dryRun = CliArgs.HasFlag(args, "--dry-run");
+            var output = await EventsRetryCli.RunAsync(
+                http, url, token, subscriptionId, deliveryId, limit, dryRun, cancellation);
+            Console.WriteLine(output);
+            break;
+        }
         default:
             Console.Error.WriteLine("Usage: HotelDruid.Manager [tick|check|switch|retest|retry|rollback-all|confirm-mixed|recover|status|dunning-run|data-maintenance] [--root path] [--url url --token pat --property id]");
             return 1;
