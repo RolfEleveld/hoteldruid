@@ -323,7 +323,9 @@ public sealed class ClientIndexKeyValueStoreDecorator : IKeyValueStore, IIndexed
             SecondNationality = source.SecondNationality,
             CreatedAt = source.CreatedAt,
             HostCreated = source.HostCreated,
-            CreatedBy = source.CreatedBy
+            CreatedBy = source.CreatedBy,
+        PrivacyErased = source.PrivacyErased,
+        PrivacyErasedUtc = source.PrivacyErasedUtc
         };
     }
 

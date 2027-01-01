@@ -826,13 +826,13 @@ public class Layer4ApiTests : IAsyncLifetime
         Assert.Equal("4900", sale?.CreditAccount);
         Assert.Equal(3.5, sale?.RunningCashTotal);
 
-        var lines = await ReadAs<List<LedgerLineDto>>(await _client.GetAsync("/api/ledger/lines?from=2026-01-01&to=2026-12-31&unassigned=true"));
+        var lines = await ReadAs<List<LedgerLineDto>>(await _client.GetAsync($"/api/ledger/lines?from={DateTime.UtcNow:yyyy}-01-01&to={DateTime.UtcNow:yyyy}-12-31&unassigned=true"));
         Assert.Contains(lines!, line => line.EntryType == "pos_cash_sale" && line.AccountCode == "1000" && line.Debit == 3.5m && string.IsNullOrEmpty(line.BookingId));
         Assert.Contains(lines!, line => line.EntryType == "pos_cash_sale" && line.AccountCode == "4900" && line.Credit == 3.5m);
 
         var reverse = await _client.PostAsync($"/api/pos-sales/2026/{sale!.Id}/reverse", Json(new { }));
         Assert.Equal(HttpStatusCode.Created, reverse.StatusCode);
-        var reversed = await ReadAs<List<LedgerLineDto>>(await _client.GetAsync("/api/ledger/lines?from=2026-01-01&to=2026-12-31&unassigned=true"));
+        var reversed = await ReadAs<List<LedgerLineDto>>(await _client.GetAsync($"/api/ledger/lines?from={DateTime.UtcNow:yyyy}-01-01&to={DateTime.UtcNow:yyyy}-12-31&unassigned=true"));
         Assert.Contains(reversed!, line => line.EntryType == "pos_cash_reversal" && line.AccountCode == "1000" && line.Credit == 3.5m);
         Assert.Contains(reversed!, line => line.EntryType == "pos_cash_reversal" && line.AccountCode == "4900" && line.Debit == 3.5m);
     }
@@ -886,7 +886,7 @@ public class Layer4ApiTests : IAsyncLifetime
         Assert.Equal(stock.Id, sale?.ArticleId);
         Assert.Equal(1, sale?.Units);
         Assert.Equal(2, (await ReadAs<InventoryRowDto>(await _client.GetAsync($"/api/inventory/{stock.Id}")))!.Quantity);
-        var lines = await ReadAs<List<LedgerLineDto>>(await _client.GetAsync("/api/ledger/lines?from=2026-01-01&to=2026-12-31&unassigned=true"));
+        var lines = await ReadAs<List<LedgerLineDto>>(await _client.GetAsync($"/api/ledger/lines?from={DateTime.UtcNow:yyyy}-01-01&to={DateTime.UtcNow:yyyy}-12-31&unassigned=true"));
         Assert.Contains(lines!, line => line.EntryType == "pos_cash_sale" && line.AccountCode == "4900" && line.Credit == 20m);
 
         var reverse = await _client.PostAsync($"/api/pos-sales/2026/{sale!.Id}/reverse", Json(new { }));

@@ -2027,4 +2027,70 @@
   <data name="dunning.advanced" xml:space="preserve"><value>Issued {0} (level {1}) for invoice {2}.</value></data>
   <data name="dunning.markSentFailed" xml:space="preserve"><value>Could not record notice delivery.</value></data>
   <data name="dunning.markedSent" xml:space="preserve"><value>Recorded notice {0} as sent.</value></data>
+  <data name="Nav.Privacy" xml:space="preserve"><value>Privacy requests</value></data>
+  <data name="privacy.title" xml:space="preserve"><value>Privacy requests</value></data>
+  <data name="privacy.hint" xml:space="preserve"><value>Find a data subject, inspect every place their data lives, export JSON or CSV, rectify personal fields, execute retention-aware erasure, and track GDPR one-month request deadlines.</value></data>
+  <data name="privacy.refresh" xml:space="preserve"><value>Refresh log</value></data>
+  <data name="privacy.findTitle" xml:space="preserve"><value>Find data subject</value></data>
+  <data name="privacy.searchPlaceholder" xml:space="preserve"><value>Name, email, phone, document number, tax code or VAT</value></data>
+  <data name="privacy.search" xml:space="preserve"><value>Search</value></data>
+  <data name="privacy.noMatches" xml:space="preserve"><value>No matching data subjects found.</value></data>
+  <data name="privacy.subject" xml:space="preserve"><value>Subject</value></data>
+  <data name="privacy.kind" xml:space="preserve"><value>Kind</value></data>
+  <data name="privacy.contact" xml:space="preserve"><value>Contact</value></data>
+  <data name="privacy.document" xml:space="preserve"><value>Document / Tax</value></data>
+  <data name="privacy.records" xml:space="preserve"><value>Records</value></data>
+  <data name="privacy.inspect" xml:space="preserve"><value>Inspect data</value></data>
+  <data name="privacy.locationsCount" xml:space="preserve"><value>{0} data location(s)</value></data>
+  <data name="privacy.exportJson" xml:space="preserve"><value>Export JSON</value></data>
+  <data name="privacy.exportCsv" xml:space="preserve"><value>Export CSV (ZIP)</value></data>
+  <data name="privacy.rectify" xml:space="preserve"><value>Rectify data</value></data>
+  <data name="privacy.previewErase" xml:space="preserve"><value>Preview erasure</value></data>
+  <data name="privacy.category" xml:space="preserve"><value>Category</value></data>
+  <data name="privacy.summary" xml:space="preserve"><value>Record</value></data>
+  <data name="privacy.personalFields" xml:space="preserve"><value>Personal fields</value></data>
+  <data name="privacy.retentionHold" xml:space="preserve"><value>Retention hold</value></data>
+  <data name="privacy.eraseAction" xml:space="preserve"><value>Erase action</value></data>
+  <data name="privacy.noHold" xml:space="preserve"><value>None</value></data>
+  <data name="privacy.until" xml:space="preserve"><value>until {0}</value></data>
+  <data name="privacy.rectifyTitle" xml:space="preserve"><value>Rectify personal fields</value></data>
+  <data name="privacy.firstName" xml:space="preserve"><value>First name</value></data>
+  <data name="privacy.lastName" xml:space="preserve"><value>Last name</value></data>
+  <data name="privacy.documentNumber" xml:space="preserve"><value>Document number</value></data>
+  <data name="privacy.emails" xml:space="preserve"><value>Emails (comma-separated)</value></data>
+  <data name="privacy.phones" xml:space="preserve"><value>Phones (comma-separated)</value></data>
+  <data name="privacy.street" xml:space="preserve"><value>Street</value></data>
+  <data name="privacy.postalCode" xml:space="preserve"><value>Postal code</value></data>
+  <data name="privacy.city" xml:space="preserve"><value>City</value></data>
+  <data name="privacy.country" xml:space="preserve"><value>Country</value></data>
+  <data name="privacy.reason" xml:space="preserve"><value>Reason / note</value></data>
+  <data name="privacy.reasonPlaceholder" xml:space="preserve"><value>Optional audit note</value></data>
+  <data name="privacy.saveRectify" xml:space="preserve"><value>Save rectification</value></data>
+  <data name="privacy.cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="privacy.erasePreviewTitle" xml:space="preserve"><value>Erasure preview</value></data>
+  <data name="privacy.eraseSummaryCounts" xml:space="preserve"><value>Delete: {0}, Anonymize: {1}, Retain (held): {2}, Already erased: {3}.</value></data>
+  <data name="privacy.eraseConfirmLabel" xml:space="preserve"><value>I confirm executing this erasure plan. Records with active legal holds will remain retained.</value></data>
+  <data name="privacy.executeErase" xml:space="preserve"><value>Execute erasure</value></data>
+  <data name="privacy.logTitle" xml:space="preserve"><value>Privacy request log</value></data>
+  <data name="privacy.filterAll" xml:space="preserve"><value>All</value></data>
+  <data name="privacy.filterOpen" xml:space="preserve"><value>Open</value></data>
+  <data name="privacy.filterOverdue" xml:space="preserve"><value>Overdue</value></data>
+  <data name="privacy.filterCompleted" xml:space="preserve"><value>Completed</value></data>
+  <data name="privacy.noRequests" xml:space="preserve"><value>No privacy requests recorded yet.</value></data>
+  <data name="privacy.reqType" xml:space="preserve"><value>Type</value></data>
+  <data name="privacy.requestedDate" xml:space="preserve"><value>Requested</value></data>
+  <data name="privacy.dueDate" xml:space="preserve"><value>Due (+1 month)</value></data>
+  <data name="privacy.status" xml:space="preserve"><value>Status</value></data>
+  <data name="privacy.handledBy" xml:space="preserve"><value>Handled by</value></data>
+  <data name="privacy.actionSummary" xml:space="preserve"><value>Action</value></data>
+  <data name="privacy.overdue" xml:space="preserve"><value>Overdue</value></data>
+  <data name="privacy.markCompleted" xml:space="preserve"><value>Complete</value></data>
+  <data name="privacy.notFound" xml:space="preserve"><value>Data subject not found.</value></data>
+  <data name="privacy.exportStarted" xml:space="preserve"><value>Export downloaded and logged.</value></data>
+  <data name="privacy.exportFailed" xml:space="preserve"><value>Export download failed.</value></data>
+  <data name="privacy.rectifyFailed" xml:space="preserve"><value>Could not save rectification.</value></data>
+  <data name="privacy.rectifySaved" xml:space="preserve"><value>Rectification saved ({0} field(s) updated).</value></data>
+  <data name="privacy.eraseFailed" xml:space="preserve"><value>Erasure failed.</value></data>
+  <data name="privacy.eraseCompleted" xml:space="preserve"><value>Erasure completed: deleted {0}, anonymized {1}, retained {2}.</value></data>
+  <data name="privacy.requestUpdated" xml:space="preserve"><value>Privacy request updated.</value></data>
 </root>

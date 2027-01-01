@@ -219,7 +219,8 @@ public static class CompactMcp
         ["status"] = "system",
         ["settings"] = "system",
         ["channels"] = "channels",
-        ["pat"] = "pat"
+        ["pat"] = "pat",
+        ["privacy"] = "privacy"
     };
 
     public static string DerivedArea(McpToolDefinition def)
@@ -244,6 +245,7 @@ public static class CompactMcp
         ["money"] = "Desk money: payments, cash, POS, expenses",
         ["link"] = "Sync between hotel desks",
         ["access"] = "Access, users, roles",
+        ["privacy"] = "GDPR privacy requests, exports, rectification, and erasure",
         ["documents"] = "Documents and templates",
         ["messages"] = "Messages and dispatch",
         ["inbox"] = "Received inbox",

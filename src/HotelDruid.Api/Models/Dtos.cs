@@ -249,6 +249,8 @@ public class ClientStorageModel
     public DateTime? CreatedAt { get; set; }
     public string? HostCreated { get; set; }
     public int? CreatedBy { get; set; }
+    public bool PrivacyErased { get; set; }
+    public DateTime? PrivacyErasedUtc { get; set; }
 }
 
 public class UserPrivilegeStorageModel

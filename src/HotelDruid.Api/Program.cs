@@ -162,6 +162,8 @@ builder.Services.AddSingleton<IBillingClock, SystemBillingClock>();
 builder.Services.AddSingleton<BillingSequenceStore>();
 builder.Services.AddSingleton<BillingFault>();
 builder.Services.AddSingleton<BillingWriteAhead>();
+builder.Services.AddSingleton<IRetentionRuleProvider, CoreRetentionRuleProvider>();
+builder.Services.AddSingleton<PrivacyService>();
 builder.Services.AddSingleton<BillingService>();
 // Optional billing add-ons (e.g. Italian FatturaPA) are not referenced at compile time and are not
 // loaded here. BillingAddOnLoader loads an add-on from the app folder only when it is enabled with a valid registration.
@@ -5286,6 +5288,7 @@ HotelDruid.Channels.ChannelEndpoints.Map(
 UpdateEndpoints.Map(app);
 TariffManagementEndpoints.Map(app);
 BillingEndpoints.Map(app);
+PrivacyEndpoints.Map(app);
 
 static bool SamePolicy(CancellationPolicyDto left, CancellationPolicyDto right)
     => System.Text.Json.JsonSerializer.Serialize(CancellationPolicyEvaluator.Normalize(left))
