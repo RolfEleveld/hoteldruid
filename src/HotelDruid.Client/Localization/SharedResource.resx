@@ -2093,4 +2093,16 @@
   <data name="privacy.eraseFailed" xml:space="preserve"><value>Erasure failed.</value></data>
   <data name="privacy.eraseCompleted" xml:space="preserve"><value>Erasure completed: deleted {0}, anonymized {1}, retained {2}.</value></data>
   <data name="privacy.requestUpdated" xml:space="preserve"><value>Privacy request updated.</value></data>
+  <data name="privacy.anonymousBadge" xml:space="preserve"><value>Anonymized</value></data>
+  <data name="privacy.retention.title" xml:space="preserve"><value>Retention periods</value></data>
+  <data name="privacy.retention.hint" xml:space="preserve"><value>Invoices, accounting records and dunning notices are retained for 10 years by default.</value></data>
+  <data name="privacy.retention.invoices" xml:space="preserve"><value>Invoices and credit notes (years)</value></data>
+  <data name="privacy.retention.accounting" xml:space="preserve"><value>Accounting and payments (years)</value></data>
+  <data name="privacy.retention.dunning" xml:space="preserve"><value>Dunning notices (years)</value></data>
+  <data name="privacy.retention.registration" xml:space="preserve"><value>Guest registration (years)</value></data>
+  <data name="privacy.retention.registrationHint" xml:space="preserve"><value>Leave empty to follow the active registration standard.</value></data>
+  <data name="privacy.retention.save" xml:space="preserve"><value>Save retention periods</value></data>
+  <data name="privacy.retention.invalid" xml:space="preserve"><value>Enter whole numbers of years between 0 and 100.</value></data>
+  <data name="privacy.retention.failed" xml:space="preserve"><value>Could not save retention periods.</value></data>
+  <data name="privacy.retention.saved" xml:space="preserve"><value>Retention periods saved.</value></data>
 </root>

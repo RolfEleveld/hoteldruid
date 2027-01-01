@@ -82,6 +82,14 @@ public sealed class PrivacySettingsDto
 
     /// <summary>Years to retain dunning notices from issue date. Null uses conservative default (10).</summary>
     public int? DunningRetentionYears { get; set; }
+
+    public string? Validate()
+    {
+        foreach (var years in new[] { InvoiceRetentionYears, AccountingRetentionYears, GuestRegistrationRetentionYears, DunningRetentionYears })
+            if (years is < 0 or > 100)
+                return "Retention periods must be whole numbers of years between 0 and 100.";
+        return null;
+    }
 }
 
 /// <summary>
@@ -196,7 +204,9 @@ public sealed record PrivacyDataMapDto(
     PrivacyClientFieldsDto? Client,
     List<PrivacyDataLocationDto> Locations,
     Dictionary<string, int> CountsByCategory,
-    List<string> LinkReplicationNotes);
+    List<string> LinkReplicationNotes,
+    bool PrivacyErased = false,
+    string? AnonymousReference = null);
 
 public sealed record PrivacyRectifyRequest(
     PrivacyClientFieldsDto Fields,

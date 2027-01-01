@@ -2087,4 +2087,16 @@
   <data name="privacy.eraseFailed" xml:space="preserve"><value>Cancellazione non riuscita.</value></data>
   <data name="privacy.eraseCompleted" xml:space="preserve"><value>Cancellazione completata: {0} eliminati, {1} anonimizzati, {2} conservati.</value></data>
   <data name="privacy.requestUpdated" xml:space="preserve"><value>Richiesta privacy aggiornata.</value></data>
+  <data name="privacy.anonymousBadge" xml:space="preserve"><value>Anonimizzato</value></data>
+  <data name="privacy.retention.title" xml:space="preserve"><value>Periodi di conservazione</value></data>
+  <data name="privacy.retention.hint" xml:space="preserve"><value>Fatture, registri contabili e solleciti vengono conservati per 10 anni per impostazione predefinita.</value></data>
+  <data name="privacy.retention.invoices" xml:space="preserve"><value>Fatture e note di credito (anni)</value></data>
+  <data name="privacy.retention.accounting" xml:space="preserve"><value>Contabilità e pagamenti (anni)</value></data>
+  <data name="privacy.retention.dunning" xml:space="preserve"><value>Solleciti (anni)</value></data>
+  <data name="privacy.retention.registration" xml:space="preserve"><value>Registrazione ospiti (anni)</value></data>
+  <data name="privacy.retention.registrationHint" xml:space="preserve"><value>Lasciare vuoto per seguire lo standard di registrazione attivo.</value></data>
+  <data name="privacy.retention.save" xml:space="preserve"><value>Salva periodi di conservazione</value></data>
+  <data name="privacy.retention.invalid" xml:space="preserve"><value>Inserire un numero intero di anni tra 0 e 100.</value></data>
+  <data name="privacy.retention.failed" xml:space="preserve"><value>Impossibile salvare i periodi di conservazione.</value></data>
+  <data name="privacy.retention.saved" xml:space="preserve"><value>Periodi di conservazione salvati.</value></data>
 </root>

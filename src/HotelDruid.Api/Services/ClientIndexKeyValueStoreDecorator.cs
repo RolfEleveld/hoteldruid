@@ -325,7 +325,8 @@ public sealed class ClientIndexKeyValueStoreDecorator : IKeyValueStore, IIndexed
             HostCreated = source.HostCreated,
             CreatedBy = source.CreatedBy,
         PrivacyErased = source.PrivacyErased,
-        PrivacyErasedUtc = source.PrivacyErasedUtc
+        PrivacyErasedUtc = source.PrivacyErasedUtc,
+        AnonymousReference = source.AnonymousReference
         };
     }
 

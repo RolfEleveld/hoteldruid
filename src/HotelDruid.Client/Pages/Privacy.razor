@@ -63,7 +63,7 @@
                     @foreach (var m in matches)
                     {
                         <tr data-testid="@($"match-row-{m.SubjectId}")">
-                            <td><strong>@(m.DisplayName ?? m.SubjectId)</strong><br /><span class="text-muted small">@m.SubjectId</span></td>
+                            <td><strong>@Show(m.DisplayName ?? m.SubjectId)</strong><br /><span class="text-muted small">@m.SubjectId</span></td>
                             <td>@m.SubjectKind</td>
                             <td>@(string.Join(" / ", new[] { m.Email, m.Phone }.Where(s => !string.IsNullOrWhiteSpace(s))))</td>
                             <td>@(string.Join(" / ", new[] { m.DocumentNumber, m.TaxCode, m.VatNumber }.Where(s => !string.IsNullOrWhiteSpace(s))))</td>
@@ -88,7 +88,13 @@
         <div class="card-body">
             <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-2">
                 <div>
-                    <h5 class="card-title mb-0">@(dataMap.DisplayName ?? dataMap.SubjectId)</h5>
+                    <h5 class="card-title mb-0" data-testid="privacy-subject-name">
+                        @(dataMap.DisplayName is null ? dataMap.SubjectId : HotelDruid.Shared.AnonymousGuest.Localize(dataMap.DisplayName))
+                        @if (dataMap.PrivacyErased)
+                        {
+                            <span class="badge bg-secondary ms-1" data-testid="privacy-anonymous">@L["privacy.anonymousBadge", "Anonymized"]</span>
+                        }
+                    </h5>
                     <span class="text-muted small">@dataMap.SubjectId (@dataMap.SubjectKind) &middot; @L["privacy.locationsCount", dataMap.Locations.Count]</span>
                 </div>
                 <div class="d-flex flex-wrap gap-2">
@@ -98,7 +104,7 @@
                     <button class="btn btn-outline-primary btn-sm" data-testid="privacy-export-csv" @onclick='() => ExportAsync("csv")' disabled="@busy">
                         @L["privacy.exportCsv", "Export CSV (ZIP)"]
                     </button>
-                    @if (dataMap.Client is not null)
+                    @if (dataMap.Client is not null && !dataMap.PrivacyErased)
                     {
                         <button class="btn btn-outline-secondary btn-sm" data-testid="privacy-toggle-rectify" @onclick="ToggleRectify">
                             @L["privacy.rectify", "Rectify data"]
@@ -130,7 +136,7 @@
                     {
                         <tr data-testid="@($"loc-{loc.Collection}-{loc.RecordId}")">
                             <td><code>@loc.Category</code></td>
-                            <td>@loc.Summary<br /><span class="text-muted small">@loc.Collection / @loc.RecordId</span></td>
+                            <td>@Show(loc.Summary)<br /><span class="text-muted small">@loc.Collection / @loc.RecordId</span></td>
                             <td class="small">@(loc.PersonalFields.Count == 0 ? "-" : string.Join(", ", loc.PersonalFields))</td>
                             <td class="small">
                                 @if (loc.Holds.Count == 0)
@@ -299,7 +305,7 @@
                     {
                         <tr class="@(r.IsOverdue ? "table-danger" : "")" data-testid="@($"request-row-{r.Id}")">
                             <td><code>@r.Type</code></td>
-                            <td>@(r.SubjectSummary ?? r.SubjectId)<br /><span class="text-muted small">@r.SubjectId</span></td>
+                            <td>@Show(r.SubjectSummary ?? r.SubjectId)<br /><span class="text-muted small">@r.SubjectId</span></td>
                             <td>@r.RequestedDate.ToString("yyyy-MM-dd")</td>
                             <td>@r.DueDate.ToString("yyyy-MM-dd")</td>
                             <td>
@@ -330,7 +336,10 @@
     </div>
 </div>
 
+<PrivacyRetentionSettings />
+
 @code {
+    private static string Show(string value) => HotelDruid.Shared.AnonymousGuest.Localize(value);
     private string searchQuery = "";
     private bool hasSearched;
     private bool busy;

@@ -140,6 +140,18 @@ public static class PrivacyEndpoints
             var overview = await privacy.GetRetentionOverviewAsync();
             return Results.Ok(overview);
         });
+
+        app.MapPut("/api/privacy/retention-rules", async (PrivacyService privacy, PrivacySettingsDto settings) =>
+        {
+            try
+            {
+                return Results.Ok(await privacy.SaveRetentionSettingsAsync(settings));
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
     }
 
     private static string ResolveActor(HttpContext http)

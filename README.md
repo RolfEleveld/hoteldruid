@@ -313,6 +313,6 @@ HotelDruid includes a core, Administrator-only GDPR privacy API (`/api/privacy/.
 - Search for a data subject by name, email, phone, document number, tax code, or VAT number and inspect a complete data map across every store collection.
 - Export all data for a subject as structured JSON or a ZIP of CSV files without inventing placeholder data.
 - Rectify personal fields without mutating immutable issued invoice snapshots.
-- Preview and execute retention-aware, idempotent erasure that respects legal holds and keeps accounting invariants intact.
+- Preview and execute retention-aware, idempotent erasure that respects legal holds and keeps accounting invariants intact. Erasure replaces the guest with an anonymous guest and a stable ANON- reference, clears other personal fields, and keeps bookings and invoices linked to that client. Issued invoice snapshots remain unchanged.
 - Track privacy requests in file storage with automatic one-month due dates and on-read overdue highlighting (no background timers).
-- Core ships conservative configurable retention defaults (10 years for invoices, accounting records, and dunning notices; active registration standard for guest registrations); country compliance add-ons can contribute national rules via `IRetentionRuleProvider`.
+- Core ships conservative retention defaults, configurable in SystemConfiguration.Privacy and editable by administrators on the Privacy requests and Setup screens (10 years for invoices, accounting records, and dunning notices; active registration standard for guest registrations); country compliance add-ons can contribute national rules via `IRetentionRuleProvider`.

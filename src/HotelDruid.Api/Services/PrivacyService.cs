@@ -88,6 +88,30 @@ public sealed class PrivacyService
                 .ToList());
     }
 
+    private static readonly SemaphoreSlim RetentionSaveGate = new(1, 1);
+
+    public async Task<PrivacyRetentionOverviewDto> SaveRetentionSettingsAsync(PrivacySettingsDto settings)
+    {
+        if (settings is null)
+            throw new InvalidOperationException("Retention settings are required.");
+        var error = settings.Validate();
+        if (error is not null)
+            throw new InvalidOperationException(error);
+
+        await RetentionSaveGate.WaitAsync();
+        try
+        {
+            var config = await _configStore.GetAsync() ?? new HotelDruid.Shared.Configuration.SystemConfiguration();
+            config.Privacy = settings;
+            await _configStore.SaveAsync(config);
+        }
+        finally
+        {
+            RetentionSaveGate.Release();
+        }
+        return await GetRetentionOverviewAsync();
+    }
+
     // ---------- 1. Find data subjects ----------
 
     public async Task<List<PrivacySubjectMatchDto>> FindSubjectsAsync(string query)
@@ -130,7 +154,7 @@ public sealed class PrivacyService
                 SubjectId: subjectId,
                 SubjectKind: "Client",
                 ClientId: id,
-                DisplayName: FormatClientName(c) ?? (c.PrivacyErased ? "(Erased client)" : id),
+                DisplayName: FormatClientName(c) ?? (c.PrivacyErased ? AnonymousGuest.Format(AnonymousGuest.Reference(id)) : id),
                 Email: emails.FirstOrDefault(),
                 Phone: phones.FirstOrDefault(),
                 DocumentNumber: NonEmpty(c.DocumentNumber),
@@ -217,7 +241,9 @@ public sealed class PrivacyService
             Client: bundle.Client is null ? null : ToClientFields(bundle.Client),
             Locations: locations,
             CountsByCategory: counts,
-            LinkReplicationNotes: bundle.LinkNotes);
+            LinkReplicationNotes: bundle.LinkNotes,
+            PrivacyErased: bundle.Client?.PrivacyErased ?? false,
+            AnonymousReference: bundle.Client?.AnonymousReference);
     }
 
     // ---------- 3. Export (JSON & CSV ZIP) ----------
@@ -430,6 +456,8 @@ public sealed class PrivacyService
         if (bundle.Client is not null && !string.IsNullOrWhiteSpace(bundle.ClientId))
         {
             var c = bundle.Client;
+            if (c.PrivacyErased)
+                throw new InvalidOperationException("An anonymized client cannot be rectified.");
             if (!c.PrivacyErased && string.IsNullOrWhiteSpace(fields.LastName))
                 throw new InvalidOperationException("LastName is required for an active client record.");
 
@@ -567,7 +595,7 @@ public sealed class PrivacyService
         if (items.Any(i => i.Action == PrivacyEraseAction.Retain))
             notes.Add("Records marked 'retain' are protected by active retention holds and will not be altered.");
         if (items.Any(i => i.Action == PrivacyEraseAction.Anonymize))
-            notes.Add("Records marked 'anonymize' have personal fields cleared (set to empty, no placeholders) while preserving structural/financial integrity.");
+            notes.Add("Records marked 'anonymize' replace the identity with an anonymous guest and a stable anonymous reference. Other personal fields are cleared while preserving structural/financial integrity.");
 
         return new PrivacyErasePreviewDto(
             SubjectId: bundle.SubjectId,
@@ -641,6 +669,20 @@ public sealed class PrivacyService
                         break;
                 }
             }
+            if (locations.Any(l => l.Collection == "clients"
+                && (l.ProposedEraseAction == PrivacyEraseAction.Anonymize || l.ProposedEraseAction == PrivacyEraseAction.AlreadyErased)))
+            {
+                var previousRequests = await ReadCollectionAsync<PrivacyRequestStorage>(RequestCollection);
+                foreach (var (requestId, previousRequest) in previousRequests)
+                {
+                    if (string.Equals(previousRequest.SubjectId, bundle.SubjectId, StringComparison.OrdinalIgnoreCase)
+                        && previousRequest.SubjectSummary != MarkerFor(bundle))
+                    {
+                        previousRequest.SubjectSummary = MarkerFor(bundle);
+                        await _store.PutAsync(RequestCollection, requestId, previousRequest);
+                    }
+                }
+            }
             return true;
         });
 
@@ -656,7 +698,7 @@ public sealed class PrivacyService
             request.RequestId,
             PrivacyRequestType.Erase,
             bundle.SubjectId,
-            bundle.DisplayName,
+            MarkerFor(bundle),
             handledBy,
             actionSummary);
 
@@ -836,7 +878,7 @@ public sealed class PrivacyService
             if (client is null)
                 return null;
             clientId = rawId;
-            displayName = FormatClientName(client) ?? (client.PrivacyErased ? "(Erased client)" : rawId);
+            displayName = FormatClientName(client) ?? (client.PrivacyErased ? AnonymousGuest.Format(AnonymousGuest.Reference(rawId)) : rawId);
         }
         else if (kind == "Payer")
         {
@@ -1111,7 +1153,6 @@ public sealed class PrivacyService
 
         var retainedPayerIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var retainedDebtorIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var anyRetainedReferenceToClient = false;
 
         // 1. Issued & draft billing documents
         foreach (var (id, doc, issued) in bundle.Documents)
@@ -1139,7 +1180,6 @@ public sealed class PrivacyService
                 action = PrivacyEraseAction.Retain;
                 if (!string.IsNullOrWhiteSpace(doc.PayerId)) retainedPayerIds.Add(doc.PayerId);
                 if (!string.IsNullOrWhiteSpace(doc.DebtorId)) retainedDebtorIds.Add(doc.DebtorId);
-                anyRetainedReferenceToClient = true;
             }
             else if (pii.Count == 0)
             {
@@ -1148,7 +1188,6 @@ public sealed class PrivacyService
             else
             {
                 action = PrivacyEraseAction.Anonymize;
-                anyRetainedReferenceToClient = true;
             }
 
             locations.Add(new PrivacyDataLocationDto(
@@ -1183,17 +1222,14 @@ public sealed class PrivacyService
             if (holds.Count > 0)
             {
                 action = PrivacyEraseAction.Retain;
-                anyRetainedReferenceToClient = true;
             }
             else if (pii.Count == 0)
             {
                 action = PrivacyEraseAction.AlreadyErased;
-                anyRetainedReferenceToClient = true;
             }
             else
             {
                 action = PrivacyEraseAction.Anonymize;
-                anyRetainedReferenceToClient = true;
             }
 
             locations.Add(new PrivacyDataLocationDto(
@@ -1223,7 +1259,6 @@ public sealed class PrivacyService
             }
             else
             {
-                anyRetainedReferenceToClient = true;
                 action = pii.Count == 0 ? PrivacyEraseAction.AlreadyErased : PrivacyEraseAction.Anonymize;
             }
 
@@ -1258,7 +1293,6 @@ public sealed class PrivacyService
             if (holds.Count > 0)
             {
                 action = PrivacyEraseAction.Retain;
-                anyRetainedReferenceToClient = true;
             }
             else
             {
@@ -1308,7 +1342,6 @@ public sealed class PrivacyService
             if (isHeld)
             {
                 action = PrivacyEraseAction.Retain;
-                anyRetainedReferenceToClient = true;
             }
             else if (pii.Count == 0)
             {
@@ -1337,7 +1370,7 @@ public sealed class PrivacyService
         foreach (var (id, d) in bundle.Debtors)
         {
             var pii = new List<string>();
-            if (!string.IsNullOrWhiteSpace(d.Name)) pii.Add("name");
+            if (!string.IsNullOrWhiteSpace(AnonymousGuest.OtherwisePersonal(d.Name))) pii.Add("name");
             if (!string.IsNullOrWhiteSpace(d.DunningPauseReason)) pii.Add("dunningPauseReason");
             var isHeld = retainedDebtorIds.Contains(id);
             string action = isHeld ? PrivacyEraseAction.Retain
@@ -1380,7 +1413,7 @@ public sealed class PrivacyService
         {
             var holds = EvaluateHolds(new PrivacyRetentionContext(PrivacyRecordCategory.Payment, id, mh.Date, Configuration: bundle.Configuration), asOf);
             var pii = new List<string>();
-            if (!string.IsNullOrWhiteSpace(mh.Person)) pii.Add("person");
+            if (!string.IsNullOrWhiteSpace(AnonymousGuest.OtherwisePersonal(mh.Person))) pii.Add("person");
             if (!string.IsNullOrWhiteSpace(mh.Description)) pii.Add("description");
             var action = holds.Count > 0 ? PrivacyEraseAction.Retain : (pii.Count == 0 ? PrivacyEraseAction.AlreadyErased : PrivacyEraseAction.Anonymize);
             locations.Add(new PrivacyDataLocationDto(PrivacyRecordCategory.Payment, "money_history", id,
@@ -1402,7 +1435,6 @@ public sealed class PrivacyService
                 HasLegalHold: true,
                 Holds: holds,
                 ProposedEraseAction: PrivacyEraseAction.Retain));
-            anyRetainedReferenceToClient = true;
         }
 
         // 10. Dunning documents
@@ -1411,7 +1443,7 @@ public sealed class PrivacyService
             var refDate = DateOnly.FromDateTime(dd.CreatedUtc);
             var holds = EvaluateHolds(new PrivacyRetentionContext(PrivacyRecordCategory.Dunning, id, refDate, Configuration: bundle.Configuration), asOf);
             var pii = new List<string>();
-            if (!string.IsNullOrWhiteSpace(dd.PayerName)) pii.Add("payerName");
+            if (!string.IsNullOrWhiteSpace(AnonymousGuest.OtherwisePersonal(dd.PayerName))) pii.Add("payerName");
             if (!string.IsNullOrWhiteSpace(dd.SentNote)) pii.Add("sentNote");
             var action = holds.Count > 0 ? PrivacyEraseAction.Retain : (pii.Count == 0 ? PrivacyEraseAction.AlreadyErased : PrivacyEraseAction.Anonymize);
             locations.Add(new PrivacyDataLocationDto(PrivacyRecordCategory.Dunning, BillingService.DunningDocumentCollection, id,
@@ -1487,24 +1519,22 @@ public sealed class PrivacyService
                 holds.Add(new PrivacyRetentionHold("core:active-stay", "core", "Client has an active or upcoming stay.", PrivacyEraseAction.Retain));
                 action = PrivacyEraseAction.Retain;
             }
-            else if (bundle.Client.PrivacyErased && pii.Count == 0)
+            else if (bundle.Client.PrivacyErased && pii.Count == 0 && AnonymousGuest.IsMarker(bundle.Client.LastName))
             {
                 action = PrivacyEraseAction.AlreadyErased;
             }
-            else if (anyRetainedReferenceToClient)
-            {
-                action = pii.Count == 0 ? PrivacyEraseAction.AlreadyErased : PrivacyEraseAction.Anonymize;
-            }
             else
             {
-                action = PrivacyEraseAction.Delete;
+                // GDPR replaces every requested client with a stable anonymous identity.
+                // Permanent removal belongs to the separate retention cleanup.
+                action = PrivacyEraseAction.Anonymize;
             }
 
             locations.Insert(0, new PrivacyDataLocationDto(
                 Category: PrivacyRecordCategory.ClientProfile,
                 Collection: "clients",
                 RecordId: bundle.ClientId,
-                Summary: $"Client profile {FormatClientName(bundle.Client) ?? (bundle.Client.PrivacyErased ? "(Erased)" : bundle.ClientId)}",
+                Summary: $"Client profile {FormatClientName(bundle.Client) ?? (bundle.Client.PrivacyErased ? MarkerFor(bundle) : bundle.ClientId)}",
                 ReferenceDate: bundle.Client.CreatedAt.HasValue ? DateOnly.FromDateTime(bundle.Client.CreatedAt.Value) : null,
                 PersonalFields: pii,
                 HasLegalHold: holds.Count > 0,
@@ -1540,8 +1570,8 @@ public sealed class PrivacyService
             {
                 var c = await _store.GetAsync<ClientStorageModel>("clients", id);
                 if (c is null) return false;
-                if (c.PrivacyErased && CollectClientPersonalFields(c).Count == 0) return false;
-                ClearClientPii(c, nowUtc);
+                if (c.PrivacyErased && CollectClientPersonalFields(c).Count == 0 && AnonymousGuest.IsMarker(c.LastName)) return false;
+                ClearClientPii(c, nowUtc, id);
                 await _store.PutAsync("clients", id, c);
                 return true;
             }
@@ -1571,7 +1601,8 @@ public sealed class PrivacyService
                 // Non-legal working copy only; billing_issued is never modified.
                 var doc = await _store.GetAsync<BillingDocumentStorage>(BillingService.DocumentCollection, id);
                 if (doc is null) return false;
-                var changed = ClearPartySnapshot(doc.Payer) | ClearPartySnapshot(doc.InvoiceRecipient);
+                var marker = MarkerFor(bundle);
+                var changed = ClearPartySnapshot(doc.Payer, marker) | ClearPartySnapshot(doc.InvoiceRecipient, marker);
                 if (!changed) return false;
                 await _store.PutAsync(BillingService.DocumentCollection, id, doc);
                 return true;
@@ -1580,7 +1611,7 @@ public sealed class PrivacyService
             {
                 var p = await _store.GetAsync<BillingPayerStorage>(BillingService.PayerCollection, id);
                 if (p is null || CollectPayerFields(p).Count == 0) return false;
-                p.Name = null; p.Street = null; p.StreetNumber = null; p.PostalCode = null;
+                p.Name = MarkerFor(bundle); p.Street = null; p.StreetNumber = null; p.PostalCode = null;
                 p.City = null; p.Region = null; p.Country = null; p.VatNumber = null;
                 p.TaxId = null; p.CodiceFiscale = null; p.SdiCode = null; p.Pec = null; p.Nif = null;
                 await _store.PutAsync(BillingService.PayerCollection, id, p);
@@ -1589,8 +1620,8 @@ public sealed class PrivacyService
             case BillingService.DebtorCollection:
             {
                 var d = await _store.GetAsync<BillingDebtorStorage>(BillingService.DebtorCollection, id);
-                if (d is null || (d.Name is null && d.DunningPauseReason is null)) return false;
-                d.Name = null;
+                if (d is null || (AnonymousGuest.OtherwisePersonal(d.Name) is null && d.DunningPauseReason is null)) return false;
+                d.Name = MarkerFor(bundle);
                 d.DunningPauseReason = null;
                 await _store.PutAsync(BillingService.DebtorCollection, id, d);
                 return true;
@@ -1614,8 +1645,8 @@ public sealed class PrivacyService
             case "money_history":
             {
                 var mh = await _store.GetAsync<MoneyHistoryStorageModel>("money_history", id);
-                if (mh is null || (mh.Person is null && mh.Description is null)) return false;
-                mh.Person = null;
+                if (mh is null || (AnonymousGuest.OtherwisePersonal(mh.Person) is null && mh.Description is null)) return false;
+                mh.Person = mh.Person is null ? null : MarkerFor(bundle);
                 mh.Description = null;
                 await _store.PutAsync("money_history", id, mh);
                 return true;
@@ -1623,8 +1654,8 @@ public sealed class PrivacyService
             case BillingService.DunningDocumentCollection:
             {
                 var dd = await _store.GetAsync<BillingDunningDocumentStorage>(BillingService.DunningDocumentCollection, id);
-                if (dd is null || (dd.PayerName is null && dd.SentNote is null)) return false;
-                dd.PayerName = null;
+                if (dd is null || (AnonymousGuest.OtherwisePersonal(dd.PayerName) is null && dd.SentNote is null)) return false;
+                dd.PayerName = MarkerFor(bundle);
                 dd.SentNote = null;
                 await _store.PutAsync(BillingService.DunningDocumentCollection, id, dd);
                 return true;
@@ -1862,6 +1893,7 @@ public sealed class PrivacyService
     private static bool ClientMatchesQuery(string id, ClientStorageModel c, string q)
     {
         if (MatchesToken(id, q)
+            || (c.PrivacyErased && AnonymousGuest.MatchesLocalizedSearch(c.LastName, q))
             || MatchesToken(c.FirstName, q)
             || MatchesToken(c.LastName, q)
             || MatchesToken(c.Nickname, q)
@@ -1960,7 +1992,9 @@ public sealed class PrivacyService
     {
         var fields = new List<string>();
         void Add(string name, string? val) { if (!string.IsNullOrWhiteSpace(val)) fields.Add(name); }
-        Add("firstName", c.FirstName); Add("lastName", c.LastName); Add("nickname", c.Nickname);
+        Add("firstName", c.FirstName);
+        Add("lastName", c.PrivacyErased ? AnonymousGuest.OtherwisePersonal(c.LastName) : c.LastName);
+        Add("nickname", c.Nickname);
         Add("gender", c.Gender); Add("title", c.Title);
         if (c.DateOfBirth.HasValue) fields.Add("dateOfBirth");
         Add("birthCity", c.BirthCity); Add("birthRegion", c.BirthRegion); Add("birthNation", c.BirthNation);
@@ -1975,9 +2009,13 @@ public sealed class PrivacyService
         return fields;
     }
 
-    private static void ClearClientPii(ClientStorageModel c, DateTime nowUtc)
+    private static string MarkerFor(SubjectBundle bundle)
+        => AnonymousGuest.Format(bundle.Client?.AnonymousReference ?? AnonymousGuest.Reference(bundle.ClientId ?? bundle.SubjectId));
+
+    private static void ClearClientPii(ClientStorageModel c, DateTime nowUtc, string id)
     {
-        c.LastName = null; c.FirstName = null; c.Nickname = null; c.Gender = null; c.Title = null;
+        c.AnonymousReference ??= AnonymousGuest.Reference(id);
+        c.LastName = AnonymousGuest.Format(c.AnonymousReference); c.FirstName = null; c.Nickname = null; c.Gender = null; c.Title = null;
         c.DateOfBirth = null; c.BirthCity = null; c.BirthRegion = null; c.BirthNation = null;
         c.DocumentNumber = null; c.DocumentExpiry = null; c.DocumentType = null;
         c.DocumentCity = null; c.DocumentRegion = null; c.DocumentNation = null;
@@ -1996,7 +2034,7 @@ public sealed class PrivacyService
     {
         var fields = new List<string>();
         void Add(string name, string? val) { if (!string.IsNullOrWhiteSpace(val)) fields.Add(name); }
-        Add("name", p.Name); Add("street", p.Street); Add("streetNumber", p.StreetNumber);
+        Add("name", AnonymousGuest.OtherwisePersonal(p.Name)); Add("street", p.Street); Add("streetNumber", p.StreetNumber);
         Add("postalCode", p.PostalCode); Add("city", p.City); Add("region", p.Region); Add("country", p.Country);
         Add("vatNumber", p.VatNumber); Add("taxId", p.TaxId); Add("codiceFiscale", p.CodiceFiscale);
         Add("sdiCode", p.SdiCode); Add("pec", p.Pec); Add("nif", p.Nif);
@@ -2008,18 +2046,18 @@ public sealed class PrivacyService
         if (p is null) return [];
         var fields = new List<string>();
         void Add(string name, string? val) { if (!string.IsNullOrWhiteSpace(val)) fields.Add(prefix + name); }
-        Add("name", p.Name); Add("street", p.Street); Add("streetNumber", p.StreetNumber);
+        Add("name", AnonymousGuest.OtherwisePersonal(p.Name)); Add("street", p.Street); Add("streetNumber", p.StreetNumber);
         Add("postalCode", p.PostalCode); Add("city", p.City); Add("region", p.Region); Add("country", p.Country);
         Add("vatNumber", p.VatNumber); Add("taxId", p.TaxId); Add("codiceFiscale", p.CodiceFiscale);
         Add("sdiCode", p.SdiCode); Add("pec", p.Pec); Add("nif", p.Nif); Add("email", p.Email);
         return fields;
     }
 
-    private static bool ClearPartySnapshot(BillingPartySnapshotStorage? p)
+    private static bool ClearPartySnapshot(BillingPartySnapshotStorage? p, string marker)
     {
         if (p is null) return false;
         if (CollectPartySnapshotFields(p, "").Count == 0) return false;
-        p.Name = null; p.Street = null; p.StreetNumber = null; p.PostalCode = null;
+        p.Name = marker; p.Street = null; p.StreetNumber = null; p.PostalCode = null;
         p.City = null; p.Region = null; p.Country = null; p.VatNumber = null;
         p.TaxId = null; p.CodiceFiscale = null; p.SdiCode = null; p.Pec = null; p.Nif = null; p.Email = null;
         return true;

@@ -169,7 +169,7 @@ public sealed class PrivacyApiTests : IAsyncLifetime
     public async Task Erase_with_legal_holds_retains_invoice_anonymizes_client_keeps_invariants_and_is_idempotent()
     {
         await StartAsync(new DateTime(2026, 6, 10, 10, 0, 0, DateTimeKind.Utc));
-        var (clientId, _, invoiceId) = await SeedGuestWithStayInvoiceAndRegistrationAsync(
+        var (clientId, bookingId, invoiceId) = await SeedGuestWithStayInvoiceAndRegistrationAsync(
             firstName: "Lukas", lastName: "Meyer", email: "lukas.meyer@example.test",
             phone: "+49170123456", documentNumber: "DE887766", street: "Hauptstr 10");
 
@@ -184,6 +184,11 @@ public sealed class PrivacyApiTests : IAsyncLifetime
         var unconfirmed = await _client.PostAsJsonAsync($"/api/privacy/subjects/client:{clientId}/erase", new PrivacyEraseRequest(Confirm: false));
         Assert.Equal(HttpStatusCode.BadRequest, unconfirmed.StatusCode);
 
+        var initialStore = _factory.Services.GetRequiredService<IKeyValueStore>();
+        var issuedBefore = JsonSerializer.Serialize(await initialStore.GetAsync<BillingIssuedSnapshotStorage>(BillingService.IssuedCollection, invoiceId));
+        var exported = await _client.GetAsync($"/api/privacy/subjects/client:{clientId}/export?format=json");
+        Assert.Equal(HttpStatusCode.OK, exported.StatusCode);
+
         // First erase executes staged anonymization while preserving issued invoice & ledger
         var erase1Resp = await _client.PostAsJsonAsync($"/api/privacy/subjects/client:{clientId}/erase",
             new PrivacyEraseRequest(Confirm: true, Reason: "GDPR Art. 17"));
@@ -194,21 +199,65 @@ public sealed class PrivacyApiTests : IAsyncLifetime
         Assert.True(erase1.AnonymizedCount >= 1);
         Assert.True(erase1.RetainedCount >= 2);
 
-        // Verify client PII is completely empty (no placeholder values!)
+        // The client remains as a clearly marked anonymous identity; other personal data is empty.
         var store = _factory.Services.GetRequiredService<IKeyValueStore>();
         var storedClient = await store.GetAsync<ClientStorageModel>("clients", clientId);
+        var reference = AnonymousGuest.Reference(clientId);
+        var marker = $"Anonymous guest ({reference})";
         Assert.NotNull(storedClient);
         Assert.True(storedClient!.PrivacyErased);
+        Assert.Equal(reference, storedClient.AnonymousReference);
+        Assert.Matches("^ANON-[A-F0-9]{8}$", reference);
         Assert.Null(storedClient.FirstName);
-        Assert.Null(storedClient.LastName);
+        Assert.Equal(marker, storedClient.LastName);
         Assert.Null(storedClient.Email);
+        Assert.True(storedClient.Emails is null || storedClient.Emails.Count == 0);
+        Assert.Null(storedClient.Phone);
         Assert.Null(storedClient.DocumentNumber);
         Assert.Null(storedClient.Street);
+        Assert.Null(storedClient.DateOfBirth);
+        Assert.Null(storedClient.Notes);
 
-        // Issued invoice snapshot is untouched
+        // Issued invoice snapshot is untouched and still refers to the same booking.
+        var issuedJson = JsonSerializer.Serialize(await store.GetAsync<BillingIssuedSnapshotStorage>(BillingService.IssuedCollection, invoiceId));
         var issued = await store.GetAsync<BillingIssuedSnapshotStorage>(BillingService.IssuedCollection, invoiceId);
+        Assert.Equal(issuedBefore, issuedJson);
         Assert.NotNull(issued);
         Assert.True(issued!.GrossTotal > 0);
+        Assert.Contains("Meyer", issued.Payer?.Name ?? "");
+
+        var booking = await _client.GetFromJsonAsync<HotelDruid.Shared.BookingDto>($"/api/bookings/by-id/{bookingId}", Json);
+        Assert.Equal(clientId, booking!.ClientId);
+        Assert.Null(booking.Notes);
+        var invoice = await store.GetAsync<BillingDocumentStorage>(BillingService.DocumentCollection, invoiceId);
+        Assert.Equal(bookingId, invoice!.BookingId);
+
+        foreach (var query in new[] { "Anonymous guest", reference, "Anonymer Gast", "Huésped anónimo", "Ospite anonimo" })
+        {
+            var clients = await _client.GetFromJsonAsync<List<ClientFullDto>>($"/api/clients?lastName={Uri.EscapeDataString(query)}", Json);
+            Assert.Contains(clients!, c => c.Id == clientId && c.LastName == marker);
+            var subjects = await _client.GetFromJsonAsync<List<PrivacySubjectMatchDto>>($"/api/privacy/subjects?q={Uri.EscapeDataString(query)}", Json);
+            Assert.Contains(subjects!, m => m.ClientId == clientId && m.DisplayName == marker);
+        }
+
+        var oldName = await _client.GetFromJsonAsync<List<PrivacySubjectMatchDto>>("/api/privacy/subjects?q=lukas.meyer@example.test", Json);
+        Assert.DoesNotContain(oldName!, m => m.ClientId == clientId);
+
+        var map = await _client.GetFromJsonAsync<PrivacyDataMapDto>($"/api/privacy/subjects/client:{clientId}/data-map", Json);
+        Assert.True(map!.PrivacyErased);
+        Assert.Equal(reference, map.AnonymousReference);
+        Assert.Equal(marker, map.DisplayName);
+
+        var requests = await _client.GetFromJsonAsync<List<PrivacyRequestLogDto>>("/api/privacy/requests", Json);
+        var subjectRequests = requests!.Where(r => r.SubjectId == "client:" + clientId).ToList();
+        Assert.Equal(2, subjectRequests.Count);
+        Assert.All(subjectRequests, r => Assert.Equal(marker, r.SubjectSummary));
+
+        var editClient = await _client.PutAsJsonAsync($"/api/clients/{clientId}", new { LastName = "Meyer", Email = "lukas.meyer@example.test" });
+        Assert.Equal(HttpStatusCode.Conflict, editClient.StatusCode);
+        var rectify = await _client.PostAsJsonAsync($"/api/privacy/subjects/client:{clientId}/rectify",
+            new PrivacyRectifyRequest(new PrivacyClientFieldsDto(LastName: "Meyer"), Reason: "Try to restore"));
+        Assert.Equal(HttpStatusCode.BadRequest, rectify.StatusCode);
 
         // Second erase is an idempotent no-op
         var erase2Resp = await _client.PostAsJsonAsync($"/api/privacy/subjects/client:{clientId}/erase",
@@ -219,12 +268,16 @@ public sealed class PrivacyApiTests : IAsyncLifetime
         Assert.True(erase2.IdempotentNoOp);
         Assert.Equal(0, erase2.DeletedCount);
         Assert.Equal(0, erase2.AnonymizedCount);
+        var repeated = await store.GetAsync<ClientStorageModel>("clients", clientId);
+        Assert.Equal(marker, repeated!.LastName);
+        Assert.Equal(storedClient.PrivacyErasedUtc, repeated.PrivacyErasedUtc);
+        Assert.Equal(issuedBefore, JsonSerializer.Serialize(await store.GetAsync<BillingIssuedSnapshotStorage>(BillingService.IssuedCollection, invoiceId)));
 
         await BillingInvariants.AssertAsync(_factory.Services);
     }
 
     [Fact]
-    public async Task Erase_without_legal_holds_deletes_unreferenced_client_completely()
+    public async Task Erase_without_legal_holds_replaces_unreferenced_client_with_anonymous_guest()
     {
         await StartAsync(new DateTime(2026, 6, 10, 10, 0, 0, DateTimeKind.Utc));
         var client = await PostAsync<IdName>("/api/clients", new
@@ -234,24 +287,37 @@ public sealed class PrivacyApiTests : IAsyncLifetime
 
         var preview = await _client.GetFromJsonAsync<PrivacyErasePreviewDto>($"/api/privacy/subjects/client:{client.Id}/erase/preview", Json);
         Assert.NotNull(preview);
-        Assert.Equal(1, preview.DeleteCount);
+        Assert.Equal(0, preview.DeleteCount);
+        Assert.Equal(1, preview.AnonymizeCount);
         Assert.Equal(0, preview.RetainCount);
 
         var eraseResp = await _client.PostAsJsonAsync($"/api/privacy/subjects/client:{client.Id}/erase", new PrivacyEraseRequest(Confirm: true));
         Assert.Equal(HttpStatusCode.OK, eraseResp.StatusCode);
         var erase = await eraseResp.Content.ReadFromJsonAsync<PrivacyEraseResultDto>(Json);
-        Assert.Equal(1, erase!.DeletedCount);
+        Assert.Equal(0, erase!.DeletedCount);
+        Assert.Equal(1, erase.AnonymizedCount);
 
-        // Client record is gone
-        var getAfter = await _client.GetAsync($"/api/privacy/subjects/client:{client.Id}/data-map");
-        Assert.Equal(HttpStatusCode.NotFound, getAfter.StatusCode);
+        var marker = AnonymousGuest.Format(AnonymousGuest.Reference(client.Id));
+        var getAfter = await _client.GetFromJsonAsync<PrivacyDataMapDto>($"/api/privacy/subjects/client:{client.Id}/data-map", Json);
+        Assert.True(getAfter!.PrivacyErased);
+        Assert.Equal(marker, getAfter.DisplayName);
+        Assert.Null(getAfter.Client!.FirstName);
+        Assert.Equal(marker, getAfter.Client.LastName);
+
+        var listed = (await _client.GetFromJsonAsync<List<ClientFullDto>>("/api/clients", Json))!;
+        Assert.Contains(listed, c => c.Id == client.Id && c.LastName == marker);
+        Assert.DoesNotContain("Anna", JsonSerializer.Serialize(listed));
+        Assert.DoesNotContain("anna.solo@example.test", JsonSerializer.Serialize(listed));
+
+        var repeat = await _client.PostAsJsonAsync($"/api/privacy/subjects/client:{client.Id}/erase", new PrivacyEraseRequest(Confirm: true));
+        Assert.True((await repeat.Content.ReadFromJsonAsync<PrivacyEraseResultDto>(Json))!.IdempotentNoOp);
     }
 
     [Fact]
     public async Task Erase_after_retention_expires_anonymizes_working_copy_while_keeping_issued_snapshot_and_invariants()
     {
         await StartAsync(new DateTime(2026, 6, 10, 10, 0, 0, DateTimeKind.Utc));
-        var (clientId, _, invoiceId) = await SeedGuestWithStayInvoiceAndRegistrationAsync(
+        var (clientId, bookingId, invoiceId) = await SeedGuestWithStayInvoiceAndRegistrationAsync(
             firstName: "Clara", lastName: "Old", email: "clara@example.test",
             phone: "+410000000", documentNumber: "CH123", street: "Bahnhofstr 1");
 
@@ -264,14 +330,25 @@ public sealed class PrivacyApiTests : IAsyncLifetime
         Assert.Equal(PrivacyEraseAction.Anonymize, invItem.Action);
         Assert.Empty(invItem.Holds);
 
+        var issuedBefore = JsonSerializer.Serialize(await _factory.Services.GetRequiredService<IKeyValueStore>()
+            .GetAsync<BillingIssuedSnapshotStorage>(BillingService.IssuedCollection, invoiceId));
         var eraseResp = await _client.PostAsJsonAsync($"/api/privacy/subjects/client:{clientId}/erase", new PrivacyEraseRequest(Confirm: true));
         Assert.Equal(HttpStatusCode.OK, eraseResp.StatusCode);
 
         var store = _factory.Services.GetRequiredService<IKeyValueStore>();
         var workingDoc = await store.GetAsync<BillingDocumentStorage>(BillingService.DocumentCollection, invoiceId);
         Assert.NotNull(workingDoc);
-        Assert.Null(workingDoc!.Payer?.Name);
+        var marker = AnonymousGuest.Format(AnonymousGuest.Reference(clientId));
+        Assert.Equal(marker, workingDoc!.Payer?.Name);
+        Assert.Equal(bookingId, workingDoc.BookingId);
         Assert.True(workingDoc.GrossTotal > 0);
+        var issued = await store.GetAsync<BillingIssuedSnapshotStorage>(BillingService.IssuedCollection, invoiceId);
+        Assert.Equal(issuedBefore, JsonSerializer.Serialize(issued));
+        Assert.Contains("Old", issued!.Payer?.Name ?? "");
+
+        var repeat = await _client.PostAsJsonAsync($"/api/privacy/subjects/client:{clientId}/erase", new PrivacyEraseRequest(Confirm: true));
+        var repeated = await repeat.Content.ReadFromJsonAsync<PrivacyEraseResultDto>(Json);
+        Assert.True(repeated!.IdempotentNoOp);
 
         await BillingInvariants.AssertAsync(_factory.Services);
     }
@@ -320,6 +397,61 @@ public sealed class PrivacyApiTests : IAsyncLifetime
         Assert.True(DeskAccess.Allows("/api/privacy/subjects", "GET", [DeskAccess.Administrator]));
         Assert.True(DeskAccess.Allows("/api/privacy/subjects/client:1/erase", "POST", [DeskAccess.Administrator]));
         Assert.True(DeskAccess.AllowsPage("/privacy", [DeskAccess.Administrator]));
+    }
+
+    [Fact]
+    public async Task Retention_settings_default_to_ten_years_and_saved_values_change_erasure_holds()
+    {
+        await StartAsync(new DateTime(2026, 6, 10, 10, 0, 0, DateTimeKind.Utc));
+        Assert.False(DeskAccess.Allows("/api/privacy/retention-rules", "PUT", [DeskAccess.Clerk]));
+        Assert.True(DeskAccess.Allows("/api/privacy/retention-rules", "PUT", [DeskAccess.Administrator]));
+
+        var (clientId, _, invoiceId) = await SeedGuestWithStayInvoiceAndRegistrationAsync(
+            firstName: "Nora", lastName: "Retention", email: "nora@example.test",
+            phone: "+410000001", documentNumber: "CH456", street: null);
+
+        var defaults = await _client.GetFromJsonAsync<PrivacyRetentionOverviewDto>("/api/privacy/retention-rules", Json);
+        Assert.Equal(10, defaults!.InvoiceRetentionYears);
+        Assert.Equal(10, defaults.AccountingRetentionYears);
+        Assert.Equal(10, defaults.DunningRetentionYears);
+
+        var saved = await _client.PutAsJsonAsync("/api/privacy/retention-rules", new PrivacySettingsDto
+        {
+            InvoiceRetentionYears = 12,
+            AccountingRetentionYears = 11,
+            DunningRetentionYears = 8,
+            GuestRegistrationRetentionYears = 3
+        });
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+
+        var config = await _client.GetFromJsonAsync<SystemConfiguration>("/api/system/configuration", Json);
+        Assert.Equal(12, config!.Privacy!.InvoiceRetentionYears);
+        Assert.Equal(11, config.Privacy.AccountingRetentionYears);
+        Assert.Equal(8, config.Privacy.DunningRetentionYears);
+        Assert.Equal(3, config.Privacy.GuestRegistrationRetentionYears);
+        Assert.Equal("EUR", config.DefaultCurrency);
+
+        _clock.UtcNow = new DateTime(2037, 7, 1, 10, 0, 0, DateTimeKind.Utc);
+        var preview = await _client.GetFromJsonAsync<PrivacyErasePreviewDto>($"/api/privacy/subjects/client:{clientId}/erase/preview", Json);
+        var invoice = Assert.Single(preview!.Items, i => i.Collection == BillingService.DocumentCollection && i.RecordId == invoiceId);
+        Assert.Equal(PrivacyEraseAction.Retain, invoice.Action);
+        Assert.Contains(invoice.Holds, h => h.RetainUntil == new DateOnly(2038, 6, 10));
+
+        var invalid = await _client.PutAsJsonAsync("/api/privacy/retention-rules", new PrivacySettingsDto { InvoiceRetentionYears = -1 });
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        config.Privacy.InvoiceRetentionYears = 101;
+        var invalidConfig = await _client.PutAsJsonAsync("/api/system/configuration", config);
+        Assert.Equal(HttpStatusCode.BadRequest, invalidConfig.StatusCode);
+
+        var after = await _client.GetFromJsonAsync<PrivacyRetentionOverviewDto>("/api/privacy/retention-rules", Json);
+        Assert.Equal(12, after!.InvoiceRetentionYears);
+
+        config.Privacy.InvoiceRetentionYears = 10;
+        var shortened = await _client.PutAsJsonAsync("/api/privacy/retention-rules", config.Privacy);
+        Assert.Equal(HttpStatusCode.OK, shortened.StatusCode);
+        var expired = await _client.GetFromJsonAsync<PrivacyErasePreviewDto>($"/api/privacy/subjects/client:{clientId}/erase/preview", Json);
+        Assert.Equal(PrivacyEraseAction.Anonymize,
+            Assert.Single(expired!.Items, i => i.Collection == BillingService.DocumentCollection && i.RecordId == invoiceId).Action);
     }
 
     private async Task StartAsync(DateTime startUtc, string? registrationStandard = null)

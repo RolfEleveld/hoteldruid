@@ -529,6 +529,10 @@ app.MapPut("/api/system/configuration", async (HttpContext httpContext, SystemCo
             return Results.BadRequest(new { error = "Unknown timezone." });
         }
     }
+    var privacyError = config.Privacy?.Validate();
+    if (privacyError is not null)
+        return Results.BadRequest(new { error = privacyError });
+
     config.Settings ??= new Dictionary<string, string>();
     config.Settings["LastUpdatedBy"] = httpContext.Items.TryGetValue(ActorDisplayContextItem, out var actor) ? actor?.ToString() ?? "admin" : "admin";
     config.Settings["LastUpdatedTraceId"] = httpContext.Items.TryGetValue(ActorTraceContextItem, out var trace) ? trace?.ToString() ?? "unknown" : "unknown";
@@ -2192,7 +2196,8 @@ app.MapGet("/api/bookers/cycle", async (DateOnly from, DateOnly to, IKeyValueSto
 
 static bool ClientMatchesLastName(ClientStorageModel client, string? lastName)
     => string.IsNullOrEmpty(lastName)
-        || (client.LastName is not null && client.LastName.Contains(lastName, StringComparison.OrdinalIgnoreCase));
+        || (client.LastName is not null && client.LastName.Contains(lastName, StringComparison.OrdinalIgnoreCase))
+        || (client.PrivacyErased && HotelDruid.Shared.AnonymousGuest.MatchesLocalizedSearch(client.LastName, lastName));
 
 static async Task<HashSet<string>> CollectDeskGuestIdsAsync(IKeyValueStore store, DateOnly from, DateOnly to)
 {
@@ -2251,6 +2256,7 @@ app.MapPut("/api/clients/{id}", async (string id, ClientFullDto request, IKeyVal
     if (string.IsNullOrWhiteSpace(request.LastName)) return Results.BadRequest(new { error = "LastName is required" });
     var existing = await store.GetAsync<ClientStorageModel>("clients", id);
     if (existing is null) return Results.NotFound();
+    if (existing.PrivacyErased) return Results.Conflict(new { error = "An anonymized client cannot be edited." });
     var phones = GetCanonicalContactList(request.Phones, request.Phone, request.Phone2, request.Phone3);
     var emails = GetCanonicalContactList(request.Emails, request.Email, request.Email2, request.Email3);
 

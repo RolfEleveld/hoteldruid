@@ -2093,4 +2093,16 @@
   <data name="privacy.eraseFailed" xml:space="preserve"><value>Löschung fehlgeschlagen.</value></data>
   <data name="privacy.eraseCompleted" xml:space="preserve"><value>Löschung abgeschlossen: {0} gelöscht, {1} anonymisiert, {2} aufbewahrt.</value></data>
   <data name="privacy.requestUpdated" xml:space="preserve"><value>Datenschutzanfrage aktualisiert.</value></data>
+  <data name="privacy.anonymousBadge" xml:space="preserve"><value>Anonymisiert</value></data>
+  <data name="privacy.retention.title" xml:space="preserve"><value>Aufbewahrungsfristen</value></data>
+  <data name="privacy.retention.hint" xml:space="preserve"><value>Rechnungen, Buchhaltungsunterlagen und Mahnungen werden standardmäßig 10 Jahre aufbewahrt.</value></data>
+  <data name="privacy.retention.invoices" xml:space="preserve"><value>Rechnungen und Gutschriften (Jahre)</value></data>
+  <data name="privacy.retention.accounting" xml:space="preserve"><value>Buchhaltung und Zahlungen (Jahre)</value></data>
+  <data name="privacy.retention.dunning" xml:space="preserve"><value>Mahnungen (Jahre)</value></data>
+  <data name="privacy.retention.registration" xml:space="preserve"><value>Gästemeldung (Jahre)</value></data>
+  <data name="privacy.retention.registrationHint" xml:space="preserve"><value>Leer lassen, um den aktiven Meldestandard zu verwenden.</value></data>
+  <data name="privacy.retention.save" xml:space="preserve"><value>Aufbewahrungsfristen speichern</value></data>
+  <data name="privacy.retention.invalid" xml:space="preserve"><value>Geben Sie ganze Jahreszahlen zwischen 0 und 100 ein.</value></data>
+  <data name="privacy.retention.failed" xml:space="preserve"><value>Aufbewahrungsfristen konnten nicht gespeichert werden.</value></data>
+  <data name="privacy.retention.saved" xml:space="preserve"><value>Aufbewahrungsfristen gespeichert.</value></data>
 </root>

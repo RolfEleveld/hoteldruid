@@ -2087,4 +2087,16 @@
   <data name="privacy.eraseFailed" xml:space="preserve"><value>Error al ejecutar la supresión.</value></data>
   <data name="privacy.eraseCompleted" xml:space="preserve"><value>Supresión completada: {0} eliminados, {1} anonimizados, {2} conservados.</value></data>
   <data name="privacy.requestUpdated" xml:space="preserve"><value>Solicitud de privacidad actualizada.</value></data>
+  <data name="privacy.anonymousBadge" xml:space="preserve"><value>Anonimizado</value></data>
+  <data name="privacy.retention.title" xml:space="preserve"><value>Plazos de conservación</value></data>
+  <data name="privacy.retention.hint" xml:space="preserve"><value>Las facturas, los registros contables y los avisos de reclamación se conservan 10 años de forma predeterminada.</value></data>
+  <data name="privacy.retention.invoices" xml:space="preserve"><value>Facturas y notas de crédito (años)</value></data>
+  <data name="privacy.retention.accounting" xml:space="preserve"><value>Contabilidad y pagos (años)</value></data>
+  <data name="privacy.retention.dunning" xml:space="preserve"><value>Avisos de reclamación (años)</value></data>
+  <data name="privacy.retention.registration" xml:space="preserve"><value>Registro de huéspedes (años)</value></data>
+  <data name="privacy.retention.registrationHint" xml:space="preserve"><value>Déjelo vacío para seguir el estándar de registro activo.</value></data>
+  <data name="privacy.retention.save" xml:space="preserve"><value>Guardar plazos de conservación</value></data>
+  <data name="privacy.retention.invalid" xml:space="preserve"><value>Introduzca un número entero de años entre 0 y 100.</value></data>
+  <data name="privacy.retention.failed" xml:space="preserve"><value>No se pudieron guardar los plazos de conservación.</value></data>
+  <data name="privacy.retention.saved" xml:space="preserve"><value>Plazos de conservación guardados.</value></data>
 </root>
