@@ -257,6 +257,13 @@
             </NavLink>
         </div>
         }
+@if (Can("privacy")) {
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="privacy">
+                @L["Nav.Privacy", "Privacy requests"]
+            </NavLink>
+        </div>
+        }
 @if (Can("channels")) {
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="channels">

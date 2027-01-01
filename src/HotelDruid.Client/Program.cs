@@ -36,7 +36,7 @@ if (enforced && windows)
     builder.Services.AddScoped<AuthenticationStateProvider, WindowsDeskAuthenticationStateProvider>();
     builder.Services.AddScoped(sp =>
     {
-        var http = new HttpClient { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress) };
+        var http = new HttpClient(new AnonymousGuestDisplayHandler(new HttpClientHandler())) { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress) };
         if (sp.GetRequiredService<IDeskUserService>() is DeskUserService desk)
             desk.Attach(http);
         return http;
@@ -57,7 +57,7 @@ else if (enforced)
         var handler = sp.GetRequiredService<AuthorizationMessageHandler>();
         handler.InnerHandler = new HttpClientHandler();
         handler.ConfigureHandler(authorizedUrls: [builder.HostEnvironment.BaseAddress]);
-        var http = new HttpClient(handler) { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress) };
+        var http = new HttpClient(new AnonymousGuestDisplayHandler(handler)) { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress) };
         if (sp.GetRequiredService<IDeskUserService>() is DeskUserService desk)
             desk.Attach(http);
         return http;
@@ -68,7 +68,7 @@ else
     builder.Services.AddScoped<AuthenticationStateProvider, OpenDeskAuthenticationStateProvider>();
     builder.Services.AddScoped(sp =>
     {
-        var http = new HttpClient { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress) };
+        var http = new HttpClient(new AnonymousGuestDisplayHandler(new HttpClientHandler())) { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress) };
         if (sp.GetRequiredService<IDeskUserService>() is DeskUserService desk)
             desk.Attach(http);
         return http;
@@ -104,6 +104,7 @@ builder.Services.AddScoped<HotelDruid.Client.Services.IAssignmentRuleApiService,
 builder.Services.AddScoped<HotelDruid.Client.Services.IBookingApiService, HotelDruid.Client.Services.BookingApiService>();
 builder.Services.AddScoped<HotelDruid.Client.Services.ICalendarHtmlExportApiService, HotelDruid.Client.Services.CalendarHtmlExportApiService>();
 builder.Services.AddScoped<HotelDruid.Client.Services.IBookingFinanceApiService, HotelDruid.Client.Services.BookingFinanceApiService>();
+builder.Services.AddScoped<HotelDruid.Client.Services.PrivacyApiService>();
 builder.Services.AddScoped<HotelDruid.Client.Services.IBookingCostApiService, HotelDruid.Client.Services.BookingCostApiService>();
 builder.Services.AddScoped<HotelDruid.Client.Services.IBookingGuestApiService, HotelDruid.Client.Services.BookingGuestApiService>();
 builder.Services.AddScoped<HotelDruid.Client.Services.ICancelledBookingApiService, HotelDruid.Client.Services.CancelledBookingApiService>();

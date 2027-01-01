@@ -1,0 +1,115 @@
+@using HotelDruid.Shared
+@using HotelDruid.Shared.Configuration
+@using HotelDruid.Client.Localization
+@inject HttpClient Http
+@inject IStringLocalizer<SharedResource> L
+
+<div class="card my-3" data-testid="privacy-retention-settings">
+    <div class="card-body">
+        <h5 class="card-title">@L["privacy.retention.title", "Retention periods"]</h5>
+        <p class="text-muted small">@L["privacy.retention.hint", "Invoices, accounting records and dunning notices are retained for 10 years by default."]</p>
+        @if (!string.IsNullOrEmpty(error))
+        {
+            <div class="alert alert-danger py-2" data-testid="retention-error">@error</div>
+        }
+        @if (!string.IsNullOrEmpty(message))
+        {
+            <div class="alert alert-info py-2" data-testid="retention-saved">@message</div>
+        }
+        @if (loaded)
+        {
+            <div class="row g-2">
+                <div class="col-md-3">
+                    <label class="form-label small" for="retention-invoices">@L["privacy.retention.invoices", "Invoices and credit notes (years)"]</label>
+                    <input id="retention-invoices" class="form-control form-control-sm" type="number" min="0" max="100" step="1" data-testid="retention-invoices" @bind="settings.InvoiceRetentionYears" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small" for="retention-accounting">@L["privacy.retention.accounting", "Accounting and payments (years)"]</label>
+                    <input id="retention-accounting" class="form-control form-control-sm" type="number" min="0" max="100" step="1" data-testid="retention-accounting" @bind="settings.AccountingRetentionYears" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small" for="retention-dunning">@L["privacy.retention.dunning", "Dunning notices (years)"]</label>
+                    <input id="retention-dunning" class="form-control form-control-sm" type="number" min="0" max="100" step="1" data-testid="retention-dunning" @bind="settings.DunningRetentionYears" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small" for="retention-registration">@L["privacy.retention.registration", "Guest registration (years)"]</label>
+                    <input id="retention-registration" class="form-control form-control-sm" type="number" min="0" max="100" step="1" data-testid="retention-registration" @bind="settings.GuestRegistrationRetentionYears" />
+                    <div class="form-text">@L["privacy.retention.registrationHint", "Leave empty to follow the active registration standard."]</div>
+                </div>
+            </div>
+            <div class="mt-2 d-flex gap-2">
+                <button type="button" class="btn btn-primary btn-sm" data-testid="retention-save" @onclick="SaveAsync" disabled="@saving">@L["privacy.retention.save", "Save retention periods"]</button>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    private PrivacySettingsDto settings = new();
+    private bool loaded;
+    private bool saving;
+    private string? error;
+    private string? message;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            using var response = await Http.GetAsync("/api/system/configuration");
+            SystemConfiguration config;
+            if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+                config = new SystemConfiguration();
+            else
+            {
+                response.EnsureSuccessStatusCode();
+                config = await response.Content.ReadFromJsonAsync<SystemConfiguration>() ?? new SystemConfiguration();
+            }
+            settings = new PrivacySettingsDto
+            {
+                InvoiceRetentionYears = config.Privacy?.InvoiceRetentionYears ?? 10,
+                AccountingRetentionYears = config.Privacy?.AccountingRetentionYears ?? 10,
+                DunningRetentionYears = config.Privacy?.DunningRetentionYears ?? 10,
+                GuestRegistrationRetentionYears = config.Privacy?.GuestRegistrationRetentionYears
+            };
+            loaded = true;
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        error = null;
+        message = null;
+        if (settings.InvoiceRetentionYears is null || settings.AccountingRetentionYears is null
+            || settings.DunningRetentionYears is null || settings.Validate() is not null)
+        {
+            error = L["privacy.retention.invalid", "Enter whole numbers of years between 0 and 100."];
+            return;
+        }
+        saving = true;
+        try
+        {
+            using var response = await Http.PutAsJsonAsync("/api/privacy/retention-rules", settings);
+            if (!response.IsSuccessStatusCode)
+            {
+                error = L["privacy.retention.failed", "Could not save retention periods."];
+                return;
+            }
+            await OnSaved.InvokeAsync(settings);
+            message = L["privacy.retention.saved", "Retention periods saved."];
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    [Parameter] public EventCallback<PrivacySettingsDto> OnSaved { get; set; }
+}

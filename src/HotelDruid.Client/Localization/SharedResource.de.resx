@@ -2027,4 +2027,82 @@
   <data name="dunning.advanced" xml:space="preserve"><value>{0} (Stufe {1}) für Rechnung {2} erstellt.</value></data>
   <data name="dunning.markSentFailed" xml:space="preserve"><value>Versand konnte nicht gespeichert werden.</value></data>
   <data name="dunning.markedSent" xml:space="preserve"><value>Mahnung {0} als gesendet markiert.</value></data>
+  <data name="Nav.Privacy" xml:space="preserve"><value>Datenschutzanfragen</value></data>
+  <data name="privacy.title" xml:space="preserve"><value>Datenschutzanfragen</value></data>
+  <data name="privacy.hint" xml:space="preserve"><value>Betroffene Person suchen, alle Speicherorte prüfen, Daten als JSON oder CSV exportieren, Angaben berichtigen, Löschungen unter Berücksichtigung von Aufbewahrungsfristen ausführen und die DSGVO-Monatsfrist verfolgen.</value></data>
+  <data name="privacy.refresh" xml:space="preserve"><value>Protokoll aktualisieren</value></data>
+  <data name="privacy.findTitle" xml:space="preserve"><value>Betroffene Person suchen</value></data>
+  <data name="privacy.searchPlaceholder" xml:space="preserve"><value>Name, E-Mail, Telefon, Ausweisnummer, Steuernummer oder USt-IdNr.</value></data>
+  <data name="privacy.search" xml:space="preserve"><value>Suchen</value></data>
+  <data name="privacy.noMatches" xml:space="preserve"><value>Keine passenden Personen gefunden.</value></data>
+  <data name="privacy.subject" xml:space="preserve"><value>Betroffene Person</value></data>
+  <data name="privacy.kind" xml:space="preserve"><value>Typ</value></data>
+  <data name="privacy.contact" xml:space="preserve"><value>Kontakt</value></data>
+  <data name="privacy.document" xml:space="preserve"><value>Dokument / Steuer</value></data>
+  <data name="privacy.records" xml:space="preserve"><value>Einträge</value></data>
+  <data name="privacy.inspect" xml:space="preserve"><value>Daten prüfen</value></data>
+  <data name="privacy.locationsCount" xml:space="preserve"><value>{0} Speicherort(e)</value></data>
+  <data name="privacy.exportJson" xml:space="preserve"><value>JSON exportieren</value></data>
+  <data name="privacy.exportCsv" xml:space="preserve"><value>CSV exportieren (ZIP)</value></data>
+  <data name="privacy.rectify" xml:space="preserve"><value>Daten berichtigen</value></data>
+  <data name="privacy.previewErase" xml:space="preserve"><value>Löschvorschau</value></data>
+  <data name="privacy.category" xml:space="preserve"><value>Kategorie</value></data>
+  <data name="privacy.summary" xml:space="preserve"><value>Datensatz</value></data>
+  <data name="privacy.personalFields" xml:space="preserve"><value>Personenbezogene Felder</value></data>
+  <data name="privacy.retentionHold" xml:space="preserve"><value>Aufbewahrungspflicht</value></data>
+  <data name="privacy.eraseAction" xml:space="preserve"><value>Löschaktion</value></data>
+  <data name="privacy.noHold" xml:space="preserve"><value>Keine</value></data>
+  <data name="privacy.until" xml:space="preserve"><value>bis {0}</value></data>
+  <data name="privacy.rectifyTitle" xml:space="preserve"><value>Personenbezogene Felder berichtigen</value></data>
+  <data name="privacy.firstName" xml:space="preserve"><value>Vorname</value></data>
+  <data name="privacy.lastName" xml:space="preserve"><value>Nachname</value></data>
+  <data name="privacy.documentNumber" xml:space="preserve"><value>Dokumentnummer</value></data>
+  <data name="privacy.emails" xml:space="preserve"><value>E-Mails (kommagetrennt)</value></data>
+  <data name="privacy.phones" xml:space="preserve"><value>Telefone (kommagetrennt)</value></data>
+  <data name="privacy.street" xml:space="preserve"><value>Straße</value></data>
+  <data name="privacy.postalCode" xml:space="preserve"><value>PLZ</value></data>
+  <data name="privacy.city" xml:space="preserve"><value>Stadt</value></data>
+  <data name="privacy.country" xml:space="preserve"><value>Land</value></data>
+  <data name="privacy.reason" xml:space="preserve"><value>Grund / Notiz</value></data>
+  <data name="privacy.reasonPlaceholder" xml:space="preserve"><value>Optionale Prüfnotiz</value></data>
+  <data name="privacy.saveRectify" xml:space="preserve"><value>Berichtigung speichern</value></data>
+  <data name="privacy.cancel" xml:space="preserve"><value>Abbrechen</value></data>
+  <data name="privacy.erasePreviewTitle" xml:space="preserve"><value>Löschvorschau</value></data>
+  <data name="privacy.eraseSummaryCounts" xml:space="preserve"><value>Löschen: {0}, Anonymisieren: {1}, Aufbewahren (gesperrt): {2}, Bereits gelöscht: {3}.</value></data>
+  <data name="privacy.eraseConfirmLabel" xml:space="preserve"><value>Ich bestätige die Ausführung dieses Löschplans. Datensätze mit aktiver Aufbewahrungspflicht bleiben erhalten.</value></data>
+  <data name="privacy.executeErase" xml:space="preserve"><value>Löschung ausführen</value></data>
+  <data name="privacy.logTitle" xml:space="preserve"><value>Protokoll der Datenschutzanfragen</value></data>
+  <data name="privacy.filterAll" xml:space="preserve"><value>Alle</value></data>
+  <data name="privacy.filterOpen" xml:space="preserve"><value>Offen</value></data>
+  <data name="privacy.filterOverdue" xml:space="preserve"><value>Überfällig</value></data>
+  <data name="privacy.filterCompleted" xml:space="preserve"><value>Erledigt</value></data>
+  <data name="privacy.noRequests" xml:space="preserve"><value>Noch keine Datenschutzanfragen protokolliert.</value></data>
+  <data name="privacy.reqType" xml:space="preserve"><value>Typ</value></data>
+  <data name="privacy.requestedDate" xml:space="preserve"><value>Angefragt</value></data>
+  <data name="privacy.dueDate" xml:space="preserve"><value>Fällig (+1 Monat)</value></data>
+  <data name="privacy.status" xml:space="preserve"><value>Status</value></data>
+  <data name="privacy.handledBy" xml:space="preserve"><value>Bearbeitet von</value></data>
+  <data name="privacy.actionSummary" xml:space="preserve"><value>Aktion</value></data>
+  <data name="privacy.overdue" xml:space="preserve"><value>Überfällig</value></data>
+  <data name="privacy.markCompleted" xml:space="preserve"><value>Abschließen</value></data>
+  <data name="privacy.notFound" xml:space="preserve"><value>Betroffene Person nicht gefunden.</value></data>
+  <data name="privacy.exportStarted" xml:space="preserve"><value>Export heruntergeladen und protokolliert.</value></data>
+  <data name="privacy.exportFailed" xml:space="preserve"><value>Export-Download fehlgeschlagen.</value></data>
+  <data name="privacy.rectifyFailed" xml:space="preserve"><value>Berichtigung konnte nicht gespeichert werden.</value></data>
+  <data name="privacy.rectifySaved" xml:space="preserve"><value>Berichtigung gespeichert ({0} Feld(er) aktualisiert).</value></data>
+  <data name="privacy.eraseFailed" xml:space="preserve"><value>Löschung fehlgeschlagen.</value></data>
+  <data name="privacy.eraseCompleted" xml:space="preserve"><value>Löschung abgeschlossen: {0} gelöscht, {1} anonymisiert, {2} aufbewahrt.</value></data>
+  <data name="privacy.requestUpdated" xml:space="preserve"><value>Datenschutzanfrage aktualisiert.</value></data>
+  <data name="privacy.anonymousBadge" xml:space="preserve"><value>Anonymisiert</value></data>
+  <data name="privacy.retention.title" xml:space="preserve"><value>Aufbewahrungsfristen</value></data>
+  <data name="privacy.retention.hint" xml:space="preserve"><value>Rechnungen, Buchhaltungsunterlagen und Mahnungen werden standardmäßig 10 Jahre aufbewahrt.</value></data>
+  <data name="privacy.retention.invoices" xml:space="preserve"><value>Rechnungen und Gutschriften (Jahre)</value></data>
+  <data name="privacy.retention.accounting" xml:space="preserve"><value>Buchhaltung und Zahlungen (Jahre)</value></data>
+  <data name="privacy.retention.dunning" xml:space="preserve"><value>Mahnungen (Jahre)</value></data>
+  <data name="privacy.retention.registration" xml:space="preserve"><value>Gästemeldung (Jahre)</value></data>
+  <data name="privacy.retention.registrationHint" xml:space="preserve"><value>Leer lassen, um den aktiven Meldestandard zu verwenden.</value></data>
+  <data name="privacy.retention.save" xml:space="preserve"><value>Aufbewahrungsfristen speichern</value></data>
+  <data name="privacy.retention.invalid" xml:space="preserve"><value>Geben Sie ganze Jahreszahlen zwischen 0 und 100 ein.</value></data>
+  <data name="privacy.retention.failed" xml:space="preserve"><value>Aufbewahrungsfristen konnten nicht gespeichert werden.</value></data>
+  <data name="privacy.retention.saved" xml:space="preserve"><value>Aufbewahrungsfristen gespeichert.</value></data>
 </root>

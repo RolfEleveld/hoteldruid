@@ -51,6 +51,8 @@ namespace HotelDruid.Shared.Configuration
         public FatturaPaSettingsDto? FatturaPa { get; set; }
         /// <summary>MCP tools/list mode: "compact" (default; discovery tools plus ten desk tools) or "full" (every action listed). A ?mode= query on /mcp overrides it.</summary>
         public string? McpToolListMode { get; set; }
+        /// <summary>Core GDPR privacy retention defaults. Country add-ons can contribute additional IRetentionRuleProvider rules.</summary>
+        public PrivacySettingsDto? Privacy { get; set; }
         public Dictionary<string, string>? Settings { get; set; }
         // Add more configuration fields as needed
     }

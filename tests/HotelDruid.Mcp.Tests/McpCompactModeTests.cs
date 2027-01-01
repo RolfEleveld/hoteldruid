@@ -83,6 +83,7 @@ public sealed class McpCompactModeTests
             Assert.Contains("ledger", areaIds);
             Assert.Contains("link", areaIds);
             Assert.Contains("access", areaIds);
+            Assert.Contains("privacy", areaIds);
             Assert.DoesNotContain("channels", areaIds);
             Assert.DoesNotContain("pat", areaIds);
             Assert.DoesNotContain("fatturapa", areaIds);

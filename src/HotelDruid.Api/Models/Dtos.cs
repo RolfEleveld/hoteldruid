@@ -249,6 +249,10 @@ public class ClientStorageModel
     public DateTime? CreatedAt { get; set; }
     public string? HostCreated { get; set; }
     public int? CreatedBy { get; set; }
+    public bool PrivacyErased { get; set; }
+    public DateTime? PrivacyErasedUtc { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? AnonymousReference { get; set; }
 }
 
 public class UserPrivilegeStorageModel

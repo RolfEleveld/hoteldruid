@@ -1,0 +1,605 @@
+@page "/privacy"
+@using HotelDruid.Client.Localization
+@using HotelDruid.Client.Services
+@using HotelDruid.Shared
+@using Microsoft.Extensions.Localization
+@using Microsoft.JSInterop
+@inject PrivacyApiService PrivacyApi
+@inject IJSRuntime JS
+@inject IStringLocalizer<SharedResource> L
+
+<PageTitle>@L["privacy.title", "Privacy requests"]</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center mb-2">
+    <div>
+        <h3 class="mb-0">@L["privacy.title", "Privacy requests"]</h3>
+        <p class="text-muted small mb-0">@L["privacy.hint", "Find a data subject, inspect every place their data lives, export JSON or CSV, rectify personal fields, execute retention-aware erasure, and track GDPR one-month request deadlines."]</p>
+    </div>
+    <button class="btn btn-outline-secondary btn-sm" data-testid="privacy-refresh-requests" @onclick="LoadRequestsAsync">
+        @L["privacy.refresh", "Refresh log"]
+    </button>
+</div>
+
+@if (!string.IsNullOrEmpty(statusMessage))
+{
+    <div class="alert alert-info py-2" data-testid="privacy-status">@statusMessage</div>
+}
+@if (!string.IsNullOrEmpty(errorMessage))
+{
+    <div class="alert alert-danger py-2" data-testid="privacy-error">@errorMessage</div>
+}
+
+@* 1. Subject search *@
+<div class="card mb-3">
+    <div class="card-body">
+        <h5 class="card-title">@L["privacy.findTitle", "Find data subject"]</h5>
+        <div class="input-group input-group-sm mb-2">
+            <input class="form-control" data-testid="privacy-search-input"
+                   @bind="searchQuery"
+                   placeholder="@L["privacy.searchPlaceholder", "Name, email, phone, document number, tax code or VAT"]" />
+            <button class="btn btn-primary" data-testid="privacy-search-button" @onclick="SearchAsync" disabled="@busy">
+                @L["privacy.search", "Search"]
+            </button>
+        </div>
+
+        @if (hasSearched && matches.Count == 0)
+        {
+            <p class="text-muted small mb-0" data-testid="privacy-no-matches">@L["privacy.noMatches", "No matching data subjects found."]</p>
+        }
+        else if (matches.Count > 0)
+        {
+            <table class="table table-sm align-middle mb-0" data-testid="privacy-matches-table">
+                <thead>
+                    <tr>
+                        <th>@L["privacy.subject", "Subject"]</th>
+                        <th>@L["privacy.kind", "Kind"]</th>
+                        <th>@L["privacy.contact", "Contact"]</th>
+                        <th>@L["privacy.document", "Document / Tax"]</th>
+                        <th class="text-end">@L["privacy.records", "Records"]</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var m in matches)
+                    {
+                        <tr data-testid="@($"match-row-{m.SubjectId}")">
+                            <td><strong>@Show(m.DisplayName ?? m.SubjectId)</strong><br /><span class="text-muted small">@m.SubjectId</span></td>
+                            <td>@m.SubjectKind</td>
+                            <td>@(string.Join(" / ", new[] { m.Email, m.Phone }.Where(s => !string.IsNullOrWhiteSpace(s))))</td>
+                            <td>@(string.Join(" / ", new[] { m.DocumentNumber, m.TaxCode, m.VatNumber }.Where(s => !string.IsNullOrWhiteSpace(s))))</td>
+                            <td class="text-end">@m.RelatedRecordCount</td>
+                            <td class="text-end">
+                                <button class="btn btn-outline-primary btn-sm" data-testid="@($"inspect-{m.SubjectId}")" @onclick="() => SelectSubjectAsync(m.SubjectId)">
+                                    @L["privacy.inspect", "Inspect data"]
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </div>
+</div>
+
+@* 2. Selected subject data map, export, rectify, erase *@
+@if (dataMap is not null)
+{
+    <div class="card mb-3" data-testid="privacy-data-map">
+        <div class="card-body">
+            <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-2">
+                <div>
+                    <h5 class="card-title mb-0" data-testid="privacy-subject-name">
+                        @(dataMap.DisplayName is null ? dataMap.SubjectId : HotelDruid.Shared.AnonymousGuest.Localize(dataMap.DisplayName))
+                        @if (dataMap.PrivacyErased)
+                        {
+                            <span class="badge bg-secondary ms-1" data-testid="privacy-anonymous">@L["privacy.anonymousBadge", "Anonymized"]</span>
+                        }
+                    </h5>
+                    <span class="text-muted small">@dataMap.SubjectId (@dataMap.SubjectKind) &middot; @L["privacy.locationsCount", dataMap.Locations.Count]</span>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    <button class="btn btn-outline-primary btn-sm" data-testid="privacy-export-json" @onclick='() => ExportAsync("json")' disabled="@busy">
+                        @L["privacy.exportJson", "Export JSON"]
+                    </button>
+                    <button class="btn btn-outline-primary btn-sm" data-testid="privacy-export-csv" @onclick='() => ExportAsync("csv")' disabled="@busy">
+                        @L["privacy.exportCsv", "Export CSV (ZIP)"]
+                    </button>
+                    @if (dataMap.Client is not null && !dataMap.PrivacyErased)
+                    {
+                        <button class="btn btn-outline-secondary btn-sm" data-testid="privacy-toggle-rectify" @onclick="ToggleRectify">
+                            @L["privacy.rectify", "Rectify data"]
+                        </button>
+                    }
+                    <button class="btn btn-outline-danger btn-sm" data-testid="privacy-preview-erase" @onclick="PreviewEraseAsync" disabled="@busy">
+                        @L["privacy.previewErase", "Preview erasure"]
+                    </button>
+                </div>
+            </div>
+
+            @foreach (var note in dataMap.LinkReplicationNotes)
+            {
+                <p class="small text-muted mb-2">@note</p>
+            }
+
+            <table class="table table-sm align-middle" data-testid="privacy-locations-table">
+                <thead>
+                    <tr>
+                        <th>@L["privacy.category", "Category"]</th>
+                        <th>@L["privacy.summary", "Record"]</th>
+                        <th>@L["privacy.personalFields", "Personal fields"]</th>
+                        <th>@L["privacy.retentionHold", "Retention hold"]</th>
+                        <th>@L["privacy.eraseAction", "Erase action"]</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var loc in dataMap.Locations)
+                    {
+                        <tr data-testid="@($"loc-{loc.Collection}-{loc.RecordId}")">
+                            <td><code>@loc.Category</code></td>
+                            <td>@Show(loc.Summary)<br /><span class="text-muted small">@loc.Collection / @loc.RecordId</span></td>
+                            <td class="small">@(loc.PersonalFields.Count == 0 ? "-" : string.Join(", ", loc.PersonalFields))</td>
+                            <td class="small">
+                                @if (loc.Holds.Count == 0)
+                                {
+                                    <span class="text-muted">@L["privacy.noHold", "None"]</span>
+                                }
+                                else
+                                {
+                                    @foreach (var h in loc.Holds)
+                                    {
+                                        <div>
+                                            <span class="badge bg-warning text-dark">@h.RuleId</span>
+                                            @if (h.RetainUntil.HasValue)
+                                            {
+                                                <span class="ms-1">@L["privacy.until", h.RetainUntil.Value.ToString("yyyy-MM-dd")]</span>
+                                            }
+                                            <div class="text-muted">@h.Reason</div>
+                                        </div>
+                                    }
+                                }
+                            </td>
+                            <td><span class="badge @ActionBadgeClass(loc.ProposedEraseAction)">@loc.ProposedEraseAction</span></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+
+            @* Rectification form *@
+            @if (showRectify && dataMap.Client is not null)
+            {
+                <div class="border rounded p-3 mt-3" data-testid="privacy-rectify-form">
+                    <h6>@L["privacy.rectifyTitle", "Rectify personal fields"]</h6>
+                    <div class="row g-2">
+                        <div class="col-md-4">
+                            <label class="form-label small mb-0">@L["privacy.firstName", "First name"]</label>
+                            <input class="form-control form-control-sm" data-testid="rectify-first-name" @bind="editFirstName" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small mb-0">@L["privacy.lastName", "Last name"]</label>
+                            <input class="form-control form-control-sm" data-testid="rectify-last-name" @bind="editLastName" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small mb-0">@L["privacy.documentNumber", "Document number"]</label>
+                            <input class="form-control form-control-sm" data-testid="rectify-document-number" @bind="editDocumentNumber" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small mb-0">@L["privacy.emails", "Emails (comma-separated)"]</label>
+                            <input class="form-control form-control-sm" data-testid="rectify-emails" @bind="editEmails" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small mb-0">@L["privacy.phones", "Phones (comma-separated)"]</label>
+                            <input class="form-control form-control-sm" data-testid="rectify-phones" @bind="editPhones" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small mb-0">@L["privacy.street", "Street"]</label>
+                            <input class="form-control form-control-sm" @bind="editStreet" />
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label small mb-0">@L["privacy.postalCode", "Postal code"]</label>
+                            <input class="form-control form-control-sm" @bind="editPostalCode" />
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small mb-0">@L["privacy.city", "City"]</label>
+                            <input class="form-control form-control-sm" @bind="editCity" />
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small mb-0">@L["privacy.country", "Country"]</label>
+                            <input class="form-control form-control-sm" @bind="editNation" />
+                        </div>
+                        <div class="col-md-12">
+                            <label class="form-label small mb-0">@L["privacy.reason", "Reason / note"]</label>
+                            <input class="form-control form-control-sm" data-testid="rectify-reason" @bind="rectifyReason"
+                                   placeholder="@L["privacy.reasonPlaceholder", "Optional audit note"]" />
+                        </div>
+                    </div>
+                    <div class="mt-2 d-flex gap-2">
+                        <button class="btn btn-primary btn-sm" data-testid="privacy-rectify-save" @onclick="SaveRectifyAsync" disabled="@busy">
+                            @L["privacy.saveRectify", "Save rectification"]
+                        </button>
+                        <button class="btn btn-outline-secondary btn-sm" @onclick="() => showRectify = false">
+                            @L["privacy.cancel", "Cancel"]
+                        </button>
+                    </div>
+                </div>
+            }
+
+            @* Erase preview & confirmation *@
+            @if (erasePreview is not null)
+            {
+                <div class="border border-danger rounded p-3 mt-3" data-testid="privacy-erase-preview">
+                    <h6 class="text-danger">@L["privacy.erasePreviewTitle", "Erasure preview"]</h6>
+                    <p class="small mb-2">
+                        @L["privacy.eraseSummaryCounts",
+                            erasePreview.DeleteCount, erasePreview.AnonymizeCount, erasePreview.RetainCount, erasePreview.AlreadyErasedCount]
+                    </p>
+                    @foreach (var note in erasePreview.Notes)
+                    {
+                        <p class="small text-muted mb-1">@note</p>
+                    }
+                    <div class="mb-2 mt-2">
+                        <input class="form-control form-control-sm" data-testid="erase-reason" @bind="eraseReason"
+                               placeholder="@L["privacy.reasonPlaceholder", "Optional audit note"]" />
+                    </div>
+                    <div class="form-check mb-2">
+                        <input class="form-check-input" type="checkbox" id="eraseConfirmCheck" data-testid="erase-confirm-checkbox" @bind="eraseConfirmed" />
+                        <label class="form-check-label small" for="eraseConfirmCheck">
+                            @L["privacy.eraseConfirmLabel", "I confirm executing this erasure plan. Records with active legal holds will remain retained."]
+                        </label>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button class="btn btn-danger btn-sm" data-testid="privacy-erase-execute" @onclick="ExecuteEraseAsync" disabled="@(!eraseConfirmed || busy)">
+                            @L["privacy.executeErase", "Execute erasure"]
+                        </button>
+                        <button class="btn btn-outline-secondary btn-sm" @onclick="() => { erasePreview = null; eraseConfirmed = false; }">
+                            @L["privacy.cancel", "Cancel"]
+                        </button>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@* 3. Privacy request log *@
+<div class="card">
+    <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+            <h5 class="card-title mb-0">@L["privacy.logTitle", "Privacy request log"]</h5>
+            <div class="btn-group btn-group-sm" role="group">
+                <button class="btn @(requestFilter == null ? "btn-primary" : "btn-outline-secondary")" data-testid="req-filter-all" @onclick="() => SetRequestFilterAsync(null)">
+                    @L["privacy.filterAll", "All"]
+                </button>
+                <button class="btn @(requestFilter == "open" ? "btn-primary" : "btn-outline-secondary")" data-testid="req-filter-open" @onclick='() => SetRequestFilterAsync("open")'>
+                    @L["privacy.filterOpen", "Open"]
+                </button>
+                <button class="btn @(requestFilter == "overdue" ? "btn-danger" : "btn-outline-danger")" data-testid="req-filter-overdue" @onclick='() => SetRequestFilterAsync("overdue")'>
+                    @L["privacy.filterOverdue", "Overdue"]
+                </button>
+                <button class="btn @(requestFilter == "completed" ? "btn-primary" : "btn-outline-secondary")" data-testid="req-filter-completed" @onclick='() => SetRequestFilterAsync("completed")'>
+                    @L["privacy.filterCompleted", "Completed"]
+                </button>
+            </div>
+        </div>
+
+        @if (requests.Count == 0)
+        {
+            <p class="text-muted small mb-0" data-testid="privacy-requests-empty">@L["privacy.noRequests", "No privacy requests recorded yet."]</p>
+        }
+        else
+        {
+            <table class="table table-sm align-middle mb-0" data-testid="privacy-requests-table">
+                <thead>
+                    <tr>
+                        <th>@L["privacy.reqType", "Type"]</th>
+                        <th>@L["privacy.subject", "Subject"]</th>
+                        <th>@L["privacy.requestedDate", "Requested"]</th>
+                        <th>@L["privacy.dueDate", "Due (+1 month)"]</th>
+                        <th>@L["privacy.status", "Status"]</th>
+                        <th>@L["privacy.handledBy", "Handled by"]</th>
+                        <th>@L["privacy.actionSummary", "Action"]</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in requests)
+                    {
+                        <tr class="@(r.IsOverdue ? "table-danger" : "")" data-testid="@($"request-row-{r.Id}")">
+                            <td><code>@r.Type</code></td>
+                            <td>@Show(r.SubjectSummary ?? r.SubjectId)<br /><span class="text-muted small">@r.SubjectId</span></td>
+                            <td>@r.RequestedDate.ToString("yyyy-MM-dd")</td>
+                            <td>@r.DueDate.ToString("yyyy-MM-dd")</td>
+                            <td>
+                                @if (r.IsOverdue)
+                                {
+                                    <span class="badge bg-danger" data-testid="@($"overdue-badge-{r.Id}")">@L["privacy.overdue", "Overdue"]</span>
+                                }
+                                else
+                                {
+                                    <span class="badge @(r.Status == "completed" ? "bg-success" : r.Status == "rejected" ? "bg-secondary" : "bg-info text-dark")">@r.Status</span>
+                                }
+                            </td>
+                            <td class="small">@(r.HandledBy ?? "-")</td>
+                            <td class="small">@(r.ActionSummary ?? r.Notes ?? "-")</td>
+                            <td class="text-end">
+                                @if (r.Status == PrivacyRequestStatus.Open)
+                                {
+                                    <button class="btn btn-outline-success btn-sm" data-testid="@($"complete-req-{r.Id}")" @onclick='() => UpdateRequestStatusAsync(r.Id, PrivacyRequestStatus.Completed)'>
+                                        @L["privacy.markCompleted", "Complete"]
+                                    </button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </div>
+</div>
+
+<PrivacyRetentionSettings />
+
+@code {
+    private static string Show(string value) => HotelDruid.Shared.AnonymousGuest.Localize(value);
+    private string searchQuery = "";
+    private bool hasSearched;
+    private bool busy;
+    private string? statusMessage;
+    private string? errorMessage;
+
+    private List<PrivacySubjectMatchDto> matches = [];
+    private PrivacyDataMapDto? dataMap;
+    private PrivacyErasePreviewDto? erasePreview;
+    private List<PrivacyRequestLogDto> requests = [];
+    private string? requestFilter;
+
+    private bool showRectify;
+    private string? editFirstName;
+    private string? editLastName;
+    private string? editDocumentNumber;
+    private string? editEmails;
+    private string? editPhones;
+    private string? editStreet;
+    private string? editPostalCode;
+    private string? editCity;
+    private string? editNation;
+    private string? rectifyReason;
+
+    private bool eraseConfirmed;
+    private string? eraseReason;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadRequestsAsync();
+    }
+
+    private async Task SearchAsync()
+    {
+        errorMessage = null;
+        statusMessage = null;
+        busy = true;
+        try
+        {
+            matches = await PrivacyApi.FindSubjectsAsync(searchQuery);
+            hasSearched = true;
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task SelectSubjectAsync(string subjectId)
+    {
+        errorMessage = null;
+        statusMessage = null;
+        erasePreview = null;
+        eraseConfirmed = false;
+        showRectify = false;
+        busy = true;
+        try
+        {
+            dataMap = await PrivacyApi.GetDataMapAsync(subjectId);
+            if (dataMap is null)
+            {
+                errorMessage = L["privacy.notFound", "Data subject not found."];
+                return;
+            }
+            PopulateRectifyFields(dataMap.Client);
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private void PopulateRectifyFields(PrivacyClientFieldsDto? c)
+    {
+        if (c is null) return;
+        editFirstName = c.FirstName;
+        editLastName = c.LastName;
+        editDocumentNumber = c.DocumentNumber;
+        editEmails = c.Emails is { Count: > 0 } ? string.Join(", ", c.Emails) : "";
+        editPhones = c.Phones is { Count: > 0 } ? string.Join(", ", c.Phones) : "";
+        editStreet = c.Street;
+        editPostalCode = c.PostalCode;
+        editCity = c.City;
+        editNation = c.Nation;
+        rectifyReason = "";
+    }
+
+    private void ToggleRectify()
+    {
+        showRectify = !showRectify;
+        if (showRectify && dataMap?.Client is not null)
+            PopulateRectifyFields(dataMap.Client);
+    }
+
+    private async Task ExportAsync(string format)
+    {
+        if (dataMap is null) return;
+        errorMessage = null;
+        busy = true;
+        try
+        {
+            var url = PrivacyApi.GetExportUrl(dataMap.SubjectId, format);
+            var ext = format == "csv" ? "zip" : "json";
+            var ok = await JS.InvokeAsync<bool>("hotelDruidFiles.download", url, $"gdpr-export.{ext}");
+            statusMessage = ok
+                ? L["privacy.exportStarted", "Export downloaded and logged."]
+                : L["privacy.exportFailed", "Export download failed."];
+            await LoadRequestsAsync();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task SaveRectifyAsync()
+    {
+        if (dataMap?.Client is null) return;
+        errorMessage = null;
+        busy = true;
+        try
+        {
+            var updated = dataMap.Client with
+            {
+                FirstName = editFirstName,
+                LastName = editLastName,
+                DocumentNumber = editDocumentNumber,
+                Emails = SplitList(editEmails),
+                Phones = SplitList(editPhones),
+                Street = editStreet,
+                PostalCode = editPostalCode,
+                City = editCity,
+                Nation = editNation
+            };
+
+            var res = await PrivacyApi.RectifyAsync(dataMap.SubjectId, new PrivacyRectifyRequest(updated, rectifyReason));
+            if (res is null)
+            {
+                errorMessage = L["privacy.rectifyFailed", "Could not save rectification."];
+                return;
+            }
+
+            statusMessage = L["privacy.rectifySaved", res.UpdatedFields.Count];
+            showRectify = false;
+            dataMap = await PrivacyApi.GetDataMapAsync(dataMap.SubjectId);
+            await LoadRequestsAsync();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task PreviewEraseAsync()
+    {
+        if (dataMap is null) return;
+        errorMessage = null;
+        eraseConfirmed = false;
+        busy = true;
+        try
+        {
+            erasePreview = await PrivacyApi.PreviewEraseAsync(dataMap.SubjectId);
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task ExecuteEraseAsync()
+    {
+        if (dataMap is null || !eraseConfirmed) return;
+        errorMessage = null;
+        busy = true;
+        try
+        {
+            var res = await PrivacyApi.ExecuteEraseAsync(dataMap.SubjectId, new PrivacyEraseRequest(Confirm: true, Reason: eraseReason));
+            if (res is null)
+            {
+                errorMessage = L["privacy.eraseFailed", "Erasure failed."];
+                return;
+            }
+
+            statusMessage = L["privacy.eraseCompleted",
+                res.DeletedCount, res.AnonymizedCount, res.RetainedCount];
+            erasePreview = null;
+            eraseConfirmed = false;
+            dataMap = await PrivacyApi.GetDataMapAsync(dataMap.SubjectId);
+            await LoadRequestsAsync();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task SetRequestFilterAsync(string? filter)
+    {
+        requestFilter = filter;
+        await LoadRequestsAsync();
+    }
+
+    private async Task LoadRequestsAsync()
+    {
+        try
+        {
+            requests = await PrivacyApi.ListRequestsAsync(status: requestFilter);
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+        }
+    }
+
+    private async Task UpdateRequestStatusAsync(string id, string status)
+    {
+        errorMessage = null;
+        var updated = await PrivacyApi.UpdateRequestAsync(id, new PrivacyRequestUpdateDto(Status: status));
+        if (updated is not null)
+        {
+            statusMessage = L["privacy.requestUpdated", "Privacy request updated."];
+            await LoadRequestsAsync();
+        }
+    }
+
+    private static List<string> SplitList(string? value)
+        => string.IsNullOrWhiteSpace(value)
+            ? []
+            : value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+
+    private static string ActionBadgeClass(string action) => action switch
+    {
+        PrivacyEraseAction.Delete => "bg-danger",
+        PrivacyEraseAction.Anonymize => "bg-warning text-dark",
+        PrivacyEraseAction.Retain => "bg-secondary",
+        PrivacyEraseAction.AlreadyErased => "bg-success",
+        _ => "bg-info text-dark"
+    };
+}
