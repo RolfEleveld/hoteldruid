@@ -2028,7 +2028,8 @@ public sealed partial class PrivacyService
             Emails: CollectEmails(c),
             TaxCode: NonEmpty(c.TaxCode),
             VatNumber: NonEmpty(c.VatNumber),
-            Notes: NonEmpty(c.Notes));
+            Notes: NonEmpty(c.Notes),
+            ComplianceFields: c.ComplianceFields is { Count: > 0 } ? new Dictionary<string, string>(c.ComplianceFields, StringComparer.OrdinalIgnoreCase) : null);
 
     private static List<string> CollectClientPersonalFields(ClientStorageModel c)
     {
@@ -2048,6 +2049,10 @@ public sealed partial class PrivacyService
         if (CollectPhones(c).Count > 0) fields.Add("phones");
         if (CollectEmails(c).Count > 0) fields.Add("emails");
         Add("taxCode", c.TaxCode); Add("vatNumber", c.VatNumber); Add("notes", c.Notes);
+        if (c.ComplianceFields is { Count: > 0 })
+            foreach (var kv in c.ComplianceFields)
+                if (!string.IsNullOrWhiteSpace(kv.Value))
+                    fields.Add("compliance:" + kv.Key);
         return fields;
     }
 
@@ -2068,6 +2073,7 @@ public sealed partial class PrivacyService
         c.Email = null; c.Email2 = null; c.Email3 = null;
         c.TaxCode = null; c.VatNumber = null; c.Notes = null;
         c.CompanionIds = null; c.DocumentsSent = null;
+        c.ComplianceFields = null;
         c.PrivacyErased = true;
         c.PrivacyErasedUtc = nowUtc;
     }

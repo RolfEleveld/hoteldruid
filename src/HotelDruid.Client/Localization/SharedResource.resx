@@ -2258,4 +2258,154 @@
   <data name="Events.WebhookUrlPlaceholder" xml:space="preserve">
     <value>https://example.org/webhooks/hoteldruid</value>
   </data>
+  <data name="Nav.ComplianceItaly" xml:space="preserve">
+    <value>Compliance (Italy)</value>
+  </data>
+  <data name="clients.section.compliance" xml:space="preserve">
+    <value>Country Compliance</value>
+  </data>
+  <data name="ComplianceIt.Title" xml:space="preserve">
+    <value>Italy Compliance Pack</value>
+  </data>
+  <data name="ComplianceIt.Subtitle" xml:space="preserve">
+    <value>Alloggiati Web police registration, ISTAT Ross1000 tourism statistics, Imposta di Soggiorno returns, and linked FatturaPA e-invoicing.</value>
+  </data>
+  <data name="ComplianceIt.Refresh" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="ComplianceIt.SettingsHeader" xml:space="preserve">
+    <value>Italy Pack &amp; Obligations</value>
+  </data>
+  <data name="ComplianceIt.Active" xml:space="preserve">
+    <value>Active</value>
+  </data>
+  <data name="ComplianceIt.Inactive" xml:space="preserve">
+    <value>Inactive</value>
+  </data>
+  <data name="ComplianceIt.Misconfigured" xml:space="preserve">
+    <value>Needs setup</value>
+  </data>
+  <data name="ComplianceIt.HotelCountry" xml:space="preserve">
+    <value>Hotel country (ISO-2)</value>
+  </data>
+  <data name="ComplianceIt.EnablePack" xml:space="preserve">
+    <value>Enable Italy compliance pack</value>
+  </data>
+  <data name="ComplianceIt.AlloggiatiTitle" xml:space="preserve">
+    <value>Alloggiati Web (Police)</value>
+  </data>
+  <data name="ComplianceIt.AlloggiatiHint" xml:space="preserve">
+    <value>168-char fixed-width file due within 24h of arrival. Transmission stays dry-run.</value>
+  </data>
+  <data name="ComplianceIt.IstatTitle" xml:space="preserve">
+    <value>ISTAT Statistics (Ross1000)</value>
+  </data>
+  <data name="ComplianceIt.IstatHint" xml:space="preserve">
+    <value>Monthly arrivals &amp; overnight stays XML by origin via regional channel.</value>
+  </data>
+  <data name="ComplianceIt.CityTaxTitle" xml:space="preserve">
+    <value>Imposta di Soggiorno</value>
+  </data>
+  <data name="ComplianceIt.CityTaxHint" xml:space="preserve">
+    <value>Periodic municipal CSV return and annual MEF declaration (due 30 June).</value>
+  </data>
+  <data name="ComplianceIt.StructureCode" xml:space="preserve">
+    <value>Structure code</value>
+  </data>
+  <data name="ComplianceIt.Username" xml:space="preserve">
+    <value>Portal username</value>
+  </data>
+  <data name="ComplianceIt.Province" xml:space="preserve">
+    <value>Questura province</value>
+  </data>
+  <data name="ComplianceIt.RegionalChannel" xml:space="preserve">
+    <value>Regional channel</value>
+  </data>
+  <data name="ComplianceIt.IstatMunicipality" xml:space="preserve">
+    <value>ISTAT municipality code</value>
+  </data>
+  <data name="ComplianceIt.Municipality" xml:space="preserve">
+    <value>Municipality name</value>
+  </data>
+  <data name="ComplianceIt.CadastralCode" xml:space="preserve">
+    <value>Belfiore code</value>
+  </data>
+  <data name="ComplianceIt.ReportingPeriod" xml:space="preserve">
+    <value>Reporting cadence</value>
+  </data>
+  <data name="ComplianceIt.FiscalCode" xml:space="preserve">
+    <value>Manager Fiscal Code / P.IVA</value>
+  </data>
+  <data name="ComplianceIt.SaveSettings" xml:space="preserve">
+    <value>Save settings</value>
+  </data>
+  <data name="ComplianceIt.Saved" xml:space="preserve">
+    <value>Italy compliance settings saved.</value>
+  </data>
+  <data name="ComplianceIt.ObligationsHeader" xml:space="preserve">
+    <value>Obligations &amp; Readiness</value>
+  </data>
+  <data name="ComplianceIt.Obligation" xml:space="preserve">
+    <value>Obligation</value>
+  </data>
+  <data name="ComplianceIt.Status" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="ComplianceIt.FormatDeadline" xml:space="preserve">
+    <value>Format &amp; Deadline</value>
+  </data>
+  <data name="ComplianceIt.Missing" xml:space="preserve">
+    <value>Missing</value>
+  </data>
+  <data name="ComplianceIt.Actions" xml:space="preserve">
+    <value>Actions</value>
+  </data>
+  <data name="ComplianceIt.Validate" xml:space="preserve">
+    <value>Validate</value>
+  </data>
+  <data name="ComplianceIt.Generate" xml:space="preserve">
+    <value>Generate</value>
+  </data>
+  <data name="ComplianceIt.LinkedFatturaPa" xml:space="preserve">
+    <value>Managed per invoice via Billing / FatturaPA</value>
+  </data>
+  <data name="ComplianceIt.MissingHeader" xml:space="preserve">
+    <value>Missing Required Data</value>
+  </data>
+  <data name="ComplianceIt.Entity" xml:space="preserve">
+    <value>Entity</value>
+  </data>
+  <data name="ComplianceIt.Field" xml:space="preserve">
+    <value>Field</value>
+  </data>
+  <data name="ComplianceIt.Message" xml:space="preserve">
+    <value>Details</value>
+  </data>
+  <data name="ComplianceIt.HistoryHeader" xml:space="preserve">
+    <value>Generated Documents History</value>
+  </data>
+  <data name="ComplianceIt.GeneratedAt" xml:space="preserve">
+    <value>Generated</value>
+  </data>
+  <data name="ComplianceIt.Period" xml:space="preserve">
+    <value>Period</value>
+  </data>
+  <data name="ComplianceIt.Records" xml:space="preserve">
+    <value>Records</value>
+  </data>
+  <data name="ComplianceIt.File" xml:space="preserve">
+    <value>File</value>
+  </data>
+  <data name="ComplianceIt.NoDocuments" xml:space="preserve">
+    <value>No documents generated yet.</value>
+  </data>
+  <data name="ComplianceIt.HotelCountryPlaceholder" xml:space="preserve">
+    <value>IT</value>
+  </data>
+  <data name="ComplianceIt.ProvincePlaceholder" xml:space="preserve">
+    <value>MI</value>
+  </data>
+  <data name="ComplianceIt.CadastralCodePlaceholder" xml:space="preserve">
+    <value>F205</value>
+  </data>
 </root>

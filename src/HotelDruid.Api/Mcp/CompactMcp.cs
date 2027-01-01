@@ -222,7 +222,8 @@ public static class CompactMcp
         ["pat"] = "pat",
         ["privacy"] = "privacy",
         ["maintenance"] = "maintenance",
-        ["events"] = "events"
+        ["events"] = "events",
+        ["compliance"] = "compliance"
     };
 
     public static string DerivedArea(McpToolDefinition def)
@@ -260,7 +261,9 @@ public static class CompactMcp
         ["system"] = "System and settings",
         ["channels"] = "Add-on: channel management",
         ["pat"] = "Add-on: personal access tokens",
-        ["fatturapa"] = "Add-on: FatturaPA (Italy)"
+        ["fatturapa"] = "Add-on: FatturaPA (Italy)",
+        ["compliance"] = "Country compliance packs and active guest field requirements",
+        ["compliance-it"] = "Add-on: Italy compliance pack (Alloggiati Web, ISTAT, Imposta di Soggiorno, FatturaPA)"
     };
 
     public static string OneLine(string? description)

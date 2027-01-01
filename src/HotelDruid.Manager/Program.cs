@@ -81,6 +81,16 @@ try
             Console.WriteLine(output);
             break;
         }
+        case "compliance-run":
+        {
+            var url = CliArgs.Option(args, "--url") ?? Environment.GetEnvironmentVariable("HOTELDRUID_URL") ?? "";
+            var token = CliArgs.Option(args, "--token") ?? Environment.GetEnvironmentVariable("HOTELDRUID_PAT") ?? "";
+            var country = CliArgs.Option(args, "--country") ?? "IT";
+            var asOf = CliArgs.Option(args, "--as-of");
+            var output = await ComplianceRunCli.RunAsync(http, url, token, country, asOf, cancellation);
+            Console.WriteLine(output);
+            break;
+        }
         case "events-retry":
         {
             var url = CliArgs.Option(args, "--url") ?? Environment.GetEnvironmentVariable("HOTELDRUID_URL") ?? "";

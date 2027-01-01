@@ -253,6 +253,8 @@ public class ClientStorageModel
     public DateTime? PrivacyErasedUtc { get; set; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string? AnonymousReference { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<string, string>? ComplianceFields { get; set; }
 }
 
 public class UserPrivilegeStorageModel
@@ -302,7 +304,7 @@ public class GroupMembershipStorageModel
     public int? CreatedBy { get; set; }
 }
 
-public record ClientFullDto(string? Id, string? LastName, string? FirstName, string? Nickname, string? Gender, string? Title, string? Language, DateTime? DateOfBirth, string? BirthCity, string? BirthRegion, string? BirthNation, string? DocumentNumber, DateTime? DocumentExpiry, string? DocumentType, string? DocumentCity, string? DocumentRegion, string? DocumentNation, string? Nationality, string? Nation, string? Region, string? City, string? Street, string? StreetNumber, string? PostalCode, string? Phone, string? Phone2, string? Phone3, string? Email, string? Email2, string? Email3, string? TaxCode, string? VatNumber, string? Notes, int? MaxOrderNumber, string? CompanionIds, string? DocumentsSent, DateTime? CreatedAt, string? HostCreated, int? CreatedBy, List<string>? Phones = null, List<string>? Emails = null, string? SecondNationality = null, decimal? CommissionPercent = null, decimal? DiscountPercent = null);
+public record ClientFullDto(string? Id, string? LastName, string? FirstName, string? Nickname, string? Gender, string? Title, string? Language, DateTime? DateOfBirth, string? BirthCity, string? BirthRegion, string? BirthNation, string? DocumentNumber, DateTime? DocumentExpiry, string? DocumentType, string? DocumentCity, string? DocumentRegion, string? DocumentNation, string? Nationality, string? Nation, string? Region, string? City, string? Street, string? StreetNumber, string? PostalCode, string? Phone, string? Phone2, string? Phone3, string? Email, string? Email2, string? Email3, string? TaxCode, string? VatNumber, string? Notes, int? MaxOrderNumber, string? CompanionIds, string? DocumentsSent, DateTime? CreatedAt, string? HostCreated, int? CreatedBy, List<string>? Phones = null, List<string>? Emails = null, string? SecondNationality = null, decimal? CommissionPercent = null, decimal? DiscountPercent = null, Dictionary<string, string>? ComplianceFields = null);
 
 public record UserPrivilegeDto(string? Id, int? UserId, int? Year, string? AllowedRules, string? AllowedTariffs, string? AllowedExtraCosts, string? AllowedContracts, string? AllowedCashRegisters, string? PaymentCashRegister, string? BookingInsertPriv, string? BookingModifyPriv, string? PersonalSettingsPriv, string? ClientInsertPriv, string? ClientPrefix, string? CostInsertPriv, string? ViewTablePriv, string? TariffInsertPriv, string? RuleInsertPriv, string? MessagePriv, string? InventoryPriv);
 

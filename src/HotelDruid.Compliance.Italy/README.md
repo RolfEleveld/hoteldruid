@@ -1,0 +1,25 @@
+# HotelDruid.Compliance.Italy
+
+Optional Italian hospitality compliance country pack. Ships in the standard HotelDruid deployment package with **no compile-time reference** from `HotelDruid.Api`, and remains **unloaded and inactive** until the hotel sets `SystemConfiguration.CountryCode = "IT"` and enables `SystemConfiguration.Compliance.Italy.Enabled = true`.
+
+Each obligation inside the pack is switched on individually according to the hotel's region, municipality, and registrations.
+
+## Obligations (Collect & Deliver)
+
+| Obligation | What is Collected | What is Delivered | Deadline | Transmission | Official Spec |
+|---|---|---|---|---|---|
+| **Alloggiati Web** (`alloggiati-web`) | Guest surname, first name, gender, date of birth, role (`16`–`20`), 9-digit birth state code (+ birth municipality & 2-letter province if Italy), 9-digit citizenship code; for roles `16`/`17`/`18`: 5-char document type code, document number, 9-digit issuing place code. Hotel: Questura `StructureCode` & `Username`. | Fixed-width **168-character** CRLF text file (`alloggiati-YYYY-MM-DD.txt`). | Within **24 hours** of arrival (immediately upon arrival for stays < 24 h). | **Dry-run / off** (same policy as SDI). | [Polizia di Stato — Portale Alloggiati](https://alloggiatiweb.poliziadistato.it/PortaleAlloggiati/) (D.M. 7/01/2013 & D.M. 16/09/2021) |
+| **ISTAT Tourism Statistics** (`istat-statistics`) | Guest gender, date of birth, citizenship, country of residence (and province for Italian residents). Hotel: regional `StructureCode` (CIR/CIN/ISTAT). | Pluggable regional channel; **Ross1000 XML** (`istat-ross1000-YYYY-MM.xml`) built-in with daily `<movimento>` (`<struttura>`, `<arrivi>`, `<partenze>`) and monthly origin summary. | **Monthly** (5th–10th of following month, varies by region). | File download / dry-run. | [ISTAT Movimento dei clienti](https://www.istat.it/informazioni-sulla-rilevazione/movimento-dei-clienti-negli-esercizi-ricettivi/) & [Regione Emilia-Romagna Ross1000 XML tracciato](https://statistica.regione.emilia-romagna.it/metadati/rilevazioni/turismo/allegati-rilevazioni-turismo/manuali-e-tracciati-rilevazioni-turismo/tracciatoxml-webservice.pdf/@@download/file) |
+| **Imposta di Soggiorno — Periodic** (`city-tax-periodic`) | Optional guest municipal exemption code (`it.cityTax.exemptionCode`; blank = taxable). Hotel: `MunicipalityName`, 4-char Belfiore `CadastralCode`, `ReportingPeriod` (`monthly`/`quarterly`). | Periodic municipal CSV return (`imposta-soggiorno-*.csv`) built from HotelDruid's `CityTaxTotal` ledger/billing data. | Monthly or quarterly (typically 15th–16th of following month). | File download / dry-run. | [MEF Disciplina Imposta di Soggiorno](https://www.finanze.gov.it/it/fiscalita/fiscalita-regionale-e-locale/TARI-Imposta-di-soggiorno-e-altri-tributi-comunali/imposta-di-soggiorno/Disciplina-del-tributo/) |
+| **Imposta di Soggiorno — Annual MEF** (`city-tax-annual`) | Same as periodic + accommodation manager `TaxPayerFiscalCode` (Codice Fiscale / Partita IVA, falls back to `FatturaPa.PartitaIva`). | Annual MEF declaration dataset (`mef-imposta-soggiorno-YYYY.json`) with Q1–Q4 taxable/exempt nights and collected totals. | **By 30 June** of the following year (D.M. 29/04/2022). | File download / dry-run. | [MEF Specifica Tecnica v3](https://www.finanze.gov.it/export/sites/finanze/.galleries/Documenti/Fiscalita-locale/IMPOSTA-DI-SOGGIORNO-SPECIFICA-TECNICA_versione-3-a.pdf) |
+| **FatturaPA** (`fatturapa`) | Linked to existing `HotelDruid.Billing.FatturaPA` add-on (Partita IVA + 7-char SDI ID; strict buyer/seller address). | FatturaPA FPR12 v1.2.4 XML (Natura `N1` for city tax, virtual bollo > EUR 77.47). | Within 12 days of transaction date. | **Dry-run / off** (SDI parked). | [Agenzia delle Entrate — FatturaPA](https://www.agenziaentrate.gov.it/portale/normativa-prassi-e-regole-tecniche-fatture-elettroniche) |
+
+## Strict validation ("empty is empty")
+
+No export ever invents placeholder names, addresses, or codes. Any missing or invalid required field refuses generation with HTTP `400` and returns the full structured `missingItems` list.
+
+## Event-driven architecture & retention
+
+- **No timers or background services**: recurring generation is triggered by external cron / Task Scheduler via `POST /api/compliance/IT/run-due` or `HotelDruid.Manager compliance-run --country IT`.
+- **Statutory retention** (`IRetentionRuleProvider`): 5 years for Alloggiati Web guest registrations (Art. 109 TULPS), 5 years for Imposta di Soggiorno records (L. 296/2006 art. 1 c. 161), and 10 years for FatturaPA invoices (Art. 2220 c.c.).
+- **GDPR**: all collected compliance fields stored in `ClientStorageModel.ComplianceFields` are included in GDPR personal data exports and cleared on GDPR erasure.

@@ -60,7 +60,8 @@ namespace HotelDruid.Client.Services
         List<string>? Emails = null,
         string? SecondNationality = null,
         decimal? CommissionPercent = null,
-        decimal? DiscountPercent = null
+        decimal? DiscountPercent = null,
+        Dictionary<string, string>? ComplianceFields = null
     );
 
     public class ClientApiService : IClientApiService

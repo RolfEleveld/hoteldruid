@@ -4,6 +4,7 @@ using System.Text.Json;
 using HotelDruid.Api.Services;
 using HotelDruid.Mcp;
 using HotelDruid.Shared;
+using HotelDruid.Shared.Compliance;
 using HotelDruid.Shared.Configuration;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -39,7 +40,7 @@ public sealed class McpParityTests
         }
 
         // 2. Enable all add-ons and verify 100% of add-on endpoints are covered in tools/list with unique names
-        await SaveConfigAsync(hotel.Desk, patAllowed: true, channelsAllowed: true, fatturaPaEnabled: true);
+        await SaveConfigAsync(hotel.Desk, patAllowed: true, channelsAllowed: true, fatturaPaEnabled: true, italyComplianceEnabled: true);
         await using var mcp = await ConnectMcpAsync(hotel);
         var tools = await mcp.ListToolsAsync();
 
@@ -74,6 +75,11 @@ public sealed class McpParityTests
         Assert.Contains("pat_revoke_all_tokens", nameSet);
         Assert.Contains("pat_revoke_principal_tokens", nameSet);
         Assert.Contains("fatturapa_download", nameSet);
+        Assert.Contains("compliance_it_validate", nameSet);
+        Assert.Contains("compliance_it_generate", nameSet);
+        Assert.Contains("compliance_it_list_documents", nameSet);
+        Assert.Contains("compliance_it_download_document", nameSet);
+        Assert.Contains("compliance_it_run_due", nameSet);
         Assert.Contains("fatturapa_transmit_dry_run", nameSet);
         Assert.Contains("list_channels", nameSet);
         Assert.Contains("api_get_channels_status", nameSet);
@@ -163,6 +169,7 @@ public sealed class McpParityTests
         // 1. Initially all add-ons are disabled -> zero PAT, Channels, or FatturaPA tools
         var initialNames = (await mcp.ListToolsAsync()).Select(t => t.Name).ToHashSet(StringComparer.Ordinal);
         Assert.DoesNotContain(initialNames, n => n.StartsWith("fatturapa_", StringComparison.Ordinal));
+        Assert.DoesNotContain(initialNames, n => n.StartsWith("compliance_it_", StringComparison.Ordinal));
         Assert.DoesNotContain(initialNames, n => n.StartsWith("pat_", StringComparison.Ordinal));
         Assert.DoesNotContain(initialNames, n => n.Contains("_channels", StringComparison.Ordinal));
         Assert.DoesNotContain("list_channels", initialNames);
@@ -234,7 +241,7 @@ public sealed class McpParityTests
             : throw new InvalidOperationException(body);
     }
 
-    private static async Task SaveConfigAsync(HttpClient desk, bool patAllowed, bool channelsAllowed, bool fatturaPaEnabled)
+    private static async Task SaveConfigAsync(HttpClient desk, bool patAllowed, bool channelsAllowed, bool fatturaPaEnabled, bool italyComplianceEnabled = false)
     {
         var cfg = new SystemConfiguration
         {
@@ -247,7 +254,24 @@ public sealed class McpParityTests
                     Enabled: true,
                     PartitaIva: "IT01234567897",
                     SdiRegistrationId: "ABC1234")
-                : new FatturaPaSettingsDto(Enabled: false)
+                : new FatturaPaSettingsDto(Enabled: false),
+            CountryCode = italyComplianceEnabled ? "IT" : null,
+            Compliance = italyComplianceEnabled
+                ? new CountryComplianceSettingsDto
+                {
+                    Italy = new ItalyComplianceSettingsDto
+                    {
+                        Enabled = true,
+                        AlloggiatiWeb = new AlloggiatiWebSettingsDto
+                        {
+                            Enabled = true,
+                            StructureCode = "MI-00123",
+                            Username = "MI001234",
+                            DryRunOnly = true
+                        }
+                    }
+                }
+                : null
         };
 
         var response = await desk.PutAsJsonAsync("/api/system/configuration", cfg);

@@ -11,6 +11,8 @@
 @inject IRoomApiService RoomApi
 @inject IJSRuntime JS
 @inject NavigationManager Navigation
+@using HotelDruid.Shared.Compliance
+@inject IServiceProvider Services
 @inject IStringLocalizer<SharedResource> L
 @implements IAsyncDisposable
 
@@ -282,6 +284,31 @@
                                 </div>
                             }
 
+                            @if (editModel is not null && activeComplianceFields.Count > 0)
+                            {
+                                <section class="client-section client-section-compliance">
+                                    <h4 class="client-section-title">@L["clients.section.compliance", "Country Compliance"]</h4>
+                                    <div class="row g-2">
+                                        @foreach (var field in activeComplianceFields)
+                                        {
+                                            var key = field.FieldKey;
+                                            <div class="col-md-6">
+                                                <label class="form-label">
+                                                    @field.Label
+                                                    @if (field.Required) { <span class="text-danger">*</span> }
+                                                </label>
+                                                <input type="text"
+                                                       class="form-control"
+                                                       placeholder="@(field.FormatHint ?? "")"
+                                                       value="@editModel.GetComplianceField(key)"
+                                                       @oninput="e => editModel.SetComplianceField(key, e.Value?.ToString())" />
+                                                <div class="form-text">@field.Description</div>
+                                            </div>
+                                        }
+                                    </div>
+                                </section>
+                            }
+
                             <section class="client-section client-section-notes">
                                 <h4 class="client-section-title">@L["clients.section.notes", "Notes"]</h4>
                                 <textarea class="form-control" rows="3" @bind="editModel!.Notes" @bind:event="oninput"></textarea>
@@ -427,6 +454,7 @@
     private List<ClientDto>? clients;
     private ClientDto? selectedClient;
     private ClientEditModel? editModel;
+    private List<ComplianceFieldRequirement> activeComplianceFields = new();
     private bool showContactSection;
     private bool showResidenceSection;
     private bool showDocumentSection;
@@ -486,6 +514,11 @@
 
     protected override async Task OnInitializedAsync()
     {
+        if (Services.GetService(typeof(ComplianceApiService)) is ComplianceApiService complianceApi)
+        {
+            var fields = await complianceApi.GetActiveGuestFieldsAsync();
+            activeComplianceFields = fields.Where(f => f.StoredInComplianceBag).ToList();
+        }
         statusMessage = L["common.noChanges", "No changes"];
         PrepareRange();
         var roomsTask = RoomApi.GetRoomsAsync();
@@ -1557,6 +1590,18 @@
         public DateTime? CreatedAt { get; set; }
         public string? HostCreated { get; set; }
         public int? CreatedBy { get; set; }
+        public Dictionary<string, string> ComplianceFields { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+        public string GetComplianceField(string key)
+            => ComplianceFields.TryGetValue(key, out var val) ? val : string.Empty;
+
+        public void SetComplianceField(string key, string? value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+                ComplianceFields.Remove(key);
+            else
+                ComplianceFields[key] = value.Trim();
+        }
 
         public ClientDto ToDto() => new(
             Id, LastName, FirstName, Nickname, Gender, Title, Language,
@@ -1570,7 +1615,8 @@
             Emails: new List<string>(Emails.Where(email => !string.IsNullOrWhiteSpace(email)).Select(email => email!.Trim())),
             SecondNationality: SecondNationality,
             CommissionPercent: CommissionPercent,
-            DiscountPercent: DiscountPercent);
+            DiscountPercent: DiscountPercent,
+            ComplianceFields: ComplianceFields.Count > 0 ? new Dictionary<string, string>(ComplianceFields, StringComparer.OrdinalIgnoreCase) : null);
 
         public ClientEditModel CloneForDuplicate() => new()
         {
@@ -1613,7 +1659,8 @@
             MaxOrderNumber = MaxOrderNumber,
             CompanionIds = CompanionIds,
             DocumentsSent = DocumentsSent,
-            SecondNationality = SecondNationality
+            SecondNationality = SecondNationality,
+            ComplianceFields = new Dictionary<string, string>(ComplianceFields, StringComparer.OrdinalIgnoreCase)
         };
 
         public static ClientEditModel FromDto(ClientDto dto) => new()
@@ -1669,7 +1716,8 @@
             SecondNationality = dto.SecondNationality,
             CreatedAt = dto.CreatedAt,
             HostCreated = dto.HostCreated,
-            CreatedBy = dto.CreatedBy
+            CreatedBy = dto.CreatedBy,
+            ComplianceFields = dto.ComplianceFields is not null ? new Dictionary<string, string>(dto.ComplianceFields, StringComparer.OrdinalIgnoreCase) : new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         };
     }
 }
