@@ -31,7 +31,7 @@ public sealed record PrivacyExportFile(string FileName, byte[] Bytes);
 /// rectification, retention-aware staged erasure, and request log persistence.
 /// Purely event-based: all overdue checks use the injected <see cref="IBillingClock"/> on read.
 /// </summary>
-public sealed class PrivacyService
+public sealed partial class PrivacyService
 {
     public const string RequestCollection = "privacy_requests";
 
@@ -231,6 +231,7 @@ public sealed class PrivacyService
 
         var asOf = TodayUtc();
         var locations = EvaluateLocations(bundle, asOf);
+        locations.AddRange(EventPrivacyLocations(await BuildEventPrivacyPlanAsync(bundle), locations));
         var counts = locations
             .GroupBy(l => l.Category, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.Count(), StringComparer.OrdinalIgnoreCase);
@@ -259,6 +260,7 @@ public sealed class PrivacyService
 
         var asOf = TodayUtc();
         var locations = EvaluateLocations(bundle, asOf);
+        locations.AddRange(EventPrivacyLocations(await BuildEventPrivacyPlanAsync(bundle), locations));
         var payload = BuildExportPayload(bundle, locations, asOf);
         var json = JsonSerializer.Serialize(payload, ExportJsonOptions);
         var bytes = Encoding.UTF8.GetBytes(json);
@@ -285,6 +287,7 @@ public sealed class PrivacyService
 
         var asOf = TodayUtc();
         var locations = EvaluateLocations(bundle, asOf);
+        locations.AddRange(EventPrivacyLocations(await BuildEventPrivacyPlanAsync(bundle), locations));
 
         using var ms = new MemoryStream();
         using (var archive = new ZipArchive(ms, ZipArchiveMode.Create, leaveOpen: true))
@@ -590,6 +593,7 @@ public sealed class PrivacyService
 
         var asOf = TodayUtc();
         var locations = EvaluateLocations(bundle, asOf);
+        locations.AddRange(EventPrivacyLocations(await BuildEventPrivacyPlanAsync(bundle), locations));
         var items = locations
             .Select(l => new PrivacyEraseItemDto(l.Category, l.Collection, l.RecordId, l.Summary, l.ProposedEraseAction, l.Holds))
             .ToList();
@@ -633,8 +637,24 @@ public sealed class PrivacyService
 
         await RunStagedUnitAsync("privacy", async () =>
         {
+            // The bundle still contains the original personal data needed to find and scrub event payloads.
+            var eventPrivacy = await BuildEventPrivacyPlanAsync(bundle);
+            locations.AddRange(EventPrivacyLocations(eventPrivacy, locations));
+
             foreach (var loc in locations)
             {
+                if (loc.Collection is IntegrationEventService.EventsCollection or IntegrationEventService.DeliveriesCollection)
+                {
+                    switch (loc.ProposedEraseAction)
+                    {
+                        case PrivacyEraseAction.Retain: retained++; break;
+                        case PrivacyEraseAction.Anonymize: anonymized++; break;
+                        case PrivacyEraseAction.AlreadyErased: skippedAlreadyErased++; break;
+                    }
+                    executedItems.Add(new PrivacyEraseItemDto(loc.Category, loc.Collection, loc.RecordId, loc.Summary, loc.ProposedEraseAction, loc.Holds));
+                    continue;
+                }
+
                 switch (loc.ProposedEraseAction)
                 {
                     case PrivacyEraseAction.Retain:
@@ -672,6 +692,8 @@ public sealed class PrivacyService
                         break;
                 }
             }
+            await ApplyEventPrivacyPlanAsync(bundle, eventPrivacy, locations);
+
             if (locations.Any(l => l.Collection == "clients"
                 && (l.ProposedEraseAction == PrivacyEraseAction.Anonymize || l.ProposedEraseAction == PrivacyEraseAction.AlreadyErased)))
             {

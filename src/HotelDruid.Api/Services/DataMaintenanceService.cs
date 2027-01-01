@@ -14,7 +14,7 @@ namespace HotelDruid.Api.Services;
 /// once no remaining records reference them), writes per-fiscal-year carried-forward ledger opening balances so
 /// trial balances and BillingInvariants remain identical, and validates/rebuilds indexes and caches.
 /// </summary>
-public sealed class DataMaintenanceService
+public sealed partial class DataMaintenanceService
 {
     public const string RunsCollection = "maintenance_runs";
     public const string CheckpointsCollection = "maintenance_checkpoints";
@@ -144,6 +144,7 @@ public sealed class DataMaintenanceService
             }
 
             var carryForwardPreview = ComputeCarryForwardPlan(plan.ExpiredChains, plan.ExistingCarryForwardEntries);
+            var eventPreview = PreviewIntegrationEvents(await BuildIntegrationEventPlanAsync(plan.ExpiredChains, cutoffDate));
 
             return new MaintenancePreviewDto(
                 AsOfDate: asOfDate,
@@ -169,7 +170,7 @@ public sealed class DataMaintenanceService
                         c.LastActivityDate.Year, c.RelatedRecordCount, c.LedgerEntries.Count))
                     .ToList(),
                 SampleGuestsToRemove: plan.GuestsToRemove.Take(50).ToList(),
-                IndexAndCacheReport: indexReport);
+                IndexAndCacheReport: indexReport) with { IntegrationEvents = eventPreview };
         }
         finally
         {
@@ -249,8 +250,10 @@ public sealed class DataMaintenanceService
                     IndexAndCacheReport: idxReport,
                     IdempotentNoOp: true);
 
-                await PersistRunHistoryAsync(result);
-                return result;
+                var dryEventPlan = plan is not null ? await BuildIntegrationEventPlanAsync(plan.ExpiredChains, cutoffDate) : null;
+                var dryResult = result with { IntegrationEvents = PreviewIntegrationEvents(dryEventPlan) };
+                await PersistRunHistoryAsync(dryResult);
+                return dryResult;
             }
 
             // Live run: load or create checkpoint
@@ -330,7 +333,6 @@ public sealed class DataMaintenanceService
                     CreatedUtc = startedUtc,
                     UpdatedUtc = startedUtc
                 };
-                await SaveCheckpointAsync(checkpoint);
             }
             else
             {
@@ -338,6 +340,16 @@ public sealed class DataMaintenanceService
                 resumeToken = checkpoint.ResumeToken;
                 queue = checkpoint.RemainingChainKeys;
             }
+
+            var queuedKeys = queue.ToHashSet(StringComparer.Ordinal);
+            var eventPlan = request.IncludeRetention
+                ? await BuildIntegrationEventPlanAsync(
+                    livePlan!.ExpiredChains.Where(c => queuedKeys.Contains(c.Key)).ToList(),
+                    cutoffDate)
+                : null;
+            if (eventPlan is not null && checkpoint.RemainingEventKeys is null)
+                checkpoint.RemainingEventKeys = eventPlan.ExpiredKeys.ToList();
+            await SaveCheckpointAsync(checkpoint);
 
             var chainsByKey = livePlan?.ExpiredChains.ToDictionary(c => c.Key, StringComparer.Ordinal)
                 ?? new Dictionary<string, ChainPlan>(StringComparer.Ordinal);
@@ -351,12 +363,27 @@ public sealed class DataMaintenanceService
             var relatedRemoved = 0;
             var batchChains = new List<ChainPlan>();
 
+            var chainEventsRemoved = 0;
+            var chainDeliveriesRemoved = 0;
+            var expiredEventsRemoved = 0;
+            var expiredDeliveriesRemoved = 0;
+
             foreach (var key in batchKeys)
             {
                 if (!chainsByKey.TryGetValue(key, out var chain))
                     continue; // Already removed in an earlier run (idempotent)
 
                 batchChains.Add(chain);
+                // Remove referencing events before the chain so an interrupted run can still find them.
+                if (eventPlan is not null && eventPlan.EventsByChain.TryGetValue(chain.Key, out var chainEventIds))
+                {
+                    foreach (var eventId in chainEventIds)
+                    {
+                        var removedEvent = await DeleteIntegrationEventAsync(eventId, eventPlan);
+                        chainEventsRemoved += removedEvent.Events;
+                        chainDeliveriesRemoved += removedEvent.Deliveries;
+                    }
+                }
                 var deleted = await PurgeChainRecordsAsync(chain);
                 relatedRemoved += deleted;
                 switch (chain.Kind)
@@ -372,9 +399,41 @@ public sealed class DataMaintenanceService
                 batchChains,
                 livePlan?.ExistingCarryForwardEntries ?? []);
 
+            var pendingEvents = checkpoint.RemainingEventKeys ?? [];
+            if (eventPlan is not null)
+            {
+                // Standalone events use the same batch size as booking and sale chains.
+                var eventBatch = pendingEvents.Take(batchSize).ToList();
+                var currentExpired = eventPlan.ExpiredKeys.ToHashSet(StringComparer.Ordinal);
+                var chainEventLookup = eventPlan.EventsByChain.Values.SelectMany(v => v).ToHashSet(StringComparer.Ordinal);
+                foreach (var eventKey in eventBatch)
+                {
+                    if (eventKey.StartsWith("event:", StringComparison.Ordinal))
+                    {
+                        var eventId = eventKey[6..];
+                        // Only remove events still expired; an event handled with a chain is already gone or handled there.
+                        if (currentExpired.Contains(eventKey)
+                            || (chainEventLookup.Contains(eventId)
+                                && await IsIntegrationEventExpiredAsync(eventId, cutoffDate)))
+                        {
+                            var removedEvent = await DeleteIntegrationEventAsync(eventId, eventPlan);
+                            expiredEventsRemoved += removedEvent.Events;
+                            expiredDeliveriesRemoved += removedEvent.Deliveries;
+                        }
+                    }
+                    else if (eventKey.StartsWith("delivery:", StringComparison.Ordinal) && currentExpired.Contains(eventKey))
+                    {
+                        if (await DeleteIfExistsAsync(IntegrationEventService.DeliveriesCollection, eventKey[9..]))
+                            expiredDeliveriesRemoved++;
+                    }
+                }
+                pendingEvents = pendingEvents.Skip(eventBatch.Count).ToList();
+                checkpoint.RemainingEventKeys = pendingEvents;
+            }
+
             checkpoint.ChainsProcessed += batchKeys.Count;
             checkpoint.RemainingChainKeys = remainingKeys;
-            checkpoint.Completed = remainingKeys.Count == 0;
+            checkpoint.Completed = remainingKeys.Count == 0 && pendingEvents.Count == 0;
             checkpoint.UpdatedUtc = _clock.UtcNow;
             await SaveCheckpointAsync(checkpoint);
 
@@ -414,6 +473,10 @@ public sealed class DataMaintenanceService
                 || ledgerRemoved > 0
                 || cfWritten > 0
                 || guestsRemoved > 0
+                || chainEventsRemoved > 0
+                || chainDeliveriesRemoved > 0
+                || expiredEventsRemoved > 0
+                || expiredDeliveriesRemoved > 0
                 || indexReport.IssuesFixed > 0;
 
             var runResult = new MaintenanceRunResultDto(
@@ -445,7 +508,15 @@ public sealed class DataMaintenanceService
                 BlockedCount: livePlan?.BlockedItems.Count ?? 0,
                 BlockedItems: livePlan?.BlockedItems ?? [],
                 IndexAndCacheReport: indexReport,
-                IdempotentNoOp: !didAnything && checkpoint.Completed);
+                IdempotentNoOp: !didAnything && checkpoint.Completed) with
+            {
+                IntegrationEvents = new MaintenanceIntegrationEventsDto(
+                    ChainEvents: chainEventsRemoved,
+                    ChainEventDeliveries: chainDeliveriesRemoved,
+                    ExpiredEvents: expiredEventsRemoved,
+                    ExpiredEventDeliveries: expiredDeliveriesRemoved,
+                    RemainingExpiredEvents: pendingEvents.Count(k => k.StartsWith("event:", StringComparison.Ordinal)))
+            };
 
             await PersistRunHistoryAsync(runResult);
             return runResult;
@@ -1588,7 +1659,7 @@ public sealed class DataMaintenanceService
                 + result.IndexAndCacheReport.OrphanedIndexEntriesFound
                 + result.IndexAndCacheReport.StaleCollectionCachesFound
                 + result.IndexAndCacheReport.BookingLedgerIndexIssuesFound,
-            IndexAndCacheIssuesFixed: result.IndexAndCacheReport.IssuesFixed);
+            IndexAndCacheIssuesFixed: result.IndexAndCacheReport.IssuesFixed) with { IntegrationEvents = result.IntegrationEvents };
 
         var id = $"{result.RunId}_{Guid.NewGuid():N}"[..40];
         await _store.PutAsync(RunsCollection, id, item);
@@ -1759,6 +1830,7 @@ public sealed class DataMaintenanceService
         public int TotalChainsPlanned { get; set; }
         public int ChainsProcessed { get; set; }
         public List<string> RemainingChainKeys { get; set; } = [];
+        public List<string>? RemainingEventKeys { get; set; }
         public bool Completed { get; set; }
         public DateTime CreatedUtc { get; set; }
         public DateTime UpdatedUtc { get; set; }

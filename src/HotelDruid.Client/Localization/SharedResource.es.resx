@@ -2132,6 +2132,9 @@
   <data name="maintenance.colMode" xml:space="preserve"><value>Modo</value></data>
   <data name="maintenance.colChains" xml:space="preserve"><value>Cadenas</value></data>
   <data name="maintenance.colGuests" xml:space="preserve"><value>Huéspedes eliminados</value></data>
+  <data name="maintenance.colIntegrationEvents" xml:space="preserve"><value>Eventos de integración</value></data>
+  <data name="maintenance.integrationEventsSummary" xml:space="preserve"><value>Eventos de reservas y ventas eliminadas: {0} ({1} entregas). Otros eventos caducados: {2} ({3} entregas).</value></data>
+  <data name="maintenance.integrationEventsHistory" xml:space="preserve"><value>{0} eventos / {1} entregas</value></data>
   <data name="maintenance.colBlocked" xml:space="preserve"><value>Bloqueados</value></data>
   <data name="maintenance.colIndexes" xml:space="preserve"><value>Índices corregidos</value></data>
   <data name="maintenance.colDuration" xml:space="preserve"><value>Duración</value></data>
