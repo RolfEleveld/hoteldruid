@@ -164,6 +164,19 @@ builder.Services.AddSingleton<BillingFault>();
 builder.Services.AddSingleton<BillingWriteAhead>();
 builder.Services.AddSingleton<IRetentionRuleProvider, CoreRetentionRuleProvider>();
 builder.Services.AddSingleton<PrivacyService>();
+builder.Services.AddSingleton<DataMaintenanceService>(sp => new DataMaintenanceService(
+    sp.GetRequiredService<IKeyValueStore>(),
+    sp.GetRequiredService<ILedgerRepository>(),
+    sp.GetRequiredService<IBookingLedgerIndexRepository>(),
+    sp.GetRequiredService<ISystemConfigurationStore>(),
+    sp.GetRequiredService<IAccountChart>(),
+    sp.GetRequiredService<IBillingClock>(),
+    resolvedDataRoot,
+    sp.GetRequiredService<ILogger<DataMaintenanceService>>(),
+    sp.GetService<IListPayloadCache>(),
+    sp.GetService<IEndpointQueryCache>(),
+    sp.GetService<BookingOpenDue>(),
+    sp.GetService<HotelDruid.Api.Services.SecurePath.SecurePathService>()));
 builder.Services.AddSingleton<BillingService>();
 // Optional billing add-ons (e.g. Italian FatturaPA) are not referenced at compile time and are not
 // loaded here. BillingAddOnLoader loads an add-on from the app folder only when it is enabled with a valid registration.
@@ -5295,6 +5308,7 @@ UpdateEndpoints.Map(app);
 TariffManagementEndpoints.Map(app);
 BillingEndpoints.Map(app);
 PrivacyEndpoints.Map(app);
+MaintenanceEndpoints.Map(app);
 
 static bool SamePolicy(CancellationPolicyDto left, CancellationPolicyDto right)
     => System.Text.Json.JsonSerializer.Serialize(CancellationPolicyEvaluator.Normalize(left))

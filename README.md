@@ -316,3 +316,36 @@ HotelDruid includes a core, Administrator-only GDPR privacy API (`/api/privacy/.
 - Preview and execute retention-aware, idempotent erasure that respects legal holds and keeps accounting invariants intact. Erasure replaces the guest with an anonymous guest and a stable ANON- reference, clears other personal fields, and keeps bookings and invoices linked to that client. Issued invoice snapshots remain unchanged.
 - Track privacy requests in file storage with automatic one-month due dates and on-read overdue highlighting (no background timers).
 - Core ships conservative retention defaults, configurable in SystemConfiguration.Privacy and editable by administrators on the Privacy requests and Setup screens (10 years for invoices, accounting records, and dunning notices; active registration standard for guest registrations); country compliance add-ons can contribute national rules via `IRetentionRuleProvider`.
+- Core ships conservative configurable retention defaults (10 years for invoices, accounting records, and dunning notices; active registration standard for guest registrations); country compliance add-ons can contribute national rules via `IRetentionRuleProvider`.
+
+## Retention Cleanup and Data Maintenance
+
+Routine retention cleanup is separate from GDPR erasure (which anonymizes a guest on request while keeping retained documents):
+
+- **Admin screen (`/maintenance`) & API (`/api/maintenance/...`)**: Preview expired booking/POS chains, guests to remove vs. repeat guests kept, blocked open items, carry-forward fiscal years, and index/cache health; run batched, resumable maintenance with persisted checkpoints and run history; validate and rebuild collection `_index.json`, `_cache.json`, per-booking `_ledger_index.json`, and in-memory caches.
+- **Accounting integrity**: Open/unpaid items and disputes are never purged. Purged fiscal years leave a single balanced carried-forward opening balance per account (and per debtor where receivables exist), keeping trial balances and billing invariants identical.
+- **MCP**: Reachable under the `maintenance` area in compact mode.
+- **Scheduling (event-based, no internal timers)**: Invoke `HotelDruid.Manager data-maintenance` from an external scheduler with an Administrator PAT:
+  - **Linux `cron`** (monthly on the 1st at 03:00):
+    ```cron
+    0 3 1 * * HOTELDRUID_URL=https://desk.hotel.local HOTELDRUID_PAT=<admin-pat> /opt/hoteldruid/manager/HotelDruid.Manager data-maintenance --batch-size 100 >> /var/log/hoteldruid-maintenance.log 2>&1
+    ```
+  - **Windows Task Scheduler** (weekly/monthly at 03:00):
+    ```powershell
+    $action = New-ScheduledTaskAction -Execute "C:\ProgramData\HotelDruid\manager\HotelDruid.Manager.exe" -Argument "data-maintenance --url https://desk.hotel.local --batch-size 100"
+    $trigger = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Sunday -At 3am
+    Register-ScheduledTask -TaskName "HotelDruid-DataMaintenance" -Action $action -Trigger $trigger
+    ```
+  - **Container / Kubernetes `CronJob`**:
+    ```yaml
+    command: ["/app/HotelDruid.Manager", "data-maintenance", "--batch-size", "100"]
+    env:
+      - name: HOTELDRUID_URL
+        value: "https://desk.hotel.local"
+      - name: HOTELDRUID_PAT
+        valueFrom:
+          secretKeyRef:
+            name: hoteldruid-admin-pat
+            key: token
+    ```
+    Pass `--dry-run` to preview without modifying data, or `--resume-token <token>` to continue a batched run.

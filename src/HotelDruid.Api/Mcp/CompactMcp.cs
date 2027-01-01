@@ -220,7 +220,8 @@ public static class CompactMcp
         ["settings"] = "system",
         ["channels"] = "channels",
         ["pat"] = "pat",
-        ["privacy"] = "privacy"
+        ["privacy"] = "privacy",
+        ["maintenance"] = "maintenance"
     };
 
     public static string DerivedArea(McpToolDefinition def)
@@ -246,6 +247,7 @@ public static class CompactMcp
         ["link"] = "Sync between hotel desks",
         ["access"] = "Access, users, roles",
         ["privacy"] = "GDPR privacy requests, exports, rectification, and erasure",
+        ["maintenance"] = "Data maintenance, retention cleanup, and index/cache validation",
         ["documents"] = "Documents and templates",
         ["messages"] = "Messages and dispatch",
         ["inbox"] = "Received inbox",

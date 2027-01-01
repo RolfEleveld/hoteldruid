@@ -1,0 +1,305 @@
+@page "/maintenance"
+@using HotelDruid.Client.Services
+@using HotelDruid.Shared
+@using Microsoft.Extensions.Localization
+@inject MaintenanceApiService MaintenanceApi
+@inject IStringLocalizer<SharedResource> L
+
+<PageTitle>@L["maintenance.title"]</PageTitle>
+
+<div class="container-fluid py-3">
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <div>
+            <h2 class="mb-1">@L["maintenance.title"]</h2>
+            <p class="text-muted mb-0">@L["maintenance.subtitle"]</p>
+        </div>
+        <div class="d-flex gap-2">
+            <button class="btn btn-outline-secondary" @onclick="LoadAllAsync" disabled="@_busy">
+                @L["maintenance.refresh"]
+            </button>
+            <button class="btn btn-outline-primary" @onclick="RepairIndexesOnlyAsync" disabled="@_busy">
+                @L["maintenance.repairIndexes"]
+            </button>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(_statusMessage))
+    {
+        <div class="alert alert-info" role="status">@_statusMessage</div>
+    }
+    @if (!string.IsNullOrWhiteSpace(_errorMessage))
+    {
+        <div class="alert alert-danger" role="alert">@_errorMessage</div>
+    }
+
+    @if (_preview is not null)
+    {
+        <div class="card mb-3">
+            <div class="card-body">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+                    <div>
+                        <h5 class="card-title mb-1">@L["maintenance.previewTitle"]</h5>
+                        <small class="text-muted">
+                            @L["maintenance.policySummary", _preview.RetentionYears, _preview.CutoffDate.ToString("yyyy-MM-dd"), _preview.AsOfDate.ToString("yyyy-MM-dd")]
+                        </small>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <label class="form-label mb-0 small" for="batchSizeInput">@L["maintenance.batchSize"]</label>
+                        <input id="batchSizeInput" type="number" min="1" max="1000" class="form-control form-control-sm" style="width: 90px;" @bind="_batchSize" />
+                        <button class="btn btn-primary btn-sm" @onclick="RunNextBatchAsync" disabled="@(_busy || (_preview.TotalExpiredChains == 0 && ActiveCheckpoint is null && TotalIndexIssues(_preview.IndexAndCacheReport) == 0))">
+                            @(ActiveCheckpoint is not null
+                                ? L["maintenance.resumeBatch"]
+                                : L["maintenance.runBatch"])
+                        </button>
+                    </div>
+                </div>
+
+                <div class="row g-3">
+                    <div class="col-md-3">
+                        <div class="border rounded p-3 h-100">
+                            <div class="text-muted small">@L["maintenance.expiredChains"]</div>
+                            <div class="fs-3 fw-bold">@_preview.TotalExpiredChains</div>
+                            <div class="small text-muted">
+                                @L["maintenance.chainsBreakdown", _preview.ExpiredBookingChains, _preview.ExpiredCancelledBookingChains, _preview.ExpiredPosSaleChains]
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="border rounded p-3 h-100">
+                            <div class="text-muted small">@L["maintenance.guestsToRemove"]</div>
+                            <div class="fs-3 fw-bold">@_preview.GuestsToRemoveCount</div>
+                            <div class="small text-muted">
+                                @L["maintenance.guestsKept", _preview.GuestsKeptCount]
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="border rounded p-3 h-100">
+                            <div class="text-muted small">@L["maintenance.blockedItems"]</div>
+                            <div class="fs-3 fw-bold @(_preview.BlockedCount > 0 ? "text-warning" : "")">@_preview.BlockedCount</div>
+                            <div class="small text-muted">
+                                @L["maintenance.carryForwardYears", _preview.PurgedFiscalYears.Count]
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="border rounded p-3 h-100">
+                            <div class="text-muted small">@L["maintenance.indexIssues"]</div>
+                            <div class="fs-3 fw-bold @(TotalIndexIssues(_preview.IndexAndCacheReport) > 0 ? "text-danger" : "text-success")">@TotalIndexIssues(_preview.IndexAndCacheReport)</div>
+                            <div class="small text-muted">
+                                @L["maintenance.collectionsChecked", _preview.IndexAndCacheReport.CollectionsChecked]
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        @if (ActiveCheckpoint is not null)
+        {
+            <div class="alert alert-warning d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div>
+                    <strong>@L["maintenance.inProgressTitle"]</strong> —
+                    @L["maintenance.inProgressDetail", ActiveCheckpoint.ChainsProcessed, ActiveCheckpoint.TotalChainsPlanned, ActiveCheckpoint.RemainingChains]
+                </div>
+                <button class="btn btn-warning btn-sm" @onclick="RunNextBatchAsync" disabled="@_busy">
+                    @L["maintenance.resumeBatch"]
+                </button>
+            </div>
+        }
+
+        @if (_preview.BlockedItems.Count > 0)
+        {
+            <div class="card mb-3">
+                <div class="card-header">@L["maintenance.blockedTableTitle"]</div>
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0">
+                        <thead>
+                            <tr>
+                                <th>@L["maintenance.colKind"]</th>
+                                <th>@L["maintenance.colSummary"]</th>
+                                <th>@L["maintenance.colReason"]</th>
+                                <th>@L["maintenance.colOpenBalance"]</th>
+                                <th>@L["maintenance.colLastActivity"]</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var b in _preview.BlockedItems)
+                            {
+                                <tr>
+                                    <td>@b.ChainKind</td>
+                                    <td>@b.Summary</td>
+                                    <td><span class="badge bg-warning text-dark">@b.Reason</span></td>
+                                    <td>@(b.OpenBalance?.ToString("F2") ?? "-")</td>
+                                    <td>@(b.LastActivityDate?.ToString("yyyy-MM-dd") ?? "-")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+    }
+
+    <div class="card">
+        <div class="card-header">@L["maintenance.historyTitle"]</div>
+        <div class="table-responsive">
+            @if (_runs.Count == 0)
+            {
+                <div class="p-3 text-muted">@L["maintenance.noRuns"]</div>
+            }
+            else
+            {
+                <table class="table table-sm mb-0">
+                    <thead>
+                        <tr>
+                            <th>@L["maintenance.colTime"]</th>
+                            <th>@L["maintenance.colTrigger"]</th>
+                            <th>@L["maintenance.colMode"]</th>
+                            <th>@L["maintenance.colChains"]</th>
+                            <th>@L["maintenance.colGuests"]</th>
+                            <th>@L["maintenance.colBlocked"]</th>
+                            <th>@L["maintenance.colIndexes"]</th>
+                            <th>@L["maintenance.colDuration"]</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var r in _runs)
+                        {
+                            <tr>
+                                <td>@r.StartedUtc.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                                <td>@r.Trigger (@(r.TriggeredBy ?? "-"))</td>
+                                <td>@(r.DryRun ? L["maintenance.modePreview"] : L["maintenance.modeLive"])</td>
+                                <td>@r.ChainsProcessed @(r.Completed ? "" : $"({r.RemainingChains} left)")</td>
+                                <td>@r.GuestsRemoved</td>
+                                <td>@r.BlockedCount</td>
+                                <td>@r.IndexAndCacheIssuesFixed / @r.IndexAndCacheIssuesFound</td>
+                                <td>@r.DurationMs ms</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    private MaintenancePreviewDto? _preview;
+    private List<MaintenanceRunHistoryItemDto> _runs = [];
+    private List<MaintenanceCheckpointDto> _checkpoints = [];
+    private int _batchSize = 50;
+    private bool _busy;
+    private string? _statusMessage;
+    private string? _errorMessage;
+
+    private MaintenanceCheckpointDto? ActiveCheckpoint => _checkpoints.FirstOrDefault(c => !c.Completed);
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAllAsync();
+    }
+
+    private async Task LoadAllAsync()
+    {
+        _busy = true;
+        _errorMessage = null;
+        try
+        {
+            _preview = await MaintenanceApi.GetPreviewAsync();
+            _runs = await MaintenanceApi.ListRunsAsync();
+            _checkpoints = await MaintenanceApi.ListCheckpointsAsync(includeCompleted: false);
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task RunNextBatchAsync()
+    {
+        _busy = true;
+        _errorMessage = null;
+        _statusMessage = null;
+        try
+        {
+            var token = ActiveCheckpoint?.ResumeToken;
+            var result = await MaintenanceApi.RunAsync(new MaintenanceRunRequest(
+                DryRun: false,
+                BatchSize: Math.Clamp(_batchSize, 1, 1000),
+                ResumeToken: token,
+                IncludeRetention: true,
+                IncludeIndexAndCacheValidation: true,
+                Trigger: MaintenanceTrigger.Ui));
+
+            if (result is null)
+            {
+                _errorMessage = L["maintenance.runFailed"];
+            }
+            else if (result.Completed)
+            {
+                _statusMessage = L["maintenance.runCompleted",
+                    result.TotalChainsProcessed,
+                    result.GuestsRemoved,
+                    result.CarryForwardEntriesWritten,
+                    result.IndexAndCacheReport.IssuesFixed].Value;
+            }
+            else
+            {
+                _statusMessage = L["maintenance.batchPaused",
+                    result.TotalChainsProcessed,
+                    result.RemainingChains].Value;
+            }
+
+            await LoadAllAsync();
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task RepairIndexesOnlyAsync()
+    {
+        _busy = true;
+        _errorMessage = null;
+        _statusMessage = null;
+        try
+        {
+            var report = await MaintenanceApi.ValidateIndexesAsync(repair: true);
+            if (report is null)
+            {
+                _errorMessage = L["maintenance.runFailed"];
+            }
+            else
+            {
+                _statusMessage = L["maintenance.indexesRepaired",
+                    report.CollectionsChecked,
+                    report.IssuesFixed].Value;
+            }
+            await LoadAllAsync();
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private static int TotalIndexIssues(MaintenanceIndexCacheReportDto report)
+        => report.MissingIndexEntriesFound
+           + report.OrphanedIndexEntriesFound
+           + report.StaleCollectionCachesFound
+           + report.BookingLedgerIndexIssuesFound;
+}

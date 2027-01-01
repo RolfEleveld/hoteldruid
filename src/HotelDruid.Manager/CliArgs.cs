@@ -12,12 +12,22 @@ public static class CliArgs
         return null;
     }
 
+    public static bool HasFlag(string[] args, string name)
+    {
+        foreach (var arg in args)
+        {
+            if (arg == name)
+                return true;
+        }
+        return false;
+    }
+
     public static (string Command, string? House) Parse(string[] args)
     {
         var positional = new List<string>();
         for (var i = 0; i < args.Length; i++)
         {
-            if (args[i] is "--root" or "--url" or "--token" or "--property")
+            if (args[i] is "--root" or "--url" or "--token" or "--property" or "--batch-size" or "--resume-token")
             {
                 i++;
                 continue;

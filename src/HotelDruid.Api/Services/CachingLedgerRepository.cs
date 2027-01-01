@@ -8,7 +8,7 @@ namespace HotelDruid.Api.Services;
 /// Day folders and sequence files stay the source of truth: writes persist
 /// first, then the matching day is updated in place.
 /// </summary>
-public sealed class CachingLedgerRepository : ILedgerRepository, ILedgerSnapshotReader, ICacheReload, IDisposable
+public sealed class CachingLedgerRepository : ILedgerRepository, ILedgerSnapshotReader, ILedgerMaintenance, ICacheReload, IDisposable
 {
     private readonly ILedgerRepository _inner;
     private readonly string _dataRoot;
@@ -158,6 +158,19 @@ public sealed class CachingLedgerRepository : ILedgerRepository, ILedgerSnapshot
         return _days.TryGetValue(date.Date, out var day)
             ? day.Select(Clone).ToList()
             : new List<LedgerEntry>();
+    }
+
+    public async Task<int> PurgeEntriesAsync(IReadOnlySet<string> entryIds)
+    {
+        if (_inner is not ILedgerMaintenance maintenance)
+            return 0;
+        var removed = await maintenance.PurgeEntriesAsync(entryIds);
+        if (removed > 0)
+        {
+            await ReloadAsync();
+            InvalidatePayloads();
+        }
+        return removed;
     }
 
     public async Task<List<LedgerEntry>> ReadAllAsync()

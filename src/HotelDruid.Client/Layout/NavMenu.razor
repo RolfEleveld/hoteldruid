@@ -264,6 +264,13 @@
             </NavLink>
         </div>
         }
+@if (Can("maintenance")) {
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="maintenance">
+                @L["Nav.Maintenance"]
+            </NavLink>
+        </div>
+        }
 @if (Can("channels")) {
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="channels">

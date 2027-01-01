@@ -2105,4 +2105,46 @@
   <data name="privacy.retention.invalid" xml:space="preserve"><value>Geben Sie ganze Jahreszahlen zwischen 0 und 100 ein.</value></data>
   <data name="privacy.retention.failed" xml:space="preserve"><value>Aufbewahrungsfristen konnten nicht gespeichert werden.</value></data>
   <data name="privacy.retention.saved" xml:space="preserve"><value>Aufbewahrungsfristen gespeichert.</value></data>
+  <data name="Nav.Maintenance" xml:space="preserve"><value>Datenwartung</value></data>
+  <data name="maintenance.title" xml:space="preserve"><value>Datenwartung</value></data>
+  <data name="maintenance.subtitle" xml:space="preserve"><value>Aufbewahrungsbereinigung, Saldovortrag im Hauptbuch sowie Index- und Cache-Prüfung. Ausführung auf Abruf oder per geplantem CLI-Task.</value></data>
+  <data name="maintenance.refresh" xml:space="preserve"><value>Vorschau aktualisieren</value></data>
+  <data name="maintenance.repairIndexes" xml:space="preserve"><value>Indizes prüfen &amp; neu aufbauen</value></data>
+  <data name="maintenance.previewTitle" xml:space="preserve"><value>Vorschau Aufbewahrungsbereinigung</value></data>
+  <data name="maintenance.policySummary" xml:space="preserve"><value>Aufbewahrungsfrist: {0} Jahr(e) | Stichtag: {1} | Stand: {2}</value></data>
+  <data name="maintenance.batchSize" xml:space="preserve"><value>Stapelgröße</value></data>
+  <data name="maintenance.runBatch" xml:space="preserve"><value>Wartungsstapel ausführen</value></data>
+  <data name="maintenance.resumeBatch" xml:space="preserve"><value>Nächsten Stapel fortsetzen</value></data>
+  <data name="maintenance.expiredChains" xml:space="preserve"><value>Abgelaufene Vorgänge</value></data>
+  <data name="maintenance.chainsBreakdown" xml:space="preserve"><value>Buchungen: {0}, Storniert: {1}, Kasse: {2}</value></data>
+  <data name="maintenance.guestsToRemove" xml:space="preserve"><value>Zu entfernende Gäste</value></data>
+  <data name="maintenance.guestsKept" xml:space="preserve"><value>Stamm- / aktive Gäste behalten: {0}</value></data>
+  <data name="maintenance.blockedItems" xml:space="preserve"><value>Blockiert (offene Posten)</value></data>
+  <data name="maintenance.carryForwardYears" xml:space="preserve"><value>Saldovortrag Geschäftsjahre: {0}</value></data>
+  <data name="maintenance.indexIssues" xml:space="preserve"><value>Index- &amp; Cache-Probleme</value></data>
+  <data name="maintenance.collectionsChecked" xml:space="preserve"><value>Geprüfte Sammlungen: {0}</value></data>
+  <data name="maintenance.inProgressTitle" xml:space="preserve"><value>Stapelwartung läuft</value></data>
+  <data name="maintenance.inProgressDetail" xml:space="preserve"><value>{0} von {1} Vorgängen verarbeitet; {2} verbleibend.</value></data>
+  <data name="maintenance.blockedTableTitle" xml:space="preserve"><value>Blockierte Vorgänge (nicht gelöscht)</value></data>
+  <data name="maintenance.colKind" xml:space="preserve"><value>Art</value></data>
+  <data name="maintenance.colSummary" xml:space="preserve"><value>Zusammenfassung</value></data>
+  <data name="maintenance.colReason" xml:space="preserve"><value>Grund</value></data>
+  <data name="maintenance.colOpenBalance" xml:space="preserve"><value>Offener Saldo</value></data>
+  <data name="maintenance.colLastActivity" xml:space="preserve"><value>Letzte Aktivität</value></data>
+  <data name="maintenance.historyTitle" xml:space="preserve"><value>Verlauf der Wartungsläufe</value></data>
+  <data name="maintenance.noRuns" xml:space="preserve"><value>Noch keine Wartungsläufe aufgezeichnet.</value></data>
+  <data name="maintenance.colTime" xml:space="preserve"><value>Gestartet (UTC)</value></data>
+  <data name="maintenance.colTrigger" xml:space="preserve"><value>Auslöser</value></data>
+  <data name="maintenance.colMode" xml:space="preserve"><value>Modus</value></data>
+  <data name="maintenance.colChains" xml:space="preserve"><value>Vorgänge</value></data>
+  <data name="maintenance.colGuests" xml:space="preserve"><value>Gäste entfernt</value></data>
+  <data name="maintenance.colBlocked" xml:space="preserve"><value>Blockiert</value></data>
+  <data name="maintenance.colIndexes" xml:space="preserve"><value>Indizes behoben</value></data>
+  <data name="maintenance.colDuration" xml:space="preserve"><value>Dauer</value></data>
+  <data name="maintenance.modePreview" xml:space="preserve"><value>Vorschau</value></data>
+  <data name="maintenance.modeLive" xml:space="preserve"><value>Live</value></data>
+  <data name="maintenance.runFailed" xml:space="preserve"><value>Wartungslauf fehlgeschlagen.</value></data>
+  <data name="maintenance.runCompleted" xml:space="preserve"><value>Wartung abgeschlossen: {0} Vorgänge verarbeitet, {1} Gäste entfernt, {2} Saldovortragszeilen geschrieben, {3} Indexprobleme behoben.</value></data>
+  <data name="maintenance.batchPaused" xml:space="preserve"><value>Stapel abgeschlossen: {0} Vorgänge verarbeitet, {1} verbleibend. Zum Fortfahren erneut klicken.</value></data>
+  <data name="maintenance.indexesRepaired" xml:space="preserve"><value>Index- &amp; Cache-Prüfung beendet: {0} Sammlungen geprüft, {1} Probleme behoben.</value></data>
 </root>

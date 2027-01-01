@@ -16,7 +16,7 @@ namespace HotelDruid.Api.Services;
 ///   holding the partition lock so no two concurrent callers can pick the same
 ///   sequence.
 /// </summary>
-public class LedgerRepository : ILedgerRepository, IDisposable
+public class LedgerRepository : ILedgerRepository, ILedgerMaintenance, IDisposable
 {
     private const string SnapshotFileName = "_snapshot.json";
     private const string SeqFilePrefix = "_seq_";
@@ -407,6 +407,78 @@ public class LedgerRepository : ILedgerRepository, IDisposable
 
         // Return ordered by sequence
         return result.OrderBy(e => e.Sequence).ToList();
+    }
+
+
+    /// <inheritdoc />
+    public async Task<int> PurgeEntriesAsync(IReadOnlySet<string> entryIds)
+    {
+        if (entryIds is null || entryIds.Count == 0)
+            return 0;
+
+        var removed = 0;
+        foreach (var date in EnumerateExistingPartitionDates(DateTime.MinValue, DateTime.MaxValue).ToList())
+        {
+            var sem = GetLock(date);
+            await sem.WaitAsync();
+            try
+            {
+                var partitionDir = GetPartitionDir(date);
+                if (!Directory.Exists(partitionDir))
+                    continue;
+
+                var snapshotPath = GetSnapshotPath(date);
+                if (File.Exists(snapshotPath))
+                {
+                    var snapshot = await GetSnapshotAsync(date);
+                    if (snapshot is not null && snapshot.Entries.Any(e => !string.IsNullOrWhiteSpace(e.Id) && entryIds.Contains(e.Id!)))
+                    {
+                        var kept = snapshot.Entries.Where(e => string.IsNullOrWhiteSpace(e.Id) || !entryIds.Contains(e.Id!)).ToList();
+                        removed += snapshot.Entries.Count - kept.Count;
+                        if (kept.Count == 0)
+                        {
+                            File.Delete(snapshotPath);
+                        }
+                        else
+                        {
+                            snapshot.Entries = kept;
+                            snapshot.TotalDayBalance = kept.Sum(e => e.Amount ?? 0m);
+                            await AtomicWriteAsync(snapshotPath, snapshot);
+                        }
+                    }
+                }
+
+                foreach (var seqFile in GetSortedSeqFiles(partitionDir).ToList())
+                {
+                    var entry = await ReadEntryAsync(seqFile);
+                    if (entry is not null && !string.IsNullOrWhiteSpace(entry.Id) && entryIds.Contains(entry.Id!))
+                    {
+                        File.Delete(seqFile);
+                        removed++;
+                    }
+                }
+
+                // Clean up empty partition directories
+                if (!Directory.EnumerateFileSystemEntries(partitionDir).Any())
+                {
+                    Directory.Delete(partitionDir);
+                    var monthDir = Path.GetDirectoryName(partitionDir);
+                    if (monthDir is not null && Directory.Exists(monthDir) && !Directory.EnumerateFileSystemEntries(monthDir).Any())
+                    {
+                        Directory.Delete(monthDir);
+                        var yearDir = Path.GetDirectoryName(monthDir);
+                        if (yearDir is not null && Directory.Exists(yearDir) && !Directory.EnumerateFileSystemEntries(yearDir).Any())
+                            Directory.Delete(yearDir);
+                    }
+                }
+            }
+            finally
+            {
+                sem.Release();
+            }
+        }
+
+        return removed;
     }
 
     // ─── IDisposable ────────────────────────────────────────────────────────
