@@ -119,9 +119,13 @@ public static partial class ItalyCityTaxFormatter
 
         var totalTaxableNights = 0;
         var totalExemptNights = 0;
+        var totalCappedNights = 0;
+        var ordinaryGuests = 0;
+        var exemptGuests = 0;
         decimal totalCollected = 0m;
         var exemptionsByCode = new SortedDictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         var currency = context.Configuration.DefaultCurrency ?? "EUR";
+        var ratesUsed = new HashSet<decimal>();
 
         foreach (var stay in stays)
         {
@@ -129,10 +133,31 @@ public static partial class ItalyCityTaxFormatter
             if (nights <= 0)
                 continue;
 
-            var (taxable, exempt, codes) = SplitTaxableAndExemptNights(stay, nights, exemptionsByCode);
-            var collected = stay.CityTaxTotal > 0
-                ? stay.CityTaxTotal
-                : (invoiceByBooking.TryGetValue(stay.BookingId, out var invTax) ? invTax : 0m);
+            var resolvedRate = ComplianceTaxRateResolver.Resolve(context.TaxRateTable, stay.ArrivalDate, settings.StructureCategoryCode);
+            var maxNights = resolvedRate?.MaxTaxableNights is > 0 ? resolvedRate.MaxTaxableNights.Value : int.MaxValue;
+            var billableNights = Math.Min(nights, maxNights);
+            var cappedPerGuest = Math.Max(0, nights - billableNights);
+
+            var (taxable, exempt, codes) = SplitTaxableAndExemptNights(stay, billableNights, exemptionsByCode);
+            var stayGuestCount = Math.Max(1, stay.Guests.Count > 0 ? stay.Guests.Count : stay.GuestCount);
+            var stayExemptGuests = stay.Guests.Count(g => ItalyComplianceFields.GetBag(g, ItalyComplianceFields.CityTaxExemptionCode) is not null);
+            var stayOrdinaryGuests = Math.Max(0, stayGuestCount - stayExemptGuests);
+            ordinaryGuests += stayOrdinaryGuests;
+            exemptGuests += stayExemptGuests;
+            totalCappedNights += cappedPerGuest * stayOrdinaryGuests;
+
+            decimal collected;
+            if (stay.CityTaxTotal > 0)
+                collected = stay.CityTaxTotal;
+            else if (invoiceByBooking.TryGetValue(stay.BookingId, out var invTax) && invTax > 0)
+                collected = invTax;
+            else if (resolvedRate is not null && string.Equals(resolvedRate.RateType, "fixed", StringComparison.OrdinalIgnoreCase))
+                collected = Math.Round(taxable * (resolvedRate.Amount + resolvedRate.MunicipalSurcharge), 2, MidpointRounding.AwayFromZero);
+            else
+                collected = 0m;
+
+            if (resolvedRate is not null)
+                ratesUsed.Add(resolvedRate.Amount);
 
             totalTaxableNights += taxable;
             totalExemptNights += exempt;
@@ -176,9 +201,16 @@ public static partial class ItalyCityTaxFormatter
                 ["staysCount"] = stays.Count,
                 ["totalTaxableNights"] = totalTaxableNights,
                 ["totalExemptNights"] = totalExemptNights,
+                ["totalCappedNights"] = totalCappedNights,
+                ["ordinaryGuests"] = ordinaryGuests,
+                ["exemptGuests"] = exemptGuests,
                 ["totalCityTaxCollected"] = Math.Round(totalCollected, 2),
                 ["currency"] = currency,
-                ["exemptionsByCode"] = exemptionsByCode
+                ["exemptionsByCode"] = exemptionsByCode,
+                ["rateTableKey"] = context.TaxRateTable?.MunicipalityKey,
+                ["rateTableStatus"] = context.TaxRateTable?.Status,
+                ["portalName"] = context.TaxRateTable?.PortalName,
+                ["effectiveRatesApplied"] = ratesUsed.OrderBy(r => r).ToList()
             });
     }
 

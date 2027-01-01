@@ -222,7 +222,8 @@ public sealed record ComplianceGenerationContext(
     int TotalBeds,
     IReadOnlyList<ComplianceStaySnapshot> Stays,
     IReadOnlyList<ComplianceInvoiceCityTaxSnapshot> Invoices,
-    string? RegionalChannelOverride = null);
+    string? RegionalChannelOverride = null,
+    ComplianceTaxRateTable? TaxRateTable = null);
 
 /// <summary>
 /// Implemented by every optional country compliance pack assembly (e.g. HotelDruid.Compliance.Italy).
@@ -370,6 +371,10 @@ public sealed class ItalyCityTaxSettingsDto
     public string? GeneralNotes { get; set; }
     /// <summary>Optional accommodation category label (e.g. Albergo 3 stelle).</summary>
     public string? StructureCategory { get; set; }
+    /// <summary>Runtime municipality rate table key in compliance_tax_rates (e.g. "roma-capitale").</summary>
+    public string? MunicipalityRateKey { get; set; }
+    /// <summary>Category code in the municipality rate table (e.g. "hotel-4", "bb", "campeggio").</summary>
+    public string? StructureCategoryCode { get; set; }
 }
 
 /// <summary>
