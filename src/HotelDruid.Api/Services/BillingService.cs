@@ -415,6 +415,7 @@ public sealed partial class BillingService
         await AfterIssueAsync(id, stored);
         await MarkFolioChargesInvoicedAsync(id, stored);
         await ApplyDebtorIssueAsync(id, stored);
+        await SettleIssuedDocumentAsync(id);
         return await ToDocumentDtoAsync(id, stored);
     }
 

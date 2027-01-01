@@ -49,6 +49,7 @@ public sealed class DataMaintenanceService
     private readonly BookingOpenDue? _openDue;
     private readonly SecurePath.SecurePathService? _secure;
     private readonly ILogger<DataMaintenanceService> _logger;
+    private readonly BillingService? _billing;
     private readonly SemaphoreSlim _runGate = new(1, 1);
 
     public DataMaintenanceService(
@@ -63,7 +64,8 @@ public sealed class DataMaintenanceService
         IListPayloadCache? listCache = null,
         IEndpointQueryCache? endpointCache = null,
         BookingOpenDue? openDue = null,
-        SecurePath.SecurePathService? secure = null)
+        SecurePath.SecurePathService? secure = null,
+        BillingService? billing = null)
     {
         _store = store;
         _ledger = ledger;
@@ -77,6 +79,7 @@ public sealed class DataMaintenanceService
         _endpointCache = endpointCache;
         _openDue = openDue;
         _secure = secure;
+        _billing = billing;
     }
 
     public static int ResolveRetentionYears(SystemConfiguration? config)
@@ -189,6 +192,10 @@ public sealed class DataMaintenanceService
             var asOfDate = DateOnly.FromDateTime(startedUtc);
             var retentionYears = ResolveRetentionYears(config);
             var cutoffDate = asOfDate.AddYears(-retentionYears);
+
+            // Open items are derived from allocations; bring stored ones up to date before deciding what is unpaid.
+            if (!request.DryRun && _billing is not null)
+                await _billing.RepairOpenItemsAsync();
 
             // Dry run: evaluate preview without mutating anything, record run history
             if (request.DryRun)
@@ -473,6 +480,8 @@ public sealed class DataMaintenanceService
         await _runGate.WaitAsync();
         try
         {
+            if (repair && _billing is not null)
+                await _billing.RepairOpenItemsAsync();
             return await ValidateAndRepairIndexesAndCachesAsync(dryRun: !repair);
         }
         finally

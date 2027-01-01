@@ -116,6 +116,8 @@ public sealed partial class BillingService
             if (!string.IsNullOrWhiteSpace(request.IdempotencyKey))
                 payment.IdempotencyKey = request.IdempotencyKey;
             await _store.UpdateAsync(DebtorPaymentCollection, paymentId, payment);
+            foreach (var allocation in payment.Allocations.Where(a => !string.IsNullOrWhiteSpace(a.InvoiceId)).Select(a => a.InvoiceId!).Distinct(StringComparer.OrdinalIgnoreCase))
+                await RederiveOpenItemAsync(allocation);
             return ToPaymentDto(paymentId, payment);
         }
         finally
@@ -331,8 +333,10 @@ public sealed partial class BillingService
 
         if (request.Allocations is { Count: > 0 })
             await ApplyAllocationsAsync(paymentId, stored, request.Allocations);
-
         await _store.UpdateAsync(DebtorPaymentCollection, paymentId, stored);
+        if (request.Allocations is { Count: > 0 })
+            foreach (var allocation in stored.Allocations.Where(a => !string.IsNullOrWhiteSpace(a.InvoiceId)).Select(a => a.InvoiceId!).Distinct(StringComparer.OrdinalIgnoreCase))
+                await RederiveOpenItemAsync(allocation);
         return ToPaymentDto(paymentId, stored);
     }
 
