@@ -1,0 +1,98 @@
+{
+  "schemaVersion": "1.0",
+  "countryCode": "DE",
+  "sourceUrl": "https://www.berlin.de/sen/finanzen/steuern/informationen-fuer-steuerzahler-/faq-steuern/artikel.57911.php",
+  "verifiedOn": "2027-01-01",
+  "tables": [
+    {
+      "countryCode": "DE",
+      "municipalityKey": "berlin",
+      "municipalityName": "Berlin",
+      "region": "BE",
+      "status": "verify",
+      "sourceUrl": "https://www.berlin.de/sen/finanzen/steuern/informationen-fuer-steuerzahler-/faq-steuern/artikel.57911.php",
+      "verifiedOn": "2027-01-01",
+      "filingFrequency": "quarterly",
+      "deadlineRule": "Quarterly filing exclusively since 1 Jan 2026, due by the 10th of the following month (Q1: 10 Apr, Q2: 10 Jul, Q3: 10 Oct, Q4: 10 Jan).",
+      "portalName": "ELSTER / Finanzamt Berlin",
+      "currency": "EUR",
+      "periods": [
+        {
+          "effectiveFrom": "2014-01-01",
+          "effectiveTo": "2024-12-31",
+          "legalReference": "Übernachtungsteuergesetz Berlin (old 5% rate, 21-day cap)",
+          "rates": [
+            {
+              "categoryCode": "standard",
+              "label": "Übernachtungsteuer Berlin (5%, bis 31.12.2024)",
+              "rateType": "percentage",
+              "amount": 5,
+              "maxTaxableNights": 21
+            }
+          ],
+          "exemptions": [
+            {
+              "code": "BERUFLICH",
+              "label": "Zwingend beruflich veranlasste Übernachtung (bis 31.03.2024)"
+            }
+          ]
+        },
+        {
+          "effectiveFrom": "2025-01-01",
+          "effectiveTo": null,
+          "legalReference": "Übernachtungsteuergesetz Berlin ab 01.01.2025 (7,5%, 21-Tage-Grenze abgeschafft)",
+          "rates": [
+            {
+              "categoryCode": "standard",
+              "label": "Übernachtungsteuer Berlin (7,5% netto)",
+              "rateType": "percentage",
+              "amount": 7.5,
+              "maxTaxableNights": null
+            }
+          ],
+          "exemptions": [
+            {
+              "code": "SONDERBEFREIUNG",
+              "label": "Gesetzliche Befreiung gemäß aktuellem ÜnStG Berlin"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "countryCode": "DE",
+      "municipalityKey": "hamburg",
+      "municipalityName": "Hamburg",
+      "region": "HH",
+      "status": "verify",
+      "sourceUrl": "https://www.hamburg.de/politik-und-verwaltung/behoerden/finanzbehoerde/steuern/kultur-und-tourismustaxe",
+      "verifiedOn": "2027-01-01",
+      "filingFrequency": "quarterly",
+      "deadlineRule": "Quarterly filing by the 15th of the following month (verify current Hamburg KTT bracket table before activating).",
+      "portalName": "Finanzamt Hamburg (Kultur- und Tourismustaxe)",
+      "currency": "EUR",
+      "periods": [
+        {
+          "effectiveFrom": "2025-01-01",
+          "effectiveTo": null,
+          "legalReference": "Hamburgisches Kultur- und Tourismustaxengesetz (unverified bracket rates — Admin must verify and fill)",
+          "rates": [
+            {
+              "categoryCode": "standard",
+              "label": "KTT Hamburg (Admin must verify current price-bracket tariff)",
+              "rateType": "fixed",
+              "amount": 0,
+              "maxTaxableNights": null
+            }
+          ],
+          "exemptions": [
+            {
+              "code": "BERUFLICH",
+              "label": "Beruflich zwingend erforderliche Übernachtung"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

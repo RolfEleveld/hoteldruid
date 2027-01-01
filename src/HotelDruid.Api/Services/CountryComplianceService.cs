@@ -545,6 +545,8 @@ public sealed class CountryComplianceService(
 
     private static string? ResolveMunicipalityRateKey(SystemConfiguration config)
     {
+        if (string.Equals(config.CountryCode?.Trim(), "DE", StringComparison.OrdinalIgnoreCase))
+            return config.Compliance?.Germany?.CityTax?.MunicipalityProfile?.Trim().ToLowerInvariant();
         var itKey = config.Compliance?.Italy?.CityTax?.MunicipalityRateKey;
         if (!string.IsNullOrWhiteSpace(itKey)) return itKey;
         if (string.Equals(config.Compliance?.Italy?.CityTax?.CadastralCode?.Trim(), "H501", StringComparison.OrdinalIgnoreCase)
