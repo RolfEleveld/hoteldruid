@@ -215,6 +215,10 @@ public sealed partial class BillingService
             await ReleaseCreditedChargesAsync(stored);
             await ApplyDebtorCreditAsync(id, stored);
         }
+
+        if (string.Equals(stored.Type, BillingDocumentType.CreditNote, StringComparison.OrdinalIgnoreCase)
+            && !string.IsNullOrWhiteSpace(stored.RelatedDocumentId))
+            await RederiveOpenItemAsync(stored.RelatedDocumentId);
     }
 
     private async Task IssueCreditNoteAsync(string id, BillingDocumentStorage stored, BillingIssueRequest? request)

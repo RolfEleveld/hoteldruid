@@ -265,6 +265,7 @@ public sealed partial class BillingService
 
         await EnsurePostedAsync(id, stored);
         await ApplyDebtorIssueAsync(id, stored);
+        await SettleIssuedDocumentAsync(id);
         return await ToDocumentDtoAsync(id, stored);
     }
 
@@ -397,6 +398,7 @@ public sealed partial class BillingService
 
         document.PaidAmount = BillingMoney.Round(document.PaidAmount + amount, currency);
         await _store.UpdateAsync(DocumentCollection, documentId, document);
+        await RederiveOpenItemAsync(documentId);
         return ToPrepaymentPaymentDto(paymentId, stored);
     }
 

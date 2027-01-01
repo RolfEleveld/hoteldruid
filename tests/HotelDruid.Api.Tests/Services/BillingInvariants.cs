@@ -300,6 +300,35 @@ public static class BillingInvariants
                     "Debtor " + id + " receivable " + receivable + " does not match open items " + open + " minus unallocated " + unallocated + ".");
         }
 
+        // Open-item settlement: every stored open item of an issued document is
+        // gross − allocated payments − credits (+ dunning fees and interest while something is still open).
+        foreach (var itemId in (await store.GetIndexAsync(BillingService.OpenItemCollection)).Values.Distinct(StringComparer.Ordinal))
+        {
+            var item = await store.GetAsync<BillingOpenItemStorage>(BillingService.OpenItemCollection, itemId);
+            if (item is null || string.IsNullOrWhiteSpace(item.InvoiceId))
+                continue;
+            var match = documents.FirstOrDefault(row => string.Equals(row.Id, item.InvoiceId, StringComparison.OrdinalIgnoreCase));
+            if (match.Doc is null || !BillingDocumentState.IsIssuedFamily(match.Doc.State))
+                continue;
+            if (!BillingService.IsInvoiceOrFinal(match.Doc.Type) && !BillingService.IsPrepayment(match.Doc.Type))
+                continue;
+            var snapshot = await store.GetAsync<BillingIssuedSnapshotStorage>(BillingService.IssuedCollection, match.Id);
+            var gross = snapshot?.GrossTotal ?? match.Doc.GrossTotal;
+            if (!string.IsNullOrWhiteSpace(item.DebtorId))
+                gross = Math.Max(0m, gross - match.Doc.PrepaidAmount);
+            var credited = documents.Where(row =>
+                string.Equals(row.Doc.Type, BillingDocumentType.CreditNote, StringComparison.OrdinalIgnoreCase)
+                && BillingDocumentState.IsIssuedFamily(row.Doc.State)
+                && string.Equals(row.Doc.RelatedDocumentId, match.Id, StringComparison.OrdinalIgnoreCase))
+                .Sum(row => row.Doc.GrossTotal);
+            var paid = item.Allocations.Where(a => string.IsNullOrWhiteSpace(a.CreditNoteId)).Sum(a => a.Amount);
+            var baseOpen = Math.Max(0m, gross - credited - paid);
+            var extras = item.DunningHistory.Sum(h => h.FeeAmount + h.InterestAmount);
+            var expected = baseOpen <= 0 ? 0m : baseOpen + extras;
+            Assert.True(Math.Abs(item.OpenAmount - expected) < 0.02m,
+                "Open item of " + match.Id + " is " + item.OpenAmount + " but gross " + gross + " − payments " + paid + " − credits " + credited + " gives " + expected + ".");
+        }
+
         // Prepayment invariants: sum of prepayment deductions <= prepayments invoiced - credited
         foreach (var prepay in documents.Where(row =>
             BillingService.IsPrepayment(row.Doc.Type)
