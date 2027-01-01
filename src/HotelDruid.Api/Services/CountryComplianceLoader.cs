@@ -24,6 +24,7 @@ public sealed class CountryComplianceLoader
         Func<SystemConfiguration?, bool> IsEnabledPredicate);
 
     public const string ItalyAssembly = "HotelDruid.Compliance.Italy";
+    public const string GermanyAssembly = "HotelDruid.Compliance.Germany";
 
     public static readonly IReadOnlyDictionary<string, KnownPackEntry> KnownPacks =
         new Dictionary<string, KnownPackEntry>(StringComparer.OrdinalIgnoreCase)
@@ -37,7 +38,17 @@ public sealed class CountryComplianceLoader
                 FactoryTypeName: "HotelDruid.Compliance.Italy.ItalyCompliancePackFactory",
                 FactoryMethodName: "Create",
                 TotalObligationCount: 5,
-                IsEnabledPredicate: ItalyComplianceRegistration.IsPackEnabled)
+                IsEnabledPredicate: ItalyComplianceRegistration.IsPackEnabled),
+            [GermanyComplianceRegistration.CountryCode] = new KnownPackEntry(
+                CountryCode: GermanyComplianceRegistration.CountryCode,
+                CountryName: "Germany",
+                PackId: GermanyComplianceRegistration.PackId,
+                DisplayName: "Germany Compliance Pack (Meldeschein, Beherbergungsstatistik, E-Rechnung, Übernachtungssteuer)",
+                AssemblyName: GermanyAssembly,
+                FactoryTypeName: "HotelDruid.Compliance.Germany.GermanyCompliancePackFactory",
+                FactoryMethodName: "Create",
+                TotalObligationCount: 4,
+                IsEnabledPredicate: GermanyComplianceRegistration.IsPackEnabled)
         };
 
     private readonly object _gate = new();

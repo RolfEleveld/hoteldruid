@@ -263,7 +263,8 @@ public static class CompactMcp
         ["pat"] = "Add-on: personal access tokens",
         ["fatturapa"] = "Add-on: FatturaPA (Italy)",
         ["compliance"] = "Country compliance packs and active guest field requirements",
-        ["compliance-it"] = "Add-on: Italy compliance pack (Alloggiati Web, ISTAT, Imposta di Soggiorno, FatturaPA)"
+        ["compliance-it"] = "Add-on: Italy compliance pack (Alloggiati Web, ISTAT, Imposta di Soggiorno, FatturaPA)",
+        ["compliance-de"] = "Add-on: Germany compliance pack (Meldeschein, Beherbergungsstatistik, E-Rechnung, Übernachtungssteuer)"
     };
 
     public static string OneLine(string? description)

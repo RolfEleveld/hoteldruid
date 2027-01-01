@@ -91,6 +91,7 @@ public sealed class McpCompactModeTests
             Assert.DoesNotContain("pat", areaIds);
             Assert.DoesNotContain("fatturapa", areaIds);
             Assert.DoesNotContain("compliance-it", areaIds);
+            Assert.DoesNotContain("compliance-de", areaIds);
 
             foreach (var hidden in new[] { "pat_list_tokens", "fatturapa_download", "list_channels", "api_get_channels_status" })
             {
@@ -105,6 +106,11 @@ public sealed class McpCompactModeTests
             Assert.True(hiddenItaly.IsError == true, Text(hiddenItaly));
             var refusedItaly = await compact.CallToolAsync("call_action", new Dictionary<string, object?> { ["name"] = "compliance_it_validate" });
             Assert.True(refusedItaly.IsError == true, Text(refusedItaly));
+
+            var hiddenGermany = await compact.CallToolAsync("describe_action", new Dictionary<string, object?> { ["name"] = "compliance_de_validate" });
+            Assert.True(hiddenGermany.IsError == true, Text(hiddenGermany));
+            var refusedGermany = await compact.CallToolAsync("call_action", new Dictionary<string, object?> { ["name"] = "compliance_de_validate" });
+            Assert.True(refusedGermany.IsError == true, Text(refusedGermany));
 
             var disabledArea = await compact.CallToolAsync("search_actions", new Dictionary<string, object?> { ["area"] = "channels" });
             Assert.True(disabledArea.IsError == true, Text(disabledArea));

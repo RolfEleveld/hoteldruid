@@ -523,6 +523,12 @@ public sealed class CountryComplianceService(
                 string.Equals(config?.Compliance?.Italy?.CityTax?.ReportingPeriod, "monthly", StringComparison.OrdinalIgnoreCase)
                     ? PreviousMonth(asOf)
                     : PreviousQuarter(asOf),
+            GermanyComplianceRegistration.MeldescheinObligationId => (asOf, asOf),
+            GermanyComplianceRegistration.BeherbergungsstatistikObligationId => PreviousMonth(asOf),
+            GermanyComplianceRegistration.CityTaxObligationId =>
+                string.Equals(config?.Compliance?.Germany?.CityTax?.ReportingPeriod, "monthly", StringComparison.OrdinalIgnoreCase)
+                    ? PreviousMonth(asOf)
+                    : PreviousQuarter(asOf),
             _ => (asOf, asOf)
         };
     }

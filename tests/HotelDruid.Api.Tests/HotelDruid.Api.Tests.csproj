@@ -50,4 +50,11 @@
     </MSBuild>
     <Copy SourceFiles="@(_ItalyComplianceTestAddOn)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
   </Target>
+
+  <Target Name="CopyGermanyComplianceAddOnToTestOutput" AfterTargets="Build">
+    <MSBuild Projects="..\..\src\HotelDruid.Compliance.Germany\HotelDruid.Compliance.Germany.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration);RuntimeIdentifier=;SelfContained=false">
+      <Output TaskParameter="TargetOutputs" ItemName="_GermanyComplianceTestAddOn" />
+    </MSBuild>
+    <Copy SourceFiles="@(_GermanyComplianceTestAddOn)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
 </Project>

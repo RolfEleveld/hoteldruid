@@ -2420,4 +2420,190 @@
   <data name="ComplianceIt.ManagerEmail" xml:space="preserve">
     <value>Correo del gestor (PEO)</value>
   </data>
+  <data name="Nav.ComplianceGermany" xml:space="preserve">
+    <value>Cumplimiento Alemania</value>
+  </data>
+  <data name="ComplianceDe.Title" xml:space="preserve">
+    <value>Paquete de cumplimiento Alemania</value>
+  </data>
+  <data name="ComplianceDe.Subtitle" xml:space="preserve">
+    <value>Meldeschein (BMG §§ 29–30), Beherbergungsstatistik Destatis/Länder, E-Rechnung (XRechnung/ZUGFeRD) y tasa local Übernachtungssteuer/Kurtaxe.</value>
+  </data>
+  <data name="ComplianceDe.RunDue" xml:space="preserve">
+    <value>Ejecutar obligaciones vencidas</value>
+  </data>
+  <data name="ComplianceDe.Loading" xml:space="preserve">
+    <value>Cargando configuración de cumplimiento de Alemania...</value>
+  </data>
+  <data name="ComplianceDe.SettingsHeader" xml:space="preserve">
+    <value>Activación y configuración de obligaciones</value>
+  </data>
+  <data name="ComplianceDe.CountryCode" xml:space="preserve">
+    <value>Código de país</value>
+  </data>
+  <data name="ComplianceDe.CountryCodePlaceholder" xml:space="preserve">
+    <value>DE</value>
+  </data>
+  <data name="ComplianceDe.EnablePack" xml:space="preserve">
+    <value>Activar paquete de cumplimiento de Alemania (requiere código DE)</value>
+  </data>
+  <data name="ComplianceDe.MeldescheinTitle" xml:space="preserve">
+    <value>Meldeschein (§§ 29–30 BMG)</value>
+  </data>
+  <data name="ComplianceDe.MeldescheinHint" xml:space="preserve">
+    <value>Solo huéspedes extranjeros (ciudadanos alemanes exentos desde 2025). Conservar 1 año desde la salida; destruir en 3 meses.</value>
+  </data>
+  <data name="ComplianceDe.AccommodationName" xml:space="preserve">
+    <value>Nombre del alojamiento</value>
+  </data>
+  <data name="ComplianceDe.LocalAuthority" xml:space="preserve">
+    <value>Autoridad local (Meldebehörde)</value>
+  </data>
+  <data name="ComplianceDe.ElectronicProcedure" xml:space="preserve">
+    <value>Permitir Meldeschein electrónico (SCA / eID)</value>
+  </data>
+  <data name="ComplianceDe.BeherbTitle" xml:space="preserve">
+    <value>Beherbergungsstatistik</value>
+  </data>
+  <data name="ComplianceDe.BeherbHint" xml:space="preserve">
+    <value>Declaración mensual Destatis/Länder (BeherbStatG, &gt;= 10 camas; &gt;= 25 habitaciones incluye ocupación).</value>
+  </data>
+  <data name="ComplianceDe.ReportingNumber" xml:space="preserve">
+    <value>Número de declaración (Berichtsnummer)</value>
+  </data>
+  <data name="ComplianceDe.StateCode" xml:space="preserve">
+    <value>Estado federado (2 letras)</value>
+  </data>
+  <data name="ComplianceDe.StateCodePlaceholder" xml:space="preserve">
+    <value>BE</value>
+  </data>
+  <data name="ComplianceDe.TotalBeds" xml:space="preserve">
+    <value>Camas ofrecidas</value>
+  </data>
+  <data name="ComplianceDe.TotalRooms" xml:space="preserve">
+    <value>Habitaciones ofrecidas</value>
+  </data>
+  <data name="ComplianceDe.EInvoiceTitle" xml:space="preserve">
+    <value>E-Rechnung (EN 16931)</value>
+  </data>
+  <data name="ComplianceDe.EInvoiceHint" xml:space="preserve">
+    <value>Vincula la exportación EN 16931 CII de HotelDruid (XRechnung/ZUGFeRD, retención de 8 años según AO § 147).</value>
+  </data>
+  <data name="ComplianceDe.VatId" xml:space="preserve">
+    <value>NIF-IVA alemán (USt-IdNr.)</value>
+  </data>
+  <data name="ComplianceDe.VatIdPlaceholder" xml:space="preserve">
+    <value>DE123456789</value>
+  </data>
+  <data name="ComplianceDe.TaxNumber" xml:space="preserve">
+    <value>Número fiscal (Steuernummer)</value>
+  </data>
+  <data name="ComplianceDe.EInvoiceProfile" xml:space="preserve">
+    <value>Perfil preferido</value>
+  </data>
+  <data name="ComplianceDe.CityTaxTitle" xml:space="preserve">
+    <value>Übernachtungssteuer / Kurtaxe</value>
+  </data>
+  <data name="ComplianceDe.CityTaxHint" xml:space="preserve">
+    <value>Declaración municipal CSV periódica (Berlín 7,5 % trimestral, Hamburgo KTT, personalizado/Kurtaxe; Baviera prohíbe Bettensteuer).</value>
+  </data>
+  <data name="ComplianceDe.MunicipalityProfile" xml:space="preserve">
+    <value>Perfil municipal</value>
+  </data>
+  <data name="ComplianceDe.MunicipalityName" xml:space="preserve">
+    <value>Nombre del municipio</value>
+  </data>
+  <data name="ComplianceDe.ReportingPeriod" xml:space="preserve">
+    <value>Período de declaración</value>
+  </data>
+  <data name="ComplianceDe.SaveSettings" xml:space="preserve">
+    <value>Guardar cumplimiento de Alemania</value>
+  </data>
+  <data name="ComplianceDe.ObligationsHeader" xml:space="preserve">
+    <value>Obligaciones y estado</value>
+  </data>
+  <data name="ComplianceDe.Obligation" xml:space="preserve">
+    <value>Obligación</value>
+  </data>
+  <data name="ComplianceDe.Status" xml:space="preserve">
+    <value>Estado</value>
+  </data>
+  <data name="ComplianceDe.FormatDeadline" xml:space="preserve">
+    <value>Formato y plazo</value>
+  </data>
+  <data name="ComplianceDe.Missing" xml:space="preserve">
+    <value>Faltantes</value>
+  </data>
+  <data name="ComplianceDe.Actions" xml:space="preserve">
+    <value>Acciones</value>
+  </data>
+  <data name="ComplianceDe.Active" xml:space="preserve">
+    <value>Activo</value>
+  </data>
+  <data name="ComplianceDe.Misconfigured" xml:space="preserve">
+    <value>Mal configurado</value>
+  </data>
+  <data name="ComplianceDe.Inactive" xml:space="preserve">
+    <value>Inactivo</value>
+  </data>
+  <data name="ComplianceDe.Validate" xml:space="preserve">
+    <value>Validar</value>
+  </data>
+  <data name="ComplianceDe.Generate" xml:space="preserve">
+    <value>Generar</value>
+  </data>
+  <data name="ComplianceDe.LinkedEInvoice" xml:space="preserve">
+    <value>Usa la exportación EN 16931 de Facturación</value>
+  </data>
+  <data name="ComplianceDe.MissingHeader" xml:space="preserve">
+    <value>Datos obligatorios faltantes</value>
+  </data>
+  <data name="ComplianceDe.Entity" xml:space="preserve">
+    <value>Registro</value>
+  </data>
+  <data name="ComplianceDe.Field" xml:space="preserve">
+    <value>Campo</value>
+  </data>
+  <data name="ComplianceDe.Message" xml:space="preserve">
+    <value>Detalle</value>
+  </data>
+  <data name="ComplianceDe.HistoryHeader" xml:space="preserve">
+    <value>Archivos de cumplimiento generados</value>
+  </data>
+  <data name="ComplianceDe.GeneratedAt" xml:space="preserve">
+    <value>Generado</value>
+  </data>
+  <data name="ComplianceDe.Period" xml:space="preserve">
+    <value>Período</value>
+  </data>
+  <data name="ComplianceDe.Records" xml:space="preserve">
+    <value>Registros</value>
+  </data>
+  <data name="ComplianceDe.File" xml:space="preserve">
+    <value>Archivo</value>
+  </data>
+  <data name="ComplianceDe.NoDocuments" xml:space="preserve">
+    <value>Aún no se han generado archivos de cumplimiento de Alemania.</value>
+  </data>
+  <data name="ComplianceDe.SaveError" xml:space="preserve">
+    <value>Error al guardar. Verifique los campos obligatorios y el código de país DE.</value>
+  </data>
+  <data name="ComplianceDe.SaveSuccess" xml:space="preserve">
+    <value>Configuración de cumplimiento de Alemania guardada.</value>
+  </data>
+  <data name="ComplianceDe.ValidationFailed" xml:space="preserve">
+    <value>La validación encontró {0} elemento(s) faltante(s) o inválido(s).</value>
+  </data>
+  <data name="ComplianceDe.ValidationPassed" xml:space="preserve">
+    <value>Validación superada sin datos faltantes.</value>
+  </data>
+  <data name="ComplianceDe.GeneratedSuccess" xml:space="preserve">
+    <value>Generado {0} ({1} registros).</value>
+  </data>
+  <data name="ComplianceDe.GenerateError" xml:space="preserve">
+    <value>No se pudo generar el archivo porque faltan datos obligatorios.</value>
+  </data>
+  <data name="ComplianceDe.RunDueSuccess" xml:space="preserve">
+    <value>Ejecución completada ({0} obligación(es) procesada(s)).</value>
+  </data>
 </root>
