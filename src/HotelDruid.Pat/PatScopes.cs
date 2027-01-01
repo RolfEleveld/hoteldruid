@@ -28,7 +28,8 @@ public static class PatScopes
         Area("mcp"),
         Area("access"),
         Area("system"),
-        Area("channels")
+        Area("channels"),
+        Area("events")
     ];
 
     public static string Read(string area) => area + ":read";
@@ -127,6 +128,8 @@ public static class PatScopes
             return "access";
         if (IsUnder(value, "/api/channels"))
             return "channels";
+        if (IsUnder(value, "/api/events"))
+            return "events";
         if (value == "/api/me" || IsUnder(value, "/api/pat"))
             return "self";
         return "system";
@@ -161,7 +164,7 @@ public static class PatScopes
         "dispatch" => mask.Allows(DeskRoleMask.Clerk | DeskRoleMask.RoomService | DeskRoleMask.Reports | DeskRoleMask.Messages),
         "ask" => mask.Allows(DeskRoleMask.Clerk | DeskRoleMask.RoomService | DeskRoleMask.Reports),
         "mcp" => mask.Allows(DeskRoleMask.Clerk | DeskRoleMask.RoomService),
-        "access" or "system" or "channels" => mask.Allows(DeskRoleMask.Administrator),
+        "access" or "system" or "channels" or "events" => mask.Allows(DeskRoleMask.Administrator),
         "clients" or "tariffs" or "cash" or "documents" or "messages" or "night-audit"
             => mask.Allows(DeskRoleMask.Clerk),
         _ => false
@@ -178,7 +181,7 @@ public static class PatScopes
         "dispatch" => mask.Allows(DeskRoleMask.Clerk | DeskRoleMask.Messages),
         "ask" => mask.Allows(DeskRoleMask.Administrator),
         "mcp" => mask.Allows(DeskRoleMask.Clerk | DeskRoleMask.RoomService),
-        "access" or "system" or "channels" => mask.Allows(DeskRoleMask.Administrator),
+        "access" or "system" or "channels" or "events" => mask.Allows(DeskRoleMask.Administrator),
         "clients" or "tariffs" or "cash" or "documents" or "messages" or "night-audit"
             => mask.Allows(DeskRoleMask.Clerk),
         _ => false

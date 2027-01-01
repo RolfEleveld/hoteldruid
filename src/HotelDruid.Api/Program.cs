@@ -162,6 +162,16 @@ builder.Services.AddSingleton<IBillingClock, SystemBillingClock>();
 builder.Services.AddSingleton<BillingSequenceStore>();
 builder.Services.AddSingleton<BillingFault>();
 builder.Services.AddSingleton<BillingWriteAhead>();
+builder.Services.AddHttpClient(HttpWebhookDispatcher.ClientName, c => c.Timeout = TimeSpan.FromSeconds(10));
+builder.Services.AddSingleton<IEventFormatter, JsonEventFormatter>();
+builder.Services.AddSingleton<IEventFormatter, XmlEventFormatter>();
+builder.Services.AddSingleton<IEventFormatter, CsvEventFormatter>();
+builder.Services.AddSingleton<EventFormatterRegistry>();
+builder.Services.AddSingleton<IEventTypeContributor, FatturaPaEventTypeContributor>();
+builder.Services.AddSingleton<IEventTypeContributor, ChannelEventTypeContributor>();
+builder.Services.AddSingleton<IWebhookDispatcher, HttpWebhookDispatcher>();
+builder.Services.AddSingleton<IntegrationEventService>();
+builder.Services.AddSingleton<IEventPublisher>(sp => sp.GetRequiredService<IntegrationEventService>());
 builder.Services.AddSingleton<IRetentionRuleProvider, CoreRetentionRuleProvider>();
 builder.Services.AddSingleton<PrivacyService>();
 builder.Services.AddSingleton<DataMaintenanceService>(sp => new DataMaintenanceService(
@@ -176,7 +186,8 @@ builder.Services.AddSingleton<DataMaintenanceService>(sp => new DataMaintenanceS
     sp.GetService<IListPayloadCache>(),
     sp.GetService<IEndpointQueryCache>(),
     sp.GetService<BookingOpenDue>(),
-    sp.GetService<HotelDruid.Api.Services.SecurePath.SecurePathService>()));
+    sp.GetService<HotelDruid.Api.Services.SecurePath.SecurePathService>(),
+    sp.GetService<IEventPublisher>()));
 builder.Services.AddSingleton<BillingService>();
 // Optional billing add-ons (e.g. Italian FatturaPA) are not referenced at compile time and are not
 // loaded here. BillingAddOnLoader loads an add-on from the app folder only when it is enabled with a valid registration.
@@ -3153,7 +3164,7 @@ static bool StayOverlapsRange(BookingStorageModel booking, DateOnly from, DateOn
     return arrival.Value <= to && departure >= from;
 }
 
-app.MapPost("/api/bookings", async (BookingDto request, IKeyValueStore store, IEndpointQueryCache queryCache, ITariffResolutionService resolver, IFinancialPostingService ledger, IAccountChart accountChart, ISystemConfigurationStore configurationStore, BookingService bookings, CancellationPolicyService policies, ChannelCommissionService commissions) =>
+app.MapPost("/api/bookings", async (BookingDto request, IKeyValueStore store, IEndpointQueryCache queryCache, ITariffResolutionService resolver, IFinancialPostingService ledger, IAccountChart accountChart, ISystemConfigurationStore configurationStore, BookingService bookings, CancellationPolicyService policies, ChannelCommissionService commissions, IEventPublisher events, HttpContext http) =>
 {
     var validationError = ValidateBookingRequest(request, request.Year);
     if (validationError is not null)
@@ -3233,10 +3244,26 @@ app.MapPost("/api/bookings", async (BookingDto request, IKeyValueStore store, IE
 
     await commissions.RefreshForBookingAsync(id, storage);
     queryCache.InvalidateTag("bookings");
+    await events.PublishAsync(
+        IntegrationEventTypes.BookingCreated,
+        "hoteldruid.bookings",
+        entityType: "booking",
+        entityId: id,
+        payload: new Dictionary<string, object?>
+        {
+            ["bookingId"] = id,
+            ["year"] = storage.Year,
+            ["roomId"] = storage.RoomId,
+            ["clientId"] = storage.ClientId,
+            ["arrivalDate"] = storage.ArrivalDate?.ToString("yyyy-MM-dd"),
+            ["departureDate"] = storage.DepartureDate?.ToString("yyyy-MM-dd"),
+            ["status"] = storage.Status
+        },
+        actor: RequestActor.KnownName(http));
     return Results.Created($"/api/bookings/{request.Year}/{id}", ToBookingDto(id, storage));
 }).WithName("CreateBooking");
 
-app.MapPut("/api/bookings/{year:int}/{id}", async (int year, string id, BookingDto request, IKeyValueStore store, IEndpointQueryCache queryCache, ITariffResolutionService resolver, IFinancialPostingService ledger, ILedgerRepository ledgerReader, IAccountChart accountChart, BookingService bookings) =>
+app.MapPut("/api/bookings/{year:int}/{id}", async (int year, string id, BookingDto request, IKeyValueStore store, IEndpointQueryCache queryCache, ITariffResolutionService resolver, IFinancialPostingService ledger, ILedgerRepository ledgerReader, IAccountChart accountChart, BookingService bookings, IEventPublisher events, HttpContext http) =>
 {
     var b = await store.GetAsync<BookingStorageModel>("bookings", id);
     if (b is null || b.Year != year) return Results.NotFound();
@@ -3334,6 +3361,23 @@ app.MapPut("/api/bookings/{year:int}/{id}", async (int year, string id, BookingD
     }
 
     queryCache.InvalidateTag("bookings");
+    await events.PublishAsync(
+        IntegrationEventTypes.BookingChanged,
+        "hoteldruid.bookings",
+        entityType: "booking",
+        entityId: id,
+        payload: new Dictionary<string, object?>
+        {
+            ["bookingId"] = id,
+            ["year"] = storage.Year,
+            ["roomId"] = storage.RoomId,
+            ["clientId"] = storage.ClientId,
+            ["arrivalDate"] = storage.ArrivalDate?.ToString("yyyy-MM-dd"),
+            ["departureDate"] = storage.DepartureDate?.ToString("yyyy-MM-dd"),
+            ["status"] = storage.Status,
+            ["action"] = "updated"
+        },
+        actor: RequestActor.KnownName(http));
     return Results.Ok(ToBookingDto(id, storage));
 }).WithName("UpdateBooking");
 
@@ -3419,7 +3463,7 @@ app.MapPost("/api/bookings/groups/{code}/confirm", async (string code, BookingSe
     return Results.Ok(new { confirmed });
 });
 
-app.MapPost("/api/bookings/{year:int}/{id}/confirm", async (int year, string id, BookingService bookings, IKeyValueStore store, IEndpointQueryCache queryCache) =>
+app.MapPost("/api/bookings/{year:int}/{id}/confirm", async (int year, string id, BookingService bookings, IKeyValueStore store, IEndpointQueryCache queryCache, IEventPublisher events, HttpContext http) =>
 {
     var existing = await store.GetAsync<BookingStorageModel>("bookings", id);
     if (existing is null || existing.Year != year)
@@ -3430,10 +3474,23 @@ app.MapPost("/api/bookings/{year:int}/{id}/confirm", async (int year, string id,
     if (status == 409)
         return Results.Conflict(new { error });
     queryCache.InvalidateTag("bookings");
+    await events.PublishAsync(
+        IntegrationEventTypes.BookingChanged,
+        "hoteldruid.bookings",
+        entityType: "booking",
+        entityId: id,
+        payload: new Dictionary<string, object?>
+        {
+            ["bookingId"] = id,
+            ["year"] = year,
+            ["status"] = booking!.Status,
+            ["action"] = "confirmed"
+        },
+        actor: RequestActor.KnownName(http));
     return Results.Ok(ToBookingDto(id, booking!));
 }).WithName("ConfirmBooking");
 
-app.MapPost("/api/bookings/{year:int}/{id}/decline", async (int year, string id, IKeyValueStore store, IEndpointQueryCache queryCache, ILedgerRepository ledger, BookingService bookings) =>
+app.MapPost("/api/bookings/{year:int}/{id}/decline", async (int year, string id, IKeyValueStore store, IEndpointQueryCache queryCache, ILedgerRepository ledger, BookingService bookings, IEventPublisher events, HttpContext http) =>
 {
     var b = await store.GetAsync<BookingStorageModel>("bookings", id);
     if (b is null || b.Year != year) return Results.NotFound();
@@ -3457,6 +3514,18 @@ app.MapPost("/api/bookings/{year:int}/{id}/decline", async (int year, string id,
 
     queryCache.InvalidateTag("bookings");
     queryCache.InvalidateTag("cancelled_bookings");
+    await events.PublishAsync(
+        IntegrationEventTypes.BookingCancelled,
+        "hoteldruid.bookings",
+        entityType: "booking",
+        entityId: id,
+        payload: new Dictionary<string, object?>
+        {
+            ["bookingId"] = id,
+            ["year"] = year,
+            ["reason"] = "declined"
+        },
+        actor: RequestActor.KnownName(http));
     return Results.NoContent();
 }).WithName("DeclineBooking");
 
@@ -3661,7 +3730,7 @@ static bool ClosedBooking(string? status) =>
         || status.Equals("Void", StringComparison.OrdinalIgnoreCase)
         || status.Equals("Deleted", StringComparison.OrdinalIgnoreCase));
 
-app.MapDelete("/api/bookings/{year:int}/{id}", async (int year, string id, IKeyValueStore store, IEndpointQueryCache queryCache, ILedgerRepository ledger, BookingService bookings) =>
+app.MapDelete("/api/bookings/{year:int}/{id}", async (int year, string id, IKeyValueStore store, IEndpointQueryCache queryCache, ILedgerRepository ledger, BookingService bookings, IEventPublisher events, HttpContext http) =>
 {
     var b = await store.GetAsync<BookingStorageModel>("bookings", id);
     if (b is null || b.Year != year) return Results.NotFound();
@@ -3680,6 +3749,18 @@ app.MapDelete("/api/bookings/{year:int}/{id}", async (int year, string id, IKeyV
     }
 
     queryCache.InvalidateTag("bookings");
+    await events.PublishAsync(
+        IntegrationEventTypes.BookingCancelled,
+        "hoteldruid.bookings",
+        entityType: "booking",
+        entityId: id,
+        payload: new Dictionary<string, object?>
+        {
+            ["bookingId"] = id,
+            ["year"] = year,
+            ["reason"] = "deleted"
+        },
+        actor: RequestActor.KnownName(http));
     return Results.NoContent();
 }).WithName("DeleteBooking");
 
@@ -3699,7 +3780,7 @@ app.MapPost("/api/bookings/{year:int}/{id}/late-arrival", async (int year, strin
     catch (BillingException ex) { return ex.StatusCode == 404 ? Results.NotFound(new { error = ex.Message }) : ex.StatusCode == 403 ? Results.Json(new { error = ex.Message }, statusCode: 403) : Results.BadRequest(new { error = ex.Message }); }
 }).WithName("MarkBookingLateArrival");
 
-app.MapPost("/api/bookings/{year:int}/{id}/cancel", async (int year, string id, IKeyValueStore store, IEndpointQueryCache queryCache, ILedgerRepository ledger, BookingService bookings, CancellationPolicyService policies, HttpContext http) =>
+app.MapPost("/api/bookings/{year:int}/{id}/cancel", async (int year, string id, IKeyValueStore store, IEndpointQueryCache queryCache, ILedgerRepository ledger, BookingService bookings, CancellationPolicyService policies, IEventPublisher events, HttpContext http) =>
 {
     var b = await store.GetAsync<BookingStorageModel>("bookings", id);
     if (b is null || b.Year != year) return Results.NotFound();
@@ -3724,10 +3805,22 @@ app.MapPost("/api/bookings/{year:int}/{id}/cancel", async (int year, string id, 
 
     queryCache.InvalidateTag("bookings");
     queryCache.InvalidateTag("cancelled_bookings");
+    await events.PublishAsync(
+        IntegrationEventTypes.BookingCancelled,
+        "hoteldruid.bookings",
+        entityType: "booking",
+        entityId: id,
+        payload: new Dictionary<string, object?>
+        {
+            ["bookingId"] = id,
+            ["year"] = year,
+            ["reason"] = "cancelled"
+        },
+        actor: RequestActor.KnownName(http));
     return Results.NoContent();
 }).WithName("CancelBooking");
 
-app.MapPost("/api/bookings/{year:int}/{id}/check-in", async (int year, string id, BookingCheckInRequest request, IKeyValueStore store, IEndpointQueryCache queryCache, ITariffResolutionService resolver, ISystemConfigurationStore configurationStore, IDocumentRenderService renderer, DispatchService dispatch, BookingService bookings) =>
+app.MapPost("/api/bookings/{year:int}/{id}/check-in", async (int year, string id, BookingCheckInRequest request, IKeyValueStore store, IEndpointQueryCache queryCache, ITariffResolutionService resolver, ISystemConfigurationStore configurationStore, IDocumentRenderService renderer, DispatchService dispatch, BookingService bookings, IEventPublisher events, HttpContext http) =>
 {
     var booking = await store.GetAsync<BookingStorageModel>("bookings", id);
     if (booking is null || booking.Year != year)
@@ -3767,10 +3860,24 @@ app.MapPost("/api/bookings/{year:int}/{id}/check-in", async (int year, string id
     queryCache.InvalidateTag("bookings");
     await CheckInDocuments.EnsureSpainTemplateAsync(store, configurationStore);
     await CheckInDocuments.QueueAsync(store, renderer, dispatch, id, year);
+    await events.PublishAsync(
+        IntegrationEventTypes.BookingCheckedIn,
+        "hoteldruid.bookings",
+        entityType: "booking",
+        entityId: id,
+        payload: new Dictionary<string, object?>
+        {
+            ["bookingId"] = id,
+            ["year"] = year,
+            ["actualArrivalDate"] = booking.ActualArrivalDate?.ToString("yyyy-MM-dd"),
+            ["actualGuestCount"] = booking.ActualGuestCount,
+            ["status"] = booking.Status
+        },
+        actor: RequestActor.KnownName(http));
     return Results.Ok(ToBookingDto(id, booking));
 }).WithName("CheckInBooking");
 
-app.MapPost("/api/bookings/{year:int}/{id}/check-out", async (int year, string id, BookingCheckOutRequest request, IKeyValueStore store, IEndpointQueryCache queryCache, BookingService bookings) =>
+app.MapPost("/api/bookings/{year:int}/{id}/check-out", async (int year, string id, BookingCheckOutRequest request, IKeyValueStore store, IEndpointQueryCache queryCache, BookingService bookings, IEventPublisher events, HttpContext http) =>
 {
     var booking = await store.GetAsync<BookingStorageModel>("bookings", id);
     if (booking is null || booking.Year != year)
@@ -3790,6 +3897,19 @@ app.MapPost("/api/bookings/{year:int}/{id}/check-out", async (int year, string i
 
     await bookings.SaveAsync(id, booking, refuseOverlap: false);
     queryCache.InvalidateTag("bookings");
+    await events.PublishAsync(
+        IntegrationEventTypes.BookingCheckedOut,
+        "hoteldruid.bookings",
+        entityType: "booking",
+        entityId: id,
+        payload: new Dictionary<string, object?>
+        {
+            ["bookingId"] = id,
+            ["year"] = year,
+            ["actualDepartureDate"] = booking.ActualDepartureDate?.ToString("yyyy-MM-dd"),
+            ["status"] = booking.Status
+        },
+        actor: RequestActor.KnownName(http));
     return Results.Ok(ToBookingDto(id, booking));
 }).WithName("CheckOutBooking");
 
@@ -4736,7 +4856,7 @@ app.MapGet("/api/bookings/{year:int}/{id}/transactions", async (int year, string
     return Results.Ok(BookingTransactionProjection.Project(lines));
 }).WithName("ListBookingTransactions");
 
-app.MapPost("/api/bookings/{year:int}/{id}/transactions", async (int year, string id, BookingTransactionWriteDto request, IKeyValueStore store, IFinancialPostingService posting, ILedgerRepository ledger, IBookingLedgerIndexRepository indexRepo, IAccountChart accountChart) =>
+app.MapPost("/api/bookings/{year:int}/{id}/transactions", async (int year, string id, BookingTransactionWriteDto request, IKeyValueStore store, IFinancialPostingService posting, ILedgerRepository ledger, IBookingLedgerIndexRepository indexRepo, IAccountChart accountChart, IEventPublisher events, HttpContext http) =>
 {
     if (request is null || string.IsNullOrWhiteSpace(request.Type))
         return Results.BadRequest(new { error = "Transaction type is required" });
@@ -4766,6 +4886,23 @@ app.MapPost("/api/bookings/{year:int}/{id}/transactions", async (int year, strin
     var lines = await BookingTransactionProjection.LoadAsync(ledger, indexRepo, id, DateTime.MinValue, DateTime.MaxValue);
     var dto = BookingTransactionProjection.ProjectJournal(lines, createdEntry.JournalId)
         ?? new BookingTransactionDto(id, 0, when, request.Type, Math.Abs(request.Amount), request.Description, appliedTo, request.CreatedBy, method, reference);
+    await events.PublishAsync(
+        IntegrationEventTypes.PaymentRecorded,
+        "hoteldruid.money",
+        entityType: "payment",
+        entityId: createdEntry.JournalId,
+        payload: new Dictionary<string, object?>
+        {
+            ["bookingId"] = id,
+            ["year"] = year,
+            ["journalId"] = createdEntry.JournalId,
+            ["type"] = request.Type,
+            ["amount"] = Math.Abs(request.Amount),
+            ["appliedTo"] = appliedTo,
+            ["method"] = method,
+            ["reference"] = reference
+        },
+        actor: request.CreatedBy ?? RequestActor.KnownName(http));
     return Results.Created($"/api/bookings/{year}/{id}/transactions/{dto.Sequence}", dto);
 }).WithName("AppendBookingTransaction");
 
@@ -5309,6 +5446,7 @@ TariffManagementEndpoints.Map(app);
 BillingEndpoints.Map(app);
 PrivacyEndpoints.Map(app);
 MaintenanceEndpoints.Map(app);
+IntegrationEventEndpoints.Map(app);
 
 static bool SamePolicy(CancellationPolicyDto left, CancellationPolicyDto right)
     => System.Text.Json.JsonSerializer.Serialize(CancellationPolicyEvaluator.Normalize(left))

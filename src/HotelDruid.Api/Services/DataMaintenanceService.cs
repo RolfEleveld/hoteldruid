@@ -48,6 +48,7 @@ public sealed class DataMaintenanceService
     private readonly IEndpointQueryCache? _endpointCache;
     private readonly BookingOpenDue? _openDue;
     private readonly SecurePath.SecurePathService? _secure;
+    private readonly IEventPublisher? _events;
     private readonly ILogger<DataMaintenanceService> _logger;
     private readonly SemaphoreSlim _runGate = new(1, 1);
 
@@ -63,7 +64,8 @@ public sealed class DataMaintenanceService
         IListPayloadCache? listCache = null,
         IEndpointQueryCache? endpointCache = null,
         BookingOpenDue? openDue = null,
-        SecurePath.SecurePathService? secure = null)
+        SecurePath.SecurePathService? secure = null,
+        IEventPublisher? events = null)
     {
         _store = store;
         _ledger = ledger;
@@ -77,6 +79,7 @@ public sealed class DataMaintenanceService
         _endpointCache = endpointCache;
         _openDue = openDue;
         _secure = secure;
+        _events = events;
     }
 
     public static int ResolveRetentionYears(SystemConfiguration? config)
@@ -1580,6 +1583,26 @@ public sealed class DataMaintenanceService
 
         var id = $"{result.RunId}_{Guid.NewGuid():N}"[..40];
         await _store.PutAsync(RunsCollection, id, item);
+        if (_events is not null)
+        {
+            await _events.PublishAsync(
+                IntegrationEventTypes.MaintenanceCompleted,
+                "hoteldruid.maintenance",
+                entityType: "maintenance_run",
+                entityId: result.RunId,
+                payload: new Dictionary<string, object?>
+                {
+                    ["runId"] = result.RunId,
+                    ["dryRun"] = result.DryRun,
+                    ["trigger"] = result.Trigger,
+                    ["completed"] = result.Completed,
+                    ["expiredBookingsRemoved"] = result.ExpiredBookingsRemoved,
+                    ["guestsRemoved"] = result.GuestsRemoved,
+                    ["carryForwardEntriesWritten"] = result.CarryForwardEntriesWritten,
+                    ["blockedCount"] = result.BlockedCount
+                },
+                actor: result.TriggeredBy);
+        }
     }
 
     private static List<string> EnumerateCollectionDocumentFiles(string collectionDir)

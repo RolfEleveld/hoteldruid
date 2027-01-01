@@ -349,3 +349,16 @@ Routine retention cleanup is separate from GDPR erasure (which anonymizes a gues
             key: token
     ```
     Pass `--dry-run` to preview without modifying data, or `--resume-token <token>` to continue a batched run.
+
+
+### Integration Publish/Subscribe API (`/api/events`)
+
+HotelDruid exposes an event-driven publish/subscribe API for external integrators without requiring inbound connections to the hotel desktop application and with **zero internal timers or background services**:
+
+- **Pull by timestamp & format**: `GET /api/events?type=booking.*&since=2027-01-01T00:00:00Z&format=json|xml|csv` collects matching stored events on demand.
+- **Outbound webhooks & inbound events**: Subscribe via `POST /api/events/subscriptions` (`pull` or `webhook` mode, JSON/XML/CSV) or send external events via `POST /api/events/inbound`. Outbound webhooks run inline at event time with optional HMAC-SHA256 signing (`X-HotelDruid-Signature`).
+- **One-shot webhook retries (cron / Task Scheduler / CronJob)**: Invoke `HotelDruid.Manager events-retry` with an Administrator PAT (`events:write`):
+  ```cron
+  */15 * * * * HOTELDRUID_URL=https://desk.hotel.local HOTELDRUID_PAT=<admin-pat> /opt/hoteldruid/manager/HotelDruid.Manager events-retry >> /var/log/hoteldruid-events-retry.log 2>&1
+  ```
+- **Add-on visibility, MCP & Admin UI**: Add-on event types (`fatturapa.*`, `channel.*`) appear only when their add-on is enabled. Every endpoint is reachable in MCP under the `events` area and managed at `/events`.

@@ -2024,3 +2024,25 @@ Key behaviors:
 - **Batched, resumable, idempotent execution**: `POST /api/maintenance/run` accepts `dryRun`, `batchSize`, and `resumeToken`, persisting checkpoints in `maintenance_checkpoints` and run history in `maintenance_runs` (file-based). Re-running after completion is an idempotent no-op.
 - **Index and cache validation**: The same maintenance run (and `POST /api/maintenance/indexes/validate?repair=true|false`) detects and repairs orphaned/missing `_index.json` entries, stale `_cache.json` files, orphaned/stale/missing per-booking `_ledger_index.json` files, and reloads all in-memory caches (`ICacheReload`, `IListPayloadCache`, `IEndpointQueryCache`, `BookingOpenDue`).
 - **Access & MCP**: Administrator-only (`DeskAccess`), exposed in Blazor at `/maintenance`, via `HotelDruid.Manager data-maintenance` (PAT-authenticated one-shot CLI for cron / Windows Task Scheduler / Kubernetes CronJob), and in MCP compact mode under the `maintenance` area.
+
+
+---
+
+## Integration Publish/Subscribe API (`/api/events`)
+
+HotelDruid provides an event-driven publish/subscribe integration API with no internal timers, hosted services, or background polling loops ("no events, no compute; everything stored"):
+
+- **File-based storage (`IKeyValueStore`)**:
+  - `integration_events`: immutable event envelopes (`id`, `eventType`, `source`, `direction`, `occurredAtUtc`, `entityType`, `entityId`, `correlationId`, `actor`, `payload`).
+  - `event_subscriptions`: pull or outbound-webhook subscriptions (exact types, `booking.*` prefix, or `*`, pluggable format, optional HMAC-SHA256 signing secret never returned in plaintext).
+  - `event_deliveries`: per-subscription outbound delivery records (`pending`, `delivered`, `failed`, `dead_letter`, attempt count, last HTTP status and error).
+- **No inbound connections required for the hotel desktop app**:
+  - Pull subscribers query `GET /api/events?type=...&since=<utc>&format=json|xml|csv`.
+  - Webhook subscribers receive inline outbound HTTP POSTs at event time (signed with `X-HotelDruid-Signature: sha256=...`).
+  - Failed deliveries are retried via the one-shot endpoint `POST /api/events/deliveries/retry` or `HotelDruid.Manager events-retry` invoked by an external scheduler (cron / Task Scheduler / CronJob).
+  - External integrators can submit inbound events via `POST /api/events/inbound`, which are persisted and fanned out inline to matching webhook subscribers.
+- **Pluggable formatters (`IEventFormatter`)**: ships with JSON (`application/json`), XML (`application/xml`), and RFC 4180 CSV (`text/csv`), allowing country/compliance formats to be added via DI.
+- **Domain event hooks & add-on visibility (`IEventTypeContributor`)**:
+  - Core actions emit `booking.created`, `booking.changed`, `booking.cancelled`, `booking.checked_in`, `booking.checked_out`, `payment.recorded`, `invoice.issued`, `privacy.guest_erased`, and `maintenance.completed`.
+  - Optional add-ons (such as `fatturapa` and `channels`) contribute their event types only when enabled in `SystemConfiguration`, taking effect at runtime without restart.
+- **Security & MCP**: Admin-gated under `DeskAccess`, supports Administrator PATs with `events:read` / `events:write`, automatically exposed in MCP under the `events` area, and managed via the Admin `/events` Blazor screen.

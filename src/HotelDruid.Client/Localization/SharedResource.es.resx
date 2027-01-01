@@ -2141,4 +2141,112 @@
   <data name="maintenance.runCompleted" xml:space="preserve"><value>Mantenimiento completado: {0} cadenas procesadas, {1} huéspedes eliminados, {2} líneas de saldo arrastrado escritas, {3} índices corregidos.</value></data>
   <data name="maintenance.batchPaused" xml:space="preserve"><value>Lote completado: {0} cadenas procesadas, quedan {1}. Haz clic en Reanudar siguiente lote.</value></data>
   <data name="maintenance.indexesRepaired" xml:space="preserve"><value>Revisión de índices y caché finalizada: {0} colecciones verificadas, {1} problemas corregidos.</value></data>
+  <data name="Nav.Events" xml:space="preserve">
+    <value>Eventos de integración</value>
+  </data>
+  <data name="Events.Title" xml:space="preserve">
+    <value>Eventos de integración y suscripciones</value>
+  </data>
+  <data name="Events.Subtitle" xml:space="preserve">
+    <value>Flujos pub/sub basados en eventos, webhooks salientes y reintentos puntuales.</value>
+  </data>
+  <data name="Events.Refresh" xml:space="preserve">
+    <value>Actualizar</value>
+  </data>
+  <data name="Events.NewSubscription" xml:space="preserve">
+    <value>Nueva suscripción</value>
+  </data>
+  <data name="Events.Name" xml:space="preserve">
+    <value>Nombre</value>
+  </data>
+  <data name="Events.EventTypes" xml:space="preserve">
+    <value>Tipos de evento</value>
+  </data>
+  <data name="Events.EventTypesHint" xml:space="preserve">
+    <value>Separados por comas, prefijo (booking.*) o * para todos.</value>
+  </data>
+  <data name="Events.DeliveryMode" xml:space="preserve">
+    <value>Modo de entrega</value>
+  </data>
+  <data name="Events.ModePull" xml:space="preserve">
+    <value>Consulta (desde marca de tiempo)</value>
+  </data>
+  <data name="Events.ModeWebhook" xml:space="preserve">
+    <value>Webhook saliente</value>
+  </data>
+  <data name="Events.Format" xml:space="preserve">
+    <value>Formato</value>
+  </data>
+  <data name="Events.WebhookUrl" xml:space="preserve">
+    <value>URL del webhook</value>
+  </data>
+  <data name="Events.Secret" xml:space="preserve">
+    <value>Secreto de firma (opcional)</value>
+  </data>
+  <data name="Events.Create" xml:space="preserve">
+    <value>Crear suscripción</value>
+  </data>
+  <data name="Events.Subscriptions" xml:space="preserve">
+    <value>Suscripciones</value>
+  </data>
+  <data name="Events.NoSubscriptions" xml:space="preserve">
+    <value>Aún no hay suscripciones configuradas.</value>
+  </data>
+  <data name="Events.Status" xml:space="preserve">
+    <value>Estado</value>
+  </data>
+  <data name="Events.Enabled" xml:space="preserve">
+    <value>Activa</value>
+  </data>
+  <data name="Events.Disabled" xml:space="preserve">
+    <value>Inactiva</value>
+  </data>
+  <data name="Events.Enable" xml:space="preserve">
+    <value>Activar</value>
+  </data>
+  <data name="Events.Disable" xml:space="preserve">
+    <value>Desactivar</value>
+  </data>
+  <data name="Events.Delete" xml:space="preserve">
+    <value>Eliminar</value>
+  </data>
+  <data name="Events.Deliveries" xml:space="preserve">
+    <value>Entregas de webhook</value>
+  </data>
+  <data name="Events.PreviewRetry" xml:space="preserve">
+    <value>Previsualizar reintento</value>
+  </data>
+  <data name="Events.RetryFailed" xml:space="preserve">
+    <value>Reintentar fallidas</value>
+  </data>
+  <data name="Events.NoDeliveries" xml:space="preserve">
+    <value>Aún no hay entregas de webhook registradas.</value>
+  </data>
+  <data name="Events.EventType" xml:space="preserve">
+    <value>Tipo de evento</value>
+  </data>
+  <data name="Events.Subscription" xml:space="preserve">
+    <value>Suscripción</value>
+  </data>
+  <data name="Events.Attempts" xml:space="preserve">
+    <value>Intentos</value>
+  </data>
+  <data name="Events.LastError" xml:space="preserve">
+    <value>Último error</value>
+  </data>
+  <data name="Events.AvailableTypes" xml:space="preserve">
+    <value>Tipos de evento disponibles</value>
+  </data>
+  <data name="Events.CreatedNotice" xml:space="preserve">
+    <value>Suscripción creada.</value>
+  </data>
+  <data name="Events.NamePlaceholder" xml:space="preserve">
+    <value>Webhook de contabilidad</value>
+  </data>
+  <data name="Events.TypesPlaceholder" xml:space="preserve">
+    <value>booking.*, invoice.issued</value>
+  </data>
+  <data name="Events.WebhookUrlPlaceholder" xml:space="preserve">
+    <value>https://example.org/webhooks/hoteldruid</value>
+  </data>
 </root>

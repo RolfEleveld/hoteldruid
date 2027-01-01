@@ -22,6 +22,7 @@ public sealed partial class BillingService
     private readonly IHttpContextAccessor? _http;
     private readonly BillingWriteAhead? _ahead;
     private readonly IReadOnlyList<IEInvoiceFormat> _einvoiceFormats;
+    private readonly IEventPublisher? _events;
     private readonly SemaphoreSlim _recoverGate = new(1, 1);
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _bookingMigrationGates = new(StringComparer.OrdinalIgnoreCase);
     private readonly object _migrationStart = new();
@@ -41,7 +42,8 @@ public sealed partial class BillingService
         IBillingClock clock,
         IHttpContextAccessor? http = null,
         BillingWriteAhead? ahead = null,
-        IEnumerable<IEInvoiceFormat>? einvoiceFormats = null)
+        IEnumerable<IEInvoiceFormat>? einvoiceFormats = null,
+        IEventPublisher? events = null)
     {
         _store = store;
         _configStore = configStore;
@@ -54,6 +56,7 @@ public sealed partial class BillingService
         _http = http;
         _ahead = ahead;
         _einvoiceFormats = einvoiceFormats?.ToList() ?? [];
+        _events = events;
     }
 
     public async Task RecoverWriteAheadAsync()
@@ -415,7 +418,28 @@ public sealed partial class BillingService
         await AfterIssueAsync(id, stored);
         await MarkFolioChargesInvoicedAsync(id, stored);
         await ApplyDebtorIssueAsync(id, stored);
-        return await ToDocumentDtoAsync(id, stored);
+        var dto = await ToDocumentDtoAsync(id, stored);
+        if (_events is not null)
+        {
+            await _events.PublishAsync(
+                IntegrationEventTypes.InvoiceIssued,
+                "hoteldruid.billing",
+                entityType: "billing_document",
+                entityId: id,
+                payload: new Dictionary<string, object?>
+                {
+                    ["documentId"] = id,
+                    ["documentNumber"] = dto.Number,
+                    ["documentType"] = dto.Type,
+                    ["bookingId"] = dto.BookingId,
+                    ["grossTotal"] = dto.GrossTotal,
+                    ["netTotal"] = dto.NetTotal,
+                    ["taxTotal"] = dto.TaxTotal,
+                    ["currency"] = dto.Currency
+                },
+                actor: request?.CreatedBy);
+        }
+        return dto;
     }
 
     public async Task<BillingIssuedSnapshotStorage?> GetIssuedSnapshotAsync(string id)

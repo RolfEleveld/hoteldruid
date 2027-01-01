@@ -221,7 +221,8 @@ public static class CompactMcp
         ["channels"] = "channels",
         ["pat"] = "pat",
         ["privacy"] = "privacy",
-        ["maintenance"] = "maintenance"
+        ["maintenance"] = "maintenance",
+        ["events"] = "events"
     };
 
     public static string DerivedArea(McpToolDefinition def)
@@ -248,6 +249,7 @@ public static class CompactMcp
         ["access"] = "Access, users, roles",
         ["privacy"] = "GDPR privacy requests, exports, rectification, and erasure",
         ["maintenance"] = "Data maintenance, retention cleanup, and index/cache validation",
+        ["events"] = "Integration pub/sub events, subscriptions, and webhook deliveries",
         ["documents"] = "Documents and templates",
         ["messages"] = "Messages and dispatch",
         ["inbox"] = "Received inbox",

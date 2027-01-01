@@ -51,6 +51,7 @@ public sealed class PrivacyService
     private readonly LinkSettingsStore? _linkSettings;
     private readonly IEndpointQueryCache? _queryCache;
     private readonly IListPayloadCache? _listCache;
+    private readonly IEventPublisher? _events;
 
     public PrivacyService(
         IKeyValueStore store,
@@ -61,7 +62,8 @@ public sealed class PrivacyService
         BillingWriteAhead? ahead = null,
         LinkSettingsStore? linkSettings = null,
         IEndpointQueryCache? queryCache = null,
-        IListPayloadCache? listCache = null)
+        IListPayloadCache? listCache = null,
+        IEventPublisher? events = null)
     {
         _store = store;
         _ledger = ledger;
@@ -72,6 +74,7 @@ public sealed class PrivacyService
         _linkSettings = linkSettings;
         _queryCache = queryCache;
         _listCache = listCache;
+        _events = events;
     }
 
     public async Task<PrivacyRetentionOverviewDto> GetRetentionOverviewAsync()
@@ -701,6 +704,23 @@ public sealed class PrivacyService
             MarkerFor(bundle),
             handledBy,
             actionSummary);
+
+        if (_events is not null)
+        {
+            await _events.PublishAsync(
+                IntegrationEventTypes.PrivacyGuestErased,
+                "hoteldruid.privacy",
+                entityType: "guest_subject",
+                entityId: bundle.SubjectId,
+                payload: new Dictionary<string, object?>
+                {
+                    ["subjectId"] = bundle.SubjectId,
+                    ["requestId"] = reqId,
+                    ["deletedCount"] = deleted,
+                    ["anonymizedCount"] = anonymized
+                },
+                actor: handledBy);
+        }
 
         return new PrivacyEraseResultDto(
             SubjectId: bundle.SubjectId,
