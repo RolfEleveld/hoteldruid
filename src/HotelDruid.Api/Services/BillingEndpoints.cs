@@ -489,7 +489,26 @@ public static class BillingEndpoints
                 var snapshot = await billing.GetIssuedSnapshotAsync(id);
                 if (snapshot is null)
                     return Results.NotFound();
-                var xml = En16931Invoice.Write(snapshot);
+                var sysCfg = await store.GetAsync<HotelDruid.Shared.Configuration.SystemConfiguration>("system", "configuration");
+                En16931Options? enOptions = null;
+                var deEInv = sysCfg?.Compliance?.Germany?.EInvoice;
+                if (HotelDruid.Shared.Compliance.GermanyComplianceRegistration.IsPackEnabled(sysCfg)
+                    && deEInv?.Enabled == true
+                    && string.Equals(deEInv.Profile, "xrechnung-cii", StringComparison.OrdinalIgnoreCase))
+                {
+                    enOptions = new En16931Options(
+                        XRechnungProfile: true,
+                        BuyerReference: deEInv.DefaultLeitwegId ?? snapshot.Number,
+                        SellerContactName: deEInv.SellerContactName ?? snapshot.Seller?.Name,
+                        SellerContactPhone: deEInv.SellerContactPhone,
+                        SellerContactEmail: deEInv.SellerContactEmail ?? snapshot.Seller?.Email,
+                        SellerElectronicAddress: deEInv.SellerContactEmail ?? snapshot.Seller?.Email,
+                        BuyerElectronicAddress: snapshot.Payer?.Email,
+                        SellerTaxNumber: deEInv.TaxNumber,
+                        SellerIban: deEInv.SellerIban,
+                        PaymentTermsDescription: deEInv.PaymentTerms);
+                }
+                var xml = En16931Invoice.Write(snapshot, enOptions);
                 var xmlName = $"invoice-{(string.IsNullOrWhiteSpace(snapshot.Number) ? id : snapshot.Number)}.xml";
                 return Results.File(System.Text.Encoding.UTF8.GetBytes(xml), "application/xml", xmlName);
             }

@@ -47,8 +47,18 @@ public sealed class GermanyEInvoiceSettingsDto
     public string? TaxNumber { get; set; }
     /// <summary>Preferred EN 16931 profile: "xrechnung-cii" (default) or "zugferd-en16931".</summary>
     public string? Profile { get; set; } = "xrechnung-cii";
-    /// <summary>Optional default Leitweg-ID for B2G public-sector invoices.</summary>
+    /// <summary>Optional default Leitweg-ID / BuyerReference (BT-10, mandatory for XRechnung BR-DE-15).</summary>
     public string? DefaultLeitwegId { get; set; }
+    /// <summary>Seller contact person or department name (BG-6 / BT-41, mandatory for XRechnung BR-DE-5).</summary>
+    public string? SellerContactName { get; set; }
+    /// <summary>Seller contact phone number (BG-6 / BT-42, mandatory for XRechnung BR-DE-6).</summary>
+    public string? SellerContactPhone { get; set; }
+    /// <summary>Seller contact email address (BG-6 / BT-43, mandatory for XRechnung BR-DE-7 and BT-34).</summary>
+    public string? SellerContactEmail { get; set; }
+    /// <summary>Seller IBAN for SEPA credit transfer payment means (BG-16 / BT-84, XRechnung BR-DE-23).</summary>
+    public string? SellerIban { get; set; }
+    /// <summary>Default payment terms description (BT-20, XRechnung BR-DE-1).</summary>
+    public string? PaymentTerms { get; set; }
 }
 
 public sealed class GermanyCityTaxSettingsDto
