@@ -151,4 +151,114 @@ public sealed partial class DataMaintenanceApiTests
         Assert.True(await store.ExistsAsync(IntegrationEventService.EventsCollection, "evt_at"));
         Assert.True(await store.ExistsAsync(IntegrationEventService.EventsCollection, "evt_after"));
     }
+
+    [Fact]
+    public async Task IntegrationEvents_keep_old_events_of_blocked_and_unexpired_chains_and_purge_unrelated_old_events()
+    {
+        await StartAsync(new DateTime(2027, 1, 1, 8, 0, 0, DateTimeKind.Utc));
+        var store = _factory.Services.GetRequiredService<IKeyValueStore>();
+        var ledger = _factory.Services.GetRequiredService<ILedgerRepository>();
+        var chart = await _factory.Services.GetRequiredService<IAccountChart>().CurrentAsync();
+        var room = await PostAsync<IdName>("/api/rooms", new { Name = "K-101", Capacity = 2 });
+        var guest = await PostAsync<IdName>("/api/clients", new { FirstName = "Keep", LastName = "Chain" });
+
+        var blocked = await SeedUnpaidOldBookingChainAsync(store, ledger, chart, guest.Id, room.Id, 2015, 320m);
+        var expired = await SeedSettledBookingChainAsync(store, ledger, chart, guest.Id, room.Id, 2015, month: 3, amount: 150m);
+        var late = await SeedSettledBookingChainAsync(store, ledger, chart, guest.Id, room.Id, 2015, month: 4, amount: 160m, paymentYearOverride: 2020);
+        var recentSale = await SeedSettledPosSaleAsync(store, ledger, chart, guest.Id, 2025, month: 9, amount: 35m);
+        var expiredSale = await SeedSettledPosSaleAsync(store, ledger, chart, guest.Id, 2015, month: 8, amount: 40m);
+
+        await store.PutAsync("cancelled_bookings", "cancel_recent_chain", new HotelDruid.Api.Models.CancelledBookingStorageModel
+        {
+            Year = 2026,
+            ClientId = guest.Id,
+            BookingId = "bk_original_cancelled",
+            ArrivalDate = new DateOnly(2026, 5, 1),
+            DepartureDate = new DateOnly(2026, 5, 3),
+            CancelledAt = new DateTime(2026, 4, 1, 0, 0, 0, DateTimeKind.Utc),
+            Status = "Cancelled"
+        });
+
+        var old = new DateTime(2015, 7, 1, 10, 0, 0, DateTimeKind.Utc);
+        await SeedEventAsync(store, "evt_blocked", old, "booking", blocked);
+        await SeedEventAsync(store, "evt_blocked_payment", old, "payment", "j_open_" + blocked);
+        await SeedEventAsync(store, "evt_blocked_nested", old, payload: new { items = new[] { new { bookingId = blocked } } });
+        await SeedEventAsync(store, "evt_late", old, "booking", late);
+        await SeedEventAsync(store, "evt_recent_sale", old, "pos_sale", recentSale);
+        await SeedEventAsync(store, "evt_cancelled", old, "booking", "bk_original_cancelled");
+        await SeedEventAsync(store, "evt_shared", old, payload: new { bookingIds = new[] { expired, blocked } });
+
+        await SeedEventAsync(store, "evt_expired_booking", old, "booking", expired);
+        await SeedEventAsync(store, "evt_expired_sale", old, "pos_sale", expiredSale);
+
+        await SeedEventAsync(store, "evt_system", old, "maintenance_run", "maint_old", new { runId = "maint_old" });
+        var system = (await store.GetAsync<IntegrationEventStorage>(IntegrationEventService.EventsCollection, "evt_system"))!;
+        system.EventType = IntegrationEventTypes.MaintenanceCompleted;
+        await store.UpdateAsync(IntegrationEventService.EventsCollection, "evt_system", system);
+        await SeedEventAsync(store, "evt_orphan", old, "booking", "bk_no_longer_exists");
+
+        if (store is ICacheReload sr) await sr.ReloadAsync();
+        if (ledger is ICacheReload lr) await lr.ReloadAsync();
+
+        var kept = new[] { "evt_blocked", "evt_blocked_payment", "evt_blocked_nested", "evt_late", "evt_recent_sale", "evt_cancelled", "evt_shared" };
+        var removed = new[] { "evt_expired_booking", "evt_expired_sale", "evt_system", "evt_orphan" };
+        var expected = new MaintenanceIntegrationEventsDto(
+            ChainEvents: 2, ChainEventDeliveries: 4, ExpiredEvents: 2, ExpiredEventDeliveries: 4);
+
+        var preview = (await _client.GetFromJsonAsync<MaintenancePreviewDto>("/api/maintenance/preview", Json))!;
+        Assert.Contains(preview.BlockedItems, item => item.ChainId == blocked);
+        Assert.Equal(expected, preview.IntegrationEvents);
+
+        var dry = await PostAsync<MaintenanceRunResultDto>("/api/maintenance/run", new MaintenanceRunRequest(DryRun: true));
+        Assert.Equal(expected, dry.IntegrationEvents);
+
+        var totalChain = 0;
+        var totalExpired = 0;
+        var totalDeliveries = 0;
+        string? token = null;
+        var completed = false;
+        for (var i = 0; i < 10 && !completed; i++)
+        {
+            var run = await PostAsync<MaintenanceRunResultDto>("/api/maintenance/run",
+                new MaintenanceRunRequest(DryRun: false, BatchSize: 1, ResumeToken: token));
+            totalChain += run.IntegrationEvents.ChainEvents;
+            totalExpired += run.IntegrationEvents.ExpiredEvents;
+            totalDeliveries += run.IntegrationEvents.TotalDeliveries;
+            token = run.ResumeToken;
+            completed = run.Completed;
+
+            // Simulate a checkpoint written by the previous implementation, which queued old events of retained chains.
+            if (i == 0 && !completed)
+            {
+                var checkpoint = (await store.GetAsync<DataMaintenanceService.MaintenanceCheckpointStorage>(
+                    DataMaintenanceService.CheckpointsCollection, token!))!;
+                checkpoint.RemainingEventKeys!.Insert(0, "evt_blocked");
+                await store.UpdateAsync(DataMaintenanceService.CheckpointsCollection, token!, checkpoint);
+            }
+
+            foreach (var id in kept)
+            {
+                Assert.True(await store.ExistsAsync(IntegrationEventService.EventsCollection, id), id);
+                Assert.True(await store.ExistsAsync(IntegrationEventService.DeliveriesCollection, id + "_d0"), id + "_d0");
+            }
+        }
+
+        Assert.True(completed);
+        Assert.Equal(2, totalChain);
+        Assert.Equal(2, totalExpired);
+        Assert.Equal(8, totalDeliveries);
+        Assert.NotNull(await store.GetAsync<HotelDruid.Api.Models.BookingStorageModel>("bookings", blocked));
+        foreach (var id in removed)
+        {
+            Assert.False(await store.ExistsAsync(IntegrationEventService.EventsCollection, id), id);
+            Assert.False(await store.ExistsAsync(IntegrationEventService.DeliveriesCollection, id + "_d0"), id + "_d0");
+            Assert.False(await store.ExistsAsync(IntegrationEventService.DeliveriesCollection, id + "_d1"), id + "_d1");
+        }
+
+        var again = await PostAsync<MaintenanceRunResultDto>("/api/maintenance/run", new MaintenanceRunRequest(DryRun: false));
+        Assert.True(again.Completed);
+        Assert.Equal(new MaintenanceIntegrationEventsDto(), again.IntegrationEvents);
+        foreach (var id in kept)
+            Assert.True(await store.ExistsAsync(IntegrationEventService.EventsCollection, id), id);
+    }
 }

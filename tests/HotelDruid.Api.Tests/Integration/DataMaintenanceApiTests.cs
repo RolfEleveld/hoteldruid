@@ -136,8 +136,11 @@ public sealed partial class DataMaintenanceApiTests : IAsyncLifetime
         removedExpiredEvents.Add("evt_expired_guest");
         await SeedEventAsync(store, "evt_expired_standalone", new DateTime(2016, 12, 31, 23, 59, 59, DateTimeKind.Utc));
         removedExpiredEvents.Add("evt_expired_standalone");
-        await SeedEventAsync(store, "evt_expired_blocked", oldEventTime, "booking", blockedBookingId);
-        removedExpiredEvents.Add("evt_expired_blocked");
+        // Events of blocked or not-yet-expired chains remain as long as those chains remain.
+        await SeedEventAsync(store, "evt_old_blocked", oldEventTime, "booking", blockedBookingId);
+        keptEvents.Add("evt_old_blocked");
+        await SeedEventAsync(store, "evt_old_late_activity", oldEventTime, "booking", lateActivityBookingId);
+        keptEvents.Add("evt_old_late_activity");
 
         foreach (var bid in repeatRecentBookingIds.Concat(new[] { blockedBookingId, lateActivityBookingId }))
         {

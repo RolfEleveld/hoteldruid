@@ -11,7 +11,26 @@ public sealed partial class DataMaintenanceService
         public Dictionary<string, List<string>> DeliveriesByEvent { get; } = new(StringComparer.Ordinal);
     }
 
-    private async Task<IntegrationEventMaintenancePlan> BuildIntegrationEventPlanAsync(List<ChainPlan> chains, DateOnly cutoffDate)
+    private static void RememberChainReferences(
+        string key,
+        IEnumerable<string> bookingIds,
+        IEnumerable<string> recordIds,
+        IEnumerable<HotelDruid.Api.Models.LedgerEntry> ledger,
+        Dictionary<string, HashSet<string>> allChainReferences)
+    {
+        var references = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var id in bookingIds.Concat(recordIds))
+            if (!string.IsNullOrWhiteSpace(id)) references.Add(id);
+        foreach (var line in ledger)
+        {
+            if (!string.IsNullOrWhiteSpace(line.JournalId)) references.Add(line.JournalId!);
+            if (!string.IsNullOrWhiteSpace(line.Id)) references.Add(line.Id!);
+        }
+        allChainReferences[key] = references;
+    }
+
+    private async Task<IntegrationEventMaintenancePlan> BuildIntegrationEventPlanAsync(
+        List<ChainPlan> chains, DateOnly cutoffDate, IReadOnlyDictionary<string, HashSet<string>> allChainReferences)
     {
         var result = new IntegrationEventMaintenancePlan();
         var events = await IntegrationEventReferences.ReadAsync<IntegrationEventStorage>(_store, IntegrationEventService.EventsCollection);
@@ -37,30 +56,38 @@ public sealed partial class DataMaintenanceService
             }
         }
 
+        // Every chain not scheduled for removal in this run protects its events, regardless of event age.
+        var purgeKeys = chains.Select(c => c.Key).ToHashSet(StringComparer.Ordinal);
+        var retainedReferences = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (key, references) in allChainReferences)
+            if (!purgeKeys.Contains(key))
+                retainedReferences.UnionWith(references);
+
         var cutoff = cutoffDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
         foreach (var (id, ev) in events.OrderBy(kv => kv.Value.OccurredAtUtc).ThenBy(kv => kv.Key, StringComparer.Ordinal))
         {
+            var old = IntegrationEventReferences.Utc(ev.OccurredAtUtc) < cutoff;
+            if (chainByReference.Count == 0 && !old) continue;
+
             string? chainKey = null;
-            if (chainByReference.Count > 0)
+            var belongsToRetainedChain = false;
+            foreach (var reference in IntegrationEventReferences.Extract(ev))
             {
-                foreach (var reference in IntegrationEventReferences.Extract(ev))
-                {
-                    if (reference.Kind == EventReferenceKind.Guest) continue;
-                    if (chainByReference.TryGetValue(reference.Value, out var found))
-                    {
-                        chainKey = found;
-                        break;
-                    }
-                }
+                if (reference.Kind == EventReferenceKind.Guest) continue;
+                if (chainKey is null && chainByReference.TryGetValue(reference.Value, out var found))
+                    chainKey = found;
+                if (retainedReferences.Contains(reference.Value))
+                    belongsToRetainedChain = true;
             }
 
-            if (chainKey is not null)
+            // An event shared with a retained chain stays until that chain is also removed.
+            if (chainKey is not null && !belongsToRetainedChain)
             {
                 if (!result.EventsByChain.TryGetValue(chainKey, out var list))
                     result.EventsByChain[chainKey] = list = [];
                 list.Add(id);
             }
-            else if (IntegrationEventReferences.Utc(ev.OccurredAtUtc) < cutoff)
+            else if (old && !belongsToRetainedChain)
             {
                 result.ExpiredKeys.Add("event:" + id);
             }
@@ -85,12 +112,6 @@ public sealed partial class DataMaintenanceService
             ChainEventDeliveries: chainEvents.Sum(DeliveryCount),
             ExpiredEvents: plan.ExpiredKeys.Count(k => k.StartsWith("event:", StringComparison.Ordinal)),
             ExpiredEventDeliveries: plan.ExpiredKeys.Sum(k => k.StartsWith("event:", StringComparison.Ordinal) ? DeliveryCount(k[6..]) : 1));
-    }
-
-    private async Task<bool> IsIntegrationEventExpiredAsync(string eventId, DateOnly cutoffDate)
-    {
-        var ev = await _store.GetAsync<IntegrationEventStorage>(IntegrationEventService.EventsCollection, eventId);
-        return ev is not null && DateOnly.FromDateTime(IntegrationEventReferences.Utc(ev.OccurredAtUtc)) < cutoffDate;
     }
 
     private async Task<bool> DeleteIfExistsAsync(string collection, string id)
