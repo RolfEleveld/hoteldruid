@@ -48,9 +48,20 @@ public sealed class ItalyCompliancePackTests
                 {
                     Enabled = cityTax,
                     MunicipalityName = "Milano",
+                    MunicipalityProvince = "MI",
                     CadastralCode = "F205",
                     ReportingPeriod = "quarterly",
                     TaxPayerFiscalCode = "01234567897",
+                    ManagerLegalName = "Albergo Test S.r.l.",
+                    ManagerEmail = "info@albergotest.it",
+                    ManagerPhone = "0212345678",
+                    Street = "Via Roma",
+                    StreetNumber = "10",
+                    PostalCode = "20121",
+                    AtecoCode = "551000",
+                    DeclarationType = "N",
+                    PaymentReferences = "F24 2027-04-15 RIF 001",
+                    GeneralNotes = "DICHIARAZIONE ANNUALE TEST",
                     StructureCategory = "Albergo 3 stelle"
                 }
             }
@@ -354,36 +365,118 @@ public sealed class ItalyCompliancePackTests
     }
 
     [Fact]
-    public void CityTax_generates_periodic_csv_and_annual_mef_json_with_exemptions()
+    public void CityTax_generates_periodic_csv_and_annual_mef_fixed_1900_golden_file_with_exemptions()
     {
         var config = EnabledItalyConfig();
         var stay = new ComplianceStaySnapshot(
             "b-300", 2027, "301", new DateOnly(2027, 2, 10), new DateOnly(2027, 2, 13),
             "checked-out", 2, 15.00m, "c1", [CompleteItalianGuest("c1", "17"), CompleteForeignMemberGuest("c2", "MINORE")]);
 
-        var ctxPeriodic = new ComplianceGenerationContext(
+        var ctx = new ComplianceGenerationContext(
             config, new DateOnly(2027, 1, 1), new DateOnly(2027, 3, 31),
-            new DateTime(2027, 4, 5, 10, 0, 0, DateTimeKind.Utc), "Albergo Test", 12, 24, [stay], []);
+            new DateTime(2027, 4, 10, 9, 0, 0, DateTimeKind.Utc), "Albergo Test", 12, 24, [stay], []);
 
-        var periodic = _pack.GenerateObligation(ItalyComplianceRegistration.CityTaxPeriodicObligationId, ctxPeriodic);
+        var periodic = _pack.GenerateObligation(ItalyComplianceRegistration.CityTaxPeriodicObligationId, ctx);
         Assert.Equal("italy-city-tax-periodic-csv", periodic.Format);
         Assert.Contains("b-300,2027-02-10,2027-02-13,3,2,3,3,MINORE,15.00,EUR", periodic.Content);
-        Assert.Equal(3, periodic.Summary["totalTaxableNights"]);
-        Assert.Equal(3, periodic.Summary["totalExemptNights"]);
-        Assert.Equal(15.00m, periodic.Summary["totalCityTaxCollected"]);
 
-        var annual = _pack.GenerateObligation(ItalyComplianceRegistration.CityTaxAnnualObligationId, ctxPeriodic);
-        Assert.Equal("italy-mef-city-tax-annual-json", annual.Format);
-        Assert.Equal("mef-imposta-soggiorno-2027.json", annual.FileName);
+        var annualCtx = ctx with
+        {
+            PeriodFrom = new DateOnly(2027, 1, 1),
+            PeriodTo = new DateOnly(2027, 12, 31),
+            UtcNow = new DateTime(2028, 5, 10, 9, 0, 0, DateTimeKind.Utc)
+        };
+        var annual = _pack.GenerateObligation(ItalyComplianceRegistration.CityTaxAnnualObligationId, annualCtx);
+        Assert.Equal("italy-mef-city-tax-annual-fixed-1900", annual.Format);
+        Assert.Equal("mef-imposta-soggiorno-2027.txt", annual.FileName);
+        Assert.Equal("text/plain; charset=iso-8859-1", annual.ContentType);
+        Assert.Equal(6, annual.RecordCount);
+        Assert.Equal(6 * ItalyCityTaxFormatter.MefRecordLength, annual.Content.Length);
 
-        using var json = JsonDocument.Parse(annual.Content);
-        Assert.Equal("01234567897", json.RootElement.GetProperty("codiceFiscaleGestore").GetString());
-        Assert.Equal("F205", json.RootElement.GetProperty("codiceCatastaleComune").GetString());
-        Assert.Equal("2028-06-30", json.RootElement.GetProperty("scadenzaPresentazione").GetString());
-        Assert.Equal(4, json.RootElement.GetProperty("trimestri").GetArrayLength());
-        Assert.Equal(3, json.RootElement.GetProperty("totaliAnnuali").GetProperty("presenzeImponibili").GetInt32());
-        Assert.Equal(3, json.RootElement.GetProperty("totaliAnnuali").GetProperty("presenzeEsenti").GetInt32());
-        Assert.Equal(15.00m, json.RootElement.GetProperty("totaliAnnuali").GetProperty("impostaRiscossa").GetDecimal());
+        static string Slice(string rec, int pos1Based, int len) => rec.Substring(pos1Based - 1, len);
+
+        var records = Enumerable.Range(0, 6)
+            .Select(i => annual.Content.Substring(i * 1900, 1900))
+            .ToList();
+
+        Assert.All(records, r =>
+        {
+            Assert.Equal(1900, r.Length);
+            Assert.Equal("A\r\n", Slice(r, 1898, 3));
+        });
+
+        // Golden Record A (Header)
+        Assert.Equal("A", Slice(records[0], 1, 1));
+        Assert.Equal("SOG00", Slice(records[0], 16, 5));
+        Assert.Equal("01", Slice(records[0], 21, 2));
+        Assert.Equal("01234567897     ", Slice(records[0], 23, 16));
+        Assert.Equal("00010001", Slice(records[0], 522, 8));
+
+        // Golden Record B (Frontespizio)
+        Assert.Equal("B", Slice(records[1], 1, 1));
+        Assert.Equal("01234567897     ", Slice(records[1], 2, 16));
+        Assert.Equal("00000001", Slice(records[1], 18, 8));
+        Assert.Equal("20282027N", Slice(records[1], 90, 9));
+        Assert.Equal("MILANO", Slice(records[1], 99, 50).TrimEnd());
+        Assert.Equal("MI", Slice(records[1], 149, 2));
+        Assert.Equal("F205", Slice(records[1], 151, 4));
+        Assert.Equal("100010", Slice(records[1], 155, 6)); // Gestore=1, Impresa Si=1
+        Assert.Equal("01234567897", Slice(records[1], 161, 11));
+        Assert.Equal("01234567897     ", Slice(records[1], 172, 16));
+        Assert.Equal("INFO@ALBERGOTEST.IT", Slice(records[1], 188, 100).TrimEnd());
+        Assert.Equal("0212345678", Slice(records[1], 288, 20).TrimEnd());
+        Assert.Equal("ALBERGO TEST S.R.L.", Slice(records[1], 994, 100).TrimEnd());
+        Assert.Equal("1", Slice(records[1], 1094, 1)); // Domicilio in Italia
+        Assert.Equal("VIA ROMA", Slice(records[1], 1095, 100).TrimEnd());
+        Assert.Equal("10", Slice(records[1], 1195, 15).TrimEnd());
+        Assert.Equal("20121", Slice(records[1], 1210, 5));
+        Assert.Equal("MILANO", Slice(records[1], 1215, 50).TrimEnd());
+        Assert.Equal("MI", Slice(records[1], 1265, 2));
+        Assert.Equal("1", Slice(records[1], 1709, 1)); // Firma
+
+        // Golden Record C (Struttura ricettiva + Q1..Q4)
+        Assert.Equal("C", Slice(records[2], 1, 1));
+        Assert.Equal("00001", Slice(records[2], 90, 5));
+        Assert.Equal("ALBERGO TEST", Slice(records[2], 95, 200).TrimEnd());
+        Assert.Equal("10", Slice(records[2], 295, 2)); // Commerciale Si=1, No=0
+        Assert.Equal("551000  ", Slice(records[2], 297, 8));
+        Assert.Equal("01234567897     ", Slice(records[2], 305, 16));
+        Assert.Equal("01234567897", Slice(records[2], 321, 11));
+        // Q1: 15.00 EUR / 3 taxable nights = 5,00 EUR; 3 ordinary nights; 3 exempt nights
+        Assert.Equal("5,00", Slice(records[2], 819, 17).TrimEnd());
+        Assert.Equal("3", Slice(records[2], 853, 20).TrimEnd());
+        Assert.Equal("00000000000000003", Slice(records[2], 873, 17));
+        // Q2: 0 nights
+        Assert.Equal("0,00", Slice(records[2], 910, 17).TrimEnd());
+        Assert.Equal("0", Slice(records[2], 944, 20).TrimEnd());
+        Assert.Equal("00000000000000000", Slice(records[2], 964, 17));
+
+        // Golden Record D (Versamenti: 1-char progressivo + 15-digit rounded euro)
+        Assert.Equal("D", Slice(records[3], 1, 1));
+        Assert.Equal("1", Slice(records[3], 18, 1));
+        Assert.Equal("F24 2027-04-15 RIF 001", Slice(records[3], 83, 1800).TrimEnd());
+        Assert.Equal("000000000000015", Slice(records[3], 1883, 15));
+
+        // Golden Record E (Annotazioni)
+        Assert.Equal("E", Slice(records[4], 1, 1));
+        Assert.Equal("00000001", Slice(records[4], 18, 8));
+        Assert.Equal("DICHIARAZIONE ANNUALE TEST", Slice(records[4], 90, 1808).TrimEnd());
+
+        // Golden Record Z (Trailer)
+        Assert.Equal("Z10000000011000000001", Slice(records[5], 1, 21));
+
+        // Rounding per Art. 1 c. 166 L. 296/2006
+        Assert.Equal(15L, ItalyCityTaxFormatter.RoundMefEuro(15.49m));
+        Assert.Equal(16L, ItalyCityTaxFormatter.RoundMefEuro(15.50m));
+
+        // Missing mandatory MEF fields must refuse generation ("empty is empty")
+        var incompleteCfg = EnabledItalyConfig();
+        incompleteCfg.Compliance!.Italy!.CityTax!.AtecoCode = null;
+        incompleteCfg.Compliance.Italy.CityTax.ManagerEmail = null;
+        var invalid = _pack.ValidateObligation(ItalyComplianceRegistration.CityTaxAnnualObligationId, annualCtx with { Configuration = incompleteCfg });
+        Assert.False(invalid.IsValid);
+        Assert.Contains(invalid.MissingItems, m => m.FieldKey == "Compliance.Italy.CityTax.AtecoCode");
+        Assert.Contains(invalid.MissingItems, m => m.FieldKey == "Compliance.Italy.CityTax.ManagerEmail");
     }
 
     [Fact]

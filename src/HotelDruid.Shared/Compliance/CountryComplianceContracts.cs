@@ -329,12 +329,38 @@ public sealed class ItalyCityTaxSettingsDto
     public bool Enabled { get; set; }
     /// <summary>Name of the Italian municipality levying imposta di soggiorno.</summary>
     public string? MunicipalityName { get; set; }
+    /// <summary>2-letter Italian province code of the municipality (e.g. MI, RM; required for MEF annual declaration).</summary>
+    public string? MunicipalityProvince { get; set; }
     /// <summary>4-character Belfiore cadastral code of the municipality (e.g. F205 Milano, H501 Roma).</summary>
     public string? CadastralCode { get; set; }
     /// <summary>Periodic municipal return cadence: "monthly" or "quarterly" (default).</summary>
     public string? ReportingPeriod { get; set; } = "quarterly";
     /// <summary>Accommodation manager Codice Fiscale or Partita IVA for the annual MEF declaration.</summary>
     public string? TaxPayerFiscalCode { get; set; }
+    /// <summary>Legal name / Denominazione / Ragione sociale of the accommodation manager (Record B field 40; falls back to HotelName).</summary>
+    public string? ManagerLegalName { get; set; }
+    /// <summary>Ordinary email address (PEO) of the manager/structure (required for MEF annual declaration).</summary>
+    public string? ManagerEmail { get; set; }
+    /// <summary>Telephone number of the manager/structure (required for MEF annual declaration).</summary>
+    public string? ManagerPhone { get; set; }
+    /// <summary>Optional certified email (PEC) of the manager/structure.</summary>
+    public string? ManagerPec { get; set; }
+    /// <summary>Street / Piazza of the accommodation and fiscal domicile (required for MEF annual declaration).</summary>
+    public string? Street { get; set; }
+    /// <summary>House number (Numero civico, e.g. "10" or "SNC"; required for MEF annual declaration).</summary>
+    public string? StreetNumber { get; set; }
+    /// <summary>5-digit Italian postal code (C.A.P.; required for MEF annual declaration).</summary>
+    public string? PostalCode { get; set; }
+    /// <summary>ATECO activity code of the commercial accommodation (e.g. "551000"; required for MEF annual declaration).</summary>
+    public string? AtecoCode { get; set; }
+    /// <summary>MEF declaration type: "N" (Nuova, default) or "S" (Sostitutiva).</summary>
+    public string? DeclarationType { get; set; } = "N";
+    /// <summary>Optional fallback ordinary city-tax rate per night (EUR) for quarters with zero taxable nights.</summary>
+    public decimal? StandardRatePerNight { get; set; }
+    /// <summary>Optional payment references (Estremi dei versamenti, Record D field 6).</summary>
+    public string? PaymentReferences { get; set; }
+    /// <summary>Optional general annotations (Annotazioni generali, Record E field 6).</summary>
+    public string? GeneralNotes { get; set; }
     /// <summary>Optional accommodation category label (e.g. Albergo 3 stelle).</summary>
     public string? StructureCategory { get; set; }
 }

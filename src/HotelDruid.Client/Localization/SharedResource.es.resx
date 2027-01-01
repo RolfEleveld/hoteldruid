@@ -2402,4 +2402,22 @@
   <data name="ComplianceIt.CadastralCodePlaceholder" xml:space="preserve">
     <value>F205</value>
   </data>
+  <data name="ComplianceIt.Street" xml:space="preserve">
+    <value>Calle / Plaza</value>
+  </data>
+  <data name="ComplianceIt.StreetNumber" xml:space="preserve">
+    <value>N.º</value>
+  </data>
+  <data name="ComplianceIt.PostalCode" xml:space="preserve">
+    <value>Código postal (CAP)</value>
+  </data>
+  <data name="ComplianceIt.AtecoCode" xml:space="preserve">
+    <value>Código ATECO</value>
+  </data>
+  <data name="ComplianceIt.ManagerPhone" xml:space="preserve">
+    <value>Teléfono</value>
+  </data>
+  <data name="ComplianceIt.ManagerEmail" xml:space="preserve">
+    <value>Correo del gestor (PEO)</value>
+  </data>
 </root>

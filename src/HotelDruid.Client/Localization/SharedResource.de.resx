@@ -2408,4 +2408,22 @@
   <data name="ComplianceIt.CadastralCodePlaceholder" xml:space="preserve">
     <value>F205</value>
   </data>
+  <data name="ComplianceIt.Street" xml:space="preserve">
+    <value>Straße / Platz</value>
+  </data>
+  <data name="ComplianceIt.StreetNumber" xml:space="preserve">
+    <value>Nr.</value>
+  </data>
+  <data name="ComplianceIt.PostalCode" xml:space="preserve">
+    <value>PLZ (CAP)</value>
+  </data>
+  <data name="ComplianceIt.AtecoCode" xml:space="preserve">
+    <value>ATECO-Code</value>
+  </data>
+  <data name="ComplianceIt.ManagerPhone" xml:space="preserve">
+    <value>Telefon</value>
+  </data>
+  <data name="ComplianceIt.ManagerEmail" xml:space="preserve">
+    <value>E-Mail Betreiber (PEO)</value>
+  </data>
 </root>

@@ -102,13 +102,13 @@ public sealed partial class ItalyCompliancePack : ICountryCompliancePack
                 Description: "Annual national MEF city tax declaration dataset (D.M. 29 aprile 2022) broken down by quarter (Q1–Q4).",
                 RequiredToCollect: ItalyComplianceFields.CityTaxGuestFields,
                 Delivery: new ComplianceDeliverySpec(
-                    Format: "italy-mef-city-tax-annual-json",
-                    FileExtension: ".json",
-                    ContentType: "application/json; charset=utf-8",
+                    Format: "italy-mef-city-tax-annual-fixed-1900",
+                    FileExtension: ".txt",
+                    ContentType: "text/plain; charset=iso-8859-1",
                     DeadlineRule: "By 30 June of the following year (D.M. 29 aprile 2022).",
                     Frequency: "Annual",
                     TransmissionDryRunOnly: true,
-                    OfficialSpecName: "MEF Dichiarazione Imposta di Soggiorno — Specifica Tecnica v3",
+                    OfficialSpecName: "MEF Dichiarazione Imposta di Soggiorno — Specifica Tecnica v3 (13 giugno 2022)",
                     OfficialSpecUrl: ItalyCityTaxFormatter.MefSpecUrl),
                 RequiredSettingsKeys: ["Compliance.Italy.CityTax.MunicipalityName", "Compliance.Italy.CityTax.CadastralCode", "Compliance.Italy.CityTax.TaxPayerFiscalCode"]),
 
@@ -265,7 +265,7 @@ public sealed partial class ItalyCompliancePack : ICountryCompliancePack
             new McpToolDefinition(
                 Name: "compliance_it_generate",
                 Title: "Generate Italy compliance document",
-                Description: "Generate and store an Italy compliance export file (Alloggiati Web 168-char TXT, ISTAT Ross1000 XML, Imposta di Soggiorno periodic CSV or annual MEF JSON). Refuses with HTTP 400 if required fields are missing.",
+                Description: "Generate and store an Italy compliance export file (Alloggiati Web 168-char TXT, ISTAT Ross1000 XML, Imposta di Soggiorno periodic CSV or annual MEF 1,900-char fixed-width TXT). Refuses with HTTP 400 if required fields are missing.",
                 HttpMethod: "POST",
                 RouteTemplate: "/api/compliance/{countryCode}/obligations/{obligationId}/generate",
                 Parameters:

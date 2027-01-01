@@ -125,9 +125,43 @@
                                     </select>
                                 </div>
                             </div>
+                            <div class="row g-2 mb-2">
+                                <div class="col-4">
+                                    <label class="form-label small">@L["ComplianceIt.Province"]</label>
+                                    <input class="form-control form-control-sm" @bind="_cityTax.MunicipalityProvince" maxlength="2" />
+                                </div>
+                                <div class="col-8">
+                                    <label class="form-label small">@L["ComplianceIt.FiscalCode"]</label>
+                                    <input class="form-control form-control-sm" @bind="_cityTax.TaxPayerFiscalCode" />
+                                </div>
+                            </div>
+                            <div class="row g-2 mb-2">
+                                <div class="col-8">
+                                    <label class="form-label small">@L["ComplianceIt.Street"]</label>
+                                    <input class="form-control form-control-sm" @bind="_cityTax.Street" />
+                                </div>
+                                <div class="col-4">
+                                    <label class="form-label small">@L["ComplianceIt.StreetNumber"]</label>
+                                    <input class="form-control form-control-sm" @bind="_cityTax.StreetNumber" />
+                                </div>
+                            </div>
+                            <div class="row g-2 mb-2">
+                                <div class="col-4">
+                                    <label class="form-label small">@L["ComplianceIt.PostalCode"]</label>
+                                    <input class="form-control form-control-sm" @bind="_cityTax.PostalCode" maxlength="5" />
+                                </div>
+                                <div class="col-4">
+                                    <label class="form-label small">@L["ComplianceIt.AtecoCode"]</label>
+                                    <input class="form-control form-control-sm" @bind="_cityTax.AtecoCode" maxlength="8" />
+                                </div>
+                                <div class="col-4">
+                                    <label class="form-label small">@L["ComplianceIt.ManagerPhone"]</label>
+                                    <input class="form-control form-control-sm" @bind="_cityTax.ManagerPhone" />
+                                </div>
+                            </div>
                             <div class="mb-0">
-                                <label class="form-label small">@L["ComplianceIt.FiscalCode"]</label>
-                                <input class="form-control form-control-sm" @bind="_cityTax.TaxPayerFiscalCode" />
+                                <label class="form-label small">@L["ComplianceIt.ManagerEmail"]</label>
+                                <input class="form-control form-control-sm" @bind="_cityTax.ManagerEmail" />
                             </div>
                         </div>
                     </div>

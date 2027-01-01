@@ -91,9 +91,17 @@ public sealed partial class ItalyComplianceApiTests : IAsyncLifetime
                 {
                     Enabled = cityTax,
                     MunicipalityName = "Milano",
+                    MunicipalityProvince = "MI",
                     CadastralCode = "F205",
                     ReportingPeriod = "quarterly",
-                    TaxPayerFiscalCode = "01234567897"
+                    TaxPayerFiscalCode = "01234567897",
+                    ManagerLegalName = "Albergo Milano S.r.l.",
+                    ManagerEmail = "info@albergomilano.it",
+                    ManagerPhone = "0212345678",
+                    Street = "Via Roma",
+                    StreetNumber = "10",
+                    PostalCode = "20121",
+                    AtecoCode = "551000"
                 }
             }
         }
@@ -268,6 +276,10 @@ public sealed partial class ItalyComplianceApiTests : IAsyncLifetime
         var genCityTaxAnnual = await _client.PostAsJsonAsync("/api/compliance/IT/obligations/city-tax-annual/generate",
             new CompliancePeriodRequest(new DateOnly(2027, 1, 1), new DateOnly(2027, 12, 31)));
         Assert.True(genCityTaxAnnual.IsSuccessStatusCode, await genCityTaxAnnual.Content.ReadAsStringAsync());
+        var annualDoc = await genCityTaxAnnual.Content.ReadFromJsonAsync<ComplianceDocumentRecord>(Json);
+        Assert.Equal("italy-mef-city-tax-annual-fixed-1900", annualDoc!.Format);
+        var annualText = await _client.GetStringAsync($"/api/compliance/IT/documents/{annualDoc.DocumentId}");
+        Assert.Equal(6 * 1900, annualText.Length);
 
         // One-shot run-due endpoint works without timers
         var runDueResp = await _client.PostAsJsonAsync("/api/compliance/IT/run-due", new ComplianceRunDueRequest(new DateOnly(2027, 3, 15)));
