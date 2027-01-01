@@ -150,6 +150,8 @@ public sealed class BookingOpenDue
         _logger.LogDebug("Stored open due {OpenDue} for {BookingId}", openDue, bookingId);
     }
 
+    public void Clear() => _memory.Clear();
+
     private string PathFor(string bookingId)
         => Path.Combine(_dataRoot, "bookings", bookingId, "_open_due.json");
 

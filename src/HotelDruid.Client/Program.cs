@@ -105,6 +105,7 @@ builder.Services.AddScoped<HotelDruid.Client.Services.IBookingApiService, HotelD
 builder.Services.AddScoped<HotelDruid.Client.Services.ICalendarHtmlExportApiService, HotelDruid.Client.Services.CalendarHtmlExportApiService>();
 builder.Services.AddScoped<HotelDruid.Client.Services.IBookingFinanceApiService, HotelDruid.Client.Services.BookingFinanceApiService>();
 builder.Services.AddScoped<HotelDruid.Client.Services.PrivacyApiService>();
+builder.Services.AddScoped<HotelDruid.Client.Services.MaintenanceApiService>();
 builder.Services.AddScoped<HotelDruid.Client.Services.IBookingCostApiService, HotelDruid.Client.Services.BookingCostApiService>();
 builder.Services.AddScoped<HotelDruid.Client.Services.IBookingGuestApiService, HotelDruid.Client.Services.BookingGuestApiService>();
 builder.Services.AddScoped<HotelDruid.Client.Services.ICancelledBookingApiService, HotelDruid.Client.Services.CancelledBookingApiService>();

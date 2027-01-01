@@ -66,8 +66,23 @@ try
             Console.WriteLine(output);
             break;
         }
+        case "data-maintenance":
+        {
+            var url = CliArgs.Option(args, "--url") ?? Environment.GetEnvironmentVariable("HOTELDRUID_URL") ?? "";
+            var token = CliArgs.Option(args, "--token") ?? Environment.GetEnvironmentVariable("HOTELDRUID_PAT") ?? "";
+            var dryRun = CliArgs.HasFlag(args, "--dry-run");
+            var batchRaw = CliArgs.Option(args, "--batch-size");
+            int? batchSize = int.TryParse(batchRaw, out var parsedBatch) ? parsedBatch : null;
+            var resumeToken = CliArgs.Option(args, "--resume-token");
+            var includeRetention = !CliArgs.HasFlag(args, "--no-retention");
+            var includeIndexes = !CliArgs.HasFlag(args, "--no-indexes");
+            var output = await DataMaintenanceCli.RunAsync(
+                http, url, token, dryRun, batchSize, resumeToken, includeRetention, includeIndexes, cancellation);
+            Console.WriteLine(output);
+            break;
+        }
         default:
-            Console.Error.WriteLine("Usage: HotelDruid.Manager [tick|check|switch|retest|retry|rollback-all|confirm-mixed|recover|status|dunning-run] [--root path] [--url url --token pat --property id]");
+            Console.Error.WriteLine("Usage: HotelDruid.Manager [tick|check|switch|retest|retry|rollback-all|confirm-mixed|recover|status|dunning-run|data-maintenance] [--root path] [--url url --token pat --property id]");
             return 1;
     }
 }

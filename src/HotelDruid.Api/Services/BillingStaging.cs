@@ -358,7 +358,7 @@ public sealed class BillingStagingStore : IKeyValueStore, IIndexedReadStore, ICa
     }
 }
 
-public sealed class BillingStagingLedger : ILedgerRepository, ILedgerSnapshotReader, ICacheReload
+public sealed class BillingStagingLedger : ILedgerRepository, ILedgerSnapshotReader, ILedgerMaintenance, ICacheReload
 {
     private static readonly JsonSerializerOptions Json = new()
     {
@@ -379,6 +379,9 @@ public sealed class BillingStagingLedger : ILedgerRepository, ILedgerSnapshotRea
 
     public Task ReloadAsync()
         => _inner is ICacheReload reload ? reload.ReloadAsync() : Task.CompletedTask;
+
+    public Task<int> PurgeEntriesAsync(IReadOnlySet<string> entryIds)
+        => _inner is ILedgerMaintenance maintenance ? maintenance.PurgeEntriesAsync(entryIds) : Task.FromResult(0);
 
     public async Task<IReadOnlyList<LedgerEntry>> SnapshotRangeAsync(DateTime from, DateTime to)
     {

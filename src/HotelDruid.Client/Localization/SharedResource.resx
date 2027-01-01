@@ -2105,4 +2105,46 @@
   <data name="privacy.retention.invalid" xml:space="preserve"><value>Enter whole numbers of years between 0 and 100.</value></data>
   <data name="privacy.retention.failed" xml:space="preserve"><value>Could not save retention periods.</value></data>
   <data name="privacy.retention.saved" xml:space="preserve"><value>Retention periods saved.</value></data>
+  <data name="Nav.Maintenance" xml:space="preserve"><value>Data maintenance</value></data>
+  <data name="maintenance.title" xml:space="preserve"><value>Data maintenance</value></data>
+  <data name="maintenance.subtitle" xml:space="preserve"><value>Retention cleanup, ledger carry-forward, and index/cache validation. Runs on demand or via scheduled CLI task.</value></data>
+  <data name="maintenance.refresh" xml:space="preserve"><value>Refresh preview</value></data>
+  <data name="maintenance.repairIndexes" xml:space="preserve"><value>Validate &amp; rebuild indexes</value></data>
+  <data name="maintenance.previewTitle" xml:space="preserve"><value>Retention cleanup preview</value></data>
+  <data name="maintenance.policySummary" xml:space="preserve"><value>Retention period: {0} year(s) | Cutoff date: {1} | As of: {2}</value></data>
+  <data name="maintenance.batchSize" xml:space="preserve"><value>Batch size</value></data>
+  <data name="maintenance.runBatch" xml:space="preserve"><value>Run maintenance batch</value></data>
+  <data name="maintenance.resumeBatch" xml:space="preserve"><value>Resume next batch</value></data>
+  <data name="maintenance.expiredChains" xml:space="preserve"><value>Expired chains</value></data>
+  <data name="maintenance.chainsBreakdown" xml:space="preserve"><value>Bookings: {0}, Cancelled: {1}, POS: {2}</value></data>
+  <data name="maintenance.guestsToRemove" xml:space="preserve"><value>Guests to remove</value></data>
+  <data name="maintenance.guestsKept" xml:space="preserve"><value>Repeat / active guests kept: {0}</value></data>
+  <data name="maintenance.blockedItems" xml:space="preserve"><value>Blocked (open items)</value></data>
+  <data name="maintenance.carryForwardYears" xml:space="preserve"><value>Carry-forward fiscal years: {0}</value></data>
+  <data name="maintenance.indexIssues" xml:space="preserve"><value>Index &amp; cache issues</value></data>
+  <data name="maintenance.collectionsChecked" xml:space="preserve"><value>Collections checked: {0}</value></data>
+  <data name="maintenance.inProgressTitle" xml:space="preserve"><value>Batched maintenance in progress</value></data>
+  <data name="maintenance.inProgressDetail" xml:space="preserve"><value>Processed {0} of {1} chain(s); {2} remaining.</value></data>
+  <data name="maintenance.blockedTableTitle" xml:space="preserve"><value>Blocked items (not purged)</value></data>
+  <data name="maintenance.colKind" xml:space="preserve"><value>Kind</value></data>
+  <data name="maintenance.colSummary" xml:space="preserve"><value>Summary</value></data>
+  <data name="maintenance.colReason" xml:space="preserve"><value>Reason</value></data>
+  <data name="maintenance.colOpenBalance" xml:space="preserve"><value>Open balance</value></data>
+  <data name="maintenance.colLastActivity" xml:space="preserve"><value>Last activity</value></data>
+  <data name="maintenance.historyTitle" xml:space="preserve"><value>Maintenance run history</value></data>
+  <data name="maintenance.noRuns" xml:space="preserve"><value>No maintenance runs recorded yet.</value></data>
+  <data name="maintenance.colTime" xml:space="preserve"><value>Started (UTC)</value></data>
+  <data name="maintenance.colTrigger" xml:space="preserve"><value>Trigger</value></data>
+  <data name="maintenance.colMode" xml:space="preserve"><value>Mode</value></data>
+  <data name="maintenance.colChains" xml:space="preserve"><value>Chains</value></data>
+  <data name="maintenance.colGuests" xml:space="preserve"><value>Guests removed</value></data>
+  <data name="maintenance.colBlocked" xml:space="preserve"><value>Blocked</value></data>
+  <data name="maintenance.colIndexes" xml:space="preserve"><value>Indexes fixed</value></data>
+  <data name="maintenance.colDuration" xml:space="preserve"><value>Duration</value></data>
+  <data name="maintenance.modePreview" xml:space="preserve"><value>Preview</value></data>
+  <data name="maintenance.modeLive" xml:space="preserve"><value>Live</value></data>
+  <data name="maintenance.runFailed" xml:space="preserve"><value>Maintenance run failed.</value></data>
+  <data name="maintenance.runCompleted" xml:space="preserve"><value>Maintenance completed: {0} chain(s) processed, {1} guest(s) removed, {2} ledger carry-forward line(s) written, {3} index issue(s) fixed.</value></data>
+  <data name="maintenance.batchPaused" xml:space="preserve"><value>Batch complete: {0} chain(s) processed, {1} remaining. Click Resume next batch to continue.</value></data>
+  <data name="maintenance.indexesRepaired" xml:space="preserve"><value>Index &amp; cache check finished: {0} collection(s) checked, {1} issue(s) fixed.</value></data>
 </root>
