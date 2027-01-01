@@ -2612,4 +2612,172 @@
   <data name="ComplianceDe.RunDueSuccess" xml:space="preserve">
     <value>Run-due completed ({0} obligation(s) processed).</value>
   </data>
+  <data name="Nav.ComplianceSpain" xml:space="preserve">
+    <value>Spain Compliance</value>
+  </data>
+  <data name="ComplianceEs.Title" xml:space="preserve">
+    <value>Spain Compliance Pack</value>
+  </data>
+  <data name="ComplianceEs.Subtitle" xml:space="preserve">
+    <value>SES.HOSPEDAJES / Mossos / Ertzaintza (RD 933/2021), INE EOH monthly statistics, VeriFactu (RD 1007/2023), and regional tourist taxes (IEET / ITS).</value>
+  </data>
+  <data name="ComplianceEs.RunDue" xml:space="preserve">
+    <value>Run due obligations</value>
+  </data>
+  <data name="ComplianceEs.Loading" xml:space="preserve">
+    <value>Loading Spain compliance configuration...</value>
+  </data>
+  <data name="ComplianceEs.SettingsHeader" xml:space="preserve">
+    <value>Activation &amp; Obligation Settings</value>
+  </data>
+  <data name="ComplianceEs.CountryCode" xml:space="preserve">
+    <value>Country code</value>
+  </data>
+  <data name="ComplianceEs.CountryCodePlaceholder" xml:space="preserve">
+    <value>ES</value>
+  </data>
+  <data name="ComplianceEs.EnablePack" xml:space="preserve">
+    <value>Enable Spain compliance pack (requires country code ES)</value>
+  </data>
+  <data name="ComplianceEs.HospedajesTitle" xml:space="preserve">
+    <value>Guest &amp; Contract Registration</value>
+  </data>
+  <data name="ComplianceEs.HospedajesHint" xml:space="preserve">
+    <value>RD 933/2021 within 24h (3-year retention). Pluggable channels: SES.HOSPEDAJES, Mossos (Catalonia), Ertzaintza (Basque Country).</value>
+  </data>
+  <data name="ComplianceEs.PoliceChannel" xml:space="preserve">
+    <value>Police channel</value>
+  </data>
+  <data name="ComplianceEs.LandlordCode" xml:space="preserve">
+    <value>Landlord code (codigoArrendador)</value>
+  </data>
+  <data name="ComplianceEs.EstablishmentCode" xml:space="preserve">
+    <value>Establishment code</value>
+  </data>
+  <data name="ComplianceEs.IneTitle" xml:space="preserve">
+    <value>INE EOH (Monthly)</value>
+  </data>
+  <data name="ComplianceEs.IneHint" xml:space="preserve">
+    <value>Monthly hotel occupancy survey XML for INE IRIA (www.iria.ine.es).</value>
+  </data>
+  <data name="ComplianceEs.OrderNumber" xml:space="preserve">
+    <value>INE order number (Nº de Orden)</value>
+  </data>
+  <data name="ComplianceEs.InformantEmail" xml:space="preserve">
+    <value>Informant email</value>
+  </data>
+  <data name="ComplianceEs.ProvinceCode" xml:space="preserve">
+    <value>Province code (2-digit)</value>
+  </data>
+  <data name="ComplianceEs.ProvinceCodePlaceholder" xml:space="preserve">
+    <value>08</value>
+  </data>
+  <data name="ComplianceEs.VeriFactuTitle" xml:space="preserve">
+    <value>VeriFactu (RD 1007/2023)</value>
+  </data>
+  <data name="ComplianceEs.VeriFactuHint" xml:space="preserve">
+    <value>SHA-256 hash-chained records + AEAT QR URL (taxpayers mandatory from 6 Oct 2028 per RDL 43/2026; TicketBAI deferred).</value>
+  </data>
+  <data name="ComplianceEs.IssuerNif" xml:space="preserve">
+    <value>Issuer NIF/CIF</value>
+  </data>
+  <data name="ComplianceEs.IssuerNifPlaceholder" xml:space="preserve">
+    <value>B12345678</value>
+  </data>
+  <data name="ComplianceEs.IssuerName" xml:space="preserve">
+    <value>Issuer legal name</value>
+  </data>
+  <data name="ComplianceEs.VeriFactuMode" xml:space="preserve">
+    <value>Mode</value>
+  </data>
+  <data name="ComplianceEs.TouristTaxTitle" xml:space="preserve">
+    <value>Regional Tourist Tax</value>
+  </data>
+  <data name="ComplianceEs.TouristTaxHint" xml:space="preserve">
+    <value>Catalonia IEET (Modelo 950, 7-night cap), Balearic ITS (ATIB), or custom; rates loaded from runtime rate tables.</value>
+  </data>
+  <data name="ComplianceEs.RegionProfile" xml:space="preserve">
+    <value>Region profile</value>
+  </data>
+  <data name="ComplianceEs.TourismRegistry" xml:space="preserve">
+    <value>Tourism registry (RTC)</value>
+  </data>
+  <data name="ComplianceEs.MunicipalityName" xml:space="preserve">
+    <value>Municipality name</value>
+  </data>
+  <data name="ComplianceEs.SaveSettings" xml:space="preserve">
+    <value>Save Spain compliance settings</value>
+  </data>
+  <data name="ComplianceEs.ObligationsHeader" xml:space="preserve">
+    <value>Obligations &amp; Readiness</value>
+  </data>
+  <data name="ComplianceEs.Obligation" xml:space="preserve">
+    <value>Obligation</value>
+  </data>
+  <data name="ComplianceEs.Status" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="ComplianceEs.FormatDeadline" xml:space="preserve">
+    <value>Format &amp; Deadline</value>
+  </data>
+  <data name="ComplianceEs.Missing" xml:space="preserve">
+    <value>Missing</value>
+  </data>
+  <data name="ComplianceEs.Actions" xml:space="preserve">
+    <value>Actions</value>
+  </data>
+  <data name="ComplianceEs.Active" xml:space="preserve">
+    <value>Active</value>
+  </data>
+  <data name="ComplianceEs.Misconfigured" xml:space="preserve">
+    <value>Misconfigured</value>
+  </data>
+  <data name="ComplianceEs.Inactive" xml:space="preserve">
+    <value>Inactive</value>
+  </data>
+  <data name="ComplianceEs.Validate" xml:space="preserve">
+    <value>Validate</value>
+  </data>
+  <data name="ComplianceEs.Generate" xml:space="preserve">
+    <value>Generate</value>
+  </data>
+  <data name="ComplianceEs.HistoryHeader" xml:space="preserve">
+    <value>Generated Compliance Files</value>
+  </data>
+  <data name="ComplianceEs.GeneratedAt" xml:space="preserve">
+    <value>Generated</value>
+  </data>
+  <data name="ComplianceEs.Period" xml:space="preserve">
+    <value>Period</value>
+  </data>
+  <data name="ComplianceEs.Records" xml:space="preserve">
+    <value>Records</value>
+  </data>
+  <data name="ComplianceEs.File" xml:space="preserve">
+    <value>File</value>
+  </data>
+  <data name="ComplianceEs.NoDocuments" xml:space="preserve">
+    <value>No Spain compliance files generated yet.</value>
+  </data>
+  <data name="ComplianceEs.SaveError" xml:space="preserve">
+    <value>Failed to save Spain compliance settings. Check required fields and country code ES.</value>
+  </data>
+  <data name="ComplianceEs.SaveSuccess" xml:space="preserve">
+    <value>Spain compliance settings saved.</value>
+  </data>
+  <data name="ComplianceEs.ValidationFailed" xml:space="preserve">
+    <value>Validation found {0} missing or invalid item(s).</value>
+  </data>
+  <data name="ComplianceEs.ValidationPassed" xml:space="preserve">
+    <value>Validation passed with no missing items.</value>
+  </data>
+  <data name="ComplianceEs.GeneratedSuccess" xml:space="preserve">
+    <value>Generated {0} ({1} records).</value>
+  </data>
+  <data name="ComplianceEs.GenerateError" xml:space="preserve">
+    <value>Could not generate file because required data is missing.</value>
+  </data>
+  <data name="ComplianceEs.RunDueSuccess" xml:space="preserve">
+    <value>Run-due completed ({0} obligation(s) processed).</value>
+  </data>
 </root>
