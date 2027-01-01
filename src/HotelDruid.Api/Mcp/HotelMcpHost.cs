@@ -1,4 +1,8 @@
+using System.Text.Json;
 using System.Net.Security;
+using HotelDruid.Shared;
+using Microsoft.Extensions.DependencyInjection;
+using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 
 namespace HotelDruid.Mcp;
@@ -40,13 +44,131 @@ public static class HotelMcpHost
             var http = slot.Override ?? CreateLoopback(configuration);
             return new HotelClient(http, sp.GetService<Microsoft.AspNetCore.Http.IHttpContextAccessor>());
         });
+        services.AddSingleton<IMcpEndpointToolBuilder, McpEndpointToolBuilder>();
+        services.AddSingleton<EndpointMcpCatalog>();
 
         var assembly = typeof(HotelMcpHost).Assembly;
-        services.AddMcpServer(options => options.ServerInstructions = Instructions)
+        services.AddMcpServer(options =>
+            {
+                options.ServerInstructions = Instructions;
+                options.Filters.Request.ListToolsFilters.Add(next => async (request, ct) =>
+                {
+                    var result = await next(request, ct);
+                    var sp = request.Services;
+                    var catalog = sp?.GetService<EndpointMcpCatalog>();
+                    if (catalog is null)
+                        return result;
+
+                    var (dynamicTools, disabledStatic, _) = await catalog.EvaluateAsync(ct);
+
+                    if (await CompactMcp.ResolveModeAsync(sp) == CompactMcp.Compact)
+                    {
+                        result.Tools = CompactMcp.CompactList(result.Tools);
+                        return result;
+                    }
+
+                    var merged = new List<Tool>();
+                    var seen = new HashSet<string>(StringComparer.Ordinal);
+
+                    if (result.Tools is not null)
+                    {
+                        foreach (var tool in result.Tools)
+                        {
+                            if (disabledStatic.Contains(tool.Name))
+                                continue;
+                            if (seen.Add(tool.Name))
+                                merged.Add(tool);
+                        }
+                    }
+
+                    foreach (var def in dynamicTools)
+                    {
+                        if (seen.Add(def.Name))
+                            merged.Add(EndpointMcpCatalog.ToProtocolTool(def));
+                    }
+
+                    result.Tools = merged;
+                    return result;
+                });
+
+                options.Filters.Request.CallToolFilters.Add(next => async (request, ct) =>
+                {
+                    var toolName = request.Params?.Name;
+                    var sp = request.Services;
+                    var catalog = sp?.GetService<EndpointMcpCatalog>();
+                    if (string.IsNullOrWhiteSpace(toolName) || catalog is null)
+                        return await next(request, ct);
+
+                    var (dynamicTools, disabledStatic, disabledAddOnTools) = await catalog.EvaluateAsync(ct);
+
+                    if (disabledStatic.Contains(toolName))
+                    {
+                        var addOn = disabledAddOnTools.TryGetValue(toolName, out var id) ? id : "add-on";
+                        return EndpointMcpCatalog.ErrorResult($"Tool '{toolName}' is not available because the '{addOn}' add-on is disabled.");
+                    }
+
+                    if (CompactMcp.DiscoveryTools.Contains(toolName))
+                    {
+                        var index = await CompactMcp.BuildIndexAsync(catalog, request.Server?.ServerOptions.ToolCollection, null, ct);
+                        return await CompactMcp.ExecuteDiscoveryAsync(
+                            toolName,
+                            request.Params?.Arguments,
+                            index,
+                            (name, arguments) => InvokeActionAsync(name, arguments, dynamicTools, sp!, next, request, ct),
+                            ct);
+                    }
+
+                    var matched = dynamicTools.FirstOrDefault(t => string.Equals(t.Name, toolName, StringComparison.Ordinal));
+                    if (matched is not null)
+                    {
+                        var client = sp!.GetRequiredService<HotelClient>();
+                        return await EndpointMcpCatalog.InvokeAsync(matched, request.Params?.Arguments, client, ct);
+                    }
+
+                    return await next(request, ct);
+                });
+            })
             .WithHttpTransport()
             .WithToolsFromAssembly(assembly)
             .WithResourcesFromAssembly(assembly)
             .WithPromptsFromAssembly(assembly);
+    }
+
+    /// <summary>Runs one action by name exactly as a direct tools/call would: derived/add-on tools through the HTTP pipeline, desk tools through the SDK handler.</summary>
+    private static async Task<CallToolResult> InvokeActionAsync(
+        string name,
+        IDictionary<string, JsonElement>? arguments,
+        IReadOnlyList<McpToolDefinition> dynamicTools,
+        IServiceProvider sp,
+        ModelContextProtocol.Server.McpRequestHandler<CallToolRequestParams, CallToolResult> next,
+        ModelContextProtocol.Server.RequestContext<CallToolRequestParams> request,
+        CancellationToken ct)
+    {
+        var matched = dynamicTools.FirstOrDefault(t => string.Equals(t.Name, name, StringComparison.Ordinal));
+        if (matched is not null)
+        {
+            var client = sp.GetRequiredService<HotelClient>();
+            return await EndpointMcpCatalog.InvokeAsync(matched, arguments, client, ct);
+        }
+
+        // The SDK resolves the target tool before filters run, so invoke the desk tool directly.
+        var tool = request.Server?.ServerOptions.ToolCollection?.FirstOrDefault(t => string.Equals(t.ProtocolTool.Name, name, StringComparison.Ordinal));
+        if (tool is null)
+            return EndpointMcpCatalog.ErrorResult($"Unknown action '{name}'.");
+
+        var originalParams = request.Params;
+        var originalMatch = request.MatchedPrimitive;
+        try
+        {
+            request.Params = new CallToolRequestParams { Name = name, Arguments = arguments };
+            request.MatchedPrimitive = tool;
+            return await tool.InvokeAsync(request, ct);
+        }
+        finally
+        {
+            request.Params = originalParams;
+            request.MatchedPrimitive = originalMatch;
+        }
     }
 
     private static HttpClient CreateLoopback(IConfiguration configuration)

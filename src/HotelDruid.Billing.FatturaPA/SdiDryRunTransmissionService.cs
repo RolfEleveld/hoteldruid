@@ -40,6 +40,7 @@ public static class FatturaPaServiceCollectionExtensions
     {
         services.AddSingleton<IEInvoiceFormat, FatturaPaFormat>();
         services.AddSingleton<IEInvoiceTransmissionService, SdiDryRunTransmissionService>();
+        services.AddSingleton<IMcpToolContributor, FatturaPaMcpToolContributor>();
         return services;
     }
 }

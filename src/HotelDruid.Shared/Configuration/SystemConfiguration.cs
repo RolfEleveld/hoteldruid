@@ -49,6 +49,8 @@ namespace HotelDruid.Shared.Configuration
         public Dictionary<string, BillingDunningSettingsDto>? DunningByProperty { get; set; }
         /// <summary>Optional Italian FatturaPA add-on settings. Inactive until enabled with valid Partita IVA and SDI registration ID.</summary>
         public FatturaPaSettingsDto? FatturaPa { get; set; }
+        /// <summary>MCP tools/list mode: "compact" (default; discovery tools plus ten desk tools) or "full" (every action listed). A ?mode= query on /mcp overrides it.</summary>
+        public string? McpToolListMode { get; set; }
         public Dictionary<string, string>? Settings { get; set; }
         // Add more configuration fields as needed
     }

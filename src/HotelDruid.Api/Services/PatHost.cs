@@ -50,6 +50,7 @@ public static class PatHost
         services.AddSingleton<IPatFeatureSwitch, PatFeatureSwitch>();
         services.AddSingleton<IPatOwnerDirectory, PatOwnerDirectory>();
         services.AddSingleton<PatService>();
+        services.AddSingleton<IMcpToolContributor, PatMcpToolContributor>();
     }
 
     public static PatOwner? CurrentOwner(HttpContext context, IConfiguration configuration)

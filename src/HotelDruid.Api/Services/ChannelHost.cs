@@ -1,5 +1,6 @@
 using HotelDruid.Channels;
 using HotelDruid.Pat;
+using HotelDruid.Shared;
 using HotelDruid.Shared.Configuration;
 
 namespace HotelDruid.Api.Services;
@@ -52,6 +53,7 @@ public static class ChannelHost
         services.AddSingleton<ChannelService>();
         services.AddSingleton<IChannelComponentHost, ChannelComponentHost>();
         services.AddSingleton<ChannelComponentService>();
+        services.AddSingleton<IMcpToolContributor, ChannelMcpToolContributor>();
     }
 
     public static bool UsedPat(HttpContext context)

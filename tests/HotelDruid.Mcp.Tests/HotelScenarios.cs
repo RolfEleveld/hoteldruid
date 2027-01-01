@@ -209,7 +209,7 @@ public sealed class HotelScenarios(HotelFixture hotel)
         var transport = new HttpClientTransport(
             new HttpClientTransportOptions
             {
-                Endpoint = new Uri(mcpHttp.BaseAddress!, "mcp"),
+                Endpoint = new Uri(mcpHttp.BaseAddress!, "mcp?mode=full"),
                 Name = "hoteldruid-test"
             },
             mcpHttp,
@@ -218,19 +218,30 @@ public sealed class HotelScenarios(HotelFixture hotel)
         await using var mcp = await McpClient.CreateAsync(transport);
         var tools = await mcp.ListToolsAsync();
         var names = tools.Select(tool => tool.Name).OrderBy(name => name, StringComparer.Ordinal).ToArray();
-        var expected = new[]
+        var expectedCoreCurated = new[]
         {
             "attach_guest", "cancel_reservation", "change_reservation", "check_in", "check_out",
-            "confirm_channel_request", "confirm_inbox_booking", "create_reservation", "decline_inbox_booking",
+            "confirm_inbox_booking", "create_reservation", "decline_inbox_booking",
             "find_availability", "find_booking_by_confirmation", "issue_billing_invoice", "issue_document",
-            "list_billing_documents", "list_channel_bookings", "list_channels", "list_inbox", "list_messages",
-            "mark_message_relayed", "mark_no_show", "move_room", "process_channel_inbox",
-            "queue_message", "read_booking", "read_booking_account", "read_channel", "read_desk", "read_guest",
+            "list_billing_documents", "list_inbox", "list_messages",
+            "mark_message_relayed", "mark_no_show", "move_room",
+            "queue_message", "read_booking", "read_booking_account", "read_desk", "read_guest",
             "read_hotel", "read_ledger", "read_night", "read_registration", "read_report",
             "record_drawer", "record_expense", "refund_payment", "save_guest", "search_hotel",
-            "sell_at_desk", "set_message_automation", "sign_night", "submit_channel_request", "take_payment"
+            "sell_at_desk", "set_message_automation", "sign_night", "take_payment"
         };
-        Assert.Equal(expected, names);
+        foreach (var toolName in expectedCoreCurated)
+            Assert.Contains(toolName, names);
+
+        // Endpoint-derived core tools are present alongside curated tools
+        Assert.Contains("api_get_rooms", names);
+        Assert.Contains("api_get_billing_dunning_preview", names);
+        Assert.Contains("api_get_tariffs_overview", names);
+
+        // Disabled add-ons expose zero tools by default
+        Assert.DoesNotContain("list_channels", names);
+        Assert.DoesNotContain("pat_list_tokens", names);
+        Assert.DoesNotContain("fatturapa_download", names);
 
         var prompts = await mcp.ListPromptsAsync();
         Assert.Contains(prompts, prompt => prompt.Name == "accept_an_ota_booking");

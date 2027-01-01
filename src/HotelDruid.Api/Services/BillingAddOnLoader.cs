@@ -49,6 +49,12 @@ public sealed class BillingAddOnLoader
             ? Load(FatturaPaAssembly)?.Transmitters.FirstOrDefault(t => string.Equals(t.FormatId, FatturaPaFormatId, StringComparison.OrdinalIgnoreCase))
             : null;
 
+    /// <summary>The FatturaPA MCP tool contributors, loading the add-on on first use; empty while disabled, invalid, or missing.</summary>
+    public IReadOnlyList<IMcpToolContributor> GetMcpContributors(SystemConfiguration? config)
+        => FatturaPaRegistration.IsEnabledWithValidRegistration(config?.FatturaPa)
+            ? Load(FatturaPaAssembly)?.McpContributors ?? Array.Empty<IMcpToolContributor>()
+            : Array.Empty<IMcpToolContributor>();
+
     private const string FatturaPaFormatId = "fatturapa";
 
     private LoadedAddOn? Load(string assemblyName)
@@ -78,7 +84,8 @@ public sealed class BillingAddOnLoader
                 using var provider = services.BuildServiceProvider();
                 var loaded = new LoadedAddOn(
                     provider.GetServices<IEInvoiceFormat>().ToList(),
-                    provider.GetServices<IEInvoiceTransmissionService>().ToList());
+                    provider.GetServices<IEInvoiceTransmissionService>().ToList(),
+                    provider.GetServices<IMcpToolContributor>().ToList());
                 _loaded[assemblyName] = loaded;
                 _logger?.LogInformation("Billing add-on {AddOn} loaded.", assemblyName);
                 return loaded;
@@ -93,7 +100,8 @@ public sealed class BillingAddOnLoader
 
     private sealed record LoadedAddOn(
         IReadOnlyList<IEInvoiceFormat> Formats,
-        IReadOnlyList<IEInvoiceTransmissionService> Transmitters);
+        IReadOnlyList<IEInvoiceTransmissionService> Transmitters,
+        IReadOnlyList<IMcpToolContributor> McpContributors);
 }
 
 /// <summary>
@@ -153,5 +161,39 @@ public sealed class FatturaPaAddOnTransmission : IEInvoiceTransmissionService
         var result = await transmitter.TransmitAsync(document, config, cancellationToken);
         // Live SDI submission is parked: never report a live transmission.
         return result with { Transmitted = false, DryRun = true };
+    }
+}
+
+/// <summary>
+/// Core stand-in for FatturaPA MCP tool contribution. Never loads the add-on assembly unless the stored
+/// configuration enables FatturaPA with a valid Partita IVA and SDI registration ID, so enabling takes
+/// effect at runtime without a restart and disabled hotels expose zero FatturaPA MCP tools.
+/// </summary>
+public sealed class FatturaPaAddOnMcpContributor(
+    BillingAddOnLoader loader,
+    ISystemConfigurationStore configStore) : IMcpToolContributor
+{
+    public string AddOnId => "fatturapa";
+
+    public async Task<bool> IsEnabledAsync(CancellationToken cancellationToken = default)
+    {
+        var config = await configStore.GetAsync();
+        return FatturaPaRegistration.IsEnabledWithValidRegistration(config?.FatturaPa);
+    }
+
+    public async Task<IReadOnlyList<McpToolDefinition>> GetToolsAsync(CancellationToken cancellationToken = default)
+    {
+        var config = await configStore.GetAsync();
+        var contributors = loader.GetMcpContributors(config);
+        if (contributors.Count == 0)
+            return Array.Empty<McpToolDefinition>();
+
+        var tools = new List<McpToolDefinition>();
+        foreach (var contributor in contributors)
+        {
+            if (await contributor.IsEnabledAsync(cancellationToken))
+                tools.AddRange(await contributor.GetToolsAsync(cancellationToken));
+        }
+        return tools;
     }
 }
