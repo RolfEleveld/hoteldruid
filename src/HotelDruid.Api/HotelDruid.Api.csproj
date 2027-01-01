@@ -17,6 +17,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Content Update="ComplianceSeedRates\*.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\HotelDruid.Shared\HotelDruid.Shared.csproj" />
     <ProjectReference Include="..\HotelDruid.Pat\HotelDruid.Pat.csproj" />
     <!-- Optional add-on: built with the API but not referenced, so it is never loaded unless enabled. -->

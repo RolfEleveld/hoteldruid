@@ -16,9 +16,13 @@ public sealed class IstatRegionalChannelRegistry
 
     public IstatRegionalChannelRegistry(IEnumerable<IRegionalStatisticsChannel>? additional = null)
     {
+        var lazio = new Ross1000LazioChannel();
+        var er = new IstatRoss1000Channel();
         _channels = new Dictionary<string, IRegionalStatisticsChannel>(StringComparer.OrdinalIgnoreCase)
         {
-            [IstatRoss1000Channel.Id] = new IstatRoss1000Channel()
+            [Ross1000LazioChannel.Id] = lazio,
+            [IstatRoss1000Channel.Id] = er,
+            ["ross1000-er"] = er
         };
         if (additional is not null)
         {
@@ -37,8 +41,46 @@ public sealed class IstatRegionalChannelRegistry
 }
 
 /// <summary>
+/// Regione Lazio ISTAT tourism movement channel: Ross 1000-Lazio (replaced legacy RADAR).
+/// Legal basis: L.R. Lazio 13/2007 Art. 28 (XML upload via Ross 1000-Lazio; deadline by end of following month).
+/// </summary>
+public sealed class Ross1000LazioChannel : IRegionalStatisticsChannel
+{
+    public const string Id = "ross1000-lazio";
+    public const string LazioSpecUrl = "https://www.regione.lazio.it/cittadini/turismo/comunicazione-flussi-turistici-e-cir";
+    private readonly IstatRoss1000Channel _inner = new();
+
+    public string ChannelId => Id;
+    public string DisplayName => "ISTAT Ross 1000-Lazio XML (Regione Lazio — ex RADAR)";
+    public string Format => "ross1000-lazio-xml";
+    public string FileExtension => ".xml";
+    public string ContentType => "application/xml; charset=utf-8";
+    public string? OfficialSpecUrl => LazioSpecUrl;
+
+    public ComplianceValidationResult Validate(ComplianceGenerationContext context) => _inner.Validate(context);
+
+    public ComplianceGeneratedDocument Generate(ComplianceGenerationContext context)
+    {
+        var doc = _inner.Generate(context);
+        var summary = new Dictionary<string, object?>(doc.Summary)
+        {
+            ["channel"] = Id,
+            ["region"] = "Lazio",
+            ["replacesLegacySystem"] = "RADAR",
+            ["deadlineRule"] = "Monthly by end of following month (L.R. Lazio 13/2007 Art. 28; daily upload supported)"
+        };
+        return doc with
+        {
+            Format = Format,
+            FileName = doc.FileName.Replace("ross1000-", "ross1000-lazio-", StringComparison.Ordinal),
+            Summary = summary
+        };
+    }
+}
+
+/// <summary>
 /// ISTAT tourism movement (Movimento dei clienti negli esercizi ricettivi) channel using the
-/// Ross1000 XML tracciato adopted across Italian regions (e.g. Emilia-Romagna, Toscana, Piemonte, Liguria).
+/// Ross1000 XML tracciato adopted across Italian regions (Emilia-Romagna v2.4, Toscana, Piemonte, Liguria).
 /// </summary>
 public sealed class IstatRoss1000Channel : IRegionalStatisticsChannel
 {

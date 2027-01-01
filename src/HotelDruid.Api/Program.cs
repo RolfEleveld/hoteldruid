@@ -199,6 +199,7 @@ builder.Services.AddSingleton<IEInvoiceTransmissionService, FatturaPaAddOnTransm
 builder.Services.AddSingleton<IMcpToolContributor, FatturaPaAddOnMcpContributor>();
 // Optional country compliance packs (e.g. Italy) are not referenced at compile time and stay unloaded
 // until the hotel's CountryCode and pack settings enable them.
+builder.Services.AddSingleton<ComplianceTaxRateService>();
 builder.Services.AddSingleton<CountryComplianceLoader>();
 builder.Services.AddSingleton<CountryComplianceService>(sp => new CountryComplianceService(
     sp.GetRequiredService<CountryComplianceLoader>(),
@@ -207,7 +208,8 @@ builder.Services.AddSingleton<CountryComplianceService>(sp => new CountryComplia
     sp.GetRequiredService<IBillingClock>(),
     resolvedDataRoot,
     sp.GetService<IEventPublisher>(),
-    sp.GetService<ILogger<CountryComplianceService>>()));
+    sp.GetService<ILogger<CountryComplianceService>>(),
+    sp.GetService<ComplianceTaxRateService>()));
 builder.Services.AddSingleton<IMcpToolContributor, CountryComplianceMcpContributor>();
 builder.Services.AddSingleton<IEventTypeContributor, CountryComplianceEventTypeContributor>();
 builder.Services.AddSingleton<IRetentionRuleProvider, CountryComplianceRetentionRuleProvider>();
