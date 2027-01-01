@@ -40,6 +40,10 @@
       <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
       <Private>false</Private>
     </ProjectReference>
+    <ProjectReference Include="..\HotelDruid.Compliance.Switzerland\HotelDruid.Compliance.Switzerland.csproj">
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <Private>false</Private>
+    </ProjectReference>
     <ProjectReference Include="..\..\components\channels\HotelDruid.Channels\HotelDruid.Channels.csproj" />
     <ProjectReference Include="..\..\components\extensions\HotelDruid.Extensions.SecureStorage\HotelDruid.Extensions.SecureStorage.csproj" />
     <ProjectReference Include="..\..\components\extensions\HotelDruid.Extensions.Tls\HotelDruid.Extensions.Tls.csproj" />
@@ -106,6 +110,18 @@
       <Output TaskParameter="TargetOutputs" ItemName="_SpainComplianceAddOnPublish" />
     </MSBuild>
     <Copy SourceFiles="@(_SpainComplianceAddOnPublish)" DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true" />
+  </Target>
+  <Target Name="CopySwitzerlandComplianceAddOnToOutput" AfterTargets="Build">
+    <MSBuild Projects="..\HotelDruid.Compliance.Switzerland\HotelDruid.Compliance.Switzerland.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration);RuntimeIdentifier=;SelfContained=false">
+      <Output TaskParameter="TargetOutputs" ItemName="_SwitzerlandComplianceAddOnOutput" />
+    </MSBuild>
+    <Copy SourceFiles="@(_SwitzerlandComplianceAddOnOutput)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
+  <Target Name="CopySwitzerlandComplianceAddOnToPublish" AfterTargets="Publish">
+    <MSBuild Projects="..\HotelDruid.Compliance.Switzerland\HotelDruid.Compliance.Switzerland.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration);RuntimeIdentifier=;SelfContained=false">
+      <Output TaskParameter="TargetOutputs" ItemName="_SwitzerlandComplianceAddOnPublish" />
+    </MSBuild>
+    <Copy SourceFiles="@(_SwitzerlandComplianceAddOnPublish)" DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true" />
   </Target>
 </Project>
 

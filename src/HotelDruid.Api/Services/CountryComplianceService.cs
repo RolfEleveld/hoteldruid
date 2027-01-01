@@ -543,6 +543,10 @@ public sealed class CountryComplianceService(
             SpainComplianceRegistration.IneEohObligationId => PreviousMonth(asOf),
             SpainComplianceRegistration.VeriFactuObligationId => (asOf, asOf),
             SpainComplianceRegistration.TouristTaxObligationId => PreviousQuarter(asOf),
+            SwitzerlandComplianceRegistration.MeldescheinObligationId => (asOf, asOf),
+            SwitzerlandComplianceRegistration.HestaObligationId => PreviousMonth(asOf),
+            SwitzerlandComplianceRegistration.QrBillObligationId => (asOf, asOf),
+            SwitzerlandComplianceRegistration.KurtaxeObligationId => PreviousQuarter(asOf),
             _ => (asOf, asOf)
         };
     }
@@ -553,6 +557,8 @@ public sealed class CountryComplianceService(
             return config.Compliance?.Germany?.CityTax?.MunicipalityProfile?.Trim().ToLowerInvariant();
         if (string.Equals(config.CountryCode?.Trim(), "ES", StringComparison.OrdinalIgnoreCase))
             return config.Compliance?.Spain?.TouristTax?.RegionProfile?.Trim().ToLowerInvariant();
+        if (string.Equals(config.CountryCode?.Trim(), "CH", StringComparison.OrdinalIgnoreCase))
+            return config.Compliance?.Switzerland?.Kurtaxe?.MunicipalityProfile?.Trim().ToLowerInvariant();
         var itKey = config.Compliance?.Italy?.CityTax?.MunicipalityRateKey;
         if (!string.IsNullOrWhiteSpace(itKey)) return itKey;
         if (string.Equals(config.Compliance?.Italy?.CityTax?.CadastralCode?.Trim(), "H501", StringComparison.OrdinalIgnoreCase)
