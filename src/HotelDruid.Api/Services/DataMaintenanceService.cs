@@ -444,6 +444,7 @@ public sealed partial class DataMaintenanceService
             {
                 if (request.IncludeRetention)
                 {
+                    relatedRemoved += new ComplianceDocumentStore(_dataRoot).PurgeExpired(asOfDate, cutoffDate);
                     (guestsRemoved, guestsKept) = await PurgeUnreferencedGuestsAndPartiesAsync();
                 }
 

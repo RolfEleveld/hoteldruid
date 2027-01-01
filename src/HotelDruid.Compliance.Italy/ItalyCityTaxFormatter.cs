@@ -79,7 +79,7 @@ public static class ItalyCityTaxFormatter
             .ToDictionary(g => g.Key, g => g.Sum(x => x.CityTaxTotal), StringComparer.OrdinalIgnoreCase);
 
         var sb = new StringBuilder();
-        sb.AppendLine("BookingId,ArrivalDate,DepartureDate,NightsInPeriod,Guests,TaxableNights,ExemptNights,ExemptionCodes,CityTaxCollected,Currency");
+        sb.Append("BookingId,ArrivalDate,DepartureDate,NightsInPeriod,Guests,TaxableNights,ExemptNights,ExemptionCodes,CityTaxCollected,Currency").Append("\r\n");
 
         var totalTaxableNights = 0;
         var totalExemptNights = 0;
@@ -102,7 +102,7 @@ public static class ItalyCityTaxFormatter
             totalExemptNights += exempt;
             totalCollected += collected;
 
-            sb.AppendLine(string.Join(",",
+            sb.Append(string.Join(",",
                 Csv(stay.BookingId),
                 stay.ArrivalDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                 stay.DepartureDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
@@ -112,7 +112,7 @@ public static class ItalyCityTaxFormatter
                 exempt.ToString(CultureInfo.InvariantCulture),
                 Csv(string.Join(";", codes)),
                 collected.ToString("0.00", CultureInfo.InvariantCulture),
-                Csv(currency)));
+                Csv(currency))).Append("\r\n");
         }
 
         var docId = $"it-citytax-periodic-{context.PeriodFrom:yyyyMMdd}-{context.PeriodTo:yyyyMMdd}-{context.UtcNow:yyyyMMddHHmmss}";
@@ -240,7 +240,7 @@ public static class ItalyCityTaxFormatter
             }
         };
 
-        var json = JsonSerializer.Serialize(payload, JsonOptions) + "\n";
+        var json = JsonSerializer.Serialize(payload, JsonOptions).Replace("\r\n", "\n") + "\n";
         var docId = $"it-citytax-mef-{year}-{context.UtcNow:yyyyMMddHHmmss}";
         var fileName = $"mef-imposta-soggiorno-{year}.json";
 

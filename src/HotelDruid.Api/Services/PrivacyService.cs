@@ -52,6 +52,7 @@ public sealed partial class PrivacyService
     private readonly IEndpointQueryCache? _queryCache;
     private readonly IListPayloadCache? _listCache;
     private readonly IEventPublisher? _events;
+    private readonly ComplianceDocumentStore? _complianceDocuments;
 
     public PrivacyService(
         IKeyValueStore store,
@@ -63,7 +64,8 @@ public sealed partial class PrivacyService
         LinkSettingsStore? linkSettings = null,
         IEndpointQueryCache? queryCache = null,
         IListPayloadCache? listCache = null,
-        IEventPublisher? events = null)
+        IEventPublisher? events = null,
+        ComplianceDocumentStore? complianceDocuments = null)
     {
         _store = store;
         _ledger = ledger;
@@ -75,6 +77,7 @@ public sealed partial class PrivacyService
         _queryCache = queryCache;
         _listCache = listCache;
         _events = events;
+        _complianceDocuments = complianceDocuments;
     }
 
     public async Task<PrivacyRetentionOverviewDto> GetRetentionOverviewAsync()
@@ -232,6 +235,8 @@ public sealed partial class PrivacyService
         var asOf = TodayUtc();
         var locations = EvaluateLocations(bundle, asOf);
         locations.AddRange(EventPrivacyLocations(await BuildEventPrivacyPlanAsync(bundle), locations));
+        if (_complianceDocuments is not null)
+            locations.AddRange(_complianceDocuments.LocationsForClient(bundle.ClientId, asOf));
         var counts = locations
             .GroupBy(l => l.Category, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.Count(), StringComparer.OrdinalIgnoreCase);
@@ -261,8 +266,21 @@ public sealed partial class PrivacyService
         var asOf = TodayUtc();
         var locations = EvaluateLocations(bundle, asOf);
         locations.AddRange(EventPrivacyLocations(await BuildEventPrivacyPlanAsync(bundle), locations));
+        if (_complianceDocuments is not null)
+            locations.AddRange(_complianceDocuments.LocationsForClient(bundle.ClientId, asOf));
         var payload = BuildExportPayload(bundle, locations, asOf);
-        var json = JsonSerializer.Serialize(payload, ExportJsonOptions);
+        var complianceExports = _complianceDocuments?.ExportForClient(bundle.ClientId) ?? [];
+        string json;
+        if (complianceExports.Count > 0)
+        {
+            var node = JsonSerializer.SerializeToNode(payload, ExportJsonOptions)!.AsObject();
+            node["complianceDocuments"] = JsonSerializer.SerializeToNode(complianceExports, ExportJsonOptions);
+            json = node.ToJsonString(ExportJsonOptions);
+        }
+        else
+        {
+            json = JsonSerializer.Serialize(payload, ExportJsonOptions);
+        }
         var bytes = Encoding.UTF8.GetBytes(json);
 
         if (recordRequest)
@@ -288,6 +306,8 @@ public sealed partial class PrivacyService
         var asOf = TodayUtc();
         var locations = EvaluateLocations(bundle, asOf);
         locations.AddRange(EventPrivacyLocations(await BuildEventPrivacyPlanAsync(bundle), locations));
+        if (_complianceDocuments is not null)
+            locations.AddRange(_complianceDocuments.LocationsForClient(bundle.ClientId, asOf));
 
         using var ms = new MemoryStream();
         using (var archive = new ZipArchive(ms, ZipArchiveMode.Create, leaveOpen: true))
@@ -312,6 +332,27 @@ public sealed partial class PrivacyService
                       c.Street ?? "", c.StreetNumber ?? "", c.PostalCode ?? "", c.City ?? "", c.Region ?? "", c.Nation ?? "",
                       string.Join("; ", CollectPhones(c)), string.Join("; ", CollectEmails(c)),
                       c.TaxCode ?? "", c.VatNumber ?? "", c.Notes ?? ""]]);
+            }
+
+            if (bundle.Client?.ComplianceFields is { Count: > 0 } complianceFields)
+            {
+                AddCsvEntry(archive, "compliance_fields.csv",
+                    ["client_id", "field", "value"],
+                    complianceFields.OrderBy(kv => kv.Key, StringComparer.Ordinal)
+                        .Select(kv => new[] { bundle.ClientId ?? "", kv.Key, kv.Value }));
+            }
+
+            var complianceDocumentExports = _complianceDocuments?.ExportForClient(bundle.ClientId) ?? [];
+            if (complianceDocumentExports.Count > 0)
+            {
+                AddCsvEntry(archive, "compliance_documents.csv",
+                    ["document_id", "country", "obligation", "format", "generated_utc", "period_from", "period_to", "record"],
+                    complianceDocumentExports.SelectMany(d =>
+                        (d.Records.Count > 0 ? d.Records : [""]).Select(record => new[]
+                        {
+                            d.DocumentId, d.CountryCode, d.ObligationId, d.Format, d.GeneratedAtUtc.ToString("O"),
+                            d.PeriodFrom.ToString("yyyy-MM-dd"), d.PeriodTo.ToString("yyyy-MM-dd"), record
+                        })));
             }
 
             AddCsvEntry(archive, "bookings.csv",
@@ -594,6 +635,8 @@ public sealed partial class PrivacyService
         var asOf = TodayUtc();
         var locations = EvaluateLocations(bundle, asOf);
         locations.AddRange(EventPrivacyLocations(await BuildEventPrivacyPlanAsync(bundle), locations));
+        if (_complianceDocuments is not null)
+            locations.AddRange(_complianceDocuments.LocationsForClient(bundle.ClientId, asOf));
         var items = locations
             .Select(l => new PrivacyEraseItemDto(l.Category, l.Collection, l.RecordId, l.Summary, l.ProposedEraseAction, l.Holds))
             .ToList();
@@ -710,6 +753,28 @@ public sealed partial class PrivacyService
             }
             return true;
         });
+
+        if (_complianceDocuments is not null)
+        {
+            foreach (var loc in _complianceDocuments.LocationsForClient(bundle.ClientId, asOf))
+            {
+                var action = loc.ProposedEraseAction;
+                if (action == PrivacyEraseAction.Retain)
+                {
+                    retained++;
+                }
+                else if (_complianceDocuments.EraseClient(loc.RecordId, bundle.ClientId, asOf))
+                {
+                    anonymized++;
+                }
+                else
+                {
+                    action = PrivacyEraseAction.AlreadyErased;
+                    skippedAlreadyErased++;
+                }
+                executedItems.Add(new PrivacyEraseItemDto(loc.Category, loc.Collection, loc.RecordId, loc.Summary, action, loc.Holds));
+            }
+        }
 
         InvalidateCaches();
 

@@ -155,7 +155,10 @@ public sealed class CountryComplianceService(
         return pack.ValidateObligation(obligationId, context);
     }
 
-    public async Task<ComplianceDocumentRecord?> GenerateObligationAsync(string countryCode, string obligationId, CompliancePeriodRequest? request, string? actor = null)
+    public Task<ComplianceDocumentRecord?> GenerateObligationAsync(string countryCode, string obligationId, CompliancePeriodRequest? request, string? actor = null)
+        => GenerateObligationCoreAsync(countryCode, obligationId, request, actor, reuseUnchanged: false);
+
+    private async Task<ComplianceDocumentRecord?> GenerateObligationCoreAsync(string countryCode, string obligationId, CompliancePeriodRequest? request, string? actor, bool reuseUnchanged)
     {
         var config = await configStore.GetAsync();
         var pack = loader.GetEnabledPack(countryCode, config);
@@ -168,7 +171,23 @@ public sealed class CountryComplianceService(
         try
         {
             var generated = pack.GenerateObligation(obligationId, context);
-            var record = await PersistDocumentAsync(generated);
+            ComplianceDocumentRecord? record = null;
+            if (reuseUnchanged)
+            {
+                var previous = (await ListDocumentsAsync(generated.CountryCode, generated.ObligationId))
+                    .FirstOrDefault(d => d.PeriodFrom == generated.PeriodFrom && d.PeriodTo == generated.PeriodTo);
+                if (previous is not null
+                    && previous.Status != "privacy-redacted"
+                    && previous.Format == generated.Format)
+                {
+                    var stored = await GetDocumentAsync(generated.CountryCode, previous.DocumentId);
+                    if (stored is not null && stored.Value.Content == generated.Content)
+                        return previous;
+                }
+            }
+
+            var privacy = pack.GetDocumentPrivacy(obligationId.ToLowerInvariant(), generated, context);
+            record = await PersistDocumentAsync(generated, privacy);
             await PublishEventAsync(
                 $"compliance.{pack.CountryCode.ToLowerInvariant()}.document_generated",
                 "compliance-document",
@@ -225,7 +244,7 @@ public sealed class CountryComplianceService(
             var (from, to) = ComputeDuePeriod(obl.ObligationId, effectiveDate, config);
             try
             {
-                var doc = await GenerateObligationAsync(countryCode, obl.ObligationId, new CompliancePeriodRequest(from, to), actor);
+                var doc = await GenerateObligationCoreAsync(countryCode, obl.ObligationId, new CompliancePeriodRequest(from, to), actor, reuseUnchanged: true);
                 if (doc is not null)
                 {
                     results.Add(new ComplianceRunDueItemResult(
@@ -288,37 +307,56 @@ public sealed class CountryComplianceService(
         if (!File.Exists(payloadPath))
             return null;
 
-        var content = await File.ReadAllTextAsync(payloadPath);
+        string content;
+        lock (ComplianceDocumentStore.Gate)
+        {
+            if (!File.Exists(payloadPath))
+                return null;
+            content = File.ReadAllText(payloadPath);
+        }
         return (match, content);
     }
 
-    private async Task<ComplianceDocumentRecord> PersistDocumentAsync(ComplianceGeneratedDocument doc)
+    private Task<ComplianceDocumentRecord> PersistDocumentAsync(ComplianceGeneratedDocument doc, ComplianceDocumentPrivacy? privacy)
     {
         var dir = Path.Combine(ComplianceRoot, SanitizeSegment(doc.CountryCode.ToUpperInvariant()), SanitizeSegment(doc.ObligationId.ToLowerInvariant()));
         Directory.CreateDirectory(dir);
 
-        var safeId = SanitizeSegment(doc.DocumentId);
-        var payloadPath = Path.Combine(dir, safeId + ".payload");
-        var metaPath = Path.Combine(dir, safeId + ".meta.json");
+        lock (ComplianceDocumentStore.Gate)
+        {
+            var documentId = doc.DocumentId;
+            for (var suffix = 2;
+                 File.Exists(Path.Combine(dir, SanitizeSegment(documentId) + ".payload"))
+                 || File.Exists(Path.Combine(dir, SanitizeSegment(documentId) + ".meta.json"));
+                 suffix++)
+            {
+                documentId = $"{doc.DocumentId}-{suffix}";
+            }
 
-        var record = new ComplianceDocumentRecord(
-            DocumentId: doc.DocumentId,
-            CountryCode: doc.CountryCode,
-            ObligationId: doc.ObligationId,
-            Format: doc.Format,
-            FileName: doc.FileName,
-            ContentType: doc.ContentType,
-            GeneratedAtUtc: doc.GeneratedAtUtc,
-            PeriodFrom: doc.PeriodFrom,
-            PeriodTo: doc.PeriodTo,
-            RecordCount: doc.RecordCount,
-            DryRun: doc.DryRun,
-            Status: doc.Status,
-            Summary: doc.Summary);
+            var safeId = SanitizeSegment(documentId);
+            var basePath = Path.Combine(dir, safeId);
 
-        await File.WriteAllTextAsync(payloadPath, doc.Content);
-        await File.WriteAllTextAsync(metaPath, JsonSerializer.Serialize(record, JsonOptions));
-        return record;
+            var record = new ComplianceDocumentRecord(
+                DocumentId: documentId,
+                CountryCode: doc.CountryCode,
+                ObligationId: doc.ObligationId,
+                Format: doc.Format,
+                FileName: doc.FileName,
+                ContentType: doc.ContentType,
+                GeneratedAtUtc: doc.GeneratedAtUtc,
+                PeriodFrom: doc.PeriodFrom,
+                PeriodTo: doc.PeriodTo,
+                RecordCount: doc.RecordCount,
+                DryRun: doc.DryRun,
+                Status: doc.Status,
+                Summary: doc.Summary);
+
+            if (privacy is not null)
+                ComplianceDocumentStore.WriteAtomic(basePath + ".privacy.json", JsonSerializer.Serialize(privacy, JsonOptions));
+            ComplianceDocumentStore.WriteAtomic(basePath + ".payload", doc.Content);
+            ComplianceDocumentStore.WriteAtomic(basePath + ".meta.json", JsonSerializer.Serialize(record, JsonOptions));
+            return Task.FromResult(record);
+        }
     }
 
     private async Task<ComplianceGenerationContext> BuildContextAsync(

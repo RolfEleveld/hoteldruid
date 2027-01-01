@@ -22,4 +22,7 @@ No export ever invents placeholder names, addresses, or codes. Any missing or in
 
 - **No timers or background services**: recurring generation is triggered by external cron / Task Scheduler via `POST /api/compliance/IT/run-due` or `HotelDruid.Manager compliance-run --country IT`.
 - **Statutory retention** (`IRetentionRuleProvider`): 5 years for Alloggiati Web guest registrations (Art. 109 TULPS), 5 years for Imposta di Soggiorno records (L. 296/2006 art. 1 c. 161), and 10 years for FatturaPA invoices (Art. 2220 c.c.).
-- **GDPR**: all collected compliance fields stored in `ClientStorageModel.ComplianceFields` are included in GDPR personal data exports and cleared on GDPR erasure.
+- **GDPR**: all collected compliance fields stored in `ClientStorageModel.ComplianceFields` are included in GDPR JSON and CSV personal data exports and cleared on GDPR erasure.
+- **Generated documents**: each stored document has a `.privacy.json` index containing only client IDs and character offsets. GDPR exports include only the requesting guest's entries. Erasure keeps Alloggiati Web and city-tax documents during their legal retention period and otherwise removes that guest's entries (a shared city-tax booking row is removed entirely). This also works after the pack is disabled.
+- **Cleanup**: on-demand retention maintenance deletes generated documents after their retention period. ISTAT documents, which have no separate statutory period recorded here, use the hotel's general retention period.
+- **Repeated runs**: `run-due` reuses the latest document for the same period when its content is unchanged. Manual regeneration and changed content create a separate history entry.

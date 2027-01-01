@@ -219,7 +219,7 @@ public sealed class IstatRoss1000Channel : IRegionalStatisticsChannel
         }
 
         var xdoc = new XDocument(new XDeclaration("1.0", "utf-8", null), movimentiEl);
-        var xml = xdoc.Declaration + "\n" + xdoc.Root!.ToString(SaveOptions.None) + "\n";
+        var xml = xdoc.Declaration + "\n" + xdoc.Root!.ToString(SaveOptions.None).Replace("\r\n", "\n") + "\n";
 
         var docId = $"it-istat-ross1000-{context.PeriodFrom:yyyyMMdd}-{context.PeriodTo:yyyyMMdd}-{context.UtcNow:yyyyMMddHHmmss}";
         var fileName = $"istat-ross1000-{context.PeriodFrom:yyyy-MM}.xml";

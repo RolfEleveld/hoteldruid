@@ -15,7 +15,7 @@ using Microsoft.Extensions.Hosting;
 namespace HotelDruid.Api.Tests.Integration;
 
 [Collection("Sequential")]
-public sealed class ItalyComplianceApiTests : IAsyncLifetime
+public sealed partial class ItalyComplianceApiTests : IAsyncLifetime
 {
     private static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true };
     private sealed record IdOnly(string Id);

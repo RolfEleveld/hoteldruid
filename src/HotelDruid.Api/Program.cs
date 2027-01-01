@@ -174,6 +174,7 @@ builder.Services.AddSingleton<IntegrationEventService>();
 builder.Services.AddSingleton<IEventPublisher>(sp => sp.GetRequiredService<IntegrationEventService>());
 builder.Services.AddSingleton<IRetentionRuleProvider, CoreRetentionRuleProvider>();
 builder.Services.AddSingleton<PrivacyService>();
+builder.Services.AddSingleton(new ComplianceDocumentStore(resolvedDataRoot));
 builder.Services.AddSingleton<DataMaintenanceService>(sp => new DataMaintenanceService(
     sp.GetRequiredService<IKeyValueStore>(),
     sp.GetRequiredService<ILedgerRepository>(),

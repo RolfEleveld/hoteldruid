@@ -246,6 +246,9 @@ public interface ICountryCompliancePack
     IReadOnlyList<McpToolDefinition> GetMcpTools(SystemConfiguration? config);
     IReadOnlyList<EventTypeDescriptor> GetEventTypes(SystemConfiguration? config);
     IReadOnlyList<PrivacyRetentionHold> EvaluateRetention(PrivacyRetentionContext context, DateOnly asOfDate);
+
+    /// <summary>Describes which parts of a generated document belong to which guests, and how long to retain it.</summary>
+    ComplianceDocumentPrivacy? GetDocumentPrivacy(string obligationId, ComplianceGeneratedDocument document, ComplianceGenerationContext context) => null;
 }
 
 /// <summary>

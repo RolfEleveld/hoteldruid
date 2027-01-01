@@ -20,7 +20,7 @@ public static class ItalyCompliancePackFactory
 /// 3. Imposta di soggiorno (periodic municipal CSV return + annual MEF declaration due 30 June)
 /// 4. FatturaPA (links to the existing HotelDruid.Billing.FatturaPA add-on, SDI dry-run)
 /// </summary>
-public sealed class ItalyCompliancePack : ICountryCompliancePack
+public sealed partial class ItalyCompliancePack : ICountryCompliancePack
 {
     public const string EventDocumentGenerated = "compliance.it.document_generated";
     public const string EventValidationFailed = "compliance.it.validation_failed";
