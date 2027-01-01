@@ -19,7 +19,8 @@ public sealed class CountryComplianceService(
     IBillingClock clock,
     string dataRoot,
     IEventPublisher? eventPublisher = null,
-    ILogger<CountryComplianceService>? logger = null)
+    ILogger<CountryComplianceService>? logger = null,
+    ComplianceTaxRateService? taxRateService = null)
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -488,6 +489,14 @@ public sealed class CountryComplianceService(
                 Guests: stayGuests));
         }
 
+        ComplianceTaxRateTable? rateTable = null;
+        if (taxRateService is not null && !string.IsNullOrWhiteSpace(config.CountryCode))
+        {
+            var rateKey = ResolveMunicipalityRateKey(config);
+            if (!string.IsNullOrWhiteSpace(rateKey))
+                rateTable = await taxRateService.GetAsync(config.CountryCode, rateKey);
+        }
+
         var hotelName = config.Settings is not null && config.Settings.TryGetValue("HotelName", out var hn) ? hn : null;
         return new ComplianceGenerationContext(
             Configuration: config,
@@ -499,7 +508,8 @@ public sealed class CountryComplianceService(
             TotalBeds: totalBeds,
             Stays: stays,
             Invoices: invoices,
-            RegionalChannelOverride: regionalChannelOverride);
+            RegionalChannelOverride: regionalChannelOverride,
+            TaxRateTable: rateTable);
     }
 
     private (DateOnly From, DateOnly To) ResolvePeriod(string obligationId, CompliancePeriodRequest? request)
@@ -531,6 +541,19 @@ public sealed class CountryComplianceService(
                     : PreviousQuarter(asOf),
             _ => (asOf, asOf)
         };
+    }
+
+    private static string? ResolveMunicipalityRateKey(SystemConfiguration config)
+    {
+        if (string.Equals(config.CountryCode?.Trim(), "DE", StringComparison.OrdinalIgnoreCase))
+            return config.Compliance?.Germany?.CityTax?.MunicipalityProfile?.Trim().ToLowerInvariant();
+        var itKey = config.Compliance?.Italy?.CityTax?.MunicipalityRateKey;
+        if (!string.IsNullOrWhiteSpace(itKey)) return itKey;
+        if (string.Equals(config.Compliance?.Italy?.CityTax?.CadastralCode?.Trim(), "H501", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(config.Compliance?.Italy?.CityTax?.MunicipalityName?.Trim(), "Roma", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(config.Compliance?.Italy?.CityTax?.MunicipalityName?.Trim(), "Roma Capitale", StringComparison.OrdinalIgnoreCase))
+            return "roma-capitale";
+        return null;
     }
 
     private static (DateOnly From, DateOnly To) PreviousMonth(DateOnly asOf)

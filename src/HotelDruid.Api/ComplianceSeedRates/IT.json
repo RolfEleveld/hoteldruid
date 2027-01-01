@@ -1,0 +1,186 @@
+{
+  "schemaVersion": "1.0",
+  "countryCode": "IT",
+  "sourceUrl": "https://www.comune.roma.it/web-resources/cms/documents/Nuove_tariffe_contributo_di_soggiorno_dal_01.10.2023_logo.pdf",
+  "verifiedOn": "2027-01-01",
+  "tables": [
+    {
+      "countryCode": "IT",
+      "municipalityKey": "roma-capitale",
+      "municipalityName": "Roma Capitale",
+      "region": "Lazio",
+      "status": "verify",
+      "sourceUrl": "https://www.comune.roma.it/web-resources/cms/documents/Nuove_tariffe_contributo_di_soggiorno_dal_01.10.2023_logo.pdf",
+      "verifiedOn": "2027-01-01",
+      "filingFrequency": "quarterly",
+      "deadlineRule": "Quarterly communication via GECOS and PagoPA payment by the 16th of the following month (Q1: 16 Apr, Q2: 16 Jul, Q3: 16 Oct, Q4: 16 Jan). Annual MEF declaration due 30 June.",
+      "portalName": "Roma Capitale GECOS / PagoPA",
+      "currency": "EUR",
+      "periods": [
+        {
+          "effectiveFrom": "2023-10-01",
+          "effectiveTo": null,
+          "legalReference": "Deliberazione GC Roma Capitale n. 255/2023 (tariffe dal 01/10/2023)",
+          "rates": [
+            {
+              "categoryCode": "hotel-5",
+              "label": "Albergo 5 stelle (e dipendenza)",
+              "stars": 5,
+              "rateType": "fixed",
+              "amount": 10,
+              "maxTaxableNights": 10
+            },
+            {
+              "categoryCode": "hotel-4",
+              "label": "Albergo 4 stelle (e dipendenza)",
+              "stars": 4,
+              "rateType": "fixed",
+              "amount": 7.5,
+              "maxTaxableNights": 10
+            },
+            {
+              "categoryCode": "hotel-3",
+              "label": "Albergo 3 stelle (e dipendenza)",
+              "stars": 3,
+              "rateType": "fixed",
+              "amount": 6,
+              "maxTaxableNights": 10
+            },
+            {
+              "categoryCode": "hotel-2",
+              "label": "Albergo 2 stelle (e dipendenza)",
+              "stars": 2,
+              "rateType": "fixed",
+              "amount": 5,
+              "maxTaxableNights": 10
+            },
+            {
+              "categoryCode": "hotel-1",
+              "label": "Albergo 1 stella (e dipendenza)",
+              "stars": 1,
+              "rateType": "fixed",
+              "amount": 4,
+              "maxTaxableNights": 10
+            },
+            {
+              "categoryCode": "affittacamere-1",
+              "label": "Guest house o Affittacamere Cat. 1",
+              "rateType": "fixed",
+              "amount": 7,
+              "maxTaxableNights": 10
+            },
+            {
+              "categoryCode": "affittacamere-2",
+              "label": "Guest house o Affittacamere Cat. 2",
+              "rateType": "fixed",
+              "amount": 6,
+              "maxTaxableNights": 10
+            },
+            {
+              "categoryCode": "affittacamere-3",
+              "label": "Guest house o Affittacamere Cat. 3",
+              "rateType": "fixed",
+              "amount": 5,
+              "maxTaxableNights": 10
+            },
+            {
+              "categoryCode": "bb",
+              "label": "Bed and Breakfast",
+              "rateType": "fixed",
+              "amount": 6,
+              "maxTaxableNights": 10
+            },
+            {
+              "categoryCode": "agriturismo",
+              "label": "Agriturismo",
+              "rateType": "fixed",
+              "amount": 6,
+              "maxTaxableNights": 10
+            },
+            {
+              "categoryCode": "rta",
+              "label": "Residenza turistico-alberghiera (RTA)",
+              "rateType": "fixed",
+              "amount": 6,
+              "maxTaxableNights": 10
+            },
+            {
+              "categoryCode": "cav-1",
+              "label": "Case e Appartamenti per vacanze Cat. 1",
+              "rateType": "fixed",
+              "amount": 6,
+              "maxTaxableNights": 10
+            },
+            {
+              "categoryCode": "cav-2",
+              "label": "Case e Appartamenti per vacanze Cat. 2",
+              "rateType": "fixed",
+              "amount": 5,
+              "maxTaxableNights": 10
+            },
+            {
+              "categoryCode": "case-ferie",
+              "label": "Case per ferie / Country house",
+              "rateType": "fixed",
+              "amount": 6,
+              "maxTaxableNights": 10
+            },
+            {
+              "categoryCode": "alloggio-turistico",
+              "label": "Alloggio per uso turistico / Locazione breve",
+              "rateType": "fixed",
+              "amount": 6,
+              "maxTaxableNights": 10
+            },
+            {
+              "categoryCode": "ostello",
+              "label": "Ostello / Rifugio / Casa del Camminatore",
+              "rateType": "fixed",
+              "amount": 3.5,
+              "maxTaxableNights": 10
+            },
+            {
+              "categoryCode": "campeggio",
+              "label": "Campeggio / Villaggio turistico / Area sosta",
+              "rateType": "fixed",
+              "amount": 3,
+              "maxTaxableNights": 5
+            }
+          ],
+          "exemptions": [
+            {
+              "code": "RESIDENTE",
+              "label": "Residenti nel Comune di Roma",
+              "legalNote": "Regolamento Contributo di Soggiorno Roma Capitale"
+            },
+            {
+              "code": "MINORE_10",
+              "label": "Minori fino al compimento del decimo anno di età"
+            },
+            {
+              "code": "DEGENZA",
+              "label": "Soggetti in terapia presso strutture sanitarie site in Roma"
+            },
+            {
+              "code": "ACCOMPAGNATORE",
+              "label": "Accompagnatori di pazienti ricoverati (max 1 per paziente; 2 per minori)"
+            },
+            {
+              "code": "AUTISTA_ACCOMPAGNATORE",
+              "label": "Autisti di pullman e accompagnatori turistici (gruppi >= 23 partecipanti)"
+            },
+            {
+              "code": "FORZE_ORDINE",
+              "label": "Appartenenti alle Forze di Polizia, Forze Armate, Vigili del Fuoco e Protezione Civile in servizio"
+            },
+            {
+              "code": "AIRBNB",
+              "label": "Pernotti esclusi — intermediati da Airbnb (raccolta diretta)",
+              "legalNote": "Nota Informativa GECOS 26/06/2023"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
