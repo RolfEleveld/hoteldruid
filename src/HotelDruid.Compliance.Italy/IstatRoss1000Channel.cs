@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Security.Cryptography;
 using System.Text;
 using System.Xml.Linq;
 using HotelDruid.Shared.Compliance;
@@ -80,35 +81,85 @@ public sealed class IstatRoss1000Channel : IRegionalStatisticsChannel
 
         foreach (var stay in GetOverlappingStays(context))
         {
-            if (stay.ArrivalDate >= context.PeriodFrom && stay.ArrivalDate <= context.PeriodTo)
+            var arriving = stay.ArrivalDate >= context.PeriodFrom && stay.ArrivalDate <= context.PeriodTo;
+            var departing = stay.DepartureDate >= context.PeriodFrom && stay.DepartureDate <= context.PeriodTo;
+            if (stay.Guests.Count == 0 && (arriving || departing || (stay.ArrivalDate <= context.PeriodTo && stay.DepartureDate > context.PeriodFrom)))
             {
-                if (stay.Guests.Count == 0)
-                {
-                    missing.Add(new ComplianceMissingItem(
-                        ItalyComplianceRegistration.IstatObligationId,
-                        "stay",
-                        stay.BookingId,
-                        $"Booking {stay.BookingId}",
-                        "Guests",
-                        "Arriving booking has no guest profile for ISTAT movement reporting."));
+                missing.Add(new ComplianceMissingItem(
+                    ItalyComplianceRegistration.IstatObligationId,
+                    "stay",
+                    stay.BookingId,
+                    $"Booking {stay.BookingId}",
+                    "Guests",
+                    "Booking has no guest profile for ISTAT movement reporting."));
+                continue;
+            }
+
+            foreach (var guest in stay.Guests)
+            {
+                var label = FormatGuestLabel(stay, guest);
+                void Add(string field, string message) => missing.Add(new ComplianceMissingItem(
+                    ItalyComplianceRegistration.IstatObligationId, "guest", guest.ClientId, label, field, message));
+                string? Bag(string key) => ItalyComplianceFields.GetBag(guest, key);
+
+                if (string.IsNullOrWhiteSpace(guest.Nation))
+                    Add("Nation", "Missing guest country of residence (origin) for ISTAT movement statistics.");
+                else if (IsItaly(guest.Nation) && string.IsNullOrWhiteSpace(guest.Region))
+                    Add("Region", "Missing Italian province/region of residence for domestic ISTAT origin breakdown.");
+
+                if (!arriving && !departing)
                     continue;
+
+                var role = Bag(ItalyComplianceFields.GuestRole);
+                if (role is not ("16" or "17" or "18" or "19" or "20"))
+                    Add(ItalyComplianceFields.GuestRole, "Missing or invalid Ross1000 guest role (must be 16, 17, 18, 19, or 20).");
+
+                if (!arriving)
+                    continue;
+
+                if (role is "19" or "20")
+                {
+                    var headRole = role == "19" ? "17" : "18";
+                    if (!stay.Guests.Any(g => ItalyComplianceFields.GetBag(g, ItalyComplianceFields.GuestRole) == headRole))
+                        Add("idcapo", $"Ross1000 guest role {role} requires a family/group head (role {headRole}) on the same booking.");
                 }
 
-                foreach (var guest in stay.Guests)
+                if (string.IsNullOrWhiteSpace(guest.Gender))
+                    Add("Gender", "Missing guest gender for ISTAT / Ross1000.");
+                else if (guest.Gender.Trim().ToUpperInvariant() is not ("M" or "MALE" or "1" or "UOMO" or "MASCHIO" or "F" or "FEMALE" or "2" or "DONNA" or "FEMMINA"))
+                    Add("Gender", "Invalid guest gender for ISTAT / Ross1000 (must be M or F).");
+                if (!guest.DateOfBirth.HasValue)
+                    Add("DateOfBirth", "Missing guest date of birth for ISTAT / Ross1000.");
+
+                if (!IsCode(Bag(ItalyComplianceFields.CitizenshipCode)))
+                    Add(ItalyComplianceFields.CitizenshipCode, "Missing or invalid 9-digit citizenship code for Ross1000.");
+
+                var residence = ResolveResidenceStateCode(guest);
+                if (!IsCode(residence))
+                    Add(ItalyComplianceFields.ResidenceStateCode, "Missing or invalid 9-digit residence state code for Ross1000.");
+                else if (IsItaly(guest.Nation) && residence != ItalyComplianceFields.ItalyStateCode)
+                    Add(ItalyComplianceFields.ResidenceStateCode, "Residence state code conflicts with the guest's Italian country of residence.");
+
+                if (IsItaly(guest.Nation) || residence == ItalyComplianceFields.ItalyStateCode)
                 {
-                    var label = FormatGuestLabel(stay, guest);
-                    if (string.IsNullOrWhiteSpace(guest.Gender))
-                        missing.Add(new ComplianceMissingItem(ItalyComplianceRegistration.IstatObligationId, "guest", guest.ClientId, label, "Gender", "Missing guest gender for ISTAT / Ross1000."));
-                    if (!guest.DateOfBirth.HasValue)
-                        missing.Add(new ComplianceMissingItem(ItalyComplianceRegistration.IstatObligationId, "guest", guest.ClientId, label, "DateOfBirth", "Missing guest date of birth for ISTAT / Ross1000."));
-                    var citizenship = ItalyComplianceFields.GetBag(guest, ItalyComplianceFields.CitizenshipCode) ?? guest.Nationality;
-                    if (string.IsNullOrWhiteSpace(citizenship))
-                        missing.Add(new ComplianceMissingItem(ItalyComplianceRegistration.IstatObligationId, "guest", guest.ClientId, label, ItalyComplianceFields.CitizenshipCode, "Missing guest citizenship code or nationality for ISTAT / Ross1000."));
-                    if (string.IsNullOrWhiteSpace(guest.Nation))
-                        missing.Add(new ComplianceMissingItem(ItalyComplianceRegistration.IstatObligationId, "guest", guest.ClientId, label, "Nation", "Missing guest country of residence (origin) for ISTAT movement statistics."));
-                    else if (IsItaly(guest.Nation) && string.IsNullOrWhiteSpace(guest.Region))
-                        missing.Add(new ComplianceMissingItem(ItalyComplianceRegistration.IstatObligationId, "guest", guest.ClientId, label, "Region", "Missing Italian province/region of residence for domestic ISTAT origin breakdown."));
+                    if (!IsCode(Bag(ItalyComplianceFields.ResidenceMunicipalityCode)))
+                        Add(ItalyComplianceFields.ResidenceMunicipalityCode, "Missing or invalid 9-digit Italian residence municipality code for Ross1000.");
                 }
+
+                if (!IsItaly(guest.Nation) && (guest.City ?? "").Trim().Length > 30)
+                    Add("City", "Foreign residence place must be at most 30 characters for Ross1000.");
+
+                if (Canonical(Bag(ItalyComplianceFields.TourismType), TourismTypes) is null)
+                    Add(ItalyComplianceFields.TourismType, "Missing or invalid Ross1000 type of tourism.");
+                if (Canonical(Bag(ItalyComplianceFields.Transport), TransportTypes) is null)
+                    Add(ItalyComplianceFields.Transport, "Missing or invalid Ross1000 means of transport.");
+
+                var birthState = Bag(ItalyComplianceFields.BirthNationCode);
+                var birthPlace = Bag(ItalyComplianceFields.BirthPlaceCode);
+                if (birthState is not null && !IsCode(birthState))
+                    Add(ItalyComplianceFields.BirthNationCode, "Invalid 9-digit birth state code for Ross1000.");
+                if (birthState == ItalyComplianceFields.ItalyStateCode && birthPlace is not null && !IsCode(birthPlace))
+                    Add(ItalyComplianceFields.BirthPlaceCode, "Invalid 9-digit birth municipality code for Ross1000.");
             }
         }
 
@@ -172,25 +223,33 @@ public sealed class IstatRoss1000Channel : IRegionalStatisticsChannel
                     var origin = ResolveOriginKey(guest);
                     arrivalsByOrigin[origin] = arrivalsByOrigin.GetValueOrDefault(origin) + 1;
 
-                    var role = ItalyComplianceFields.GetBag(guest, ItalyComplianceFields.GuestRole) ?? "16";
-                    var citizenship = ItalyComplianceFields.GetBag(guest, ItalyComplianceFields.CitizenshipCode) ?? guest.Nationality!.Trim().ToUpperInvariant();
-                    var residenceCountry = guest.Nation!.Trim().ToUpperInvariant();
-                    var residencePlace = IsItaly(residenceCountry)
-                        ? (guest.Region ?? guest.City ?? "").Trim().ToUpperInvariant()
+                    var role = ItalyComplianceFields.GetBag(guest, ItalyComplianceFields.GuestRole)!;
+                    var residenceCountry = ResolveResidenceStateCode(guest)!;
+                    var residencePlace = residenceCountry == ItalyComplianceFields.ItalyStateCode
+                        ? ItalyComplianceFields.GetBag(guest, ItalyComplianceFields.ResidenceMunicipalityCode)!
+                        : (guest.City ?? "").Trim();
+                    var birthState = ItalyComplianceFields.GetBag(guest, ItalyComplianceFields.BirthNationCode) ?? "";
+                    var birthPlace = birthState == ItalyComplianceFields.ItalyStateCode
+                        ? ItalyComplianceFields.GetBag(guest, ItalyComplianceFields.BirthPlaceCode) ?? ""
                         : "";
-                    var birthState = ItalyComplianceFields.GetBag(guest, ItalyComplianceFields.BirthNationCode) ?? (guest.BirthNation ?? "").Trim().ToUpperInvariant();
-                    var birthPlace = ItalyComplianceFields.GetBag(guest, ItalyComplianceFields.BirthPlaceCode) ?? (guest.BirthCity ?? "").Trim().ToUpperInvariant();
+                    var head = role is "19" or "20"
+                        ? stay.Guests.First(g => ItalyComplianceFields.GetBag(g, ItalyComplianceFields.GuestRole) == (role == "19" ? "17" : "18"))
+                        : null;
 
                     arriviEl.Add(new XElement("arrivo",
-                        new XElement("idswh", $"{stay.BookingId}-{guest.ClientId}"),
+                        new XElement("idswh", CheckInId(stay, guest)),
                         new XElement("tipoalloggiato", role),
+                        new XElement("idcapo", head is null ? "" : CheckInId(stay, head)),
                         new XElement("sesso", NormalizeGenderLetter(guest.Gender!)),
-                        new XElement("cittadinanza", citizenship),
+                        new XElement("cittadinanza", ItalyComplianceFields.GetBag(guest, ItalyComplianceFields.CitizenshipCode)!),
                         new XElement("statoresidenza", residenceCountry),
                         new XElement("luogoresidenza", residencePlace),
                         new XElement("datanascita", guest.DateOfBirth!.Value.ToString("yyyyMMdd", CultureInfo.InvariantCulture)),
                         new XElement("statonascita", birthState),
-                        new XElement("comunenascita", birthPlace)));
+                        new XElement("comunenascita", birthPlace),
+                        new XElement("tipoturismo", Canonical(ItalyComplianceFields.GetBag(guest, ItalyComplianceFields.TourismType), TourismTypes)!),
+                        new XElement("mezzotrasporto", Canonical(ItalyComplianceFields.GetBag(guest, ItalyComplianceFields.Transport), TransportTypes)!),
+                        new XElement("esenzioneimposta", ItalyComplianceFields.GetBag(guest, ItalyComplianceFields.CityTaxExemptionCode) ?? "")));
                 }
             }
 
@@ -200,7 +259,8 @@ public sealed class IstatRoss1000Channel : IRegionalStatisticsChannel
                 foreach (var guest in stay.Guests)
                 {
                     partenzeEl.Add(new XElement("partenza",
-                        new XElement("idswh", $"{stay.BookingId}-{guest.ClientId}"),
+                        new XElement("idswh", CheckInId(stay, guest)),
+                        new XElement("tipoalloggiato", ItalyComplianceFields.GetBag(guest, ItalyComplianceFields.GuestRole)!),
                         new XElement("arrivo", stay.ArrivalDate.ToString("yyyyMMdd", CultureInfo.InvariantCulture))));
                 }
             }
@@ -257,6 +317,47 @@ public sealed class IstatRoss1000Channel : IRegionalStatisticsChannel
                         && s.DepartureDate >= context.PeriodFrom)
             .OrderBy(s => s.ArrivalDate)
             .ThenBy(s => s.BookingId, StringComparer.Ordinal);
+
+    private static readonly string[] TourismTypes =
+    [
+        "Culturale", "Balneare", "Congressuale/Affari", "Fieristico", "Sportivo/Fitness",
+        "Scolastico", "Religioso", "Sociale", "Parchi Tematici", "Termale/Trattamenti salute",
+        "Enogastronomico", "Cicloturismo", "Escursionistico/Naturalistico", "Altro motivo", "Non specificato"
+    ];
+
+    private static readonly string[] TransportTypes =
+    [
+        "Auto", "Aereo", "Aereo+Pullman", "Aereo+Navetta/Taxi/Auto", "Aereo+Treno", "Treno",
+        "Pullman", "Caravan/Autocaravan", "Barca/Nave/Traghetto", "Moto", "Bicicletta",
+        "A piedi", "Altro mezzo", "Non Specificato"
+    ];
+
+    private static string? Canonical(string? value, string[] allowed)
+        => value is null ? null : allowed.FirstOrDefault(a => string.Equals(a, value.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    private static bool IsCode(string? value)
+        => value is { Length: 9 } && value.All(c => c is >= '0' and <= '9');
+
+    private static string? ResolveResidenceStateCode(ComplianceGuestSnapshot guest)
+    {
+        var code = ItalyComplianceFields.GetBag(guest, ItalyComplianceFields.ResidenceStateCode);
+        if (code is not null)
+            return code;
+        if (IsItaly(guest.Nation))
+            return ItalyComplianceFields.ItalyStateCode;
+        var nation = guest.Nation?.Trim();
+        return IsCode(nation) ? nation : null;
+    }
+
+    /// <summary>Ross1000 check-in identifier, stable across arrival and departure reports, max. 20 characters.</summary>
+    public static string CheckInId(ComplianceStaySnapshot stay, ComplianceGuestSnapshot guest)
+    {
+        var combined = $"{stay.BookingId}-{guest.ClientId}";
+        if (combined.Length <= 20)
+            return combined;
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes($"{stay.BookingId.Length}:{stay.BookingId}:{guest.ClientId}"));
+        return Convert.ToHexString(hash)[..20];
+    }
 
     private static string ResolveOriginKey(ComplianceGuestSnapshot guest)
     {

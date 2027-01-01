@@ -44,7 +44,10 @@ public sealed partial class ItalyComplianceApiTests
                     ["it.alloggiati.citizenshipCode"] = "100000100",
                     ["it.alloggiati.documentTypeCode"] = "IDENT",
                     ["it.alloggiati.documentIssuePlaceCode"] = "408034027",
-                    ["it.cityTax.exemptionCode"] = "TESTEXEMPTION"
+                    ["it.cityTax.exemptionCode"] = "TESTEXEMPTION",
+                    ["it.istat.residenceMunicipalityCode"] = "408034027",
+                    ["it.istat.tourismType"] = "Culturale",
+                    ["it.istat.transport"] = "Auto"
                 }
             });
             Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
@@ -95,6 +98,9 @@ public sealed partial class ItalyComplianceApiTests
 
         var policeOriginal = await DownloadAsync(police);
         var istatOriginal = await DownloadAsync(istat);
+        var allCheckInIds = XDocument.Parse(istatOriginal).Descendants("idswh").Select(e => e.Value).Distinct().ToList();
+        Assert.Equal(2, allCheckInIds.Count);
+        var firstCheckInIds = new List<string>();
 
         // GDPR JSON and CSV exports contain only the requesting guest's document records.
         var json = await _client.GetStringAsync($"/api/privacy/subjects/client:{first}/export?format=json");
@@ -105,8 +111,13 @@ public sealed partial class ItalyComplianceApiTests
             var exported = string.Join("\n", docs.Select(d => d.GetRawText()));
             Assert.Contains("BIANCHI", exported);
             Assert.DoesNotContain("FERRETTI", exported);
-            Assert.DoesNotContain("-" + second + "</idswh>", string.Join("\n", docs.SelectMany(d =>
-                d.GetProperty("records").EnumerateArray().Select(r => r.GetString()))));
+            firstCheckInIds = docs
+                .Where(d => d.GetProperty("format").GetString() == "ross1000-xml")
+                .SelectMany(d => d.GetProperty("records").EnumerateArray())
+                .Select(r => XElement.Parse(r.GetString()!).Element("idswh")!.Value)
+                .Distinct()
+                .ToList();
+            Assert.Single(firstCheckInIds);
         }
 
         var zipBytes = await _client.GetByteArrayAsync($"/api/privacy/subjects/client:{first}/export?format=csv");
@@ -138,8 +149,9 @@ public sealed partial class ItalyComplianceApiTests
         Assert.Equal(policeOriginal, await DownloadAsync(police));
         // Disabling the pack must not prevent later privacy or retention operations.
         var istatAfter = await DownloadAsync(istat);
-        Assert.DoesNotContain($"-{first}</idswh>", istatAfter);
-        Assert.Contains($"-{second}</idswh>", istatAfter);
+        var remainingCheckInIds = XDocument.Parse(istatAfter).Descendants("idswh").Select(e => e.Value).Distinct().ToList();
+        Assert.DoesNotContain(firstCheckInIds[0], remainingCheckInIds);
+        Assert.Equal(allCheckInIds.Single(id => id != firstCheckInIds[0]), Assert.Single(remainingCheckInIds));
         XDocument.Parse(istatAfter);
         Assert.NotEqual(istatOriginal, istatAfter);
 

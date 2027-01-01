@@ -225,7 +225,10 @@ public sealed partial class ItalyComplianceApiTests : IAsyncLifetime
                 ["it.alloggiati.birthPlaceCode"] = "408034027",
                 ["it.alloggiati.citizenshipCode"] = "100000100",
                 ["it.alloggiati.documentTypeCode"] = "IDENT",
-                ["it.alloggiati.documentIssuePlaceCode"] = "408034027"
+                ["it.alloggiati.documentIssuePlaceCode"] = "408034027",
+                ["it.istat.residenceMunicipalityCode"] = "408034027",
+                ["it.istat.tourismType"] = "Culturale",
+                ["it.istat.transport"] = "Auto"
             }
         });
         updateClient.EnsureSuccessStatusCode();

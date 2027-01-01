@@ -66,7 +66,10 @@ public sealed class ItalyCompliancePackTests
             [ItalyComplianceFields.BirthPlaceCode] = "403015146",
             [ItalyComplianceFields.CitizenshipCode] = ItalyComplianceFields.ItalyStateCode,
             [ItalyComplianceFields.DocumentTypeCode] = "IDENT",
-            [ItalyComplianceFields.DocumentIssuePlaceCode] = "403015146"
+            [ItalyComplianceFields.DocumentIssuePlaceCode] = "403015146",
+            [ItalyComplianceFields.ResidenceMunicipalityCode] = "403015146",
+            [ItalyComplianceFields.TourismType] = "Culturale",
+            [ItalyComplianceFields.Transport] = "Auto"
         };
         if (exemption is not null)
             bag[ItalyComplianceFields.CityTaxExemptionCode] = exemption;
@@ -101,7 +104,10 @@ public sealed class ItalyCompliancePackTests
         {
             [ItalyComplianceFields.GuestRole] = "19", // Family member -> no document required
             [ItalyComplianceFields.BirthNationCode] = "100000214", // Germany
-            [ItalyComplianceFields.CitizenshipCode] = "100000214"
+            [ItalyComplianceFields.CitizenshipCode] = "100000214",
+            [ItalyComplianceFields.ResidenceStateCode] = "100000214",
+            [ItalyComplianceFields.TourismType] = "Culturale",
+            [ItalyComplianceFields.Transport] = "Treno"
         };
         if (exemption is not null)
             bag[ItalyComplianceFields.CityTaxExemptionCode] = exemption;
@@ -316,6 +322,32 @@ public sealed class ItalyCompliancePackTests
         // Day 3 (20270503): 2 departures
         Assert.Equal("20270503", movimenti[2].Element("data")!.Value);
         Assert.Equal(2, movimenti[2].Element("partenze")!.Elements("partenza").Count());
+
+        var arrivals = movimenti[0].Element("arrivi")!.Elements("arrivo").ToList();
+        var expectedDomestic = XElement.Parse(
+            "<arrivo><idswh>b-200-c1</idswh><tipoalloggiato>17</tipoalloggiato><idcapo></idcapo>" +
+            "<sesso>M</sesso><cittadinanza>100000100</cittadinanza><statoresidenza>100000100</statoresidenza>" +
+            "<luogoresidenza>403015146</luogoresidenza><datanascita>19850412</datanascita>" +
+            "<statonascita>100000100</statonascita><comunenascita>403015146</comunenascita>" +
+            "<tipoturismo>Culturale</tipoturismo><mezzotrasporto>Auto</mezzotrasporto><esenzioneimposta></esenzioneimposta></arrivo>");
+        Assert.True(XNode.DeepEquals(expectedDomestic, arrivals[0]), arrivals[0].ToString());
+        Assert.Equal("b-200-c1", arrivals[1].Element("idcapo")!.Value);
+        Assert.Equal("100000214", arrivals[1].Element("statoresidenza")!.Value);
+        Assert.Equal("München", arrivals[1].Element("luogoresidenza")!.Value);
+        var departure = movimenti[2].Element("partenze")!.Elements("partenza").Last();
+        Assert.Equal("b-200-c2", departure.Element("idswh")!.Value);
+        Assert.Equal("19", departure.Element("tipoalloggiato")!.Value);
+
+        var longStay = stay with { BookingId = "booking-with-a-very-long-identifier" };
+        var longDoc = _pack.GenerateObligation(ItalyComplianceRegistration.IstatObligationId, ctx with { Stays = [longStay] });
+        Assert.All(XDocument.Parse(longDoc.Content).Descendants("idswh"), e => Assert.InRange(e.Value.Length, 1, 20));
+
+        var incomplete = CompleteForeignMemberGuest("c2");
+        ((Dictionary<string, string>)incomplete.ComplianceFields).Remove(ItalyComplianceFields.GuestRole);
+        var refused = _pack.ValidateObligation(ItalyComplianceRegistration.IstatObligationId,
+            ctx with { Stays = [stay with { Guests = [CompleteItalianGuest("c1", "17"), incomplete] }] });
+        Assert.False(refused.IsValid);
+        Assert.Contains(refused.MissingItems, m => m.FieldKey == ItalyComplianceFields.GuestRole && m.EntityId == "c2");
 
         Assert.Equal(2, doc.Summary["totalArrivals"]);
         Assert.Equal(4, doc.Summary["totalOvernightStays"]); // 2 guests * 2 nights
