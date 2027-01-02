@@ -26,3 +26,14 @@ No export ever invents placeholder names, addresses, or codes. Any missing or in
 - **Generated documents**: each stored document has a `.privacy.json` index containing only client IDs and character offsets. GDPR exports include only the requesting guest's entries. Erasure keeps Alloggiati Web and city-tax documents during their legal retention period and otherwise removes that guest's entries (a shared city-tax booking row is removed entirely). This also works after the pack is disabled.
 - **Cleanup**: on-demand retention maintenance deletes generated documents after their retention period. ISTAT documents, which have no separate statutory period recorded here, use the hotel's general retention period.
 - **Repeated runs**: `run-due` reuses the latest document for the same period when its content is unchanged. Manual regeneration and changed content create a separate history entry.
+
+
+## Deferred Items Update (Verified / Implemented)
+
+- **Alloggiati Web 168-char layout — VERIFIED**: Re-verified against the official Polizia di Stato manual ([CREAFILE.pdf](https://alloggiatiweb.poliziadistato.it/portalealloggiati/Download/Manuali/CREAFILE.pdf)). Fixed two real discrepancies: (1) no trailing CR+LF after the last line (pp. 6–7), and (2) Familiari (`19`) / Membri di Gruppo (`20`) are ordered immediately after their Capo Famiglia (`17`) / Capo Gruppo (`18`) (p. 6).
+- **Roma Capitale GECOS bulk upload — STILL UNVERIFIED**: Re-checked official Roma Capitale pages; no public CSV/XML bulk-upload specification exists (GECOS is a manual quarterly web portal).
+- **Corrispettivi Telematici (`corrispettivi`)**: Implemented `DatiCorrispettivi` v7.0 (`COR10`) XML export behind pluggable `ICorrispettiviProvider` with a built-in `DryRunCorrispettiviSimulator` and dated runtime VAT table (`IT.json#it-vat`, status `verify`). **Hardware/registration required for live B2C receipts**: hotels issuing B2C receipts without FatturaPA must either purchase/census a certified **Registratore Telematico (RT)** (or approved server-RT) on Agenzia delle Entrate *Fatture e Corrispettivi*, or enter receipts manually in *Documento Commerciale Online*.
+
+### Corrispettivi COR10 XSD Validation
+- Generated `DatiCorrispettivi` (`COR10`) XML is validated in automated tests against the official Agenzia delle Entrate `CorrispettiviTypes v1.0 (tracciato V 7.0)` XSD.
+- Missing `DeviceId` in `documento-commerciale-online` mode omits `<Dispositivo>` instead of inserting a placeholder.

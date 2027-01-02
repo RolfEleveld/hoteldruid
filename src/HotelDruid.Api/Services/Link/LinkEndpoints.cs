@@ -13,17 +13,15 @@ public static class LinkEndpoints
     {
         app.MapGet("/api/link/settings", async (LinkSettingsStore store) => Results.Ok(await store.ReadAsync()));
 
-        app.MapPut("/api/link/settings", async (LinkSettings request, LinkSettingsStore store, LinkHub hub) =>
+        app.MapPut("/api/link/settings", async (LinkSettings request, LinkHub hub) =>
         {
             try
             {
-                var previous = await store.ReadAsync();
-                var saved = await store.WriteAsync(request);
+                var (previous, saved) = await hub.SaveSettingsAsync(request);
                 if (saved.SendHistory && !previous.SendHistory)
                     await hub.ResetHistoryAsync();
                 if (saved.Standby && !previous.Standby)
                     await hub.RewindStandbyAsync();
-                await hub.NoteViewChangeAsync(previous, saved);
                 return Results.Ok(saved);
             }
             catch (InvalidOperationException ex)

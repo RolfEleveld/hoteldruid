@@ -6,6 +6,9 @@ using System.Text.Json;
 using HotelDruid.Api;
 using HotelDruid.Api.Services;
 using HotelDruid.Shared;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace HotelDruid.Api.Tests.Integration;
@@ -128,6 +131,81 @@ public class LinkReplicationTests : IAsyncLifetime
         await Sync(_east);
         Assert.True(Directory.Exists(Path.Combine(_east.Root, "link", "siem")));
         Assert.NotEmpty(Directory.GetFiles(Path.Combine(_east.Root, "link", "siem")));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Disconnecting_discards_an_open_feed_poll(bool disable)
+    {
+        var room = await CreateRoom(_publisher, "Late-room", "East");
+        using var feedRequest = new HttpRequestMessage(HttpMethod.Get, "/api/link/feed?after=0");
+        feedRequest.Headers.TryAddWithoutValidation("X-HotelDruid-Link", Secret);
+        using var feedResponse = await _publisher.Http.SendAsync(feedRequest);
+        feedResponse.EnsureSuccessStatusCode();
+        var feed = await feedResponse.Content.ReadAsStringAsync();
+
+        var entered = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        await using var proxy = builder.Build();
+        proxy.Run(async context =>
+        {
+            context.Response.ContentType = "application/json";
+            if (context.Request.Path == "/api/link/feed")
+            {
+                entered.TrySetResult(true);
+                using var linked = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted);
+                try
+                {
+                    await release.Task.WaitAsync(linked.Token);
+                    await context.Response.WriteAsync(feed);
+                }
+                catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
+                {
+                }
+                return;
+            }
+
+            var body = context.Request.Path == "/api/link/push" ? "[]" : "{}";
+            await context.Response.WriteAsync(body);
+        });
+
+        await proxy.StartAsync();
+        Task<HttpResponseMessage>? pending = null;
+        try
+        {
+            var proxyUrl = proxy.Urls.Single().TrimEnd('/');
+            await Save(_north, Settings("subscriber", "north", proxyUrl));
+            pending = _north.Http.PostAsync("/api/link/sync", JsonContent.Create(new { }));
+            await entered.Task.WaitAsync(TimeSpan.FromSeconds(15));
+
+            var disconnected = disable
+                ? Settings("off", "north", proxyUrl)
+                : Settings("subscriber", "north", "http://127.0.0.1:9");
+            disconnected.Enabled = !disable;
+            await Save(_north, disconnected);
+            release.TrySetResult(true);
+
+            using var completed = await pending.WaitAsync(TimeSpan.FromSeconds(15));
+
+            // Synchronizing while offline waits for any remaining earlier cycle.
+            await Save(_north, Settings("subscriber", "north", "http://127.0.0.1:9"));
+            using var offline = await _north.Http.PostAsync("/api/link/sync", JsonContent.Create(new { }));
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, offline.StatusCode);
+            Assert.DoesNotContain(await Rooms(_north), item => item.Id == room);
+            var status = await Status(_north);
+            Assert.Equal(0, status.Cursor);
+
+            await Save(_north, Settings("subscriber", "north", _publisher.Url));
+            await Sync(_north);
+            Assert.Contains(await Rooms(_north), item => item.Id == room);
+        }
+        finally
+        {
+            release.TrySetResult(true);
+        }
     }
 
     private async Task<LinkStatus> Sync(HotelNode node)

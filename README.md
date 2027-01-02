@@ -286,7 +286,7 @@ A push also updates the `blazor-latest` release:
 - `HotelDruid-selfcontained-win-x64.zip`, the Windows copy folder. Unzip it and run `Start-HotelDruid.cmd`
 - `HotelDruid-selfcontained-linux-x64.zip`, the Linux copy folder. Unzip it and run `./start-hoteldruid.sh`
 - `HotelDruid.HotelDruid.yaml`, the winget manifest with the desktop zip hash filled in
-- the two SBOM files
+- the SBOM files (API, client and country packs)
 
 `winget install HotelDruid.HotelDruid` works after that manifest is accepted into the Windows Package Manager community repository. The source is [deploy/winget/HotelDruid.HotelDruid.yaml](deploy/winget/HotelDruid.HotelDruid.yaml).
 
@@ -299,7 +299,7 @@ The GitHub Actions run also keeps these artifacts for 14 days.
 - `hoteldruid-performance-<run>` is the Hotel Belvedere timing. A manual run can also time Demo Beachfront. These files stay for 30 days.
 - `hoteldruid-playwright-results-<run>` is the booking-finance browser test report. A failed run also keeps traces and screenshots in `hoteldruid-playwright-artifacts-<run>`.
 - `hoteldruid-windows-test-results-<run>` is the Windows `deploy/build/test.ps1` report. A failed run also keeps traces and screenshots in `hoteldruid-windows-playwright-artifacts-<run>`.
-- `hoteldruid-sbom-<run>` is the CycloneDX SBOM from `build.ps1`: `HotelDruid.Api.sbom.cdx.json` and `HotelDruid.Client.sbom.cdx.json`. Those files are the source of truth.
+- `hoteldruid-sbom-<run>` is the CycloneDX SBOM from `build.ps1`: `HotelDruid.Api.sbom.cdx.json`, `HotelDruid.Client.sbom.cdx.json` and one `HotelDruid.Compliance.<Country>.sbom.cdx.json` per country pack. Those files are the source of truth. Third-party license texts for bundled add-on dependencies are in `third-party-licenses/` in the package.
 - `hoteldruid-test-results-<run>` is the Linux xUnit report.
 
 ## Todo

@@ -14,7 +14,7 @@ namespace HotelDruid.Compliance.Italy;
 public static partial class AlloggiatiWebFormatter
 {
     public const int RecordLength = 168;
-    public const string OfficialSpecUrl = "https://alloggiatiweb.poliziadistato.it/PortaleAlloggiati/";
+    public const string OfficialSpecUrl = "https://alloggiatiweb.poliziadistato.it/portalealloggiati/Download/Manuali/CREAFILE.pdf";
 
     private static readonly HashSet<string> ValidRoles = new(StringComparer.Ordinal) { "16", "17", "18", "19", "20" };
     private static readonly HashSet<string> DocumentRequiredRoles = new(StringComparer.Ordinal) { "16", "17", "18" };
@@ -79,7 +79,7 @@ public static partial class AlloggiatiWebFormatter
         foreach (var stay in stays)
         {
             var nights = Math.Clamp(stay.DepartureDate.DayNumber - stay.ArrivalDate.DayNumber, 1, 30);
-            foreach (var guest in stay.Guests)
+            foreach (var guest in OrderGuestsForSchedina(stay.Guests))
             {
                 var line = FormatRecord(stay, guest, nights);
                 if (line.Length != RecordLength)
@@ -88,7 +88,8 @@ public static partial class AlloggiatiWebFormatter
             }
         }
 
-        var content = lines.Count == 0 ? string.Empty : string.Join("\r\n", lines) + "\r\n";
+        // Official Polizia di Stato CREAFILE.pdf pp. 6-7: CRLF after every line EXCEPT the last line.
+        var content = lines.Count == 0 ? string.Empty : string.Join("\r\n", lines);
         var docId = $"it-alloggiati-{context.PeriodFrom:yyyyMMdd}-{context.PeriodTo:yyyyMMdd}-{context.UtcNow:yyyyMMddHHmmss}";
         var fileName = $"alloggiati-{context.PeriodFrom:yyyy-MM-dd}.txt";
 
@@ -114,6 +115,29 @@ public static partial class AlloggiatiWebFormatter
                 ["recordLength"] = RecordLength,
                 ["transmissionMode"] = "dry-run"
             });
+    }
+
+    /// <summary>
+    /// Orders guests per Polizia di Stato CREAFILE.pdf p. 6: Capo Famiglia (17) immediately before Familiari (19),
+    /// and Capo Gruppo (18) immediately before Membri di Gruppo (20).
+    /// </summary>
+    public static IReadOnlyList<ComplianceGuestSnapshot> OrderGuestsForSchedina(IReadOnlyList<ComplianceGuestSnapshot> guests)
+    {
+        static int RoleOrder(ComplianceGuestSnapshot g)
+        {
+            var r = ItalyComplianceFields.GetBag(g, ItalyComplianceFields.GuestRole);
+            return r switch
+            {
+                "16" => 0,
+                "17" => 1,
+                "19" => 2,
+                "18" => 3,
+                "20" => 4,
+                _ => 5
+            };
+        }
+
+        return guests.OrderBy(RoleOrder).ToList();
     }
 
     private static IEnumerable<ComplianceStaySnapshot> GetArrivalsInPeriod(ComplianceGenerationContext context)

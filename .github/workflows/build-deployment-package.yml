@@ -121,6 +121,35 @@ jobs:
           echo "KOSIT_VALIDATOR_JAR=$RUNNER_TEMP/kosit/validator-standalone.jar" >> "$GITHUB_ENV"
           echo "KOSIT_XRECHNUNG_DIR=$RUNNER_TEMP/kosit/xrechnung" >> "$GITHUB_ENV"
 
+      - name: Install veraPDF (PDF/A-3b validator for ZUGFeRD)
+        run: |
+          mkdir -p "$RUNNER_TEMP/verapdf-dl" "$RUNNER_TEMP/verapdf"
+          curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/verapdf-dl/verapdf-installer.zip" https://software.verapdf.org/rel/verapdf-installer.zip
+          unzip -o -q "$RUNNER_TEMP/verapdf-dl/verapdf-installer.zip" -d "$RUNNER_TEMP/verapdf-dl"
+          INSTALLER_JAR=$(find "$RUNNER_TEMP/verapdf-dl" -name "verapdf-izpack-installer-*.jar" | head -n 1)
+          test -f "$INSTALLER_JAR"
+          cat > "$RUNNER_TEMP/verapdf-dl/auto-install.xml" <<EOF
+          <?xml version="1.0" encoding="UTF-8" standalone="no"?>
+          <AutomatedInstallation langpack="eng">
+            <com.izforge.izpack.panels.htmlhello.HTMLHelloPanel id="welcome"/>
+            <com.izforge.izpack.panels.target.TargetPanel id="install_dir">
+              <installpath>$RUNNER_TEMP/verapdf</installpath>
+            </com.izforge.izpack.panels.target.TargetPanel>
+            <com.izforge.izpack.panels.packs.PacksPanel id="sdk_pack_select">
+              <pack index="0" name="veraPDF GUI" selected="false"/>
+              <pack index="1" name="veraPDF CLI" selected="true"/>
+              <pack index="2" name="veraPDF Documentation" selected="false"/>
+              <pack index="3" name="veraPDF Sample Plugins" selected="false"/>
+            </com.izforge.izpack.panels.packs.PacksPanel>
+            <com.izforge.izpack.panels.install.InstallPanel id="install"/>
+            <com.izforge.izpack.panels.finish.FinishPanel id="finish"/>
+          </AutomatedInstallation>
+          EOF
+          java -Djava.awt.headless=true -jar "$INSTALLER_JAR" "$RUNNER_TEMP/verapdf-dl/auto-install.xml"
+          chmod +x "$RUNNER_TEMP/verapdf/verapdf"
+          "$RUNNER_TEMP/verapdf/verapdf" --version
+          echo "VERAPDF_CLI=$RUNNER_TEMP/verapdf/verapdf" >> "$GITHUB_ENV"
+
       - name: Run the API, client, manager, MCP, and migration tests
         run: |
           mkdir -p artifacts/test-results
@@ -451,6 +480,8 @@ jobs:
             './HotelDruid.HotelDruid.yaml',
             './deployment-package/sbom/HotelDruid.Api.sbom.cdx.json',
             './deployment-package/sbom/HotelDruid.Client.sbom.cdx.json'
+          ) + @(
+            Get-ChildItem './deployment-package/sbom/HotelDruid.Compliance.*.sbom.cdx.json' | ForEach-Object { $_.FullName }
           )
           gh release view $tag *> $null
           if ($LASTEXITCODE -eq 0) {
