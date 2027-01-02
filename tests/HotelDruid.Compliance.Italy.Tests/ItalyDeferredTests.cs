@@ -1,4 +1,8 @@
+using System.Security.Cryptography;
+using System.Security.Cryptography.Xml;
+using System.Xml;
 using System.Xml.Linq;
+using System.Xml.Schema;
 using HotelDruid.Compliance.Italy;
 using HotelDruid.Shared.Compliance;
 using HotelDruid.Shared.Configuration;
@@ -139,8 +143,30 @@ public sealed class ItalyDeferredTests
 
         var xml = XDocument.Parse(doc.Content);
         Assert.Equal("COR10", xml.Root!.Attribute("versione")?.Value);
-        Assert.Contains("12345678901", doc.Content);
+        Assert.Equal("12345678901", doc.Summary["vatNumber"]);
         Assert.Contains("RT-VA-0001", doc.Content);
+
+        // Validate against official Agenzia delle Entrate CorrispettiviTypes_v1.0.xsd
+        // (Attach an enveloped test ds:Signature because live RT hardware signs the DatiCorrispettivi payload)
+        var signedDoc = new XmlDocument { PreserveWhitespace = true };
+        signedDoc.LoadXml(doc.Content);
+        using (var rsa = RSA.Create(2048))
+        {
+            var signedXml = new SignedXml(signedDoc) { SigningKey = rsa };
+            var reference = new Reference("") { DigestMethod = SignedXml.XmlDsigSHA256Url };
+            reference.AddTransform(new XmlDsigEnvelopedSignatureTransform());
+            signedXml.AddReference(reference);
+            signedXml.ComputeSignature();
+            signedDoc.DocumentElement!.AppendChild(signedDoc.ImportNode(signedXml.GetXml(), true));
+        }
+
+        var schemaDir = Path.Combine(AppContext.BaseDirectory, "Schemas");
+        var schemas = new XmlSchemaSet { XmlResolver = new XmlUrlResolver() };
+        schemas.Add(null, Path.Combine(schemaDir, "CorrispettiviTypes_v1.0.xsd"));
+        var xsdErrors = new List<string>();
+        var xSigned = XDocument.Parse(signedDoc.OuterXml);
+        xSigned.Validate(schemas, (_, e) => xsdErrors.Add(e.Message));
+        Assert.Empty(xsdErrors);
 
         // Missing VAT table => refused ("empty is empty")
         var noVat = _pack.ValidateObligation(ItalyComplianceRegistration.CorrispettiviObligationId, ctx with { VatRateTable = null });

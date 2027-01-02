@@ -34,6 +34,14 @@ public sealed class SpainTicketBaiSettingsDto
     public string? SignerProvider { get; set; } = "simulator-dry-run";
     /// <summary>For Bizkaia only: include BATUZ LROE (Libro Registro de Operaciones Económicas) summary metadata.</summary>
     public bool BatuzLroeEnabled { get; set; } = true;
+    /// <summary>Path to PKCS#12 (.pfx/.p12) X.509 signing certificate for SignerProvider = "x509-xades-epes".</summary>
+    public string? CertificatePath { get; set; }
+    /// <summary>Optional password for CertificatePath (prefer CertificatePasswordEnvVar in production).</summary>
+    public string? CertificatePassword { get; set; }
+    /// <summary>Optional environment variable name holding the PKCS#12 certificate password.</summary>
+    public string? CertificatePasswordEnvVar { get; set; }
+    /// <summary>Optional SHA-256 base64 override for the provincial TicketBAI signature policy document hash.</summary>
+    public string? PolicyHashOverride { get; set; }
 }
 
 public sealed class SpainHospedajesSettingsDto

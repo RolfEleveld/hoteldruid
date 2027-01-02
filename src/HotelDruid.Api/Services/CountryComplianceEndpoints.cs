@@ -78,12 +78,11 @@ public static class CountryComplianceEndpoints
             string documentId,
             CountryComplianceService service) =>
         {
-            var found = await service.GetDocumentAsync(countryCode, documentId);
+            var found = await service.GetDocumentBytesAsync(countryCode, documentId);
             if (found is null)
                 return Results.NotFound(new { error = $"Compliance document '{documentId}' not found." });
 
-            var (record, content) = found.Value;
-            var bytes = System.Text.Encoding.UTF8.GetBytes(content);
+            var (record, bytes) = found.Value;
             return Results.File(bytes, record.ContentType, record.FileName);
         }).WithName("DownloadComplianceDocument");
 

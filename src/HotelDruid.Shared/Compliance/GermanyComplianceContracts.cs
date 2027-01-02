@@ -23,9 +23,9 @@ public sealed class GermanyKassenSichVSettingsDto
     /// <summary>Hardware/software serial number of the electronic recording system (Seriennummer Kasse).</summary>
     public string? CashRegisterSerialNumber { get; set; }
     /// <summary>Manufacturer / brand of the cash register (for ELSTER § 146a Abs. 4 AO registration).</summary>
-    public string? CashRegisterBrand { get; set; } = "HotelDruid";
+    public string? CashRegisterBrand { get; set; }
     /// <summary>Model name of the cash register.</summary>
-    public string? CashRegisterModel { get; set; } = "HotelDruid POS";
+    public string? CashRegisterModel { get; set; }
     /// <summary>German tax number (Steuernummer) for ELSTER § 146a Abs. 4 AO Mitteilung.</summary>
     public string? TaxNumber { get; set; }
     /// <summary>Optional German VAT ID (USt-IdNr.).</summary>
@@ -243,6 +243,10 @@ public static partial class GermanyComplianceRegistration
             return "KassenSichV requires ClientId (Kassen-ID).";
         if (string.IsNullOrWhiteSpace(settings.CashRegisterSerialNumber))
             return "KassenSichV requires CashRegisterSerialNumber.";
+        if (string.IsNullOrWhiteSpace(settings.CashRegisterBrand))
+            return "KassenSichV requires CashRegisterBrand (Hersteller / KASSE_BRAND).";
+        if (string.IsNullOrWhiteSpace(settings.CashRegisterModel))
+            return "KassenSichV requires CashRegisterModel (Modell / KASSE_MODELL).";
         if (string.IsNullOrWhiteSpace(settings.TaxNumber))
             return "KassenSichV requires TaxNumber (Steuernummer) for DSFinV-K and ELSTER § 146a Abs. 4 AO.";
         if (string.IsNullOrWhiteSpace(settings.TseSerialNumber))

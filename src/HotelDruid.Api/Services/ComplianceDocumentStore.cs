@@ -216,6 +216,13 @@ public sealed class ComplianceDocumentStore(string dataRoot)
         File.Move(temp, path, overwrite: true);
     }
 
+    internal static void WriteAtomicBytes(string path, byte[] bytes)
+    {
+        var temp = path + ".tmp";
+        File.WriteAllBytes(temp, bytes);
+        File.Move(temp, path, overwrite: true);
+    }
+
     private static void Delete(string basePath)
     {
         File.Delete(basePath + ".payload");

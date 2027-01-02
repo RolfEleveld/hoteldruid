@@ -10,4 +10,8 @@
     <ProjectReference Include="..\HotelDruid.Shared\HotelDruid.Shared.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="Resources\gdpdu-01-09-2004.dtd" />
+  </ItemGroup>
 </Project>
+

@@ -15,3 +15,10 @@ Optional Spanish hospitality compliance country pack. Ships in the standard Hote
 ## Deferred Items Update (TicketBAI — Basque Country)
 
 - **TicketBAI (`ticketbai-es`)**: Implemented as a mutually exclusive alternative to national AEAT VeriFactu for Basque Country hotels (**Araba/Álava**, **Bizkaia** with **BATUZ LROE** metadata, and **Gipuzkoa**). Generates chained TicketBAI v1.2 XML (`EncadenamientoFacturaAnterior`), XAdES-EPES signature block via pluggable `ITicketBaiSigner` (`DryRunTicketBaiSimulatorSigner`), TBAI identifier with CRC-8, and province-specific QR validation URLs, using dated runtime VAT table `ES.json#es-vat`. **Certificate & registration required for live filing**: requires a qualified digital certificate (Izenpe, FNMT, or Camerfirma) and a registered `LicenciaTBAI` with the competent Diputación Foral.
+
+### TicketBAI XAdES-EPES Signing
+- `X509TicketBaiXadesSigner` (`SignerProvider = "x509-xades-epes"`) produces real enveloped XAdES-EPES signatures via `System.Security.Cryptography.Xml` using the hotel's configured PKCS#12 certificate (`CertificatePath`, `CertificatePassword`/`CertificatePasswordEnvVar`), including `SigningTime`, `SigningCertificateV2`, and provincial `SignaturePolicyIdentifier` + `SigPolicyHash`.
+- **Signature Policy SHA-256 verification status**:
+  - **Araba** (`https://ticketbai.araba.eus/tbai/sinadura/`): verified (`4Vk3uExj7tGn9DyUCPDsV9HRmK6KZfYdRiW3StOjcQA=`).
+  - **Gipuzkoa** (`https://www.gipuzkoa.eus/TicketBAI/sinadura`): verified (`4LDJbY5hqHHHX858s9QV1P8yVGzo6H23P/iNRRv+PnQ=`).
+  - **Bizkaia** (`https://www.batuz.eus/fitxategiak/batuz/ticketbai/sinadura_elektronikoaren_zehaztapenak_especificaciones_de_la_firma_electronica_v1_0.pdf`): URI verified; SHA-256 hash **unverified** (portal blocks automated PDF download) and overridable via `PolicyHashOverride`.
