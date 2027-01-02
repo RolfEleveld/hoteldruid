@@ -11,9 +11,27 @@ namespace HotelDruid.Api.Services;
 /// Italy's FatturaPA and Austria's ebInterface are different files. This does not replace them.
 /// City tax is exported as VAT category E. Category O cannot share an invoice with standard-rated lines.
 /// </summary>
+public sealed record En16931Options(
+    bool XRechnungProfile = false,
+    string? BuyerReference = null,
+    string? SellerContactName = null,
+    string? SellerContactPhone = null,
+    string? SellerContactEmail = null,
+    string? SellerElectronicAddress = null,
+    string? BuyerElectronicAddress = null,
+    string? SellerTaxNumber = null,
+    string? PaymentMeansCode = null,
+    string? SellerIban = null,
+    string? PaymentTermsDescription = null,
+    DateOnly? DueDate = null);
+
 public static class En16931Invoice
 {
-    public static string Write(BillingIssuedSnapshotStorage snapshot)
+    public const string En16931GuidelineId = "urn:cen.eu:en16931:2017";
+    public const string XRechnung30GuidelineId = "urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0";
+    public const string PeppolBillingProcessId = "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0";
+
+    public static string Write(BillingIssuedSnapshotStorage snapshot, En16931Options? options = null)
     {
         var currency = string.IsNullOrWhiteSpace(snapshot.Currency) ? "EUR" : snapshot.Currency;
         var lines = snapshot.Lines.Count > 0
@@ -63,7 +81,8 @@ public static class En16931Invoice
             string.Equals(snapshot.Type, BillingDocumentType.CreditNote, StringComparison.OrdinalIgnoreCase) ? "381"
                 : string.Equals(snapshot.Type, BillingDocumentType.PrepaymentInvoice, StringComparison.OrdinalIgnoreCase) ? "386"
                 : "380",
-            snapshot.RelatedNumber);
+            snapshot.RelatedNumber,
+            options);
     }
 
     public static string Write(DocumentContext ctx)
@@ -136,6 +155,7 @@ public static class En16931Invoice
             prepaid,
             due,
             "380",
+            null,
             null);
     }
 
@@ -157,16 +177,56 @@ public static class En16931Invoice
         decimal prepaid,
         decimal due,
         string typeCode,
-        string? relatedNumber)
+        string? relatedNumber,
+        En16931Options? options)
     {
         XNamespace rsm = "urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100";
         XNamespace ram = "urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100";
         XNamespace udt = "urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100";
 
+        var isXRechnung = options?.XRechnungProfile == true;
         var settlement = new XElement(ram + "ApplicableHeaderTradeSettlement",
             new XElement(ram + "InvoiceCurrencyCode", currency));
+
+        if (!string.IsNullOrWhiteSpace(options?.PaymentMeansCode) || !string.IsNullOrWhiteSpace(options?.SellerIban) || isXRechnung)
+        {
+            var code = !string.IsNullOrWhiteSpace(options?.PaymentMeansCode)
+                ? options.PaymentMeansCode!.Trim()
+                : !string.IsNullOrWhiteSpace(options?.SellerIban) ? "58" : "30";
+            var pm = new XElement(ram + "SpecifiedTradeSettlementPaymentMeans",
+                new XElement(ram + "TypeCode", code));
+            if (!string.IsNullOrWhiteSpace(options?.SellerIban))
+            {
+                pm.Add(new XElement(ram + "PayeePartyCreditorFinancialAccount",
+                    new XElement(ram + "IBANID", options.SellerIban!.Replace(" ", "", StringComparison.Ordinal).ToUpperInvariant())));
+            }
+            settlement.Add(pm);
+        }
+
         foreach (var tax in taxes)
             settlement.Add(TradeTax(ram, tax));
+
+        settlement.Add(new XElement(ram + "BillingSpecifiedPeriod",
+            new XElement(ram + "StartDateTime",
+                new XElement(udt + "DateTimeString", new XAttribute("format", "102"), Compact(arrival))),
+            new XElement(ram + "EndDateTime",
+                new XElement(udt + "DateTimeString", new XAttribute("format", "102"), Compact(departure)))));
+
+        if (!string.IsNullOrWhiteSpace(options?.PaymentTermsDescription) || options?.DueDate is not null || isXRechnung)
+        {
+            var terms = new XElement(ram + "SpecifiedTradePaymentTerms");
+            if (!string.IsNullOrWhiteSpace(options?.PaymentTermsDescription))
+                terms.Add(new XElement(ram + "Description", options.PaymentTermsDescription!.Trim()));
+            else if (options?.DueDate is null)
+                terms.Add(new XElement(ram + "Description", "Payable upon receipt."));
+            if (options?.DueDate is DateOnly dueDate)
+            {
+                terms.Add(new XElement(ram + "DueDateDateTime",
+                    new XElement(udt + "DateTimeString", new XAttribute("format", "102"), Compact(dueDate))));
+            }
+            settlement.Add(terms);
+        }
+
         var summation = new XElement(ram + "SpecifiedTradeSettlementHeaderMonetarySummation",
             new XElement(ram + "LineTotalAmount", Money(lineTotal)),
             new XElement(ram + "TaxBasisTotalAmount", Money(taxBasis)),
@@ -182,13 +242,34 @@ public static class En16931Invoice
                 new XElement(ram + "IssuerAssignedID", relatedNumber)));
         }
 
+        var contextEl = new XElement(rsm + "ExchangedDocumentContext");
+        if (isXRechnung)
+        {
+            contextEl.Add(new XElement(ram + "BusinessProcessSpecifiedDocumentContextParameter",
+                new XElement(ram + "ID", PeppolBillingProcessId)));
+        }
+        contextEl.Add(new XElement(ram + "GuidelineSpecifiedDocumentContextParameter",
+            new XElement(ram + "ID", isXRechnung ? XRechnung30GuidelineId : En16931GuidelineId)));
+
+        var agreement = new XElement(ram + "ApplicableHeaderTradeAgreement");
+        if (!string.IsNullOrWhiteSpace(options?.BuyerReference))
+            agreement.Add(new XElement(ram + "BuyerReference", options.BuyerReference!.Trim()));
+        agreement.Add(Party(ram, "SellerTradeParty", seller,
+            contactName: options?.SellerContactName,
+            contactPhone: options?.SellerContactPhone,
+            contactEmail: options?.SellerContactEmail,
+            electronicAddress: options?.SellerElectronicAddress ?? options?.SellerContactEmail ?? seller?.Email,
+            taxNumberFallback: options?.SellerTaxNumber ?? seller?.TaxId,
+            includeElectronicAddress: isXRechnung || !string.IsNullOrWhiteSpace(options?.SellerElectronicAddress)));
+        agreement.Add(Party(ram, "BuyerTradeParty", buyer,
+            electronicAddress: options?.BuyerElectronicAddress ?? buyer?.Email,
+            includeElectronicAddress: isXRechnung || !string.IsNullOrWhiteSpace(options?.BuyerElectronicAddress)));
+
         var document = new XElement(rsm + "CrossIndustryInvoice",
             new XAttribute(XNamespace.Xmlns + "rsm", rsm),
             new XAttribute(XNamespace.Xmlns + "ram", ram),
             new XAttribute(XNamespace.Xmlns + "udt", udt),
-            new XElement(rsm + "ExchangedDocumentContext",
-                new XElement(ram + "GuidelineSpecifiedDocumentContextParameter",
-                    new XElement(ram + "ID", "urn:cen.eu:en16931:2017"))),
+            contextEl,
             new XElement(rsm + "ExchangedDocument",
                 new XElement(ram + "ID", number),
                 new XElement(ram + "TypeCode", string.IsNullOrWhiteSpace(typeCode) ? "380" : typeCode),
@@ -196,27 +277,20 @@ public static class En16931Invoice
                     new XElement(udt + "DateTimeString", new XAttribute("format", "102"), Compact(issueDate)))),
             new XElement(rsm + "SupplyChainTradeTransaction",
                 lines.Select((line, index) => Line(ram, index + 1, line, currency)),
-                new XElement(ram + "ApplicableHeaderTradeAgreement",
-                    Party(ram, "SellerTradeParty", seller),
-                    Party(ram, "BuyerTradeParty", buyer)),
-                Delivery(ram, udt, recipient, arrival, departure),
+                agreement,
+                Delivery(ram, udt, recipient, departure),
                 settlement));
 
         return new XDocument(new XDeclaration("1.0", "utf-8", null), document).ToString();
     }
 
-    private static XElement Delivery(XNamespace ram, XNamespace udt, BillingPartySnapshotStorage? recipient, DateOnly arrival, DateOnly departure)
+    private static XElement Delivery(XNamespace ram, XNamespace udt, BillingPartySnapshotStorage? recipient, DateOnly departure)
     {
         var delivery = new XElement(ram + "ApplicableHeaderTradeDelivery");
         if (recipient is not null && !string.IsNullOrWhiteSpace(recipient.Name))
             delivery.Add(Party(ram, "ShipToTradeParty", recipient));
         delivery.Add(new XElement(ram + "ActualDeliverySupplyChainEvent",
             new XElement(ram + "OccurrenceDateTime",
-                new XElement(udt + "DateTimeString", new XAttribute("format", "102"), Compact(departure)))));
-        delivery.Add(new XElement(ram + "BillingSpecifiedPeriod",
-            new XElement(ram + "StartDateTime",
-                new XElement(udt + "DateTimeString", new XAttribute("format", "102"), Compact(arrival))),
-            new XElement(ram + "EndDateTime",
                 new XElement(udt + "DateTimeString", new XAttribute("format", "102"), Compact(departure)))));
         return delivery;
     }
@@ -226,11 +300,11 @@ public static class En16931Invoice
         var quantity = line.Quantity <= 0 ? 1 : line.Quantity;
         var unit = BillingMoney.Round(line.Net / quantity, currency);
         var tax = new XElement(ram + "ApplicableTradeTax",
-            new XElement(ram + "TypeCode", "VAT"),
-            new XElement(ram + "CategoryCode", line.Category),
-            new XElement(ram + "RateApplicablePercent", Percent(line.Rate)));
+            new XElement(ram + "TypeCode", "VAT"));
         if (!string.IsNullOrWhiteSpace(line.ExemptionReason) && NeedsReason(line.Category))
             tax.Add(new XElement(ram + "ExemptionReason", line.ExemptionReason));
+        tax.Add(new XElement(ram + "CategoryCode", line.Category));
+        tax.Add(new XElement(ram + "RateApplicablePercent", Percent(line.Rate)));
 
         return new XElement(ram + "IncludedSupplyChainTradeLineItem",
             new XElement(ram + "AssociatedDocumentLineDocument",
@@ -252,16 +326,25 @@ public static class En16931Invoice
     {
         var element = new XElement(ram + "ApplicableTradeTax",
             new XElement(ram + "CalculatedAmount", Money(tax.Tax)),
-            new XElement(ram + "TypeCode", "VAT"),
-            new XElement(ram + "BasisAmount", Money(tax.Basis)),
-            new XElement(ram + "CategoryCode", tax.Category),
-            new XElement(ram + "RateApplicablePercent", Percent(tax.Rate)));
+            new XElement(ram + "TypeCode", "VAT"));
         if (!string.IsNullOrWhiteSpace(tax.ExemptionReason) && NeedsReason(tax.Category))
             element.Add(new XElement(ram + "ExemptionReason", tax.ExemptionReason));
+        element.Add(new XElement(ram + "BasisAmount", Money(tax.Basis)));
+        element.Add(new XElement(ram + "CategoryCode", tax.Category));
+        element.Add(new XElement(ram + "RateApplicablePercent", Percent(tax.Rate)));
         return element;
     }
 
-    private static XElement Party(XNamespace ram, string name, BillingPartySnapshotStorage? party)
+    private static XElement Party(
+        XNamespace ram,
+        string name,
+        BillingPartySnapshotStorage? party,
+        string? contactName = null,
+        string? contactPhone = null,
+        string? contactEmail = null,
+        string? electronicAddress = null,
+        string? taxNumberFallback = null,
+        bool includeElectronicAddress = false)
     {
         var address = new XElement(ram + "PostalTradeAddress");
         if (!string.IsNullOrWhiteSpace(party?.PostalCode))
@@ -274,12 +357,43 @@ public static class En16931Invoice
         address.Add(new XElement(ram + "CountryID", Country(party?.Country)));
 
         var element = new XElement(ram + name,
-            new XElement(ram + "Name", party?.Name ?? ""),
-            address);
+            new XElement(ram + "Name", party?.Name ?? ""));
+
+        if (!string.IsNullOrWhiteSpace(contactName) || !string.IsNullOrWhiteSpace(contactPhone) || !string.IsNullOrWhiteSpace(contactEmail))
+        {
+            var contact = new XElement(ram + "DefinedTradeContact");
+            if (!string.IsNullOrWhiteSpace(contactName))
+                contact.Add(new XElement(ram + "PersonName", contactName.Trim()));
+            if (!string.IsNullOrWhiteSpace(contactPhone))
+            {
+                contact.Add(new XElement(ram + "TelephoneUniversalCommunication",
+                    new XElement(ram + "CompleteNumber", contactPhone.Trim())));
+            }
+            if (!string.IsNullOrWhiteSpace(contactEmail))
+            {
+                contact.Add(new XElement(ram + "EmailURIUniversalCommunication",
+                    new XElement(ram + "URIID", contactEmail.Trim())));
+            }
+            element.Add(contact);
+        }
+
+        element.Add(address);
+
+        if (includeElectronicAddress && !string.IsNullOrWhiteSpace(electronicAddress))
+        {
+            element.Add(new XElement(ram + "URIUniversalCommunication",
+                new XElement(ram + "URIID", new XAttribute("schemeID", "EM"), electronicAddress.Trim())));
+        }
+
         if (!string.IsNullOrWhiteSpace(party?.VatNumber))
         {
             element.Add(new XElement(ram + "SpecifiedTaxRegistration",
                 new XElement(ram + "ID", new XAttribute("schemeID", "VA"), party.VatNumber)));
+        }
+        else if (!string.IsNullOrWhiteSpace(taxNumberFallback))
+        {
+            element.Add(new XElement(ram + "SpecifiedTaxRegistration",
+                new XElement(ram + "ID", new XAttribute("schemeID", "FC"), taxNumberFallback.Trim())));
         }
 
         return element;

@@ -68,6 +68,116 @@ public sealed class En16931ExportTests
         Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
     }
 
+    [Theory]
+    [InlineData("single")]
+    [InlineData("mixed")]
+    [InlineData("city")]
+    [InlineData("prepaid")]
+    [InlineData("credit")]
+    public void Generated_xrechnung_cii_passes_official_kosit_validator(string scenario)
+    {
+        var snapshot = scenario switch
+        {
+            "mixed" => GermanSnapshot(
+            [
+                Line("Übernachtung (7% USt)", 100m, 7.00m, 107.00m, BillingTaxCategory.Standard, 7m),
+                Line("Frühstück (19% USt)", 20m, 3.80m, 23.80m, BillingTaxCategory.Standard, 19m)
+            ]),
+            "city" => GermanSnapshot(
+            [
+                Line("Übernachtung", 100m, 7.00m, 107.00m, BillingTaxCategory.Standard, 7m),
+                CityTax(7.50m)
+            ]),
+            "prepaid" => GermanSnapshot(
+            [
+                Line("Übernachtung", 100m, 7.00m, 107.00m, BillingTaxCategory.Standard, 7m)
+            ], prepaid: 30m),
+            "credit" => GermanCreditSnapshot(),
+            _ => GermanSnapshot(
+            [
+                Line("Übernachtung", 100m, 7.00m, 107.00m, BillingTaxCategory.Standard, 7m)
+            ])
+        };
+
+        var options = new En16931Options(
+            XRechnungProfile: true,
+            BuyerReference: "991-12345-67",
+            SellerContactName: "Rezeption Hotel Lindenhof",
+            SellerContactPhone: "+49 30 1234567",
+            SellerContactEmail: "rezeption@hotel-lindenhof.example",
+            SellerElectronicAddress: "rezeption@hotel-lindenhof.example",
+            BuyerElectronicAddress: "buchhaltung@musterfirma.example",
+            PaymentMeansCode: "58",
+            SellerIban: "DE89370400440532013000",
+            PaymentTermsDescription: "Zahlbar innerhalb von 14 Tagen ohne Abzug.",
+            DueDate: new DateOnly(2026, 6, 29));
+
+        var xml = En16931Invoice.Write(snapshot, options);
+
+        // Always verify XRechnung 3.0 header & BR-DE structure
+        Assert.Contains(En16931Invoice.XRechnung30GuidelineId, xml);
+        Assert.Contains("<ram:BuyerReference>991-12345-67</ram:BuyerReference>", xml);
+        Assert.Contains("<ram:DefinedTradeContact>", xml);
+
+        // Also validate against EN 16931 CII Schematron
+        var enFailures = Validate(xml);
+        Assert.True(enFailures.Count == 0, "EN 16931 Schematron failed: " + string.Join(Environment.NewLine, enFailures));
+
+        // Run official KoSIT validator + XRechnung 3.0.2 configuration whenever provided (always set in CI)
+        var kositJar = Environment.GetEnvironmentVariable("KOSIT_VALIDATOR_JAR");
+        var kositDir = Environment.GetEnvironmentVariable("KOSIT_XRECHNUNG_DIR");
+        if (string.IsNullOrWhiteSpace(kositJar) || !File.Exists(kositJar) || string.IsNullOrWhiteSpace(kositDir) || !Directory.Exists(kositDir))
+            return;
+
+        var scenariosXml = Path.Combine(kositDir, "scenarios.xml");
+        Assert.True(File.Exists(scenariosXml), "KoSIT scenarios.xml missing in " + kositDir);
+
+        var folder = Path.Combine(Path.GetTempPath(), "kosit-xr-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        var invoicePath = Path.Combine(folder, $"xrechnung-{scenario}.xml");
+        File.WriteAllText(invoicePath, xml);
+        try
+        {
+            var start = new ProcessStartInfo
+            {
+                FileName = "java",
+                ArgumentList = { "-jar", kositJar, "-s", scenariosXml, "-r", kositDir, invoicePath },
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            };
+            using var process = Process.Start(start) ?? throw new InvalidOperationException("Java did not start.");
+            var stdout = process.StandardOutput.ReadToEnd();
+            var stderr = process.StandardError.ReadToEnd();
+            process.WaitForExit();
+            Assert.True(process.ExitCode == 0, $"KoSIT XRechnung validator failed (exit {process.ExitCode}) for '{scenario}': " + Environment.NewLine + stdout + Environment.NewLine + stderr);
+        }
+        finally
+        {
+            try { Directory.Delete(folder, recursive: true); } catch { }
+        }
+    }
+
+    private static BillingIssuedSnapshotStorage GermanSnapshot(List<BillingLineStorage> lines, decimal prepaid = 0)
+    {
+        var snap = Snapshot(lines, prepaid);
+        snap.Seller = Party("Hotel Lindenhof Berlin GmbH", "Unter den Linden 10", "10117", "Berlin", "DE", "DE123456789");
+        snap.Seller.Email = "rezeption@hotel-lindenhof.example";
+        snap.Payer = Party("Musterfirma GmbH", "Friedrichstraße 50", "10117", "Berlin", "DE", "DE987654321");
+        snap.Payer.Email = "buchhaltung@musterfirma.example";
+        return snap;
+    }
+
+    private static BillingIssuedSnapshotStorage GermanCreditSnapshot()
+    {
+        var snap = GermanSnapshot([Line("Übernachtung", 100m, 7.00m, 107.00m, BillingTaxCategory.Standard, 7m)]);
+        snap.Type = BillingDocumentType.CreditNote;
+        snap.Number = "2026-GS-00001";
+        snap.RelatedNumber = "2026-00042";
+        snap.RelatedDocumentId = "inv-1";
+        snap.RelationType = BillingRelationType.CreditOf;
+        return snap;
+    }
+
     private static BillingIssuedSnapshotStorage CreditSnapshot()
     {
         var snapshot = Snapshot(

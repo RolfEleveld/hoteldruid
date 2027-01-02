@@ -533,12 +533,20 @@ public sealed class CountryComplianceService(
                 string.Equals(config?.Compliance?.Italy?.CityTax?.ReportingPeriod, "monthly", StringComparison.OrdinalIgnoreCase)
                     ? PreviousMonth(asOf)
                     : PreviousQuarter(asOf),
+            GermanyComplianceRegistration.MeldescheinObligationId => (asOf, asOf),
+            GermanyComplianceRegistration.BeherbergungsstatistikObligationId => PreviousMonth(asOf),
+            GermanyComplianceRegistration.CityTaxObligationId =>
+                string.Equals(config?.Compliance?.Germany?.CityTax?.ReportingPeriod, "monthly", StringComparison.OrdinalIgnoreCase)
+                    ? PreviousMonth(asOf)
+                    : PreviousQuarter(asOf),
             _ => (asOf, asOf)
         };
     }
 
     private static string? ResolveMunicipalityRateKey(SystemConfiguration config)
     {
+        if (string.Equals(config.CountryCode?.Trim(), "DE", StringComparison.OrdinalIgnoreCase))
+            return config.Compliance?.Germany?.CityTax?.MunicipalityProfile?.Trim().ToLowerInvariant();
         var itKey = config.Compliance?.Italy?.CityTax?.MunicipalityRateKey;
         if (!string.IsNullOrWhiteSpace(itKey)) return itKey;
         if (string.Equals(config.Compliance?.Italy?.CityTax?.CadastralCode?.Trim(), "H501", StringComparison.OrdinalIgnoreCase)

@@ -109,11 +109,17 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Download Saxon-HE for the EN 16931 schematron
+      - name: Download Saxon-HE and KoSIT XRechnung validator
         run: |
-          curl -fsSL -o "$RUNNER_TEMP/Saxon-HE.jar" https://repo1.maven.org/maven2/net/sf/saxon/Saxon-HE/12.5/Saxon-HE-12.5.jar
-          curl -fsSL -o "$RUNNER_TEMP/xmlresolver.jar" https://repo1.maven.org/maven2/org/xmlresolver/xmlresolver/5.2.2/xmlresolver-5.2.2.jar
+          curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/Saxon-HE.jar" https://repo1.maven.org/maven2/net/sf/saxon/Saxon-HE/12.5/Saxon-HE-12.5.jar
+          curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/xmlresolver.jar" https://repo1.maven.org/maven2/org/xmlresolver/xmlresolver/5.2.2/xmlresolver-5.2.2.jar
           echo "SAXON_HE_JAR=$RUNNER_TEMP/Saxon-HE.jar" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/kosit/xrechnung"
+          curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/kosit/validator-standalone.jar" https://github.com/itplr-kosit/validator/releases/download/v1.6.3/validator-1.6.3-standalone.jar
+          curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/kosit/xrechnung-config.zip" https://github.com/itplr-kosit/validator-configuration-xrechnung/releases/download/v2026-08-31/xrechnung-3.0.2-validator-configuration-2026-08-31.zip
+          unzip -o -q "$RUNNER_TEMP/kosit/xrechnung-config.zip" -d "$RUNNER_TEMP/kosit/xrechnung"
+          echo "KOSIT_VALIDATOR_JAR=$RUNNER_TEMP/kosit/validator-standalone.jar" >> "$GITHUB_ENV"
+          echo "KOSIT_XRECHNUNG_DIR=$RUNNER_TEMP/kosit/xrechnung" >> "$GITHUB_ENV"
 
       - name: Run the API, client, manager, MCP, and migration tests
         run: |
@@ -129,7 +135,8 @@ jobs:
             tests/HotelDruid.Channels.Host.Tests/HotelDruid.Channels.Host.Tests.csproj \
             tests/HotelDruid.Migration.Tests/HotelDruid.Migration.Tests.csproj \
             tests/HotelDruid.Billing.FatturaPA.Tests/HotelDruid.Billing.FatturaPA.Tests.csproj \
-            tests/HotelDruid.Compliance.Italy.Tests/HotelDruid.Compliance.Italy.Tests.csproj
+            tests/HotelDruid.Compliance.Italy.Tests/HotelDruid.Compliance.Italy.Tests.csproj \
+            tests/HotelDruid.Compliance.Germany.Tests/HotelDruid.Compliance.Germany.Tests.csproj
           do
             name=$(basename "$proj" .csproj)
             echo "Running $name"
@@ -250,13 +257,23 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Download Saxon-HE for the EN 16931 schematron
+      - name: Download Saxon-HE and KoSIT XRechnung validator
         shell: pwsh
         run: |
           $jar = Join-Path $env:RUNNER_TEMP "Saxon-HE.jar"
-          Invoke-WebRequest -Uri "https://repo1.maven.org/maven2/net/sf/saxon/Saxon-HE/12.5/Saxon-HE-12.5.jar" -OutFile $jar
-          Invoke-WebRequest -Uri "https://repo1.maven.org/maven2/org/xmlresolver/xmlresolver/5.2.2/xmlresolver-5.2.2.jar" -OutFile (Join-Path $env:RUNNER_TEMP "xmlresolver.jar")
+          Invoke-WebRequest -MaximumRetryCount 5 -RetryIntervalSec 3 -Uri "https://repo1.maven.org/maven2/net/sf/saxon/Saxon-HE/12.5/Saxon-HE-12.5.jar" -OutFile $jar
+          Invoke-WebRequest -MaximumRetryCount 5 -RetryIntervalSec 3 -Uri "https://repo1.maven.org/maven2/org/xmlresolver/xmlresolver/5.2.2/xmlresolver-5.2.2.jar" -OutFile (Join-Path $env:RUNNER_TEMP "xmlresolver.jar")
           "SAXON_HE_JAR=$jar" | Out-File -FilePath $env:GITHUB_ENV -Append
+          $kositRoot = Join-Path $env:RUNNER_TEMP "kosit"
+          $kositCfg = Join-Path $kositRoot "xrechnung"
+          New-Item -ItemType Directory -Force -Path $kositCfg | Out-Null
+          $kositJar = Join-Path $kositRoot "validator-standalone.jar"
+          $kositZip = Join-Path $kositRoot "xrechnung-config.zip"
+          Invoke-WebRequest -MaximumRetryCount 5 -RetryIntervalSec 3 -Uri "https://github.com/itplr-kosit/validator/releases/download/v1.6.3/validator-1.6.3-standalone.jar" -OutFile $kositJar
+          Invoke-WebRequest -MaximumRetryCount 5 -RetryIntervalSec 3 -Uri "https://github.com/itplr-kosit/validator-configuration-xrechnung/releases/download/v2026-08-31/xrechnung-3.0.2-validator-configuration-2026-08-31.zip" -OutFile $kositZip
+          Expand-Archive -Path $kositZip -DestinationPath $kositCfg -Force
+          "KOSIT_VALIDATOR_JAR=$kositJar" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "KOSIT_XRECHNUNG_DIR=$kositCfg" | Out-File -FilePath $env:GITHUB_ENV -Append
 
       - name: Run the Windows test script
         shell: pwsh

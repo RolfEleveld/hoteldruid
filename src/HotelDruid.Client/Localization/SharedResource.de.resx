@@ -2426,4 +2426,190 @@
   <data name="ComplianceIt.ManagerEmail" xml:space="preserve">
     <value>E-Mail Betreiber (PEO)</value>
   </data>
+  <data name="Nav.ComplianceGermany" xml:space="preserve">
+    <value>Compliance Deutschland</value>
+  </data>
+  <data name="ComplianceDe.Title" xml:space="preserve">
+    <value>Compliance-Paket Deutschland</value>
+  </data>
+  <data name="ComplianceDe.Subtitle" xml:space="preserve">
+    <value>Meldeschein (BMG §§ 29–30), Destatis/Länder Beherbergungsstatistik, E-Rechnung (XRechnung/ZUGFeRD) und kommunale Übernachtungssteuer/Kurtaxe.</value>
+  </data>
+  <data name="ComplianceDe.RunDue" xml:space="preserve">
+    <value>Fällige Meldungen ausführen</value>
+  </data>
+  <data name="ComplianceDe.Loading" xml:space="preserve">
+    <value>Lade Deutschland-Compliance-Konfiguration...</value>
+  </data>
+  <data name="ComplianceDe.SettingsHeader" xml:space="preserve">
+    <value>Aktivierung &amp; Pflichten-Einstellungen</value>
+  </data>
+  <data name="ComplianceDe.CountryCode" xml:space="preserve">
+    <value>Ländercode</value>
+  </data>
+  <data name="ComplianceDe.CountryCodePlaceholder" xml:space="preserve">
+    <value>DE</value>
+  </data>
+  <data name="ComplianceDe.EnablePack" xml:space="preserve">
+    <value>Compliance-Paket Deutschland aktivieren (erfordert Ländercode DE)</value>
+  </data>
+  <data name="ComplianceDe.MeldescheinTitle" xml:space="preserve">
+    <value>Meldeschein (§§ 29–30 BMG)</value>
+  </data>
+  <data name="ComplianceDe.MeldescheinHint" xml:space="preserve">
+    <value>Nur ausländische Gäste (deutsche Staatsangehörige seit 2025 befreit). 1 Jahr ab Abreise aufbewahren; binnen 3 Monaten vernichten.</value>
+  </data>
+  <data name="ComplianceDe.AccommodationName" xml:space="preserve">
+    <value>Name der Beherbergungsstätte</value>
+  </data>
+  <data name="ComplianceDe.LocalAuthority" xml:space="preserve">
+    <value>Zuständige Meldebehörde</value>
+  </data>
+  <data name="ComplianceDe.ElectronicProcedure" xml:space="preserve">
+    <value>Elektronisches Meldeverfahren erlauben (SCA / eID)</value>
+  </data>
+  <data name="ComplianceDe.BeherbTitle" xml:space="preserve">
+    <value>Beherbergungsstatistik</value>
+  </data>
+  <data name="ComplianceDe.BeherbHint" xml:space="preserve">
+    <value>Monatliche Destatis/Länder-Meldung (BeherbStatG, &gt;= 10 Betten; &gt;= 25 Zimmer inkl. Zimmerauslastung).</value>
+  </data>
+  <data name="ComplianceDe.ReportingNumber" xml:space="preserve">
+    <value>Berichtsnummer</value>
+  </data>
+  <data name="ComplianceDe.StateCode" xml:space="preserve">
+    <value>Bundesland (2-stellig)</value>
+  </data>
+  <data name="ComplianceDe.StateCodePlaceholder" xml:space="preserve">
+    <value>BE</value>
+  </data>
+  <data name="ComplianceDe.TotalBeds" xml:space="preserve">
+    <value>Angebotene Betten</value>
+  </data>
+  <data name="ComplianceDe.TotalRooms" xml:space="preserve">
+    <value>Angebotene Zimmer</value>
+  </data>
+  <data name="ComplianceDe.EInvoiceTitle" xml:space="preserve">
+    <value>E-Rechnung (EN 16931)</value>
+  </data>
+  <data name="ComplianceDe.EInvoiceHint" xml:space="preserve">
+    <value>Verknüpft HotelDruids EN-16931-CII-Export (XRechnung/ZUGFeRD, 8 Jahre Aufbewahrung nach § 147 AO).</value>
+  </data>
+  <data name="ComplianceDe.VatId" xml:space="preserve">
+    <value>USt-IdNr.</value>
+  </data>
+  <data name="ComplianceDe.VatIdPlaceholder" xml:space="preserve">
+    <value>DE123456789</value>
+  </data>
+  <data name="ComplianceDe.TaxNumber" xml:space="preserve">
+    <value>Steuernummer</value>
+  </data>
+  <data name="ComplianceDe.EInvoiceProfile" xml:space="preserve">
+    <value>Bevorzugtes Profil</value>
+  </data>
+  <data name="ComplianceDe.CityTaxTitle" xml:space="preserve">
+    <value>Übernachtungssteuer / Kurtaxe</value>
+  </data>
+  <data name="ComplianceDe.CityTaxHint" xml:space="preserve">
+    <value>Periodische kommunale CSV-Meldung (Berlin 7,5 % quartalsweise, Hamburg KTT, benutzerdefiniert/Kurtaxe; Bayern untersagt Bettensteuer).</value>
+  </data>
+  <data name="ComplianceDe.MunicipalityProfile" xml:space="preserve">
+    <value>Gemeindeprofil</value>
+  </data>
+  <data name="ComplianceDe.MunicipalityName" xml:space="preserve">
+    <value>Gemeindename</value>
+  </data>
+  <data name="ComplianceDe.ReportingPeriod" xml:space="preserve">
+    <value>Meldezeitraum</value>
+  </data>
+  <data name="ComplianceDe.SaveSettings" xml:space="preserve">
+    <value>Deutschland-Compliance speichern</value>
+  </data>
+  <data name="ComplianceDe.ObligationsHeader" xml:space="preserve">
+    <value>Pflichten &amp; Bereitschaft</value>
+  </data>
+  <data name="ComplianceDe.Obligation" xml:space="preserve">
+    <value>Pflicht</value>
+  </data>
+  <data name="ComplianceDe.Status" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="ComplianceDe.FormatDeadline" xml:space="preserve">
+    <value>Format &amp; Frist</value>
+  </data>
+  <data name="ComplianceDe.Missing" xml:space="preserve">
+    <value>Fehlend</value>
+  </data>
+  <data name="ComplianceDe.Actions" xml:space="preserve">
+    <value>Aktionen</value>
+  </data>
+  <data name="ComplianceDe.Active" xml:space="preserve">
+    <value>Aktiv</value>
+  </data>
+  <data name="ComplianceDe.Misconfigured" xml:space="preserve">
+    <value>Unvollständig</value>
+  </data>
+  <data name="ComplianceDe.Inactive" xml:space="preserve">
+    <value>Inaktiv</value>
+  </data>
+  <data name="ComplianceDe.Validate" xml:space="preserve">
+    <value>Prüfen</value>
+  </data>
+  <data name="ComplianceDe.Generate" xml:space="preserve">
+    <value>Erzeugen</value>
+  </data>
+  <data name="ComplianceDe.LinkedEInvoice" xml:space="preserve">
+    <value>Nutzt EN-16931-Export der Abrechnung</value>
+  </data>
+  <data name="ComplianceDe.MissingHeader" xml:space="preserve">
+    <value>Fehlende Pflichtangaben</value>
+  </data>
+  <data name="ComplianceDe.Entity" xml:space="preserve">
+    <value>Datensatz</value>
+  </data>
+  <data name="ComplianceDe.Field" xml:space="preserve">
+    <value>Feld</value>
+  </data>
+  <data name="ComplianceDe.Message" xml:space="preserve">
+    <value>Hinweis</value>
+  </data>
+  <data name="ComplianceDe.HistoryHeader" xml:space="preserve">
+    <value>Erzeugte Compliance-Dateien</value>
+  </data>
+  <data name="ComplianceDe.GeneratedAt" xml:space="preserve">
+    <value>Erstellt</value>
+  </data>
+  <data name="ComplianceDe.Period" xml:space="preserve">
+    <value>Zeitraum</value>
+  </data>
+  <data name="ComplianceDe.Records" xml:space="preserve">
+    <value>Einträge</value>
+  </data>
+  <data name="ComplianceDe.File" xml:space="preserve">
+    <value>Datei</value>
+  </data>
+  <data name="ComplianceDe.NoDocuments" xml:space="preserve">
+    <value>Noch keine Deutschland-Compliance-Dateien erstellt.</value>
+  </data>
+  <data name="ComplianceDe.SaveError" xml:space="preserve">
+    <value>Speichern fehlgeschlagen. Pflichtfelder und Ländercode DE prüfen.</value>
+  </data>
+  <data name="ComplianceDe.SaveSuccess" xml:space="preserve">
+    <value>Deutschland-Compliance-Einstellungen gespeichert.</value>
+  </data>
+  <data name="ComplianceDe.ValidationFailed" xml:space="preserve">
+    <value>Prüfung ergab {0} fehlende oder ungültige Angabe(n).</value>
+  </data>
+  <data name="ComplianceDe.ValidationPassed" xml:space="preserve">
+    <value>Prüfung ohne fehlende Angaben bestanden.</value>
+  </data>
+  <data name="ComplianceDe.GeneratedSuccess" xml:space="preserve">
+    <value>{0} erzeugt ({1} Einträge).</value>
+  </data>
+  <data name="ComplianceDe.GenerateError" xml:space="preserve">
+    <value>Datei konnte wegen fehlender Pflichtangaben nicht erzeugt werden.</value>
+  </data>
+  <data name="ComplianceDe.RunDueSuccess" xml:space="preserve">
+    <value>Fällige Meldungen ausgeführt ({0} Pflicht(en) verarbeitet).</value>
+  </data>
 </root>

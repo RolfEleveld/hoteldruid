@@ -1,0 +1,468 @@
+@page "/compliance/de"
+@using HotelDruid.Shared
+@using HotelDruid.Shared.Compliance
+@using HotelDruid.Shared.Configuration
+@using HotelDruid.Client.Services
+@using Microsoft.Extensions.Localization
+@inject ComplianceApiService ComplianceApi
+@inject IStringLocalizer<HotelDruid.Client.Localization.SharedResource> L
+
+<PageTitle>@L["ComplianceDe.Title"]</PageTitle>
+
+<div class="container-fluid py-3">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h2 class="mb-1">@L["ComplianceDe.Title"]</h2>
+            <p class="text-muted mb-0">@L["ComplianceDe.Subtitle"]</p>
+        </div>
+        @if (_status?.PackEnabled == true)
+        {
+            <button class="btn btn-outline-primary btn-sm" @onclick="RunDueAsync" disabled="@_busy">
+                @L["ComplianceDe.RunDue"]
+            </button>
+        }
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(_message))
+    {
+        <div class="alert @(_isError ? "alert-danger" : "alert-success") py-2">@_message</div>
+    }
+
+    @if (_loading)
+    {
+        <p class="text-muted">@L["ComplianceDe.Loading"]</p>
+    }
+    else
+    {
+        <div class="card mb-4">
+            <div class="card-header fw-semibold">@L["ComplianceDe.SettingsHeader"]</div>
+            <div class="card-body">
+                <div class="row g-3 mb-3">
+                    <div class="col-md-3">
+                        <label class="form-label">@L["ComplianceDe.CountryCode"]</label>
+                        <input class="form-control" @bind="_countryCode" maxlength="2" placeholder="@L["ComplianceDe.CountryCodePlaceholder"]" />
+                    </div>
+                    <div class="col-md-9 d-flex align-items-end">
+                        <div class="form-check">
+                            <input id="de-pack-enabled" type="checkbox" class="form-check-input" @bind="_deEnabled" />
+                            <label class="form-check-label fw-semibold" for="de-pack-enabled">@L["ComplianceDe.EnablePack"]</label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row g-3">
+                    <div class="col-lg-3">
+                        <div class="border rounded p-3 h-100">
+                            <div class="form-check mb-2">
+                                <input id="de-meldeschein" type="checkbox" class="form-check-input" @bind="_meldeschein.Enabled" />
+                                <label class="form-check-label fw-semibold" for="de-meldeschein">@L["ComplianceDe.MeldescheinTitle"]</label>
+                            </div>
+                            <p class="small text-muted">@L["ComplianceDe.MeldescheinHint"]</p>
+                            <div class="mb-2">
+                                <label class="form-label small">@L["ComplianceDe.AccommodationName"]</label>
+                                <input class="form-control form-control-sm" @bind="_meldeschein.AccommodationName" />
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label small">@L["ComplianceDe.LocalAuthority"]</label>
+                                <input class="form-control form-control-sm" @bind="_meldeschein.LocalAuthorityName" />
+                            </div>
+                            <div class="form-check mb-0">
+                                <input id="de-meldeschein-elec" type="checkbox" class="form-check-input" @bind="_meldeschein.ElectronicProcedureEnabled" />
+                                <label class="form-check-label small" for="de-meldeschein-elec">@L["ComplianceDe.ElectronicProcedure"]</label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-lg-3">
+                        <div class="border rounded p-3 h-100">
+                            <div class="form-check mb-2">
+                                <input id="de-beherb" type="checkbox" class="form-check-input" @bind="_beherb.Enabled" />
+                                <label class="form-check-label fw-semibold" for="de-beherb">@L["ComplianceDe.BeherbTitle"]</label>
+                            </div>
+                            <p class="small text-muted">@L["ComplianceDe.BeherbHint"]</p>
+                            <div class="mb-2">
+                                <label class="form-label small">@L["ComplianceDe.ReportingNumber"]</label>
+                                <input class="form-control form-control-sm" @bind="_beherb.ReportingNumber" />
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label small">@L["ComplianceDe.StateCode"]</label>
+                                <input class="form-control form-control-sm" @bind="_beherb.StateCode" maxlength="2" placeholder="@L["ComplianceDe.StateCodePlaceholder"]" />
+                            </div>
+                            <div class="row g-2 mb-0">
+                                <div class="col-6">
+                                    <label class="form-label small">@L["ComplianceDe.TotalBeds"]</label>
+                                    <input type="number" class="form-control form-control-sm" @bind="_beherb.TotalBeds" />
+                                </div>
+                                <div class="col-6">
+                                    <label class="form-label small">@L["ComplianceDe.TotalRooms"]</label>
+                                    <input type="number" class="form-control form-control-sm" @bind="_beherb.TotalRooms" />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-lg-3">
+                        <div class="border rounded p-3 h-100">
+                            <div class="form-check mb-2">
+                                <input id="de-einvoice" type="checkbox" class="form-check-input" @bind="_einvoice.Enabled" />
+                                <label class="form-check-label fw-semibold" for="de-einvoice">@L["ComplianceDe.EInvoiceTitle"]</label>
+                            </div>
+                            <p class="small text-muted">@L["ComplianceDe.EInvoiceHint"]</p>
+                            <div class="mb-2">
+                                <label class="form-label small">@L["ComplianceDe.VatId"]</label>
+                                <input class="form-control form-control-sm" @bind="_einvoice.VatId" placeholder="@L["ComplianceDe.VatIdPlaceholder"]" />
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label small">@L["ComplianceDe.TaxNumber"]</label>
+                                <input class="form-control form-control-sm" @bind="_einvoice.TaxNumber" />
+                            </div>
+                            <div class="mb-0">
+                                <label class="form-label small">@L["ComplianceDe.EInvoiceProfile"]</label>
+                                <select class="form-select form-select-sm" @bind="_einvoice.Profile">
+                                    <option value="xrechnung-cii">XRechnung (CII)</option>
+                                    <option value="zugferd-en16931">ZUGFeRD (EN 16931)</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-lg-3">
+                        <div class="border rounded p-3 h-100">
+                            <div class="form-check mb-2">
+                                <input id="de-citytax" type="checkbox" class="form-check-input" @bind="_cityTax.Enabled" />
+                                <label class="form-check-label fw-semibold" for="de-citytax">@L["ComplianceDe.CityTaxTitle"]</label>
+                            </div>
+                            <p class="small text-muted">@L["ComplianceDe.CityTaxHint"]</p>
+                            <div class="mb-2">
+                                <label class="form-label small">@L["ComplianceDe.MunicipalityProfile"]</label>
+                                <select class="form-select form-select-sm" @bind="_cityTax.MunicipalityProfile">
+                                    <option value="berlin">Berlin (7.5%)</option>
+                                    <option value="hamburg">Hamburg (KTT)</option>
+                                    <option value="custom">Custom</option>
+                                    <option value="kurtaxe">Kurtaxe</option>
+                                </select>
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label small">@L["ComplianceDe.MunicipalityName"]</label>
+                                <input class="form-control form-control-sm" @bind="_cityTax.MunicipalityName" />
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label small">@L["ComplianceDe.TaxNumber"]</label>
+                                <input class="form-control form-control-sm" @bind="_cityTax.TaxNumber" />
+                            </div>
+                            <div class="mb-0">
+                                <label class="form-label small">@L["ComplianceDe.ReportingPeriod"]</label>
+                                <select class="form-select form-select-sm" @bind="_cityTax.ReportingPeriod">
+                                    <option value="quarterly">Quarterly</option>
+                                    <option value="monthly">Monthly</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-3">
+                    <button class="btn btn-primary" @onclick="SaveSettingsAsync" disabled="@_saving">
+                        @L["ComplianceDe.SaveSettings"]
+                    </button>
+                </div>
+            </div>
+        </div>
+    }
+
+    @if (_status?.PackEnabled == true)
+    {
+        <div class="card mb-4">
+            <div class="card-header fw-semibold d-flex justify-content-between align-items-center">
+                <span>@L["ComplianceDe.ObligationsHeader"]</span>
+                <div class="d-flex gap-2 align-items-center">
+                    <input type="date" class="form-control form-control-sm" @bind="_periodFrom" />
+                    <span>–</span>
+                    <input type="date" class="form-control form-control-sm" @bind="_periodTo" />
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>@L["ComplianceDe.Obligation"]</th>
+                            <th>@L["ComplianceDe.Status"]</th>
+                            <th>@L["ComplianceDe.FormatDeadline"]</th>
+                            <th>@L["ComplianceDe.Missing"]</th>
+                            <th>@L["ComplianceDe.Actions"]</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var obl in _status.Obligations)
+                        {
+                            <tr>
+                                <td>
+                                    <div class="fw-semibold">@obl.Name</div>
+                                    <div class="small text-muted">@obl.Description</div>
+                                </td>
+                                <td>
+                                    <span class="badge @(obl.Enabled ? (obl.Configured ? "bg-success" : "bg-warning text-dark") : "bg-secondary")">
+                                        @(obl.Enabled ? (obl.Configured ? L["ComplianceDe.Active"] : L["ComplianceDe.Misconfigured"]) : L["ComplianceDe.Inactive"])
+                                    </span>
+                                    @if (!string.IsNullOrWhiteSpace(obl.ConfigurationError))
+                                    {
+                                        <div class="small text-danger">@obl.ConfigurationError</div>
+                                    }
+                                </td>
+                                <td class="small">
+                                    <div><code>@obl.Delivery.Format</code></div>
+                                    <div class="text-muted">@obl.Delivery.DeadlineRule</div>
+                                </td>
+                                <td>
+                                    @if (obl.Enabled)
+                                    {
+                                        <span class="badge @(obl.MissingItemCount == 0 ? "bg-success" : "bg-danger")">@obl.MissingItemCount</span>
+                                    }
+                                </td>
+                                <td>
+                                    @if (obl.Enabled && !obl.LinkedExistingAddOn)
+                                    {
+                                        <button class="btn btn-outline-primary btn-sm me-1" @onclick="() => ValidateAsync(obl.ObligationId)">
+                                            @L["ComplianceDe.Validate"]
+                                        </button>
+                                        <button class="btn btn-primary btn-sm" @onclick="() => GenerateAsync(obl.ObligationId)">
+                                            @L["ComplianceDe.Generate"]
+                                        </button>
+                                    }
+                                    else if (obl.LinkedExistingAddOn)
+                                    {
+                                        <span class="small text-muted">@L["ComplianceDe.LinkedEInvoice"]</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        @if (_missingItems.Count > 0)
+        {
+            <div class="card border-danger mb-4">
+                <div class="card-header bg-danger text-white fw-semibold">@L["ComplianceDe.MissingHeader"] (@_missingItems.Count)</div>
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0">
+                        <thead>
+                            <tr>
+                                <th>@L["ComplianceDe.Obligation"]</th>
+                                <th>@L["ComplianceDe.Entity"]</th>
+                                <th>@L["ComplianceDe.Field"]</th>
+                                <th>@L["ComplianceDe.Message"]</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var item in _missingItems)
+                            {
+                                <tr>
+                                    <td><code>@item.ObligationId</code></td>
+                                    <td>@item.EntityLabel</td>
+                                    <td><code>@item.FieldKey</code></td>
+                                    <td>@item.Message</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+
+        <div class="card">
+            <div class="card-header fw-semibold">@L["ComplianceDe.HistoryHeader"]</div>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>@L["ComplianceDe.GeneratedAt"]</th>
+                            <th>@L["ComplianceDe.Obligation"]</th>
+                            <th>@L["ComplianceDe.Period"]</th>
+                            <th>@L["ComplianceDe.Records"]</th>
+                            <th>@L["ComplianceDe.File"]</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (_documents.Count == 0)
+                        {
+                            <tr><td colspan="5" class="text-muted text-center py-3">@L["ComplianceDe.NoDocuments"]</td></tr>
+                        }
+                        else
+                        {
+                            @foreach (var doc in _documents)
+                            {
+                                <tr>
+                                    <td class="small">@doc.GeneratedAtUtc.ToString("yyyy-MM-dd HH:mm") UTC</td>
+                                    <td><code>@doc.ObligationId</code></td>
+                                    <td class="small">@doc.PeriodFrom.ToString("yyyy-MM-dd") – @doc.PeriodTo.ToString("yyyy-MM-dd")</td>
+                                    <td>@doc.RecordCount</td>
+                                    <td>
+                                        <a class="btn btn-outline-secondary btn-sm"
+                                           href="@ComplianceApi.GetDownloadUrl("DE", doc.DocumentId)"
+                                           download="@doc.FileName">
+                                            @doc.FileName
+                                        </a>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private bool _loading = true;
+    private bool _saving;
+    private bool _busy;
+    private string? _message;
+    private bool _isError;
+
+    private SystemConfiguration? _config;
+    private string _countryCode = "DE";
+    private bool _deEnabled;
+    private GermanyMeldescheinSettingsDto _meldeschein = new();
+    private GermanyBeherbergungsstatistikSettingsDto _beherb = new();
+    private GermanyEInvoiceSettingsDto _einvoice = new();
+    private GermanyCityTaxSettingsDto _cityTax = new();
+
+    private CompliancePackStatusDto? _status;
+    private List<ComplianceDocumentRecord> _documents = new();
+    private List<ComplianceMissingItem> _missingItems = new();
+
+    private DateOnly _periodFrom = DateOnly.FromDateTime(DateTime.UtcNow);
+    private DateOnly _periodTo = DateOnly.FromDateTime(DateTime.UtcNow);
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        try
+        {
+            _config = await ComplianceApi.GetSystemConfigurationAsync() ?? new SystemConfiguration();
+            _countryCode = _config.CountryCode ?? "DE";
+            var de = _config.Compliance?.Germany;
+            _deEnabled = de?.Enabled == true;
+            _meldeschein = de?.Meldeschein ?? new GermanyMeldescheinSettingsDto();
+            _beherb = de?.Beherbergungsstatistik ?? new GermanyBeherbergungsstatistikSettingsDto();
+            _einvoice = de?.EInvoice ?? new GermanyEInvoiceSettingsDto();
+            _cityTax = de?.CityTax ?? new GermanyCityTaxSettingsDto();
+
+            _status = await ComplianceApi.GetPackStatusAsync("DE", _periodFrom, _periodTo);
+            _documents = await ComplianceApi.ListDocumentsAsync("DE");
+            _missingItems = _status?.Readiness?.MissingItems?.ToList() ?? new();
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task SaveSettingsAsync()
+    {
+        _saving = true;
+        _message = null;
+        try
+        {
+            _config ??= new SystemConfiguration();
+            _config.CountryCode = string.IsNullOrWhiteSpace(_countryCode) ? null : _countryCode.Trim().ToUpperInvariant();
+            _config.Compliance ??= new CountryComplianceSettingsDto();
+            _config.Compliance.Germany = new GermanyComplianceSettingsDto
+            {
+                Enabled = _deEnabled,
+                Meldeschein = _meldeschein,
+                Beherbergungsstatistik = _beherb,
+                EInvoice = _einvoice,
+                CityTax = _cityTax
+            };
+            if (_einvoice.Enabled)
+                _config.BusinessEInvoice = true;
+
+            var (ok, saveErr) = await ComplianceApi.SaveSystemConfigurationAsync(_config);
+            if (!ok)
+            {
+                _isError = true;
+                _message = saveErr ?? L["ComplianceDe.SaveError"];
+                return;
+            }
+            _isError = false;
+            _message = L["ComplianceDe.SaveSuccess"];
+            await LoadAsync();
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private async Task ValidateAsync(string obligationId)
+    {
+        _busy = true;
+        _message = null;
+        try
+        {
+            var (res, valErr) = await ComplianceApi.ValidateObligationAsync("DE", obligationId, _periodFrom, _periodTo);
+            _missingItems = res?.MissingItems?.ToList() ?? new();
+            if (valErr is not null) { _isError = true; _message = valErr; return; }
+            _isError = _missingItems.Count > 0;
+            _message = _isError
+                ? string.Format(L["ComplianceDe.ValidationFailed"], _missingItems.Count)
+                : L["ComplianceDe.ValidationPassed"];
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task GenerateAsync(string obligationId)
+    {
+        _busy = true;
+        _message = null;
+        try
+        {
+            var (doc, missing, err) = await ComplianceApi.GenerateObligationAsync("DE", obligationId, _periodFrom, _periodTo);
+            if (doc is not null)
+            {
+                _isError = false;
+                _missingItems.Clear();
+                _message = string.Format(L["ComplianceDe.GeneratedSuccess"], doc.FileName, doc.RecordCount);
+                _documents = await ComplianceApi.ListDocumentsAsync("DE");
+                _status = await ComplianceApi.GetPackStatusAsync("DE", _periodFrom, _periodTo);
+            }
+            else
+            {
+                _isError = true;
+                _missingItems = missing;
+                _message = err ?? L["ComplianceDe.GenerateError"];
+            }
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task RunDueAsync()
+    {
+        _busy = true;
+        _message = null;
+        try
+        {
+            var (res, runErr) = await ComplianceApi.RunDueAsync("DE", _periodTo);
+            _isError = runErr is not null;
+            _message = runErr ?? string.Format(L["ComplianceDe.RunDueSuccess"], res?.Results.Count ?? 0);
+            _documents = await ComplianceApi.ListDocumentsAsync("DE");
+            _status = await ComplianceApi.GetPackStatusAsync("DE", _periodFrom, _periodTo);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

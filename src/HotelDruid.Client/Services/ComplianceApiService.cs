@@ -87,6 +87,16 @@ public sealed class ComplianceApiService(HttpClient http)
         return await http.GetFromJsonAsync<List<ComplianceDocumentRecord>>(url) ?? [];
     }
 
+    public async Task<(ComplianceRunDueResult? Result, string? Error)> RunDueAsync(string countryCode, DateOnly? asOfDate = null)
+    {
+        using var resp = await http.PostAsJsonAsync(
+            $"/api/compliance/{Uri.EscapeDataString(countryCode)}/run-due",
+            new ComplianceRunDueRequest(asOfDate));
+        if (!resp.IsSuccessStatusCode)
+            return (null, await ReadErrorAsync(resp));
+        return (await resp.Content.ReadFromJsonAsync<ComplianceRunDueResult>(), null);
+    }
+
     public string GetDownloadUrl(string countryCode, string documentId)
         => $"/api/compliance/{Uri.EscapeDataString(countryCode)}/documents/{Uri.EscapeDataString(documentId)}";
 

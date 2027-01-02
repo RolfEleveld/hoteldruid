@@ -2426,4 +2426,190 @@
   <data name="ComplianceIt.ManagerEmail" xml:space="preserve">
     <value>Manager email (PEO)</value>
   </data>
+  <data name="Nav.ComplianceGermany" xml:space="preserve">
+    <value>Germany Compliance</value>
+  </data>
+  <data name="ComplianceDe.Title" xml:space="preserve">
+    <value>Germany Compliance Pack</value>
+  </data>
+  <data name="ComplianceDe.Subtitle" xml:space="preserve">
+    <value>Meldeschein (BMG §§ 29–30), Destatis/Länder Beherbergungsstatistik, E-Rechnung (XRechnung/ZUGFeRD), and municipal Übernachtungssteuer/Kurtaxe.</value>
+  </data>
+  <data name="ComplianceDe.RunDue" xml:space="preserve">
+    <value>Run due obligations</value>
+  </data>
+  <data name="ComplianceDe.Loading" xml:space="preserve">
+    <value>Loading Germany compliance configuration...</value>
+  </data>
+  <data name="ComplianceDe.SettingsHeader" xml:space="preserve">
+    <value>Activation &amp; Obligation Settings</value>
+  </data>
+  <data name="ComplianceDe.CountryCode" xml:space="preserve">
+    <value>Country code</value>
+  </data>
+  <data name="ComplianceDe.CountryCodePlaceholder" xml:space="preserve">
+    <value>DE</value>
+  </data>
+  <data name="ComplianceDe.EnablePack" xml:space="preserve">
+    <value>Enable Germany compliance pack (requires country code DE)</value>
+  </data>
+  <data name="ComplianceDe.MeldescheinTitle" xml:space="preserve">
+    <value>Meldeschein (§§ 29–30 BMG)</value>
+  </data>
+  <data name="ComplianceDe.MeldescheinHint" xml:space="preserve">
+    <value>Foreign guests only (German nationals exempt since 2025). Retain 1 year from departure; destroy within 3 months.</value>
+  </data>
+  <data name="ComplianceDe.AccommodationName" xml:space="preserve">
+    <value>Accommodation name</value>
+  </data>
+  <data name="ComplianceDe.LocalAuthority" xml:space="preserve">
+    <value>Local authority (Meldebehörde)</value>
+  </data>
+  <data name="ComplianceDe.ElectronicProcedure" xml:space="preserve">
+    <value>Allow electronic Meldeschein (SCA / eID)</value>
+  </data>
+  <data name="ComplianceDe.BeherbTitle" xml:space="preserve">
+    <value>Beherbergungsstatistik</value>
+  </data>
+  <data name="ComplianceDe.BeherbHint" xml:space="preserve">
+    <value>Monthly Destatis/Länder return (BeherbStatG, &gt;= 10 beds; &gt;= 25 rooms includes room occupancy).</value>
+  </data>
+  <data name="ComplianceDe.ReportingNumber" xml:space="preserve">
+    <value>Reporting number (Berichtsnummer)</value>
+  </data>
+  <data name="ComplianceDe.StateCode" xml:space="preserve">
+    <value>Federal state (2-letter)</value>
+  </data>
+  <data name="ComplianceDe.StateCodePlaceholder" xml:space="preserve">
+    <value>BE</value>
+  </data>
+  <data name="ComplianceDe.TotalBeds" xml:space="preserve">
+    <value>Offered beds</value>
+  </data>
+  <data name="ComplianceDe.TotalRooms" xml:space="preserve">
+    <value>Offered rooms</value>
+  </data>
+  <data name="ComplianceDe.EInvoiceTitle" xml:space="preserve">
+    <value>E-Rechnung (EN 16931)</value>
+  </data>
+  <data name="ComplianceDe.EInvoiceHint" xml:space="preserve">
+    <value>Links HotelDruid's EN 16931 CII invoice export (XRechnung/ZUGFeRD, 8-year AO § 147 retention).</value>
+  </data>
+  <data name="ComplianceDe.VatId" xml:space="preserve">
+    <value>German VAT ID (USt-IdNr.)</value>
+  </data>
+  <data name="ComplianceDe.VatIdPlaceholder" xml:space="preserve">
+    <value>DE123456789</value>
+  </data>
+  <data name="ComplianceDe.TaxNumber" xml:space="preserve">
+    <value>Tax number (Steuernummer)</value>
+  </data>
+  <data name="ComplianceDe.EInvoiceProfile" xml:space="preserve">
+    <value>Preferred profile</value>
+  </data>
+  <data name="ComplianceDe.CityTaxTitle" xml:space="preserve">
+    <value>Übernachtungssteuer / Kurtaxe</value>
+  </data>
+  <data name="ComplianceDe.CityTaxHint" xml:space="preserve">
+    <value>Periodic municipal CSV return (Berlin 7.5% quarterly, Hamburg KTT, custom/Kurtaxe; Bavaria prohibits Bettensteuer).</value>
+  </data>
+  <data name="ComplianceDe.MunicipalityProfile" xml:space="preserve">
+    <value>Municipality profile</value>
+  </data>
+  <data name="ComplianceDe.MunicipalityName" xml:space="preserve">
+    <value>Municipality name</value>
+  </data>
+  <data name="ComplianceDe.ReportingPeriod" xml:space="preserve">
+    <value>Reporting period</value>
+  </data>
+  <data name="ComplianceDe.SaveSettings" xml:space="preserve">
+    <value>Save Germany compliance settings</value>
+  </data>
+  <data name="ComplianceDe.ObligationsHeader" xml:space="preserve">
+    <value>Obligations &amp; Readiness</value>
+  </data>
+  <data name="ComplianceDe.Obligation" xml:space="preserve">
+    <value>Obligation</value>
+  </data>
+  <data name="ComplianceDe.Status" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="ComplianceDe.FormatDeadline" xml:space="preserve">
+    <value>Format &amp; Deadline</value>
+  </data>
+  <data name="ComplianceDe.Missing" xml:space="preserve">
+    <value>Missing</value>
+  </data>
+  <data name="ComplianceDe.Actions" xml:space="preserve">
+    <value>Actions</value>
+  </data>
+  <data name="ComplianceDe.Active" xml:space="preserve">
+    <value>Active</value>
+  </data>
+  <data name="ComplianceDe.Misconfigured" xml:space="preserve">
+    <value>Misconfigured</value>
+  </data>
+  <data name="ComplianceDe.Inactive" xml:space="preserve">
+    <value>Inactive</value>
+  </data>
+  <data name="ComplianceDe.Validate" xml:space="preserve">
+    <value>Validate</value>
+  </data>
+  <data name="ComplianceDe.Generate" xml:space="preserve">
+    <value>Generate</value>
+  </data>
+  <data name="ComplianceDe.LinkedEInvoice" xml:space="preserve">
+    <value>Uses Billing EN 16931 export</value>
+  </data>
+  <data name="ComplianceDe.MissingHeader" xml:space="preserve">
+    <value>Missing Required Data</value>
+  </data>
+  <data name="ComplianceDe.Entity" xml:space="preserve">
+    <value>Record</value>
+  </data>
+  <data name="ComplianceDe.Field" xml:space="preserve">
+    <value>Field</value>
+  </data>
+  <data name="ComplianceDe.Message" xml:space="preserve">
+    <value>Issue</value>
+  </data>
+  <data name="ComplianceDe.HistoryHeader" xml:space="preserve">
+    <value>Generated Compliance Files</value>
+  </data>
+  <data name="ComplianceDe.GeneratedAt" xml:space="preserve">
+    <value>Generated</value>
+  </data>
+  <data name="ComplianceDe.Period" xml:space="preserve">
+    <value>Period</value>
+  </data>
+  <data name="ComplianceDe.Records" xml:space="preserve">
+    <value>Records</value>
+  </data>
+  <data name="ComplianceDe.File" xml:space="preserve">
+    <value>File</value>
+  </data>
+  <data name="ComplianceDe.NoDocuments" xml:space="preserve">
+    <value>No Germany compliance files generated yet.</value>
+  </data>
+  <data name="ComplianceDe.SaveError" xml:space="preserve">
+    <value>Failed to save Germany compliance settings. Check required fields and country code DE.</value>
+  </data>
+  <data name="ComplianceDe.SaveSuccess" xml:space="preserve">
+    <value>Germany compliance settings saved.</value>
+  </data>
+  <data name="ComplianceDe.ValidationFailed" xml:space="preserve">
+    <value>Validation found {0} missing or invalid item(s).</value>
+  </data>
+  <data name="ComplianceDe.ValidationPassed" xml:space="preserve">
+    <value>Validation passed with no missing items.</value>
+  </data>
+  <data name="ComplianceDe.GeneratedSuccess" xml:space="preserve">
+    <value>Generated {0} ({1} records).</value>
+  </data>
+  <data name="ComplianceDe.GenerateError" xml:space="preserve">
+    <value>Could not generate file because required data is missing.</value>
+  </data>
+  <data name="ComplianceDe.RunDueSuccess" xml:space="preserve">
+    <value>Run-due completed ({0} obligation(s) processed).</value>
+  </data>
 </root>
