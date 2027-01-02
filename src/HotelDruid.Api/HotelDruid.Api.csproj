@@ -14,7 +14,6 @@
     <PackageReference Include="Microsoft.OpenApi" Version="2.13.1" />
     <PackageReference Include="ModelContextProtocol.AspNetCore" Version="2.4.1" />
     <PackageReference Include="QRCoder" Version="1.9.0" />
-    <PackageReference Include="miPDFlib" Version="1.11.1" />
   </ItemGroup>
 
   <ItemGroup>
@@ -42,6 +41,10 @@
       <Private>false</Private>
     </ProjectReference>
     <ProjectReference Include="..\HotelDruid.Compliance.Switzerland\HotelDruid.Compliance.Switzerland.csproj">
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <Private>false</Private>
+    </ProjectReference>
+    <ProjectReference Include="..\HotelDruid.Compliance.Austria\HotelDruid.Compliance.Austria.csproj">
       <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
       <Private>false</Private>
     </ProjectReference>
@@ -93,12 +96,32 @@
       <Output TaskParameter="TargetOutputs" ItemName="_GermanyComplianceAddOnOutput" />
     </MSBuild>
     <Copy SourceFiles="@(_GermanyComplianceAddOnOutput)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+    <!-- Pack dependencies (miPDFlib) ship beside the pack DLL so lazy loading resolves them. -->
+    <ItemGroup>
+    </ItemGroup>
+    <PropertyGroup>
+      <_GermanyComplianceAddOnOutputDir>@(_GermanyComplianceAddOnOutput->'%(RootDir)%(Directory)')</_GermanyComplianceAddOnOutputDir>
+    </PropertyGroup>
+    <ItemGroup>
+      <_GermanyComplianceAddOnOutputDeps Include="$(_GermanyComplianceAddOnOutputDir)*.dll" Exclude="@(_GermanyComplianceAddOnOutput);$(_GermanyComplianceAddOnOutputDir)HotelDruid.Shared.dll" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_GermanyComplianceAddOnOutputDeps)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
   </Target>
   <Target Name="CopyGermanyComplianceAddOnToPublish" AfterTargets="Publish">
     <MSBuild Projects="..\HotelDruid.Compliance.Germany\HotelDruid.Compliance.Germany.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration);RuntimeIdentifier=;SelfContained=false">
       <Output TaskParameter="TargetOutputs" ItemName="_GermanyComplianceAddOnPublish" />
     </MSBuild>
     <Copy SourceFiles="@(_GermanyComplianceAddOnPublish)" DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true" />
+    <!-- Pack dependencies (miPDFlib) ship beside the pack DLL so lazy loading resolves them. -->
+    <ItemGroup>
+    </ItemGroup>
+    <PropertyGroup>
+      <_GermanyComplianceAddOnPublishDir>@(_GermanyComplianceAddOnPublish->'%(RootDir)%(Directory)')</_GermanyComplianceAddOnPublishDir>
+    </PropertyGroup>
+    <ItemGroup>
+      <_GermanyComplianceAddOnPublishDeps Include="$(_GermanyComplianceAddOnPublishDir)*.dll" Exclude="@(_GermanyComplianceAddOnPublish);$(_GermanyComplianceAddOnPublishDir)HotelDruid.Shared.dll" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_GermanyComplianceAddOnPublishDeps)" DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true" />
   </Target>
   <Target Name="CopySpainComplianceAddOnToOutput" AfterTargets="Build">
     <MSBuild Projects="..\HotelDruid.Compliance.Spain\HotelDruid.Compliance.Spain.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration);RuntimeIdentifier=;SelfContained=false">
@@ -124,8 +147,21 @@
     </MSBuild>
     <Copy SourceFiles="@(_SwitzerlandComplianceAddOnPublish)" DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true" />
   </Target>
+  <Target Name="CopyAustriaComplianceAddOnToOutput" AfterTargets="Build">
+    <MSBuild Projects="..\HotelDruid.Compliance.Austria\HotelDruid.Compliance.Austria.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration);RuntimeIdentifier=;SelfContained=false">
+      <Output TaskParameter="TargetOutputs" ItemName="_AustriaComplianceAddOnOutput" />
+    </MSBuild>
+    <Copy SourceFiles="@(_AustriaComplianceAddOnOutput)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
+  <Target Name="CopyAustriaComplianceAddOnToPublish" AfterTargets="Publish">
+    <MSBuild Projects="..\HotelDruid.Compliance.Austria\HotelDruid.Compliance.Austria.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration);RuntimeIdentifier=;SelfContained=false">
+      <Output TaskParameter="TargetOutputs" ItemName="_AustriaComplianceAddOnPublish" />
+    </MSBuild>
+    <Copy SourceFiles="@(_AustriaComplianceAddOnPublish)" DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true" />
+  </Target>
+  <!-- Third-party license texts for bundled add-on dependencies (miPDFlib, DejaVu Sans) ship in the package. -->
   <ItemGroup>
-    <EmbeddedResource Include="Resources\DejaVuSans.ttf" LogicalName="HotelDruid.Api.Resources.DejaVuSans.ttf" />
+    <None Include="..\..\third-party-licenses\*" Link="third-party-licenses\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
 

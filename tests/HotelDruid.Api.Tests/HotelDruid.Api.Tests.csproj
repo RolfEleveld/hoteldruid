@@ -30,6 +30,9 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\HotelDruid.Api\HotelDruid.Api.csproj" />
+    <!-- Test-only: inspects the ZUGFeRD PDF produced by the German pack. The core API itself does not reference miPDFlib. -->
+    <ProjectReference Include="..\..\src\HotelDruid.Compliance.Germany\HotelDruid.Compliance.Germany.csproj" />
+    <PackageReference Include="miPDFlib" Version="1.11.1" />
     <ProjectReference Include="..\..\components\channels\HotelDruid.Channels\HotelDruid.Channels.csproj" />
     <ProjectReference Include="..\..\components\extensions\HotelDruid.Extensions.Tls\HotelDruid.Extensions.Tls.csproj" />
     <ProjectReference Include="..\..\tools\HotelDruid.Scenario\HotelDruid.Scenario.csproj" />
@@ -56,6 +59,16 @@
       <Output TaskParameter="TargetOutputs" ItemName="_GermanyComplianceTestAddOn" />
     </MSBuild>
     <Copy SourceFiles="@(_GermanyComplianceTestAddOn)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+    <!-- Pack dependencies (miPDFlib) ship beside the pack DLL so lazy loading resolves them. -->
+    <ItemGroup>
+    </ItemGroup>
+    <PropertyGroup>
+      <_GermanyComplianceTestAddOnDir>@(_GermanyComplianceTestAddOn->'%(RootDir)%(Directory)')</_GermanyComplianceTestAddOnDir>
+    </PropertyGroup>
+    <ItemGroup>
+      <_GermanyComplianceTestAddOnDeps Include="$(_GermanyComplianceTestAddOnDir)*.dll" Exclude="@(_GermanyComplianceTestAddOn);$(_GermanyComplianceTestAddOnDir)HotelDruid.Shared.dll" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_GermanyComplianceTestAddOnDeps)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
   </Target>
 
   <Target Name="CopySpainComplianceAddOnToTestOutput" AfterTargets="Build">
@@ -69,5 +82,11 @@
       <Output TaskParameter="TargetOutputs" ItemName="_SwitzerlandComplianceTestAddOn" />
     </MSBuild>
     <Copy SourceFiles="@(_SwitzerlandComplianceTestAddOn)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
+  <Target Name="CopyAustriaComplianceAddOnToTestOutput" AfterTargets="Build">
+    <MSBuild Projects="..\..\src\HotelDruid.Compliance.Austria\HotelDruid.Compliance.Austria.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration);RuntimeIdentifier=;SelfContained=false">
+      <Output TaskParameter="TargetOutputs" ItemName="_AustriaComplianceTestAddOn" />
+    </MSBuild>
+    <Copy SourceFiles="@(_AustriaComplianceTestAddOn)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
   </Target>
 </Project>

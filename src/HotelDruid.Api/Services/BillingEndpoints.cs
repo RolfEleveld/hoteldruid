@@ -1,5 +1,6 @@
 using HotelDruid.Api.Models;
 using HotelDruid.Shared;
+using HotelDruid.Shared.Compliance;
 
 namespace HotelDruid.Api.Services;
 
@@ -456,7 +457,9 @@ public static class BillingEndpoints
             string? format,
             BillingService billing,
             IDocumentRenderService renderer,
-            IKeyValueStore store) =>
+            IKeyValueStore store,
+            ISystemConfigurationStore configurationStore,
+            CountryComplianceLoader complianceLoader) =>
         {
             var document = await billing.GetDocumentAsync(id);
             if (document is null) return Results.NotFound();
@@ -490,12 +493,16 @@ public static class BillingEndpoints
                 var snapshot = await billing.GetIssuedSnapshotAsync(id);
                 if (snapshot is null)
                     return Results.NotFound();
-                var sysCfg = await store.GetAsync<HotelDruid.Shared.Configuration.SystemConfiguration>("system", "configuration");
+                var sysCfg = await configurationStore.GetAsync();
                 En16931Options? enOptions = null;
                 var deEInv = sysCfg?.Compliance?.Germany?.EInvoice;
                 var dePackActive = HotelDruid.Shared.Compliance.GermanyComplianceRegistration.IsPackEnabled(sysCfg) && deEInv?.Enabled == true;
-                var wantZugferd = string.Equals(format, "zugferd", StringComparison.OrdinalIgnoreCase)
-                    || (dePackActive && string.Equals(deEInv?.Profile, "zugferd-en16931", StringComparison.OrdinalIgnoreCase));
+                var zugferdRequested = string.Equals(format, "zugferd", StringComparison.OrdinalIgnoreCase);
+                if (zugferdRequested && !GermanyComplianceRegistration.IsPackEnabled(sysCfg))
+                    return Results.BadRequest(new { error = "ZUGFeRD PDF/A-3b is provided by the German compliance pack, which is not enabled for this hotel." });
+                var dePackEnabled = GermanyComplianceRegistration.IsPackEnabled(sysCfg);
+                var wantZugferd = dePackEnabled
+                    && (zugferdRequested || (dePackActive && string.Equals(deEInv?.Profile, "zugferd-en16931", StringComparison.OrdinalIgnoreCase)));
                 if (dePackActive)
                 {
                     enOptions = new En16931Options(
@@ -513,8 +520,20 @@ public static class BillingEndpoints
                 var safeNum = string.IsNullOrWhiteSpace(snapshot.Number) ? id : snapshot.Number;
                 if (wantZugferd)
                 {
-                    var pdfBytes = ZugferdPdfBuilder.Build(snapshot, enOptions);
-                    return Results.File(pdfBytes, "application/pdf", $"invoice-{safeNum}-zugferd.pdf");
+                    var zugferd = complianceLoader.GetDocumentRenderer(GermanyComplianceRegistration.CountryCode, "zugferd", sysCfg);
+                    if (zugferd is null)
+                        return Results.BadRequest(new { error = "The German compliance pack is enabled but its ZUGFeRD renderer is not available." });
+                    var pdfBytes = zugferd.Render(new ComplianceDocumentRenderRequest(
+                        ToComplianceInvoiceView(snapshot),
+                        En16931Invoice.Write(snapshot, enOptions),
+                        enOptions is null ? null : new ComplianceInvoiceRenderOptions(
+                            XRechnungProfile: enOptions.XRechnungProfile,
+                            BuyerReference: enOptions.BuyerReference,
+                            SellerTaxNumber: enOptions.SellerTaxNumber,
+                            SellerIban: enOptions.SellerIban,
+                            PaymentTermsDescription: enOptions.PaymentTermsDescription,
+                            DueDate: enOptions.DueDate)));
+                    return Results.File(pdfBytes, zugferd.ContentType, $"invoice-{safeNum}{zugferd.FileNameSuffix}");
                 }
                 var xml = En16931Invoice.Write(snapshot, enOptions);
                 return Results.File(System.Text.Encoding.UTF8.GetBytes(xml), "application/xml", $"invoice-{safeNum}.xml");
@@ -541,6 +560,27 @@ public static class BillingEndpoints
                 return Results.File(bytes, contentType);
             return Results.File(bytes, contentType, filename);
         }).HasRole(DeskRole.Administrator).WithName("RenderBillingDocument");
+    }
+
+    /// <summary>Maps the issued snapshot to the pack-neutral invoice view used by country pack document renderers.</summary>
+    internal static ComplianceInvoiceView ToComplianceInvoiceView(BillingIssuedSnapshotStorage snapshot)
+    {
+        static ComplianceInvoicePartyView? Party(BillingPartySnapshotStorage? p) => p is null ? null : new ComplianceInvoicePartyView(
+            p.Name, p.Street, p.StreetNumber, p.PostalCode, p.City, p.Country, p.VatNumber);
+        return new ComplianceInvoiceView(
+            DocumentId: snapshot.DocumentId,
+            Number: snapshot.Number,
+            Type: snapshot.Type,
+            Currency: snapshot.Currency,
+            IssuedUtc: snapshot.IssuedUtc,
+            Seller: Party(snapshot.Seller),
+            Payer: Party(snapshot.Payer),
+            Lines: snapshot.Lines.Select(l => new ComplianceInvoiceLine(l.Description, l.Net, l.Tax, l.Gross, l.TaxRate)).ToList(),
+            NetTotal: snapshot.NetTotal,
+            TaxTotal: snapshot.TaxTotal,
+            CityTaxTotal: snapshot.CityTaxTotal,
+            GrossTotal: snapshot.GrossTotal,
+            PrepaidAmount: snapshot.PrepaidAmount);
     }
 
     private static IResult Error(BillingException ex)
