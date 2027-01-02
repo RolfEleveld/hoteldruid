@@ -4,6 +4,7 @@ using System.Text.Json;
 using HotelDruid.Api.Services;
 using HotelDruid.Mcp;
 using HotelDruid.Shared;
+using HotelDruid.Shared.Compliance;
 using HotelDruid.Shared.Configuration;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -89,6 +90,7 @@ public sealed class McpCompactModeTests
             Assert.DoesNotContain("channels", areaIds);
             Assert.DoesNotContain("pat", areaIds);
             Assert.DoesNotContain("fatturapa", areaIds);
+            Assert.DoesNotContain("compliance-it", areaIds);
 
             foreach (var hidden in new[] { "pat_list_tokens", "fatturapa_download", "list_channels", "api_get_channels_status" })
             {
@@ -99,12 +101,17 @@ public sealed class McpCompactModeTests
                 Assert.Contains("disabled", Text(called), StringComparison.OrdinalIgnoreCase);
             }
 
+            var hiddenItaly = await compact.CallToolAsync("describe_action", new Dictionary<string, object?> { ["name"] = "compliance_it_validate" });
+            Assert.True(hiddenItaly.IsError == true, Text(hiddenItaly));
+            var refusedItaly = await compact.CallToolAsync("call_action", new Dictionary<string, object?> { ["name"] = "compliance_it_validate" });
+            Assert.True(refusedItaly.IsError == true, Text(refusedItaly));
+
             var disabledArea = await compact.CallToolAsync("search_actions", new Dictionary<string, object?> { ["area"] = "channels" });
             Assert.True(disabledArea.IsError == true, Text(disabledArea));
         }
 
         // Enable every add-on at runtime, same connection style, no restart.
-        await SaveConfigAsync(hotel.Desk, full: false, pat: true, channels: true, fattura: true);
+        await SaveConfigAsync(hotel.Desk, full: false, pat: true, channels: true, fattura: true, italyCompliance: true);
         await using var mcp = await ConnectAsync(hotel);
         await using var fullClient = await ConnectAsync(hotel, "mcp?mode=full");
         var fullNames = (await fullClient.ListToolsAsync()).Select(t => t.Name).ToHashSet(StringComparer.Ordinal);
@@ -113,6 +120,7 @@ public sealed class McpCompactModeTests
         Assert.Contains("channels", enabledAreas);
         Assert.Contains("pat", enabledAreas);
         Assert.Contains("fatturapa", enabledAreas);
+        Assert.Contains("compliance-it", enabledAreas);
 
         // Collect every action compact mode can find through search_actions, area by area, page by page.
         var discovered = new HashSet<string>(StringComparer.Ordinal);
@@ -311,7 +319,7 @@ public sealed class McpCompactModeTests
         return text;
     }
 
-    private static async Task SaveConfigAsync(HttpClient desk, bool full, bool pat, bool channels, bool fattura)
+    private static async Task SaveConfigAsync(HttpClient desk, bool full, bool pat, bool channels, bool fattura, bool italyCompliance = false)
     {
         var cfg = new SystemConfiguration
         {
@@ -322,7 +330,24 @@ public sealed class McpCompactModeTests
             McpToolListMode = full ? "full" : null,
             FatturaPa = fattura
                 ? new FatturaPaSettingsDto(Enabled: true, PartitaIva: "IT01234567897", SdiRegistrationId: "ABC1234")
-                : new FatturaPaSettingsDto(Enabled: false)
+                : new FatturaPaSettingsDto(Enabled: false),
+            CountryCode = italyCompliance ? "IT" : null,
+            Compliance = italyCompliance
+                ? new CountryComplianceSettingsDto
+                {
+                    Italy = new ItalyComplianceSettingsDto
+                    {
+                        Enabled = true,
+                        AlloggiatiWeb = new AlloggiatiWebSettingsDto
+                        {
+                            Enabled = true,
+                            StructureCode = "MI-00123",
+                            Username = "MI001234",
+                            DryRunOnly = true
+                        }
+                    }
+                }
+                : null
         };
         var response = await desk.PutAsJsonAsync("/api/system/configuration", cfg);
         Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());

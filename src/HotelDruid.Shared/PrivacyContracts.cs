@@ -183,7 +183,8 @@ public sealed record PrivacyClientFieldsDto(
     List<string>? Emails = null,
     string? TaxCode = null,
     string? VatNumber = null,
-    string? Notes = null);
+    string? Notes = null,
+    Dictionary<string, string>? ComplianceFields = null);
 
 public sealed record PrivacyDataLocationDto(
     string Category,

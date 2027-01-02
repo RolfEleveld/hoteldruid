@@ -17,10 +17,18 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Content Update="ComplianceSeedRates\*.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\HotelDruid.Shared\HotelDruid.Shared.csproj" />
     <ProjectReference Include="..\HotelDruid.Pat\HotelDruid.Pat.csproj" />
     <!-- Optional add-on: built with the API but not referenced, so it is never loaded unless enabled. -->
     <ProjectReference Include="..\HotelDruid.Billing.FatturaPA\HotelDruid.Billing.FatturaPA.csproj">
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <Private>false</Private>
+    </ProjectReference>
+    <ProjectReference Include="..\HotelDruid.Compliance.Italy\HotelDruid.Compliance.Italy.csproj">
       <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
       <Private>false</Private>
     </ProjectReference>
@@ -52,6 +60,20 @@
       <Output TaskParameter="TargetOutputs" ItemName="_FatturaPaAddOnPublish" />
     </MSBuild>
     <Copy SourceFiles="@(_FatturaPaAddOnPublish)" DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true" />
+  </Target>
+  <!-- Ship the optional Italy compliance pack beside the API in build and publish output, without referencing it. -->
+  <Target Name="CopyItalyComplianceAddOnToOutput" AfterTargets="Build">
+    <MSBuild Projects="..\HotelDruid.Compliance.Italy\HotelDruid.Compliance.Italy.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration);RuntimeIdentifier=;SelfContained=false">
+      <Output TaskParameter="TargetOutputs" ItemName="_ItalyComplianceAddOnOutput" />
+    </MSBuild>
+    <Copy SourceFiles="@(_ItalyComplianceAddOnOutput)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
+
+  <Target Name="CopyItalyComplianceAddOnToPublish" AfterTargets="Publish">
+    <MSBuild Projects="..\HotelDruid.Compliance.Italy\HotelDruid.Compliance.Italy.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration);RuntimeIdentifier=;SelfContained=false">
+      <Output TaskParameter="TargetOutputs" ItemName="_ItalyComplianceAddOnPublish" />
+    </MSBuild>
+    <Copy SourceFiles="@(_ItalyComplianceAddOnPublish)" DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true" />
   </Target>
 </Project>
 

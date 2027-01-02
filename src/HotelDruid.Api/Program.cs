@@ -174,6 +174,7 @@ builder.Services.AddSingleton<IntegrationEventService>();
 builder.Services.AddSingleton<IEventPublisher>(sp => sp.GetRequiredService<IntegrationEventService>());
 builder.Services.AddSingleton<IRetentionRuleProvider, CoreRetentionRuleProvider>();
 builder.Services.AddSingleton<PrivacyService>();
+builder.Services.AddSingleton(new ComplianceDocumentStore(resolvedDataRoot));
 builder.Services.AddSingleton<DataMaintenanceService>(sp => new DataMaintenanceService(
     sp.GetRequiredService<IKeyValueStore>(),
     sp.GetRequiredService<ILedgerRepository>(),
@@ -196,6 +197,22 @@ builder.Services.AddSingleton<BillingAddOnLoader>();
 builder.Services.AddSingleton<IEInvoiceFormat, FatturaPaAddOnFormat>();
 builder.Services.AddSingleton<IEInvoiceTransmissionService, FatturaPaAddOnTransmission>();
 builder.Services.AddSingleton<IMcpToolContributor, FatturaPaAddOnMcpContributor>();
+// Optional country compliance packs (e.g. Italy) are not referenced at compile time and stay unloaded
+// until the hotel's CountryCode and pack settings enable them.
+builder.Services.AddSingleton<ComplianceTaxRateService>();
+builder.Services.AddSingleton<CountryComplianceLoader>();
+builder.Services.AddSingleton<CountryComplianceService>(sp => new CountryComplianceService(
+    sp.GetRequiredService<CountryComplianceLoader>(),
+    sp.GetRequiredService<ISystemConfigurationStore>(),
+    sp.GetRequiredService<IKeyValueStore>(),
+    sp.GetRequiredService<IBillingClock>(),
+    resolvedDataRoot,
+    sp.GetService<IEventPublisher>(),
+    sp.GetService<ILogger<CountryComplianceService>>(),
+    sp.GetService<ComplianceTaxRateService>()));
+builder.Services.AddSingleton<IMcpToolContributor, CountryComplianceMcpContributor>();
+builder.Services.AddSingleton<IEventTypeContributor, CountryComplianceEventTypeContributor>();
+builder.Services.AddSingleton<IRetentionRuleProvider, CountryComplianceRetentionRuleProvider>();
 builder.Services.AddSingleton<ChannelCommissionService>();
 builder.Services.AddSingleton<CancellationPolicyService>();
 builder.Services.AddHostedService<BillingMigrationHostedService>();
@@ -568,6 +585,10 @@ app.MapPut("/api/system/configuration", async (HttpContext httpContext, SystemCo
     var fatturaPaError = FatturaPaRegistration.ValidateActivation(config.FatturaPa);
     if (fatturaPaError is not null)
         return Results.BadRequest(new { error = fatturaPaError });
+
+    var complianceError = config.Compliance?.Validate(config.CountryCode);
+    if (complianceError is not null)
+        return Results.BadRequest(new { error = complianceError });
 
     var previous = await configurationStore.GetAsync();
     config.AccountingStandard = chart.StandardId;
@@ -2018,7 +2039,21 @@ ClientFullDto ToClientFullDto(string id, ClientStorageModel s)
         s.Email ?? emails.ElementAtOrDefault(0), s.Email2 ?? emails.ElementAtOrDefault(1), s.Email3 ?? emails.ElementAtOrDefault(2),
         s.TaxCode, s.VatNumber, s.Notes, s.MaxOrderNumber, s.CompanionIds, s.DocumentsSent,
         s.CreatedAt, s.HostCreated, s.CreatedBy,
-        phones, emails, s.SecondNationality, s.CommissionPercent, s.DiscountPercent);
+        phones, emails, s.SecondNationality, s.CommissionPercent, s.DiscountPercent,
+        s.ComplianceFields is { Count: > 0 } ? new Dictionary<string, string>(s.ComplianceFields, StringComparer.OrdinalIgnoreCase) : null);
+}
+
+static Dictionary<string, string>? SanitizeComplianceFields(Dictionary<string, string>? fields)
+{
+    if (fields is null || fields.Count == 0)
+        return null;
+    var clean = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+    foreach (var kv in fields)
+    {
+        if (!string.IsNullOrWhiteSpace(kv.Key) && !string.IsNullOrWhiteSpace(kv.Value))
+            clean[kv.Key.Trim()] = kv.Value.Trim();
+    }
+    return clean.Count == 0 ? null : clean;
 }
 
 static List<string> GetCanonicalContactList(IEnumerable<string?>? values, params string?[] legacyValues)
@@ -2062,6 +2097,7 @@ app.MapPost("/api/clients", async (ClientFullDto request, IKeyValueStore store) 
         CommissionPercent = request.CommissionPercent, DiscountPercent = request.DiscountPercent,
         MaxOrderNumber = request.MaxOrderNumber, CompanionIds = request.CompanionIds,
         DocumentsSent = request.DocumentsSent, SecondNationality = request.SecondNationality,
+        ComplianceFields = SanitizeComplianceFields(request.ComplianceFields),
         CreatedAt = request.CreatedAt ?? DateTime.UtcNow,
         HostCreated = request.HostCreated, CreatedBy = request.CreatedBy
     };
@@ -2304,6 +2340,7 @@ app.MapPut("/api/clients/{id}", async (string id, ClientFullDto request, IKeyVal
         MaxOrderNumber = request.MaxOrderNumber, CompanionIds = request.CompanionIds,
         DocumentsSent = request.DocumentsSent,
         SecondNationality = request.SecondNationality,
+        ComplianceFields = SanitizeComplianceFields(request.ComplianceFields),
         CreatedAt = request.CreatedAt ?? existing.CreatedAt ?? DateTime.UtcNow,
         HostCreated = request.HostCreated ?? existing.HostCreated,
         CreatedBy = request.CreatedBy ?? existing.CreatedBy
@@ -5453,6 +5490,7 @@ BillingEndpoints.Map(app);
 PrivacyEndpoints.Map(app);
 MaintenanceEndpoints.Map(app);
 IntegrationEventEndpoints.Map(app);
+app.MapCountryComplianceEndpoints();
 
 static bool SamePolicy(CancellationPolicyDto left, CancellationPolicyDto right)
     => System.Text.Json.JsonSerializer.Serialize(CancellationPolicyEvaluator.Normalize(left))

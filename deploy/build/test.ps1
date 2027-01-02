@@ -35,6 +35,7 @@ $testProjects = @(
     'tests/HotelDruid.Channels.Tests/HotelDruid.Channels.Tests.csproj',
     'tests/HotelDruid.Channels.Host.Tests/HotelDruid.Channels.Host.Tests.csproj',
     'tests/HotelDruid.Billing.FatturaPA.Tests/HotelDruid.Billing.FatturaPA.Tests.csproj',
+    'tests/HotelDruid.Compliance.Italy.Tests/HotelDruid.Compliance.Italy.Tests.csproj',
     'tests/HotelDruid.Playwright.Tests/HotelDruid.Playwright.Tests.csproj'
 )
 

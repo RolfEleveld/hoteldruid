@@ -326,7 +326,8 @@ public sealed class ClientIndexKeyValueStoreDecorator : IKeyValueStore, IIndexed
             CreatedBy = source.CreatedBy,
         PrivacyErased = source.PrivacyErased,
         PrivacyErasedUtc = source.PrivacyErasedUtc,
-        AnonymousReference = source.AnonymousReference
+        AnonymousReference = source.AnonymousReference,
+        ComplianceFields = source.ComplianceFields is { Count: > 0 } ? new Dictionary<string, string>(source.ComplianceFields, StringComparer.OrdinalIgnoreCase) : null
         };
     }
 

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using HotelDruid.Shared;
+using HotelDruid.Shared.Compliance;
 
 namespace HotelDruid.Shared.Configuration
 {
@@ -49,6 +50,10 @@ namespace HotelDruid.Shared.Configuration
         public Dictionary<string, BillingDunningSettingsDto>? DunningByProperty { get; set; }
         /// <summary>Optional Italian FatturaPA add-on settings. Inactive until enabled with valid Partita IVA and SDI registration ID.</summary>
         public FatturaPaSettingsDto? FatturaPa { get; set; }
+        /// <summary>ISO 3166-1 alpha-2 country code for the hotel (e.g. "IT", "DE", "ES", "CH", "GB"). Empty disables country compliance packs.</summary>
+        public string? CountryCode { get; set; }
+        /// <summary>Optional per-country compliance add-on settings. Each pack stays unloaded and inactive until enabled for this hotel's country.</summary>
+        public CountryComplianceSettingsDto? Compliance { get; set; }
         /// <summary>MCP tools/list mode: "compact" (default; discovery tools plus ten desk tools) or "full" (every action listed). A ?mode= query on /mcp overrides it.</summary>
         public string? McpToolListMode { get; set; }
         /// <summary>Core GDPR privacy retention defaults. Country add-ons can contribute additional IRetentionRuleProvider rules.</summary>
