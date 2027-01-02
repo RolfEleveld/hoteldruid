@@ -52,7 +52,8 @@ public sealed class ComplianceTaxRatesApiTests : IAsyncLifetime
 
         // 2. Annual export (JSON & CSV)
         var exportJson = await _client.GetFromJsonAsync<ComplianceTaxRateBundle>("/api/compliance/IT/rates/export?format=json", Json);
-        Assert.Single(exportJson!.Tables);
+        Assert.Contains(exportJson!.Tables, t => t.MunicipalityKey == "roma-capitale");
+        Assert.Contains(exportJson!.Tables, t => t.MunicipalityKey == "it-vat");
         var exportCsv = await _client.GetStringAsync("/api/compliance/IT/rates/export?format=csv");
         Assert.Contains("roma-capitale", exportCsv);
         Assert.Contains("hotel-5", exportCsv);

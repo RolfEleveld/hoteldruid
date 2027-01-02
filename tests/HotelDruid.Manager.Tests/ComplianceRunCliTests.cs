@@ -45,4 +45,20 @@ public sealed class ComplianceRunCliTests
         await Assert.ThrowsAsync<InvalidOperationException>(() => ComplianceRunCli.RunAsync(http, "", "tok", "IT"));
         await Assert.ThrowsAsync<InvalidOperationException>(() => ComplianceRunCli.RunAsync(http, "https://hotel.local", "", "IT"));
     }
+
+    [Fact]
+    public async Task ComplianceRunCli_posts_rt_z_report_with_basic_pat_and_date()
+    {
+        var handler = new CapturingHandler();
+        using var http = new HttpClient(handler);
+
+        var result = await ComplianceRunCli.RunRtZReportAsync(http, "https://hotel.local/", "hd_pat_test", "2027-05-02");
+
+        Assert.NotNull(handler.LastRequest);
+        Assert.Equal(HttpMethod.Post, handler.LastRequest!.Method);
+        Assert.Equal("https://hotel.local/api/compliance/it/rt/z-report", handler.LastRequest.RequestUri!.ToString());
+        Assert.Equal("Basic", handler.LastRequest.Headers.Authorization!.Scheme);
+        Assert.Contains("2027-05-02", handler.LastBody!);
+        Assert.NotNull(result);
+    }
 }

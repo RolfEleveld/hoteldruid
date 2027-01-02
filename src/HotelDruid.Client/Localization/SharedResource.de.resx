@@ -2966,4 +2966,97 @@
   <data name="ComplianceCh.QrIbanPlaceholder" xml:space="preserve">
     <value>CH44 3199 9123 0008 8901 2</value>
   </data>
+  <data name="ComplianceIt.Rt.Title" xml:space="preserve">
+    <value>Registratore Telematico (RT) Fiskalkasse</value>
+  </data>
+  <data name="ComplianceIt.Rt.Hint" xml:space="preserve">
+    <value>Konfigurieren Sie ein lokales LAN-RT-Gerät für Bar-/Kartenbelege (Documento Commerciale). Verkäufe mit FatturaPA überspringen den RT automatisch. Ist ein RT aktiv, übermittelt das Gerät die Tages-Corrispettivi direkt an die Agenzia delle Entrate.</value>
+  </data>
+  <data name="ComplianceIt.Rt.Brand" xml:space="preserve">
+    <value>RT-Hersteller</value>
+  </data>
+  <data name="ComplianceIt.Rt.BrandSimulator" xml:space="preserve">
+    <value>Dry-Run-Simulator (Standard)</value>
+  </data>
+  <data name="ComplianceIt.Rt.Model" xml:space="preserve">
+    <value>Modell</value>
+  </data>
+  <data name="ComplianceIt.Rt.Transport" xml:space="preserve">
+    <value>Übertragung</value>
+  </data>
+  <data name="ComplianceIt.Rt.TransportSimulator" xml:space="preserve">
+    <value>Simulator (Dry-Run)</value>
+  </data>
+  <data name="ComplianceIt.Rt.TransportDirect" xml:space="preserve">
+    <value>Direktes HTTP (LAN)</value>
+  </data>
+  <data name="ComplianceIt.Rt.TransportBrowserRelay" xml:space="preserve">
+    <value>Browser-Relay (Cloud → Rezeption LAN)</value>
+  </data>
+  <data name="ComplianceIt.Rt.Matricola" xml:space="preserve">
+    <value>Geräte-Matricola (Seriennr.)</value>
+  </data>
+  <data name="ComplianceIt.Rt.Host" xml:space="preserve">
+    <value>Host / IP</value>
+  </data>
+  <data name="ComplianceIt.Rt.Port" xml:space="preserve">
+    <value>Port</value>
+  </data>
+  <data name="ComplianceIt.Rt.Operator" xml:space="preserve">
+    <value>Bedienercode</value>
+  </data>
+  <data name="ComplianceIt.Rt.DryRun" xml:space="preserve">
+    <value>Dry-Run-Modus</value>
+  </data>
+  <data name="ComplianceIt.Rt.AuthUsername" xml:space="preserve">
+    <value>Basic-Auth-Benutzername (optional)</value>
+  </data>
+  <data name="ComplianceIt.Rt.AuthPassword" xml:space="preserve">
+    <value>Basic-Auth-Passwort (in Secrets gespeichert)</value>
+  </data>
+  <data name="ComplianceIt.Rt.SavePassword" xml:space="preserve">
+    <value>Passwort speichern</value>
+  </data>
+  <data name="ComplianceIt.Rt.PasswordSaved" xml:space="preserve">
+    <value>Passwort gespeichert</value>
+  </data>
+  <data name="ComplianceIt.Rt.PasswordUpdated" xml:space="preserve">
+    <value>RT-Gerätepasswort im Secret-Speicher aktualisiert.</value>
+  </data>
+  <data name="ComplianceIt.Rt.DeptMappings" xml:space="preserve">
+    <value>MwSt. → RT-Reparto-Zuordnungen</value>
+  </data>
+  <data name="ComplianceIt.Rt.PaymentMappings" xml:space="preserve">
+    <value>Zahlungsart → Bar/Elektronisch (RT-POS-Kopplung)</value>
+  </data>
+  <data name="ComplianceIt.Rt.TenderCash" xml:space="preserve">
+    <value>Bar</value>
+  </data>
+  <data name="ComplianceIt.Rt.TenderElectronic" xml:space="preserve">
+    <value>Elektronisch (POS/Karte)</value>
+  </data>
+  <data name="ComplianceIt.Rt.ProbeStatus" xml:space="preserve">
+    <value>Gerätestatus prüfen</value>
+  </data>
+  <data name="ComplianceIt.Rt.TestPrint" xml:space="preserve">
+    <value>Testdruck</value>
+  </data>
+  <data name="ComplianceIt.Rt.DailyClosure" xml:space="preserve">
+    <value>Tagesabschluss (Z-Bericht)</value>
+  </data>
+  <data name="ComplianceIt.Rt.LastStatus" xml:space="preserve">
+    <value>Letzter Gerätestatus</value>
+  </data>
+  <data name="ComplianceIt.Rt.NoStatusYet" xml:space="preserve">
+    <value>Noch keine Statusprüfung aufgezeichnet.</value>
+  </data>
+  <data name="ComplianceIt.Rt.LastZReport" xml:space="preserve">
+    <value>Letzter Tagesabschluss (Z-Bericht)</value>
+  </data>
+  <data name="ComplianceIt.Rt.NoZReportYet" xml:space="preserve">
+    <value>Noch kein Z-Bericht aufgezeichnet.</value>
+  </data>
+  <data name="ComplianceIt.Rt.ActionDone" xml:space="preserve">
+    <value>RT-Befehl ausgeführt.</value>
+  </data>
 </root>

@@ -210,6 +210,15 @@ builder.Services.AddSingleton<CountryComplianceService>(sp => new CountryComplia
     sp.GetService<IEventPublisher>(),
     sp.GetService<ILogger<CountryComplianceService>>(),
     sp.GetService<ComplianceTaxRateService>()));
+builder.Services.AddSingleton<ItalyRtService>(sp => new ItalyRtService(
+    sp.GetRequiredService<CountryComplianceLoader>(),
+    sp.GetRequiredService<ISystemConfigurationStore>(),
+    sp.GetRequiredService<IKeyValueStore>(),
+    sp.GetRequiredService<ComplianceTaxRateService>(),
+    sp.GetRequiredService<IBillingClock>(),
+    resolvedDataRoot,
+    sp.GetService<IEventPublisher>(),
+    logger: sp.GetService<ILogger<ItalyRtService>>()));
 builder.Services.AddSingleton<IMcpToolContributor, CountryComplianceMcpContributor>();
 builder.Services.AddSingleton<IEventTypeContributor, CountryComplianceEventTypeContributor>();
 builder.Services.AddSingleton<IRetentionRuleProvider, CountryComplianceRetentionRuleProvider>();
@@ -5491,6 +5500,7 @@ PrivacyEndpoints.Map(app);
 MaintenanceEndpoints.Map(app);
 IntegrationEventEndpoints.Map(app);
 app.MapCountryComplianceEndpoints();
+app.MapItalyRtEndpoints();
 
 static bool SamePolicy(CancellationPolicyDto left, CancellationPolicyDto right)
     => System.Text.Json.JsonSerializer.Serialize(CancellationPolicyEvaluator.Normalize(left))

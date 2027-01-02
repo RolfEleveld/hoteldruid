@@ -37,3 +37,33 @@ No export ever invents placeholder names, addresses, or codes. Any missing or in
 ### Corrispettivi COR10 XSD Validation
 - Generated `DatiCorrispettivi` (`COR10`) XML is validated in automated tests against the official Agenzia delle Entrate `CorrispettiviTypes v1.0 (tracciato V 7.0)` XSD.
 - Missing `DeviceId` in `documento-commerciale-online` mode omits `<Dispositivo>` instead of inserting a placeholder.
+
+## Registratore Telematico (RT) Device Drivers
+
+All RT device drivers live strictly inside `HotelDruid.Compliance.Italy` and stay unloaded and inactive until both `Compliance.Italy.Enabled` and `Compliance.Italy.Rt.Enabled` are enabled for the hotel.
+
+### Supported RT Devices
+
+| Brand | Models | Transport | Browser Relay (Cloud → LAN) | Spec Verified | Implemented Operations | Notes |
+|---|---|---|---|---|---|---|
+| **Simulator** (`simulator`, default) | Dry-Run Simulator | In-process (`simulator`) | N/A | Simulator | Sale, Annulment/Refund, Z-Report, Status, Test Print | Default dry-run driver; deterministic simulated numbers, no network calls. |
+| **Epson** (`epson`) | FP-81 II RT, FP-90III RT | HTTP SOAP/XML (`http://<ip>/cgi-bin/fpmate.cgi`) | **Yes** (ePOS Fiscal Print CORS) | **Verified** | Sale, VOID/REFUND (`messageType="4"`), `printZReport`, `queryPrinterStatus`, non-fiscal test print | Parses `fiscalReceiptNumber` and `zRepNumber`. Spec: [Epson ePOS Fiscal Print](https://download.epson-biz.com/modules/pos/index.php?page=single_soft&cid=6456). |
+| **Custom** (`custom`) | K3 F RT, KUBE X F RT, Q3X F RT | Plain XML over HTTP (`http://<ip>/xml/printer.htm`, optional Basic Auth) | **Yes** | **Verified** | Sale, `beginRtDocAnnulment` (annulment & refund), `printZReport`, `queryPrinterStatus`, non-fiscal test print | Parses `fiscalDoc` and `nClose`. Spec: [Custom Fiscal Printers](https://www.custom.biz/en_GB/product/hardware/fiscal-printers). |
+| **RCH** (`rch`) | Print!F, Print!F RT | HTTP XML (`http://<ip>/service.cgi`, `<Service><cmd>...</cmd></Service>`) | **No** (CORS unverified) | **Partial / Unverified** | Sale (`=R<dept>/$<cents>/*<qty>/(<desc>)`, `=T<tender>/$<cents>`), Z-Report (`=C3`/`=C10`), Status (`=s`), test print | Refunds/annulments fail with a clear error until the official RCH RT annulment spec is verified; document-number response field is unverified. |
+| **Ditron** (`ditron`) | Ditron RT | XON/XOFF stream (stub) | **No** | **Unverified (dealer-only)** | Interface-only stub | XON/XOFF stream known only from open-source drivers; HTTP XML and RT annulment specs are dealer-only. |
+| **Olivetti** (`olivetti`) | Form 100, Form 200, Nettun@ | ELA over RS-232/LAN (stub) | **No** | **Unverified (dealer-only)** | Interface-only stub | No public HTTP API and RT annulment spec is dealer-only. |
+
+### What the Hotel Must Configure
+
+1. **Enable Italy pack & RT** on `/compliance/it`: select brand, model, transport (`simulator`, `direct-http`, or `browser-relay`), LAN IP/host, port, and certified **Matricola RT** (no placeholder values are injected; missing fields return HTTP 400).
+2. **Optional Basic Auth password** (e.g. Custom RT): saved via `PUT /api/compliance/it/rt/credentials` into `compliance/IT/rt/rt-secrets.json` — never stored in `SystemConfiguration`, never returned by GET endpoints, and never logged.
+3. **Department (Reparto) mappings**: map VAT categories from the runtime dated rate table (`IT.json#it-vat`) to RT department numbers (1–99).
+4. **Payment mappings & RT–POS Logical Pairing (L. 207/2024, Provv. 424470/2025, effective 5 March 2026)**:
+   - Map every payment method (`cash`, `card`, `pos`, etc.) to `tenderCategory: "cash"` or `"electronic"` plus the device's payment type code (e.g. Epson/Custom `0` cash, `2` electronic; RCH `1` cash, `4` electronic).
+   - The hotel must also complete the **logical RT–POS pairing** on the Agenzia delle Entrate *Fatture e Corrispettivi* portal (Provv. 424470/2025).
+5. **FatturaPA exemption**: sales already covered by an issued FatturaPA e-invoice automatically skip the RT (`Mode = "skipped"`).
+6. **Daily closure (Z-Report) & Corrispettivi**:
+   - While an RT is active, the RT transmits daily corrispettivi directly to Agenzia delle Entrate, so `run-due` skips automatic COR10 filing (manual COR10 XML generation remains available).
+   - Trigger the one-shot daily Z-report via the UI button on `/compliance/it`, `POST /api/compliance/it/rt/z-report`, or cron via `HotelDruid.Manager compliance-rt-close --url <url> --token <pat>` (no background timers).
+7. **Browser relay mode (cloud installs)**: for browser-capable brands (Epson, Custom), the API returns the exact XML command and target LAN URL; the reception desk browser posts it to the LAN RT and posts the raw XML response back to `POST /api/compliance/it/rt/relay/{relayId}/complete`.
+8. **Privacy & Retention**: B2C documenti commerciali carry no guest PII; RT receipt and Z-report records are subject to the 10-year Italian statutory accounting retention hold (Art. 2220 c.c. / D.Lgs. 127/2015).

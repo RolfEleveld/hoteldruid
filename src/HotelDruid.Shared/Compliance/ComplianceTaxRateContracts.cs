@@ -18,7 +18,7 @@ public sealed class ComplianceTaxRateTable
     public string Status { get; set; } = "verify";
     public string? SourceUrl { get; set; }
     public DateOnly? VerifiedOn { get; set; }
-    /// <summary>"quarterly", "semiannual", "monthly", or "annual".</summary>
+    /// <summary>"daily", "monthly", "quarterly", "semiannual", or "annual".</summary>
     public string FilingFrequency { get; set; } = "quarterly";
     public string DeadlineRule { get; set; } = "";
     public string? PortalName { get; set; }
@@ -162,8 +162,8 @@ public static class ComplianceTaxRateResolver
             errors.Add($"Table '{table.MunicipalityKey}': Status must be 'verify' or 'verified'.");
 
         var freq = (table.FilingFrequency ?? "").Trim().ToLowerInvariant();
-        if (freq is not ("quarterly" or "semiannual" or "monthly" or "annual"))
-            errors.Add($"Table '{table.MunicipalityKey}': FilingFrequency must be 'quarterly', 'semiannual', 'monthly', or 'annual'.");
+        if (freq is not ("daily" or "monthly" or "quarterly" or "semiannual" or "annual"))
+            errors.Add($"Table '{table.MunicipalityKey}': FilingFrequency must be 'daily', 'monthly', 'quarterly', 'semiannual', or 'annual'.");
 
         if (table.Periods is null || table.Periods.Count == 0)
         {

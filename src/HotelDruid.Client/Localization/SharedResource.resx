@@ -2966,4 +2966,97 @@
   <data name="ComplianceCh.QrIbanPlaceholder" xml:space="preserve">
     <value>CH44 3199 9123 0008 8901 2</value>
   </data>
+  <data name="ComplianceIt.Rt.Title" xml:space="preserve">
+    <value>Registratore Telematico (RT) Cash Register</value>
+  </data>
+  <data name="ComplianceIt.Rt.Hint" xml:space="preserve">
+    <value>Configure a local LAN RT device for cash/card B2C receipts (documento commerciale). Sales covered by FatturaPA skip the RT automatically. While RT is active, the device transmits daily corrispettivi directly to Agenzia delle Entrate.</value>
+  </data>
+  <data name="ComplianceIt.Rt.Brand" xml:space="preserve">
+    <value>RT Brand</value>
+  </data>
+  <data name="ComplianceIt.Rt.BrandSimulator" xml:space="preserve">
+    <value>Dry-Run Simulator (default)</value>
+  </data>
+  <data name="ComplianceIt.Rt.Model" xml:space="preserve">
+    <value>Model</value>
+  </data>
+  <data name="ComplianceIt.Rt.Transport" xml:space="preserve">
+    <value>Transport</value>
+  </data>
+  <data name="ComplianceIt.Rt.TransportSimulator" xml:space="preserve">
+    <value>Simulator (dry-run)</value>
+  </data>
+  <data name="ComplianceIt.Rt.TransportDirect" xml:space="preserve">
+    <value>Direct HTTP (LAN)</value>
+  </data>
+  <data name="ComplianceIt.Rt.TransportBrowserRelay" xml:space="preserve">
+    <value>Browser Relay (Cloud → Desk LAN)</value>
+  </data>
+  <data name="ComplianceIt.Rt.Matricola" xml:space="preserve">
+    <value>Device Matricola (Serial)</value>
+  </data>
+  <data name="ComplianceIt.Rt.Host" xml:space="preserve">
+    <value>Host / IP</value>
+  </data>
+  <data name="ComplianceIt.Rt.Port" xml:space="preserve">
+    <value>Port</value>
+  </data>
+  <data name="ComplianceIt.Rt.Operator" xml:space="preserve">
+    <value>Operator Code</value>
+  </data>
+  <data name="ComplianceIt.Rt.DryRun" xml:space="preserve">
+    <value>Dry-run mode</value>
+  </data>
+  <data name="ComplianceIt.Rt.AuthUsername" xml:space="preserve">
+    <value>Basic Auth Username (optional)</value>
+  </data>
+  <data name="ComplianceIt.Rt.AuthPassword" xml:space="preserve">
+    <value>Basic Auth Password (stored in secrets)</value>
+  </data>
+  <data name="ComplianceIt.Rt.SavePassword" xml:space="preserve">
+    <value>Save Password</value>
+  </data>
+  <data name="ComplianceIt.Rt.PasswordSaved" xml:space="preserve">
+    <value>Password saved</value>
+  </data>
+  <data name="ComplianceIt.Rt.PasswordUpdated" xml:space="preserve">
+    <value>RT device password updated in secrets store.</value>
+  </data>
+  <data name="ComplianceIt.Rt.DeptMappings" xml:space="preserve">
+    <value>VAT → RT Reparto Mappings</value>
+  </data>
+  <data name="ComplianceIt.Rt.PaymentMappings" xml:space="preserve">
+    <value>Payment → Cash/Electronic Mappings (RT-POS Pairing)</value>
+  </data>
+  <data name="ComplianceIt.Rt.TenderCash" xml:space="preserve">
+    <value>Cash</value>
+  </data>
+  <data name="ComplianceIt.Rt.TenderElectronic" xml:space="preserve">
+    <value>Electronic (POS/Card)</value>
+  </data>
+  <data name="ComplianceIt.Rt.ProbeStatus" xml:space="preserve">
+    <value>Check Device Status</value>
+  </data>
+  <data name="ComplianceIt.Rt.TestPrint" xml:space="preserve">
+    <value>Test Print</value>
+  </data>
+  <data name="ComplianceIt.Rt.DailyClosure" xml:space="preserve">
+    <value>Daily Closure (Z-Report)</value>
+  </data>
+  <data name="ComplianceIt.Rt.LastStatus" xml:space="preserve">
+    <value>Last Device Status</value>
+  </data>
+  <data name="ComplianceIt.Rt.NoStatusYet" xml:space="preserve">
+    <value>No status check recorded yet.</value>
+  </data>
+  <data name="ComplianceIt.Rt.LastZReport" xml:space="preserve">
+    <value>Last Daily Closure (Z-Report)</value>
+  </data>
+  <data name="ComplianceIt.Rt.NoZReportYet" xml:space="preserve">
+    <value>No Z-report recorded yet.</value>
+  </data>
+  <data name="ComplianceIt.Rt.ActionDone" xml:space="preserve">
+    <value>RT command completed.</value>
+  </data>
 </root>

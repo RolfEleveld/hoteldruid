@@ -366,6 +366,7 @@ public sealed class McpCompactModeTests
                     Italy = new ItalyComplianceSettingsDto
                     {
                         Enabled = true,
+                        Rt = new ItalyRtSettingsDto { Enabled = true, Brand = "simulator", Transport = "simulator" },
                         AlloggiatiWeb = new AlloggiatiWebSettingsDto
                         {
                             Enabled = true,

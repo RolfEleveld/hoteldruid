@@ -337,6 +337,7 @@ public sealed class ItalyComplianceSettingsDto
     public IstatStatisticsSettingsDto? Istat { get; set; }
     public ItalyCityTaxSettingsDto? CityTax { get; set; }
     public ItalyCorrispettiviSettingsDto? Corrispettivi { get; set; }
+    public ItalyRtSettingsDto? Rt { get; set; }
 }
 
 public sealed class ItalyCorrispettiviSettingsDto
@@ -446,6 +447,10 @@ public static partial class ItalyComplianceRegistration
         => config is not null
            && string.Equals(config.CountryCode?.Trim(), CountryCode, StringComparison.OrdinalIgnoreCase)
            && config.Compliance?.Italy?.Enabled == true;
+
+    public static bool IsRtEnabled(SystemConfiguration? config)
+        => IsPackEnabled(config)
+           && config!.Compliance?.Italy?.Rt?.Enabled == true;
 
     public static string? ValidateSettings(string? countryCode, ItalyComplianceSettingsDto? settings)
     {

@@ -243,6 +243,19 @@ public sealed class CountryComplianceService(
             if (obl.LinkedExistingAddOn || !pack.IsObligationEnabled(config, obl.ObligationId))
                 continue;
 
+            // When an Italy Registratore Telematico (RT) is active, the RT transmits daily corrispettivi
+            // directly to Agenzia delle Entrate; HotelDruid skips automatic COR10 filing while keeping
+            // manual COR10 XML generation available.
+            if (string.Equals(pack.CountryCode, ItalyComplianceRegistration.CountryCode, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(obl.ObligationId, ItalyComplianceRegistration.CorrispettiviObligationId, StringComparison.OrdinalIgnoreCase)
+                && ItalyComplianceRegistration.IsRtEnabled(config))
+            {
+                results.Add(new ComplianceRunDueItemResult(
+                    obl.ObligationId, "skipped-rt-active", null, null, 0, 0,
+                    "Skipped: active Registratore Telematico (RT) transmits daily corrispettivi directly to Agenzia delle Entrate. Manual COR10 XML export remains available."));
+                continue;
+            }
+
             var (from, to) = ComputeDuePeriod(obl.ObligationId, effectiveDate, config);
             try
             {

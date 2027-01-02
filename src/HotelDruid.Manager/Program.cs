@@ -91,6 +91,15 @@ try
             Console.WriteLine(output);
             break;
         }
+        case "compliance-rt-close":
+        {
+            var url = CliArgs.Option(args, "--url") ?? Environment.GetEnvironmentVariable("HOTELDRUID_URL") ?? "";
+            var token = CliArgs.Option(args, "--token") ?? Environment.GetEnvironmentVariable("HOTELDRUID_PAT") ?? "";
+            var date = CliArgs.Option(args, "--date") ?? CliArgs.Option(args, "--as-of");
+            var output = await ComplianceRunCli.RunRtZReportAsync(http, url, token, date, cancellation);
+            Console.WriteLine(output);
+            break;
+        }
         case "events-retry":
         {
             var url = CliArgs.Option(args, "--url") ?? Environment.GetEnvironmentVariable("HOTELDRUID_URL") ?? "";

@@ -6,6 +6,7 @@
 @using Microsoft.Extensions.Localization
 @inject ComplianceApiService Api
 @inject IStringLocalizer<HotelDruid.Client.Localization.SharedResource> L
+@inject IJSRuntime JS
 
 <PageTitle>@L["ComplianceIt.Title"]</PageTitle>
 
@@ -165,6 +166,193 @@
                             </div>
                         </div>
                     </div>
+                </div>
+
+
+                <hr />
+                <div class="border rounded p-3 mt-3">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <div class="form-check mb-0">
+                            <input id="it-rt-enabled" type="checkbox" class="form-check-input" @bind="_rt.Enabled" />
+                            <label class="form-check-label fw-semibold" for="it-rt-enabled">@L["ComplianceIt.Rt.Title"]</label>
+                        </div>
+                        <span class="badge @(_rtStatus?.RtEnabled == true ? "bg-success" : "bg-secondary")">
+                            @(_rtStatus?.RtEnabled == true ? L["ComplianceIt.Active"] : L["ComplianceIt.Inactive"])
+                        </span>
+                    </div>
+                    <p class="small text-muted mb-3">@L["ComplianceIt.Rt.Hint"]</p>
+
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-3">
+                            <label class="form-label small">@L["ComplianceIt.Rt.Brand"]</label>
+                            <select class="form-select form-select-sm" @bind="_rt.Brand">
+                                <option value="simulator">@L["ComplianceIt.Rt.BrandSimulator"]</option>
+                                <option value="epson">Epson (FP-81 II RT / FP-90III RT)</option>
+                                <option value="custom">Custom (K3 F RT / KUBE X F RT / Q3X F RT)</option>
+                                <option value="rch">RCH Print!F (partial)</option>
+                                <option value="ditron">Ditron (stub — dealer spec)</option>
+                                <option value="olivetti">Olivetti (stub — dealer spec)</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small">@L["ComplianceIt.Rt.Model"]</label>
+                            <input class="form-control form-control-sm" @bind="_rt.Model" />
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small">@L["ComplianceIt.Rt.Transport"]</label>
+                            <select class="form-select form-select-sm" @bind="_rt.Transport">
+                                <option value="simulator">@L["ComplianceIt.Rt.TransportSimulator"]</option>
+                                <option value="direct-http">@L["ComplianceIt.Rt.TransportDirect"]</option>
+                                <option value="browser-relay">@L["ComplianceIt.Rt.TransportBrowserRelay"]</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small">@L["ComplianceIt.Rt.Matricola"]</label>
+                            <input class="form-control form-control-sm" @bind="_rt.DeviceMatricola" />
+                        </div>
+                    </div>
+
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-3">
+                            <label class="form-label small">@L["ComplianceIt.Rt.Host"]</label>
+                            <input class="form-control form-control-sm" @bind="_rt.Host" />
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label small">@L["ComplianceIt.Rt.Port"]</label>
+                            <input type="number" class="form-control form-control-sm" @bind="_rt.Port" min="1" max="65535" />
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label small">@L["ComplianceIt.Rt.Operator"]</label>
+                            <input class="form-control form-control-sm" @bind="_rt.OperatorCode" />
+                        </div>
+                        <div class="col-md-2 d-flex align-items-end">
+                            <div class="form-check">
+                                <input id="it-rt-https" type="checkbox" class="form-check-input" @bind="_rt.UseHttps" />
+                                <label class="form-check-label small" for="it-rt-https">HTTPS</label>
+                            </div>
+                        </div>
+                        <div class="col-md-3 d-flex align-items-end">
+                            <div class="form-check">
+                                <input id="it-rt-dryrun" type="checkbox" class="form-check-input" @bind="_rt.DryRunOnly" />
+                                <label class="form-check-label small" for="it-rt-dryrun">@L["ComplianceIt.Rt.DryRun"]</label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-3">
+                            <label class="form-label small">@L["ComplianceIt.Rt.AuthUsername"]</label>
+                            <input class="form-control form-control-sm" @bind="_rt.AuthUsername" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small">@L["ComplianceIt.Rt.AuthPassword"]</label>
+                            <input type="password" class="form-control form-control-sm" @bind="_rtPasswordInput" autocomplete="new-password" />
+                        </div>
+                        <div class="col-md-5 d-flex align-items-end gap-2">
+                            @if (_rtStatus?.RtEnabled == true)
+                            {
+                                <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="SaveRtPasswordAsync" disabled="@_rtBusy">
+                                    @L["ComplianceIt.Rt.SavePassword"]
+                                </button>
+                                @if (_rtStatus.HasAuthPassword)
+                                {
+                                    <span class="badge bg-info text-dark">@L["ComplianceIt.Rt.PasswordSaved"]</span>
+                                }
+                            }
+                        </div>
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-lg-6">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <span class="small fw-semibold">@L["ComplianceIt.Rt.DeptMappings"]</span>
+                                <button type="button" class="btn btn-outline-primary btn-sm py-0" @onclick="AddDeptMapping">+</button>
+                            </div>
+                            @foreach (var dept in _rtDepartments)
+                            {
+                                <div class="row g-1 mb-1 align-items-center">
+                                    <div class="col-4"><input class="form-control form-control-sm" @bind="dept.VatCategoryCode" /></div>
+                                    <div class="col-3"><input type="number" class="form-control form-control-sm" @bind="dept.DepartmentNumber" min="1" max="99" /></div>
+                                    <div class="col-4"><input class="form-control form-control-sm" @bind="dept.Description" /></div>
+                                    <div class="col-1"><button type="button" class="btn btn-outline-danger btn-sm py-0" @onclick="() => _rtDepartments.Remove(dept)">×</button></div>
+                                </div>
+                            }
+                        </div>
+                        <div class="col-lg-6">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <span class="small fw-semibold">@L["ComplianceIt.Rt.PaymentMappings"]</span>
+                                <button type="button" class="btn btn-outline-primary btn-sm py-0" @onclick="AddPaymentMapping">+</button>
+                            </div>
+                            @foreach (var pay in _rtPayments)
+                            {
+                                <div class="row g-1 mb-1 align-items-center">
+                                    <div class="col-3"><input class="form-control form-control-sm" @bind="pay.PaymentMethod" /></div>
+                                    <div class="col-3">
+                                        <select class="form-select form-select-sm" @bind="pay.TenderCategory">
+                                            <option value="cash">@L["ComplianceIt.Rt.TenderCash"]</option>
+                                            <option value="electronic">@L["ComplianceIt.Rt.TenderElectronic"]</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-2"><input class="form-control form-control-sm" @bind="pay.DevicePaymentType" /></div>
+                                    <div class="col-3"><input class="form-control form-control-sm" @bind="pay.Label" /></div>
+                                    <div class="col-1"><button type="button" class="btn btn-outline-danger btn-sm py-0" @onclick="() => _rtPayments.Remove(pay)">×</button></div>
+                                </div>
+                            }
+                        </div>
+                    </div>
+
+                    @if (_rtStatus?.RtEnabled == true)
+                    {
+                        <hr />
+                        <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
+                            <button type="button" class="btn btn-outline-primary btn-sm" @onclick="ProbeRtAsync" disabled="@_rtBusy">
+                                @L["ComplianceIt.Rt.ProbeStatus"]
+                            </button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="TestPrintRtAsync" disabled="@_rtBusy">
+                                @L["ComplianceIt.Rt.TestPrint"]
+                            </button>
+                            <button type="button" class="btn btn-warning btn-sm" @onclick="RunRtZReportAsync" disabled="@_rtBusy">
+                                @L["ComplianceIt.Rt.DailyClosure"]
+                            </button>
+                        </div>
+
+                        <div class="row g-2 small">
+                            <div class="col-md-6">
+                                <div class="bg-light rounded p-2">
+                                    <div class="fw-semibold">@L["ComplianceIt.Rt.LastStatus"]</div>
+                                    @if (_rtStatus.LastStatus is not null)
+                                    {
+                                        <div><code>@_rtStatus.LastStatus.PrinterStatus</code> — @_rtStatus.LastStatus.CheckedAtUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</div>
+                                        @if (!string.IsNullOrWhiteSpace(_rtStatus.LastStatus.Note))
+                                        {
+                                            <div class="text-muted">@_rtStatus.LastStatus.Note</div>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        <div class="text-muted">@L["ComplianceIt.Rt.NoStatusYet"]</div>
+                                    }
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="bg-light rounded p-2">
+                                    <div class="fw-semibold">@L["ComplianceIt.Rt.LastZReport"]</div>
+                                    @if (_rtStatus.LastZReport is not null)
+                                    {
+                                        <div>Z #<code>@(_rtStatus.LastZReport.ZReportNumber ?? "—")</code> (@_rtStatus.LastZReport.ClosureDate.ToString("yyyy-MM-dd")) — @_rtStatus.LastZReport.ExecutedAtUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</div>
+                                        @if (!string.IsNullOrWhiteSpace(_rtStatus.LastZReport.Note))
+                                        {
+                                            <div class="text-muted">@_rtStatus.LastZReport.Note</div>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        <div class="text-muted">@L["ComplianceIt.Rt.NoZReportYet"]</div>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                    }
                 </div>
 
                 <div class="mt-3">
@@ -331,6 +519,12 @@
     private AlloggiatiWebSettingsDto _alloggiati = new();
     private IstatStatisticsSettingsDto _istat = new();
     private ItalyCityTaxSettingsDto _cityTax = new();
+    private ItalyRtSettingsDto _rt = new();
+    private List<ItalyRtDepartmentMappingDto> _rtDepartments = [];
+    private List<ItalyRtPaymentMappingDto> _rtPayments = [];
+    private RtStatusSummaryDto? _rtStatus;
+    private string? _rtPasswordInput;
+    private bool _rtBusy;
 
     private CompliancePackStatusDto? _status;
     private List<ComplianceDocumentRecord> _documents = [];
@@ -356,10 +550,14 @@
             _alloggiati = _italy.AlloggiatiWeb ?? new AlloggiatiWebSettingsDto();
             _istat = _italy.Istat ?? new IstatStatisticsSettingsDto();
             _cityTax = _italy.CityTax ?? new ItalyCityTaxSettingsDto();
+            _rt = _italy.Rt ?? new ItalyRtSettingsDto();
+            _rtDepartments = _rt.DepartmentMappings?.ToList() ?? [];
+            _rtPayments = _rt.PaymentMappings?.ToList() ?? [];
 
             _status = await Api.GetPackStatusAsync("IT", _periodFrom, _periodTo);
             _missingItems = _status?.Readiness.MissingItems.ToList() ?? [];
             _documents = _status?.PackEnabled == true ? await Api.ListDocumentsAsync("IT") : [];
+            _rtStatus = _status?.PackEnabled == true && _rt.Enabled ? await Api.GetItalyRtStatusAsync() : null;
         }
         catch (Exception ex)
         {
@@ -383,6 +581,9 @@
             _italy.AlloggiatiWeb = _alloggiati;
             _italy.Istat = _istat;
             _italy.CityTax = _cityTax;
+            _rt.DepartmentMappings = _rtDepartments;
+            _rt.PaymentMappings = _rtPayments;
+            _italy.Rt = _rt;
             _config.Compliance ??= new CountryComplianceSettingsDto();
             _config.Compliance.Italy = _italy;
 
@@ -432,5 +633,82 @@
         _missingItems = [];
         _notice = $"{doc?.FileName} ({doc?.RecordCount} records)";
         await LoadAllAsync();
+    }
+
+    private void AddDeptMapping() => _rtDepartments.Add(new ItalyRtDepartmentMappingDto { VatCategoryCode = "accommodation", DepartmentNumber = 1 });
+
+    private void AddPaymentMapping() => _rtPayments.Add(new ItalyRtPaymentMappingDto { PaymentMethod = "cash", TenderCategory = "cash", DevicePaymentType = "0", Label = "CONTANTI" });
+
+    private async Task SaveRtPasswordAsync()
+    {
+        _rtBusy = true;
+        _error = null;
+        _notice = null;
+        try
+        {
+            var (ok, _, err) = await Api.UpdateItalyRtCredentialsAsync(_rtPasswordInput ?? "");
+            if (!ok) { _error = err; return; }
+            _rtPasswordInput = null;
+            _notice = L["ComplianceIt.Rt.PasswordUpdated"];
+            _rtStatus = await Api.GetItalyRtStatusAsync();
+        }
+        finally { _rtBusy = false; }
+    }
+
+    private Task ProbeRtAsync() => RunRtActionAsync(() => Api.ProbeItalyRtStatusAsync());
+    private Task TestPrintRtAsync() => RunRtActionAsync(() => Api.SendItalyRtTestPrintAsync());
+    private Task RunRtZReportAsync() => RunRtActionAsync(() => Api.RunItalyRtZReportAsync(DateOnly.FromDateTime(DateTime.Today)));
+
+    private async Task RunRtActionAsync(Func<Task<(RtActionResponse? Result, List<ComplianceMissingItem> Missing, string? Error)>> call)
+    {
+        _rtBusy = true;
+        _error = null;
+        _notice = null;
+        try
+        {
+            var (result, missing, err) = await call();
+            if (missing.Count > 0)
+                _missingItems = missing;
+            if (err is not null || result is null)
+            {
+                _error = err ?? "RT command failed.";
+                return;
+            }
+
+            if (result.Mode == "browser-relay" && result.Relay is not null)
+            {
+                var relayResp = await JS.InvokeAsync<BrowserRelayJsResult>(
+                    "hotelDruidRtRelay.send",
+                    result.Relay.TargetUrl,
+                    result.Relay.HttpMethod,
+                    result.Relay.ContentType,
+                    result.Relay.Headers,
+                    result.Relay.Body);
+                var (completed, cMissing, cErr) = await Api.CompleteItalyRtRelayAsync(result.Relay.RelayId, relayResp.Body, relayResp.Status);
+                if (cMissing.Count > 0) _missingItems = cMissing;
+                if (cErr is not null || completed is null) { _error = cErr ?? "RT relay completion failed."; return; }
+                _notice = completed.Note ?? L["ComplianceIt.Rt.ActionDone"];
+            }
+            else
+            {
+                _notice = result.Note ?? L["ComplianceIt.Rt.ActionDone"];
+            }
+
+            _rtStatus = await Api.GetItalyRtStatusAsync();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _rtBusy = false;
+        }
+    }
+
+    private sealed class BrowserRelayJsResult
+    {
+        public int Status { get; set; }
+        public string Body { get; set; } = "";
     }
 }

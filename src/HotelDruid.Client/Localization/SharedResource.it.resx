@@ -2960,4 +2960,97 @@
   <data name="ComplianceCh.QrIbanPlaceholder" xml:space="preserve">
     <value>CH44 3199 9123 0008 8901 2</value>
   </data>
+  <data name="ComplianceIt.Rt.Title" xml:space="preserve">
+    <value>Registratore Telematico (RT)</value>
+  </data>
+  <data name="ComplianceIt.Rt.Hint" xml:space="preserve">
+    <value>Configura un Registratore Telematico in rete locale per i documenti commerciali B2C (contanti/carta). Le vendite coperte da FatturaPA saltano automaticamente l'RT. Quando l'RT è attivo, trasmette i corrispettivi giornalieri direttamente all'Agenzia delle Entrate.</value>
+  </data>
+  <data name="ComplianceIt.Rt.Brand" xml:space="preserve">
+    <value>Marca RT</value>
+  </data>
+  <data name="ComplianceIt.Rt.BrandSimulator" xml:space="preserve">
+    <value>Simulatore Dry-Run (predefinito)</value>
+  </data>
+  <data name="ComplianceIt.Rt.Model" xml:space="preserve">
+    <value>Modello</value>
+  </data>
+  <data name="ComplianceIt.Rt.Transport" xml:space="preserve">
+    <value>Trasporto</value>
+  </data>
+  <data name="ComplianceIt.Rt.TransportSimulator" xml:space="preserve">
+    <value>Simulatore (dry-run)</value>
+  </data>
+  <data name="ComplianceIt.Rt.TransportDirect" xml:space="preserve">
+    <value>HTTP diretto (LAN)</value>
+  </data>
+  <data name="ComplianceIt.Rt.TransportBrowserRelay" xml:space="preserve">
+    <value>Browser Relay (Cloud → LAN reception)</value>
+  </data>
+  <data name="ComplianceIt.Rt.Matricola" xml:space="preserve">
+    <value>Matricola dispositivo</value>
+  </data>
+  <data name="ComplianceIt.Rt.Host" xml:space="preserve">
+    <value>Host / IP</value>
+  </data>
+  <data name="ComplianceIt.Rt.Port" xml:space="preserve">
+    <value>Porta</value>
+  </data>
+  <data name="ComplianceIt.Rt.Operator" xml:space="preserve">
+    <value>Codice operatore</value>
+  </data>
+  <data name="ComplianceIt.Rt.DryRun" xml:space="preserve">
+    <value>Modalità dry-run</value>
+  </data>
+  <data name="ComplianceIt.Rt.AuthUsername" xml:space="preserve">
+    <value>Utente Basic Auth (opzionale)</value>
+  </data>
+  <data name="ComplianceIt.Rt.AuthPassword" xml:space="preserve">
+    <value>Password Basic Auth (salvata nei segreti)</value>
+  </data>
+  <data name="ComplianceIt.Rt.SavePassword" xml:space="preserve">
+    <value>Salva password</value>
+  </data>
+  <data name="ComplianceIt.Rt.PasswordSaved" xml:space="preserve">
+    <value>Password salvata</value>
+  </data>
+  <data name="ComplianceIt.Rt.PasswordUpdated" xml:space="preserve">
+    <value>Password del dispositivo RT salvata nell'archivio segreti.</value>
+  </data>
+  <data name="ComplianceIt.Rt.DeptMappings" xml:space="preserve">
+    <value>Mappatura IVA → Reparto RT</value>
+  </data>
+  <data name="ComplianceIt.Rt.PaymentMappings" xml:space="preserve">
+    <value>Mappatura Pagamento → Contanti/Elettronico (Abbinamento RT-POS)</value>
+  </data>
+  <data name="ComplianceIt.Rt.TenderCash" xml:space="preserve">
+    <value>Contanti</value>
+  </data>
+  <data name="ComplianceIt.Rt.TenderElectronic" xml:space="preserve">
+    <value>Elettronico (POS/Carta)</value>
+  </data>
+  <data name="ComplianceIt.Rt.ProbeStatus" xml:space="preserve">
+    <value>Verifica stato</value>
+  </data>
+  <data name="ComplianceIt.Rt.TestPrint" xml:space="preserve">
+    <value>Stampa di prova</value>
+  </data>
+  <data name="ComplianceIt.Rt.DailyClosure" xml:space="preserve">
+    <value>Chiusura giornaliera (Rapporto Z)</value>
+  </data>
+  <data name="ComplianceIt.Rt.LastStatus" xml:space="preserve">
+    <value>Ultimo stato dispositivo</value>
+  </data>
+  <data name="ComplianceIt.Rt.NoStatusYet" xml:space="preserve">
+    <value>Nessuna verifica di stato registrata.</value>
+  </data>
+  <data name="ComplianceIt.Rt.LastZReport" xml:space="preserve">
+    <value>Ultima chiusura giornaliera (Rapporto Z)</value>
+  </data>
+  <data name="ComplianceIt.Rt.NoZReportYet" xml:space="preserve">
+    <value>Nessuna chiusura Z registrata.</value>
+  </data>
+  <data name="ComplianceIt.Rt.ActionDone" xml:space="preserve">
+    <value>Comando RT completato.</value>
+  </data>
 </root>
