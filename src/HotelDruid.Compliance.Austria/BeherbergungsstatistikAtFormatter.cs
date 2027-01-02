@@ -60,7 +60,7 @@ public static class BeherbergungsstatistikAtFormatter
             {
                 foreach (var g in stay.Guests)
                 {
-                    var country = (g.Nation ?? g.Nationality ?? "AT").Trim().ToUpperInvariant();
+                    var country = (g.Nation ?? g.Nationality)!.Trim().ToUpperInvariant();
                     var cur = byCountry.GetValueOrDefault(country);
                     byCountry[country] = (cur.Arrivals + (arrivedInPeriod ? 1 : 0), cur.Nights + nightsInPeriod);
                 }

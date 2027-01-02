@@ -159,19 +159,27 @@ public static class CorrispettiviFormatter
         }
 
         XNamespace ns = "http://ivaservizi.agenziaentrate.gov.it/docs/xsd/corrispettivi/dati/v1.0";
-        var deviceId = string.IsNullOrWhiteSpace(settings.DeviceId) ? "DOC-COMM-ONLINE" : settings.DeviceId.Trim();
-        var progressive = $"COR{context.PeriodTo:yyyyMMdd}01";
+        var deviceId = settings.DeviceId?.Trim() ?? "";
+        // CorrispettiviTypes_v1.0.xsd Integer15Type: positive integer 1..999999999999999
+        var progressive = $"{context.PeriodTo:yyyyMMdd}01";
+
+        // Per CorrispettiviTypes_v1.0.xsd:
+        // - simulazione attribute has fixed="true" (must be omitted when not simulated)
+        // - Dispositivo is optional (minOccurs="0"); Tipo accepts only "MC" (Multi-cassa) or "DA" (Vending)
+        // - Totali sequence order: NumeroDocCommerciali, PagatoContanti, PagatoElettronico
+        var dispositivoEl = !string.IsNullOrWhiteSpace(deviceId)
+            ? new XElement("Dispositivo",
+                new XElement("Tipo", "MC"),
+                new XElement("IdDispositivo", deviceId))
+            : null;
 
         var rootEl = new XElement(ns + "DatiCorrispettivi",
             new XAttribute("versione", "COR10"),
-            new XAttribute("simulazione", provider.IsSimulated ? "true" : "false"),
+            provider.IsSimulated ? new XAttribute("simulazione", "true") : null,
             new XElement("Trasmissione",
                 new XElement("Progressivo", progressive),
                 new XElement("Formato", "COR10"),
-                new XElement("Dispositivo",
-                    new XElement("Tipo", mode == "rt" ? "RT" : "DC"),
-                    new XElement("IdDispositivo", deviceId)),
-                new XElement("PartitaIVA", settings.VatNumber!.Trim())),
+                dispositivoEl),
             new XElement("DataOraRilevazione", context.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture)),
             new XElement("DatiRT",
                 new XElement("Riepilogo",
@@ -182,8 +190,8 @@ public static class CorrispettiviFormatter
                     new XElement("ImportoParziale", totalGross.ToString("F2", CultureInfo.InvariantCulture))),
                 new XElement("Totali",
                     new XElement("NumeroDocCommerciali", periodInvoices.Count),
-                    new XElement("PagatoElettronico", totalGross.ToString("F2", CultureInfo.InvariantCulture)),
-                    new XElement("PagatoContanti", "0.00"))));
+                    new XElement("PagatoContanti", "0.00"),
+                    new XElement("PagatoElettronico", totalGross.ToString("F2", CultureInfo.InvariantCulture)))));
 
         var xdoc = new XDocument(new XDeclaration("1.0", "utf-8", null), rootEl);
         var xml = xdoc.Declaration + "\n" + xdoc.Root!.ToString();

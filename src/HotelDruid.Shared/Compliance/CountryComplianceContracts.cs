@@ -89,7 +89,8 @@ public sealed record ComplianceGeneratedDocument(
     int RecordCount,
     bool DryRun,
     string Status,
-    Dictionary<string, object?> Summary);
+    Dictionary<string, object?> Summary,
+    byte[]? BinaryContent = null);
 
 public sealed record ComplianceDocumentRecord(
     string DocumentId,
@@ -227,7 +228,8 @@ public sealed record ComplianceGenerationContext(
     IReadOnlyList<ComplianceInvoiceCityTaxSnapshot> Invoices,
     string? RegionalChannelOverride = null,
     ComplianceTaxRateTable? TaxRateTable = null,
-    ComplianceTaxRateTable? VatRateTable = null);
+    ComplianceTaxRateTable? VatRateTable = null,
+    string? StateRoot = null);
 
 /// <summary>
 /// Implemented by every optional country compliance pack assembly (e.g. HotelDruid.Compliance.Italy).

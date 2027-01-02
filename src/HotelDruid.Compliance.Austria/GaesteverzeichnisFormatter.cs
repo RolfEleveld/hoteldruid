@@ -52,6 +52,8 @@ public static class GaesteverzeichnisFormatter
                     || string.Equals(g.Nationality?.Trim(), "AUT", StringComparison.OrdinalIgnoreCase);
                 if (!isAustrian && string.IsNullOrWhiteSpace(g.DocumentNumber))
                     Add("DocumentNumber", "Non-Austrian guests require a travel document number (§ 10 Abs. 2 MeldeG).");
+                if (!isAustrian && string.IsNullOrWhiteSpace(g.DocumentType))
+                    Add("DocumentType", "Non-Austrian guests require a travel document type (§ 10 Abs. 2 MeldeG).");
             }
         }
 
@@ -93,7 +95,7 @@ public static class GaesteverzeichnisFormatter
                     new XElement("Wohnsitzstaat", g.Nation!.Trim().ToUpperInvariant()),
                     string.IsNullOrWhiteSpace(g.City) ? null : new XElement("Wohnsitzort", g.City.Trim()),
                     string.IsNullOrWhiteSpace(g.DocumentNumber) ? null : new XElement("Reisedokument",
-                        new XElement("Art", g.DocumentType ?? "PASS"),
+                        string.IsNullOrWhiteSpace(g.DocumentType) ? null : new XElement("Art", g.DocumentType.Trim()),
                         new XElement("Nummer", g.DocumentNumber.Trim()),
                         string.IsNullOrWhiteSpace(g.DocumentNation) ? null : new XElement("Ausstellungsstaat", g.DocumentNation.Trim().ToUpperInvariant()))));
             }

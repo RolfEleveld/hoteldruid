@@ -107,11 +107,17 @@ public static class AustriaRksvFormatter
         }
 
         var providerId = settings?.SignatureProvider ?? "simulator-dry-run";
-        if (!Signers.ContainsKey(providerId))
+        if (!Signers.TryGetValue(providerId, out var signer))
         {
             missing.Add(new ComplianceMissingItem(AustriaComplianceRegistration.RksvObligationId,
                 "hotel", "system", "Hotel configuration", "Compliance.Austria.Rksv.SignatureProvider",
                 $"Unknown RKSV signature provider '{providerId}'."));
+        }
+        else if (!signer.IsSimulated && string.IsNullOrWhiteSpace(settings?.AesKeyId))
+        {
+            missing.Add(new ComplianceMissingItem(AustriaComplianceRegistration.RksvObligationId,
+                "hotel", "system", "Hotel configuration", "Compliance.Austria.Rksv.AesKeyId",
+                "Live RKSV signature provider requires AesKeyId."));
         }
 
         if (context.VatRateTable is null)
@@ -190,7 +196,7 @@ public static class AustriaRksvFormatter
                 taxNumber = settings.TaxNumber!.Trim(),
                 cashRegisterId = settings.CashRegisterId!.Trim(),
                 certificateSerialNumber = settings.CertificateSerialNumber!.Trim(),
-                aesKeyId = settings.AesKeyId ?? "SIM-AES-KEY",
+                aesKeyId = settings.AesKeyId?.Trim() ?? "",
                 dryRun = true
             },
             ReceiptQrPayloads = qrCodes,
