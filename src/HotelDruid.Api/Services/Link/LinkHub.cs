@@ -258,10 +258,16 @@ public sealed partial class LinkHub
         await _subscriberGate.WaitAsync(cancellationToken);
         try
         {
+            // A queued cycle must use the connection that is configured now.
+            settings = await _settings.ReadAsync();
+            if (!settings.Enabled || settings.Role != "subscriber")
+                return;
             await HeartbeatAsync(settings, cancellationToken);
             await PushDueAsync(settings, cancellationToken);
             await OfferHistoryAsync(settings, cancellationToken);
             settings = await _settings.ReadAsync();
+            if (!settings.Enabled || settings.Role != "subscriber")
+                return;
             await PreparePhoneAsync(settings, cancellationToken);
             await PullAsync(settings, waitSeconds: 0, cancellationToken);
             settings = await _settings.ReadAsync();
@@ -290,10 +296,16 @@ public sealed partial class LinkHub
         await _subscriberGate.WaitAsync(cancellationToken);
         try
         {
+            // A queued cycle must use the connection that is configured now.
+            settings = await _settings.ReadAsync();
+            if (!settings.Enabled || settings.Role != "subscriber")
+                return;
             await HeartbeatAsync(settings, cancellationToken);
             await PushDueAsync(settings, cancellationToken);
             await OfferHistoryAsync(settings, cancellationToken);
             settings = await _settings.ReadAsync();
+            if (!settings.Enabled || settings.Role != "subscriber")
+                return;
             await PreparePhoneAsync(settings, cancellationToken);
             var wait = HistoryBusy ? 0 : Math.Min(20, Math.Max(1, settings.PollSeconds));
             await PullAsync(settings, wait, cancellationToken);
@@ -509,6 +521,9 @@ public sealed partial class LinkHub
         {
             _feedApplyGate.Release();
         }
+
+        if (!settings.Enabled || settings.Role != "subscriber")
+            return;
 
         var cursor = await _journal.ReadCursorAsync();
         var houses = string.Join(',', settings.Houses);
