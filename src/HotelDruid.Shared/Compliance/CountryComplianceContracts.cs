@@ -281,6 +281,7 @@ public sealed class CountryComplianceSettingsDto
     public GermanyComplianceSettingsDto? Germany { get; set; }
     public SpainComplianceSettingsDto? Spain { get; set; }
     public SwitzerlandComplianceSettings? Switzerland { get; set; }
+    public AustriaComplianceSettings? Austria { get; set; }
 
     public string? Validate(string? countryCode)
     {
@@ -305,6 +306,12 @@ public sealed class CountryComplianceSettingsDto
         if (Switzerland is not null)
         {
             var err = SwitzerlandComplianceRegistration.ValidateSettings(countryCode, Switzerland);
+            if (err is not null)
+                return err;
+        }
+        if (Austria is not null)
+        {
+            var err = AustriaComplianceRegistration.ValidateSettings(countryCode, Austria);
             if (err is not null)
                 return err;
         }

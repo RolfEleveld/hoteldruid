@@ -558,6 +558,11 @@ public sealed class CountryComplianceService(
             SwitzerlandComplianceRegistration.HestaObligationId => PreviousMonth(asOf),
             SwitzerlandComplianceRegistration.QrBillObligationId => (asOf, asOf),
             SwitzerlandComplianceRegistration.KurtaxeObligationId => PreviousQuarter(asOf),
+            AustriaComplianceRegistration.GaesteverzeichnisObligationId => (asOf, asOf),
+            AustriaComplianceRegistration.BeherbergungsstatistikObligationId => PreviousMonth(asOf),
+            AustriaComplianceRegistration.EInvoiceObligationId => (asOf, asOf),
+            AustriaComplianceRegistration.RksvObligationId => (asOf, asOf),
+            AustriaComplianceRegistration.OrtstaxeObligationId => PreviousMonth(asOf),
             _ => (asOf, asOf)
         };
     }
@@ -570,6 +575,8 @@ public sealed class CountryComplianceService(
             return config.Compliance?.Spain?.TouristTax?.RegionProfile?.Trim().ToLowerInvariant();
         if (string.Equals(config.CountryCode?.Trim(), "CH", StringComparison.OrdinalIgnoreCase))
             return config.Compliance?.Switzerland?.Kurtaxe?.MunicipalityProfile?.Trim().ToLowerInvariant();
+        if (string.Equals(config.CountryCode?.Trim(), "AT", StringComparison.OrdinalIgnoreCase))
+            return config.Compliance?.Austria?.Ortstaxe?.MunicipalityProfile?.Trim().ToLowerInvariant();
         var itKey = config.Compliance?.Italy?.CityTax?.MunicipalityRateKey;
         if (!string.IsNullOrWhiteSpace(itKey)) return itKey;
         if (string.Equals(config.Compliance?.Italy?.CityTax?.CadastralCode?.Trim(), "H501", StringComparison.OrdinalIgnoreCase)

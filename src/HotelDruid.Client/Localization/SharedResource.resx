@@ -2780,6 +2780,9 @@
   <data name="ComplianceEs.RunDueSuccess" xml:space="preserve">
     <value>Run-due completed ({0} obligation(s) processed).</value>
   </data>
+  <data name="Nav.ComplianceAustria" xml:space="preserve">
+    <value>Austria Compliance</value>
+  </data>
   <data name="Nav.ComplianceSwitzerland" xml:space="preserve">
     <value>Switzerland Compliance</value>
   </data>
