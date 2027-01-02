@@ -181,8 +181,9 @@ public sealed class CountryComplianceService(
                     && previous.Status != "privacy-redacted"
                     && previous.Format == generated.Format)
                 {
-                    var stored = await GetDocumentAsync(generated.CountryCode, previous.DocumentId);
-                    if (stored is not null && stored.Value.Content == generated.Content)
+                    var storedBytes = await GetDocumentBytesAsync(generated.CountryCode, previous.DocumentId);
+                    var generatedBytes = generated.BinaryContent ?? System.Text.Encoding.UTF8.GetBytes(generated.Content);
+                    if (storedBytes is not null && storedBytes.Value.Bytes.AsSpan().SequenceEqual(generatedBytes))
                         return previous;
                 }
             }
@@ -318,6 +319,28 @@ public sealed class CountryComplianceService(
         return (match, content);
     }
 
+    public async Task<(ComplianceDocumentRecord Record, byte[] Bytes)?> GetDocumentBytesAsync(string countryCode, string documentId)
+    {
+        var records = await ListDocumentsAsync(countryCode, null);
+        var match = records.FirstOrDefault(r => string.Equals(r.DocumentId, documentId, StringComparison.OrdinalIgnoreCase));
+        if (match is null)
+            return null;
+
+        var dir = Path.Combine(ComplianceRoot, SanitizeSegment(match.CountryCode.ToUpperInvariant()), SanitizeSegment(match.ObligationId.ToLowerInvariant()));
+        var payloadPath = Path.Combine(dir, SanitizeSegment(match.DocumentId) + ".payload");
+        if (!File.Exists(payloadPath))
+            return null;
+
+        byte[] bytes;
+        lock (ComplianceDocumentStore.Gate)
+        {
+            if (!File.Exists(payloadPath))
+                return null;
+            bytes = File.ReadAllBytes(payloadPath);
+        }
+        return (match, bytes);
+    }
+
     private Task<ComplianceDocumentRecord> PersistDocumentAsync(ComplianceGeneratedDocument doc, ComplianceDocumentPrivacy? privacy)
     {
         var dir = Path.Combine(ComplianceRoot, SanitizeSegment(doc.CountryCode.ToUpperInvariant()), SanitizeSegment(doc.ObligationId.ToLowerInvariant()));
@@ -354,7 +377,10 @@ public sealed class CountryComplianceService(
 
             if (privacy is not null)
                 ComplianceDocumentStore.WriteAtomic(basePath + ".privacy.json", JsonSerializer.Serialize(privacy, JsonOptions));
-            ComplianceDocumentStore.WriteAtomic(basePath + ".payload", doc.Content);
+            if (doc.BinaryContent is not null)
+                ComplianceDocumentStore.WriteAtomicBytes(basePath + ".payload", doc.BinaryContent);
+            else
+                ComplianceDocumentStore.WriteAtomic(basePath + ".payload", doc.Content);
             ComplianceDocumentStore.WriteAtomic(basePath + ".meta.json", JsonSerializer.Serialize(record, JsonOptions));
             return Task.FromResult(record);
         }
@@ -516,7 +542,8 @@ public sealed class CountryComplianceService(
             Invoices: invoices,
             RegionalChannelOverride: regionalChannelOverride,
             TaxRateTable: rateTable,
-            VatRateTable: vatRateTable);
+            VatRateTable: vatRateTable,
+            StateRoot: ComplianceRoot);
     }
 
     private (DateOnly From, DateOnly To) ResolvePeriod(string obligationId, CompliancePeriodRequest? request)

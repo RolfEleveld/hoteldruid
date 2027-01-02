@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text;
 using HotelDruid.Api.Models;
 using HotelDruid.Api.Services;
@@ -102,5 +103,69 @@ public sealed class ZugferdPdfTests
         // 4. Visual-to-XML consistency (invoice number, dates, totals, VAT ID, IBAN all visible in PDF)
         var findings = FacturX.CheckConsistency(doc);
         Assert.Empty(findings);
+
+        // 5. Independent veraPDF PDF/A-3b validation whenever VERAPDF_CLI is provided (always set in Linux CI)
+        var verapdfCli = Environment.GetEnvironmentVariable("VERAPDF_CLI");
+        if (!string.IsNullOrWhiteSpace(verapdfCli) && File.Exists(verapdfCli))
+        {
+            var pdfFolder = Path.Combine(Path.GetTempPath(), "verapdf-zugferd-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(pdfFolder);
+            var pdfPath = Path.Combine(pdfFolder, xrechnung ? "xrechnung-zugferd.pdf" : "en16931-zugferd.pdf");
+            File.WriteAllBytes(pdfPath, pdfBytes);
+            try
+            {
+                var start = new ProcessStartInfo
+                {
+                    FileName = verapdfCli,
+                    ArgumentList = { "--flavour", "3b", "--format", "text", pdfPath },
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true
+                };
+                using var proc = Process.Start(start) ?? throw new InvalidOperationException("veraPDF did not start.");
+                var stdout = proc.StandardOutput.ReadToEnd();
+                var stderr = proc.StandardError.ReadToEnd();
+                proc.WaitForExit();
+                Assert.True(proc.ExitCode == 0 && stdout.Contains("PASS", StringComparison.OrdinalIgnoreCase),
+                    $"veraPDF PDF/A-3b validation failed (exit {proc.ExitCode}):\n{stdout}\n{stderr}");
+            }
+            finally
+            {
+                try { Directory.Delete(pdfFolder, recursive: true); } catch { }
+            }
+        }
+
+        // 6. Independent KoSIT XRechnung 3.0.2 validation of the embedded factur-x.xml (always set in Linux & Windows CI)
+        var kositJar = Environment.GetEnvironmentVariable("KOSIT_VALIDATOR_JAR");
+        var kositDir = Environment.GetEnvironmentVariable("KOSIT_XRECHNUNG_DIR");
+        if (xrechnung && !string.IsNullOrWhiteSpace(kositJar) && File.Exists(kositJar)
+            && !string.IsNullOrWhiteSpace(kositDir) && Directory.Exists(kositDir))
+        {
+            var scenariosXml = Path.Combine(kositDir, "scenarios.xml");
+            Assert.True(File.Exists(scenariosXml), "KoSIT scenarios.xml missing in " + kositDir);
+            var xmlFolder = Path.Combine(Path.GetTempPath(), "kosit-zugferd-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(xmlFolder);
+            var xmlPath = Path.Combine(xmlFolder, "factur-x.xml");
+            File.WriteAllBytes(xmlPath, extracted!);
+            try
+            {
+                var start = new ProcessStartInfo
+                {
+                    FileName = "java",
+                    ArgumentList = { "-jar", kositJar, "-s", scenariosXml, "-r", kositDir, xmlPath },
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true
+                };
+                using var proc = Process.Start(start) ?? throw new InvalidOperationException("Java did not start.");
+                var stdout = proc.StandardOutput.ReadToEnd();
+                var stderr = proc.StandardError.ReadToEnd();
+                proc.WaitForExit();
+                Assert.True(proc.ExitCode == 0,
+                    $"KoSIT validation of embedded factur-x.xml failed (exit {proc.ExitCode}):\n{stdout}\n{stderr}");
+            }
+            finally
+            {
+                try { Directory.Delete(xmlFolder, recursive: true); } catch { }
+            }
+        }
     }
 }
