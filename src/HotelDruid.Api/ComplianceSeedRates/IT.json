@@ -181,6 +181,40 @@
           ]
         }
       ]
+    },
+    {
+      "countryCode": "IT",
+      "municipalityKey": "it-vat",
+      "municipalityName": "Italia — IVA (VAT)",
+      "region": "National",
+      "status": "verify",
+      "sourceUrl": "https://www.agenziaentrate.gov.it/portale/web/guest/schede/comunicazioni/fatture-e-corrispettivi/fatture-e-corrispettivi-st",
+      "verifiedOn": "2027-01-02",
+      "filingFrequency": "daily",
+      "deadlineRule": "Corrispettivi telematici transmitted within 12 days of transaction date (Art. 2 c. 6-ter D.Lgs. 127/2015). Seed VAT rates marked 'verify'.",
+      "portalName": "Agenzia delle Entrate — Fatture e Corrispettivi",
+      "currency": "EUR",
+      "periods": [
+        {
+          "effectiveFrom": "2013-10-01",
+          "effectiveTo": null,
+          "legalReference": "D.P.R. 633/1972 Tabella A Parte III n. 120 (10% accommodation) & Art. 16 (22% standard)",
+          "rates": [
+            {
+              "categoryCode": "accommodation",
+              "label": "IVA ridotta alloggio (10%)",
+              "rateType": "percentage",
+              "amount": 10
+            },
+            {
+              "categoryCode": "standard",
+              "label": "IVA ordinaria (22%)",
+              "rateType": "percentage",
+              "amount": 22
+            }
+          ]
+        }
+      ]
     }
   ]
 }

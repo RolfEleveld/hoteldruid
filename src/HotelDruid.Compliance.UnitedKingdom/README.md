@@ -1,0 +1,15 @@
+# HotelDruid.Compliance.UnitedKingdom
+
+Optional country compliance add-on for the **United Kingdom** (`CountryCode == "GB"`). Ships in the same deployment package and stays inactive until enabled per hotel, one obligation at a time. All transmissions stay in dry-run mode.
+
+| Obligation | Collected | Delivered | Format | Deadline | Sources |
+|---|---|---|---|---|---|
+| **Immigration (Hotel Records) Order 1972** (`hotel-records-1972-gb`) | All guests 16+: full name, nationality. Non-British/non-Irish guests 16+: passport/registration number, place of issue, next destination. | Inspection-ready XML guest register. | `gb-hotel-records-1972-xml` | On arrival (next destination on/before departure); retained **12 months**. | [SI 1972/1689](https://www.legislation.gov.uk/uksi/1972/1689/made) |
+| **HMRC Making Tax Digital (MTD) for VAT** (`mtd-vat-gb`) | 9-digit VRN, issued invoice net/VAT totals, dated `GB.json#gb-vat` (20% standard rate, status `verify`). | Digital VAT transaction ledger + **9-box MTD VAT bridging JSON** behind pluggable `IUkMtdVatProvider` (`DryRunUkMtdVatSimulator`). | `gb-mtd-vat-bridging-json` | **1 month + 7 days** after VAT period end; 6-year retention. | [VAT Notice 700/22](https://www.gov.uk/government/publications/vat-notice-70022-making-tax-digital-for-vat) |
+| **Local Visitor Levies (Scotland / Wales)** (`visitor-levy-gb`) | LocalAuthorityProfile, optional guest exemption code, dated `GB.json` (status `verify`): Edinburgh **5% from 24 Jul 2026** (max 5 consecutive nights); Wales optional local council levy from **Apr 2027**. | Quarterly visitor levy CSV. | `gb-visitor-levy-csv` | Quarterly to relevant local authority / WRA (only where a local scheme is active). | [Edinburgh Visitor Levy](https://www.edinburgh.gov.uk/business/visitor-levy-edinburgh), [GOV.WALES](https://www.gov.wales/visitor-levy-for-visitor-accommodation-providers-overview) |
+| **VisitEngland / ONS Occupancy Survey** (`occupancy-survey-gb`) | AvailableRooms, AvailableBeds, monthly stay counts. **Voluntary** (unless statutory ONS notice applies). | Monthly room & bed occupancy CSV. | `gb-occupancy-survey-csv` | Optional / voluntary monthly. | [VisitBritain](https://www.visitbritain.org/research-insights/england-occupancy-survey) |
+
+## UK E-Invoicing Status & Prerequisites
+- **UK E-Invoicing**: Not currently mandatory for private B2B/B2C hospitality. Following the 2025 HMRC/DBT consultation, HMRC published an implementation roadmap targeting mandatory B2B e-invoicing from **April 2029** (NHS/public sector already accepts PEPPOL BIS Billing 3.0, which can reuse HotelDruid's existing `En16931Invoice` export).
+- **HMRC MTD VAT live submission**: Direct OAuth2 API submission requires an HMRC Developer Hub approved application and Fraud Prevention headers; hotels can alternatively submit the exported 9-box bridging JSON through HMRC-recognised MTD bridging software preserving digital links.
+- **Unverified points**: All rates in `GB.json` (VAT 20%, Edinburgh 5% / 5-night cap from 24 Jul 2026, Wales indicative £1.30/£0.75 from Apr 2027) are seeded as `status: "verify"` and adjustable at runtime.

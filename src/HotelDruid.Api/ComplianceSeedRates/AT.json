@@ -1,0 +1,177 @@
+{
+  "schemaVersion": "1.0",
+  "countryCode": "AT",
+  "sourceUrl": "https://www.wien.gv.at/pdf/ma06/ortstaxe-faq.pdf",
+  "verifiedOn": "2027-01-02",
+  "tables": [
+    {
+      "countryCode": "AT",
+      "municipalityKey": "vienna",
+      "municipalityName": "Wien — Ortstaxe",
+      "region": "Wien",
+      "status": "verify",
+      "sourceUrl": "https://www.wien.gv.at/pdf/ma06/ortstaxe-faq.pdf",
+      "verifiedOn": "2027-01-02",
+      "filingFrequency": "monthly",
+      "deadlineRule": "Monthly return and payment to Stadt Wien MA 6 by the 15th of the following month. Seed table marked 'verify'.",
+      "portalName": "Stadt Wien — MA 6 Ortstaxe Online",
+      "currency": "EUR",
+      "periods": [
+        {
+          "effectiveFrom": "2017-01-01",
+          "effectiveTo": "2026-06-30",
+          "legalReference": "Wiener Tourismusförderungsgesetz (WTFG) — 3.2% Ortstaxe",
+          "rates": [
+            {
+              "categoryCode": "standard",
+              "label": "Ortstaxe Wien (3.2% bis 30.06.2026)",
+              "rateType": "percentage",
+              "amount": 3.2
+            }
+          ],
+          "exemptions": [
+            {
+              "code": "MINORS",
+              "label": "Minderjährige (Schul-/Jugendgruppen)",
+              "fullExemption": true
+            },
+            {
+              "code": "LONGSTAY",
+              "label": "Ununterbrochener Aufenthalt > 3 Monate",
+              "fullExemption": true
+            }
+          ]
+        },
+        {
+          "effectiveFrom": "2026-07-01",
+          "effectiveTo": null,
+          "legalReference": "Wiener Tourismusförderungsgesetz Novelle 2026 — 5.0% Ortstaxe ab 01.07.2026 (verify current MA 6 rate)",
+          "rates": [
+            {
+              "categoryCode": "standard",
+              "label": "Ortstaxe Wien (5.0% ab 01.07.2026)",
+              "rateType": "percentage",
+              "amount": 5
+            }
+          ],
+          "exemptions": [
+            {
+              "code": "MINORS",
+              "label": "Minderjährige (Schul-/Jugendgruppen)",
+              "fullExemption": true
+            },
+            {
+              "code": "LONGSTAY",
+              "label": "Ununterbrochener Aufenthalt > 3 Monate",
+              "fullExemption": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "countryCode": "AT",
+      "municipalityKey": "tyrol-innsbruck",
+      "municipalityName": "Tirol — Innsbruck Aufenthaltsabgabe",
+      "region": "Tirol",
+      "status": "verify",
+      "sourceUrl": "https://www.tirol.gv.at/wirtschaft-tourismus/tourismus/aufenthaltsabgabe/",
+      "verifiedOn": "2027-01-02",
+      "filingFrequency": "monthly",
+      "deadlineRule": "Monthly declaration to Tourismusverband / municipality per Tiroler Aufenthaltsabgabegesetz. Seed table marked 'verify'.",
+      "portalName": "Tourismusverband Innsbruck / Land Tirol",
+      "currency": "EUR",
+      "periods": [
+        {
+          "effectiveFrom": "2024-01-01",
+          "effectiveTo": null,
+          "legalReference": "Tiroler Aufenthaltsabgabegesetz 2003 (verify current TVB tariff)",
+          "rates": [
+            {
+              "categoryCode": "standard",
+              "label": "Aufenthaltsabgabe Innsbruck (EUR/person/night)",
+              "rateType": "fixed",
+              "amount": 3
+            }
+          ],
+          "exemptions": [
+            {
+              "code": "UNDER15",
+              "label": "Kinder bis zum Ablauf des Kalenderjahres der Vollendung des 15. Lebensjahres",
+              "fullExemption": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "countryCode": "AT",
+      "municipalityKey": "salzburg",
+      "municipalityName": "Salzburg — Allgemeine Nächtigungsabgabe",
+      "region": "Salzburg",
+      "status": "verify",
+      "sourceUrl": "https://www.salzburg.gv.at/wirtschaft_/Seiten/naechtigungsabgaben.aspx",
+      "verifiedOn": "2027-01-02",
+      "filingFrequency": "monthly",
+      "deadlineRule": "Monthly return by the 15th of the following month per Salzburger Nächtigungsabgabengesetz (SNAG). Seed table marked 'verify'.",
+      "portalName": "Land Salzburg / Stadt Salzburg",
+      "currency": "EUR",
+      "periods": [
+        {
+          "effectiveFrom": "2024-01-01",
+          "effectiveTo": null,
+          "legalReference": "Salzburger Nächtigungsabgabengesetz (SNAG; verify current municipal rate + Mobilitätsabgabe)",
+          "rates": [
+            {
+              "categoryCode": "standard",
+              "label": "Nächtigungsabgabe Salzburg (EUR/person/night)",
+              "rateType": "fixed",
+              "amount": 2
+            }
+          ],
+          "exemptions": [
+            {
+              "code": "UNDER15",
+              "label": "Personen bis zur Vollendung des 15. Lebensjahres",
+              "fullExemption": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "countryCode": "AT",
+      "municipalityKey": "at-vat",
+      "municipalityName": "Österreich — Umsatzsteuer (USt)",
+      "region": "National",
+      "status": "verify",
+      "sourceUrl": "https://www.ris.bka.gv.at/NormDokument.wxe?Abfrage=Bundesnormen&Gesetzesnummer=10004873&Paragraf=10",
+      "verifiedOn": "2027-01-02",
+      "filingFrequency": "monthly",
+      "deadlineRule": "UStG 1994 § 10 Abs. 2 Z 3 lit. c (10% Beherbergung in eingerichteten Wohn- und Schlafräumen) & § 10 Abs. 1 (20% Normalsteuersatz). Seed table marked 'verify'.",
+      "portalName": "FinanzOnline (BMF)",
+      "currency": "EUR",
+      "periods": [
+        {
+          "effectiveFrom": "2018-11-01",
+          "effectiveTo": null,
+          "legalReference": "UStG 1994 § 10 (10% Beherbergung, 20% Normalsteuersatz)",
+          "rates": [
+            {
+              "categoryCode": "accommodation",
+              "label": "Ermäßigter Steuersatz Beherbergung (10%)",
+              "rateType": "percentage",
+              "amount": 10
+            },
+            {
+              "categoryCode": "standard",
+              "label": "Normalsteuersatz (20%)",
+              "rateType": "percentage",
+              "amount": 20
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

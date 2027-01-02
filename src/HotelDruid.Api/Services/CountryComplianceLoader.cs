@@ -27,6 +27,8 @@ public sealed class CountryComplianceLoader
     public const string GermanyAssembly = "HotelDruid.Compliance.Germany";
     public const string SpainAssembly = "HotelDruid.Compliance.Spain";
     public const string SwitzerlandAssembly = "HotelDruid.Compliance.Switzerland";
+    public const string AustriaAssembly = "HotelDruid.Compliance.Austria";
+    public const string UnitedKingdomAssembly = "HotelDruid.Compliance.UnitedKingdom";
 
     public static readonly IReadOnlyDictionary<string, KnownPackEntry> KnownPacks =
         new Dictionary<string, KnownPackEntry>(StringComparer.OrdinalIgnoreCase)
@@ -35,21 +37,21 @@ public sealed class CountryComplianceLoader
                 CountryCode: ItalyComplianceRegistration.CountryCode,
                 CountryName: "Italy",
                 PackId: ItalyComplianceRegistration.PackId,
-                DisplayName: "Italy Compliance Pack (Alloggiati Web, ISTAT, Imposta di Soggiorno, FatturaPA)",
+                DisplayName: "Italy Compliance Pack (Alloggiati Web, ISTAT, Imposta di Soggiorno, FatturaPA, Corrispettivi)",
                 AssemblyName: ItalyAssembly,
                 FactoryTypeName: "HotelDruid.Compliance.Italy.ItalyCompliancePackFactory",
                 FactoryMethodName: "Create",
-                TotalObligationCount: 5,
+                TotalObligationCount: 6,
                 IsEnabledPredicate: ItalyComplianceRegistration.IsPackEnabled),
             [GermanyComplianceRegistration.CountryCode] = new KnownPackEntry(
                 CountryCode: GermanyComplianceRegistration.CountryCode,
                 CountryName: "Germany",
                 PackId: GermanyComplianceRegistration.PackId,
-                DisplayName: "Germany Compliance Pack (Meldeschein, Beherbergungsstatistik, E-Rechnung, Übernachtungssteuer)",
+                DisplayName: "Germany Compliance Pack (Meldeschein, Beherbergungsstatistik, E-Rechnung/ZUGFeRD, Übernachtungssteuer, KassenSichV)",
                 AssemblyName: GermanyAssembly,
                 FactoryTypeName: "HotelDruid.Compliance.Germany.GermanyCompliancePackFactory",
                 FactoryMethodName: "Create",
-                TotalObligationCount: 4,
+                TotalObligationCount: 6,
                 IsEnabledPredicate: GermanyComplianceRegistration.IsPackEnabled),
             [SpainComplianceRegistration.CountryCode] = new KnownPackEntry(
                 CountryCode: SpainComplianceRegistration.CountryCode,
@@ -59,7 +61,7 @@ public sealed class CountryComplianceLoader
                 AssemblyName: SpainAssembly,
                 FactoryTypeName: "HotelDruid.Compliance.Spain.SpainCompliancePackFactory",
                 FactoryMethodName: "Create",
-                TotalObligationCount: 4,
+                TotalObligationCount: 5,
                 IsEnabledPredicate: SpainComplianceRegistration.IsPackEnabled),
             [SwitzerlandComplianceRegistration.CountryCode] = new KnownPackEntry(
                 CountryCode: SwitzerlandComplianceRegistration.CountryCode,
@@ -70,7 +72,27 @@ public sealed class CountryComplianceLoader
                 FactoryTypeName: SwitzerlandComplianceRegistration.FactoryTypeName,
                 FactoryMethodName: "Create",
                 TotalObligationCount: 4,
-                IsEnabledPredicate: SwitzerlandComplianceRegistration.IsPackEnabled)
+                IsEnabledPredicate: SwitzerlandComplianceRegistration.IsPackEnabled),
+            [AustriaComplianceRegistration.CountryCode] = new KnownPackEntry(
+                CountryCode: AustriaComplianceRegistration.CountryCode,
+                CountryName: "Austria",
+                PackId: AustriaComplianceRegistration.PackId,
+                DisplayName: "Austria Compliance Pack (Gästeverzeichnis, Statistik Austria, ebInterface/PEPPOL, RKSV, Ortstaxe)",
+                AssemblyName: AustriaAssembly,
+                FactoryTypeName: AustriaComplianceRegistration.FactoryTypeName,
+                FactoryMethodName: "Create",
+                TotalObligationCount: 5,
+                IsEnabledPredicate: AustriaComplianceRegistration.IsPackEnabled),
+            [UkComplianceRegistration.CountryCode] = new KnownPackEntry(
+                CountryCode: UkComplianceRegistration.CountryCode,
+                CountryName: "United Kingdom",
+                PackId: UkComplianceRegistration.PackId,
+                DisplayName: "United Kingdom Compliance Pack (Hotel Records 1972, HMRC MTD VAT, Scotland/Wales Visitor Levies, Occupancy Survey)",
+                AssemblyName: UnitedKingdomAssembly,
+                FactoryTypeName: UkComplianceRegistration.FactoryTypeName,
+                FactoryMethodName: "Create",
+                TotalObligationCount: 4,
+                IsEnabledPredicate: UkComplianceRegistration.IsPackEnabled)
         };
 
     private readonly object _gate = new();
@@ -142,6 +164,20 @@ public sealed class CountryComplianceLoader
             }
         }
         return packs;
+    }
+
+    /// <summary>
+    /// Returns the document renderer for <paramref name="format"/> contributed by the country's pack,
+    /// loading the pack lazily only when it is enabled for the hotel; null while the pack is disabled,
+    /// missing, or contributes no renderer for that format.
+    /// </summary>
+    public IComplianceDocumentRenderer? GetDocumentRenderer(string countryCode, string format, SystemConfiguration? config)
+    {
+        var pack = GetEnabledPack(countryCode, config);
+        if (pack is not IComplianceDocumentRendererContributor contributor)
+            return null;
+        return contributor.GetDocumentRenderers()
+            .FirstOrDefault(r => string.Equals(r.Format, format, StringComparison.OrdinalIgnoreCase));
     }
 
     private ICountryCompliancePack? Load(KnownPackEntry entry)

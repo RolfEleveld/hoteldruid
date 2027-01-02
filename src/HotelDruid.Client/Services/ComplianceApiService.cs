@@ -100,6 +100,64 @@ public sealed class ComplianceApiService(HttpClient http)
     public string GetDownloadUrl(string countryCode, string documentId)
         => $"/api/compliance/{Uri.EscapeDataString(countryCode)}/documents/{Uri.EscapeDataString(documentId)}";
 
+
+    public async Task<RtStatusSummaryDto?> GetItalyRtStatusAsync()
+    {
+        using var resp = await http.GetAsync("/api/compliance/it/rt/status");
+        if (!resp.IsSuccessStatusCode)
+            return null;
+        return await resp.Content.ReadFromJsonAsync<RtStatusSummaryDto>();
+    }
+
+    public async Task<(bool Ok, bool HasPassword, string? Error)> UpdateItalyRtCredentialsAsync(string? password)
+    {
+        using var resp = await http.PutAsJsonAsync("/api/compliance/it/rt/credentials", new RtCredentialsUpdateRequest(password));
+        if (!resp.IsSuccessStatusCode)
+            return (false, false, await ReadErrorAsync(resp));
+        using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
+        var has = doc.RootElement.TryGetProperty("hasAuthPassword", out var p) && p.GetBoolean();
+        return (true, has, null);
+    }
+
+    public Task<(RtActionResponse? Result, List<ComplianceMissingItem> Missing, string? Error)> ProbeItalyRtStatusAsync()
+        => PostRtActionAsync("/api/compliance/it/rt/probe", null);
+
+    public Task<(RtActionResponse? Result, List<ComplianceMissingItem> Missing, string? Error)> SendItalyRtTestPrintAsync()
+        => PostRtActionAsync("/api/compliance/it/rt/test-print", null);
+
+    public Task<(RtActionResponse? Result, List<ComplianceMissingItem> Missing, string? Error)> RunItalyRtZReportAsync(DateOnly? closureDate = null)
+        => PostRtActionAsync("/api/compliance/it/rt/z-report", new RtZReportRequest(closureDate));
+
+    public Task<(RtActionResponse? Result, List<ComplianceMissingItem> Missing, string? Error)> CompleteItalyRtRelayAsync(string relayId, string rawResponse, int? httpStatus = null)
+        => PostRtActionAsync($"/api/compliance/it/rt/relay/{Uri.EscapeDataString(relayId)}/complete", new RtBrowserRelayCompleteRequest(rawResponse, httpStatus));
+
+    private async Task<(RtActionResponse? Result, List<ComplianceMissingItem> Missing, string? Error)> PostRtActionAsync(string url, object? payload)
+    {
+        using var resp = payload is null
+            ? await http.PostAsync(url, null)
+            : await http.PostAsJsonAsync(url, payload);
+        var body = await resp.Content.ReadAsStringAsync();
+        if (resp.IsSuccessStatusCode)
+        {
+            var result = JsonSerializer.Deserialize<RtActionResponse>(body, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+            return (result, [], null);
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(body);
+            var err = doc.RootElement.TryGetProperty("error", out var e) ? e.GetString() : resp.ReasonPhrase;
+            var missing = new List<ComplianceMissingItem>();
+            if (doc.RootElement.TryGetProperty("missingItems", out var m) && m.ValueKind == JsonValueKind.Array)
+                missing = JsonSerializer.Deserialize<List<ComplianceMissingItem>>(m.GetRawText(), new JsonSerializerOptions(JsonSerializerDefaults.Web)) ?? [];
+            return (null, missing, err);
+        }
+        catch
+        {
+            return (null, [], string.IsNullOrWhiteSpace(body) ? resp.ReasonPhrase : body);
+        }
+    }
+
     private static async Task<string> ReadErrorAsync(HttpResponseMessage resp)
     {
         var body = await resp.Content.ReadAsStringAsync();

@@ -74,7 +74,8 @@ public static class EndpointMcpExclusions
 
         if (normalizedRoute.StartsWith("/api/compliance/{countryCode}/obligations/", StringComparison.OrdinalIgnoreCase)
             || normalizedRoute.StartsWith("/api/compliance/{countryCode}/documents", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(normalizedRoute, "/api/compliance/{countryCode}/run-due", StringComparison.OrdinalIgnoreCase))
+            || string.Equals(normalizedRoute, "/api/compliance/{countryCode}/run-due", StringComparison.OrdinalIgnoreCase)
+            || normalizedRoute.StartsWith("/api/compliance/it/rt", StringComparison.OrdinalIgnoreCase))
             return "compliance-packs";
 
         return null;

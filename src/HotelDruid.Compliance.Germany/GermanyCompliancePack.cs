@@ -20,8 +20,13 @@ public static class GermanyCompliancePackFactory
 /// 3. E-Rechnung XRechnung / ZUGFeRD (links to HotelDruid's existing EN 16931 CII export; B2B mandate 2025–2028)
 /// 4. Local Übernachtungssteuer / Bettensteuer / Kurtaxe (Berlin 7.5%, Hamburg KTT, custom municipal, spa Kurtaxe)
 /// </summary>
-public sealed partial class GermanyCompliancePack : ICountryCompliancePack
+public sealed partial class GermanyCompliancePack : ICountryCompliancePack, IComplianceDocumentRendererContributor
 {
+    private static readonly IReadOnlyList<IComplianceDocumentRenderer> DocumentRenderers = [new GermanyZugferdDocumentRenderer()];
+
+    /// <summary>Document renderers contributed by the German pack (ZUGFeRD PDF/A-3b).</summary>
+    public IReadOnlyList<IComplianceDocumentRenderer> GetDocumentRenderers() => DocumentRenderers;
+
     public const string EventDocumentGenerated = "compliance.de.document_generated";
     public const string EventValidationFailed = "compliance.de.validation_failed";
 
@@ -30,7 +35,7 @@ public sealed partial class GermanyCompliancePack : ICountryCompliancePack
     public string CountryCode => GermanyComplianceRegistration.CountryCode;
     public string CountryName => "Germany";
     public string PackId => GermanyComplianceRegistration.PackId;
-    public string DisplayName => "Germany Compliance Pack (Meldeschein, Beherbergungsstatistik, E-Rechnung, Übernachtungssteuer)";
+    public string DisplayName => "Germany Compliance Pack (Meldeschein, Beherbergungsstatistik, E-Rechnung/ZUGFeRD, Übernachtungssteuer, KassenSichV)";
 
     public CompliancePackDescriptor Describe() => new(
         CountryCode: CountryCode,
@@ -134,6 +139,8 @@ public sealed partial class GermanyCompliancePack : ICountryCompliancePack
             GermanyComplianceRegistration.MeldescheinObligationId => de.Meldeschein?.Enabled == true,
             GermanyComplianceRegistration.BeherbergungsstatistikObligationId => de.Beherbergungsstatistik?.Enabled == true,
             GermanyComplianceRegistration.EInvoiceObligationId => de.EInvoice?.Enabled == true,
+            GermanyComplianceRegistration.KassenSichVDsfinvkObligationId => de.KassenSichV?.Enabled == true,
+            GermanyComplianceRegistration.KassenSichVElsterObligationId => de.KassenSichV?.Enabled == true && de.KassenSichV.ElsterRegistrationEnabled,
             GermanyComplianceRegistration.CityTaxObligationId => de.CityTax?.Enabled == true,
             _ => false
         };
@@ -188,6 +195,8 @@ public sealed partial class GermanyCompliancePack : ICountryCompliancePack
             GermanyComplianceRegistration.MeldescheinObligationId => MeldescheinFormatter.Validate(context),
             GermanyComplianceRegistration.BeherbergungsstatistikObligationId => ResolveChannel(context).Validate(context),
             GermanyComplianceRegistration.EInvoiceObligationId => ValidateLinkedEInvoice(context),
+            GermanyComplianceRegistration.KassenSichVDsfinvkObligationId => KassenSichVFormatter.Validate(obligationId, context),
+            GermanyComplianceRegistration.KassenSichVElsterObligationId => KassenSichVFormatter.Validate(obligationId, context),
             GermanyComplianceRegistration.CityTaxObligationId => GermanyCityTaxFormatter.Validate(context),
             _ => throw new KeyNotFoundException($"Unknown Germany compliance obligation '{obligationId}'.")
         };
@@ -200,6 +209,8 @@ public sealed partial class GermanyCompliancePack : ICountryCompliancePack
             GermanyComplianceRegistration.MeldescheinObligationId => MeldescheinFormatter.Generate(context),
             GermanyComplianceRegistration.BeherbergungsstatistikObligationId => ResolveChannel(context).Generate(context),
             GermanyComplianceRegistration.EInvoiceObligationId => throw new InvalidOperationException("German EN 16931 e-invoices (XRechnung/ZUGFeRD CII) are generated per invoice via /api/billing/documents/{id}/einvoice."),
+            GermanyComplianceRegistration.KassenSichVDsfinvkObligationId => KassenSichVFormatter.GenerateDsfinvk(context),
+            GermanyComplianceRegistration.KassenSichVElsterObligationId => KassenSichVFormatter.GenerateElsterRegistration(context),
             GermanyComplianceRegistration.CityTaxObligationId => GermanyCityTaxFormatter.Generate(context),
             _ => throw new KeyNotFoundException($"Unknown Germany compliance obligation '{obligationId}'.")
         };

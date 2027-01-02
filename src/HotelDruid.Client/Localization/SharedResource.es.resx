@@ -2774,6 +2774,12 @@
   <data name="ComplianceEs.RunDueSuccess" xml:space="preserve">
     <value>Ejecución completada ({0} obligación(es) procesada(s)).</value>
   </data>
+  <data name="Nav.ComplianceUnitedKingdom" xml:space="preserve">
+    <value>Cumplimiento Reino Unido</value>
+  </data>
+  <data name="Nav.ComplianceAustria" xml:space="preserve">
+    <value>Cumplimiento Austria</value>
+  </data>
   <data name="Nav.ComplianceSwitzerland" xml:space="preserve">
     <value>Cumplimiento Suiza</value>
   </data>
@@ -2953,5 +2959,116 @@
   </data>
   <data name="ComplianceCh.QrIbanPlaceholder" xml:space="preserve">
     <value>CH44 3199 9123 0008 8901 2</value>
+  </data>
+  <data name="ComplianceIt.Rt.Title" xml:space="preserve">
+    <value>Registratore Telematico (RT) Caja Fiscal</value>
+  </data>
+  <data name="ComplianceIt.Rt.Hint" xml:space="preserve">
+    <value>Configure un dispositivo RT en la red local para recibos B2C en efectivo/tarjeta (documento commerciale). Las ventas cubiertas por FatturaPA omiten el RT automáticamente. Con un RT activo, el dispositivo transmite los corrispettivi diarios directamente a la Agenzia delle Entrate.</value>
+  </data>
+  <data name="ComplianceIt.Rt.Brand" xml:space="preserve">
+    <value>Marca RT</value>
+  </data>
+  <data name="ComplianceIt.Rt.BrandSimulator" xml:space="preserve">
+    <value>Simulador Dry-Run (predeterminado)</value>
+  </data>
+  <data name="ComplianceIt.Rt.Model" xml:space="preserve">
+    <value>Modelo</value>
+  </data>
+  <data name="ComplianceIt.Rt.Transport" xml:space="preserve">
+    <value>Transporte</value>
+  </data>
+  <data name="ComplianceIt.Rt.TransportSimulator" xml:space="preserve">
+    <value>Simulador (dry-run)</value>
+  </data>
+  <data name="ComplianceIt.Rt.TransportDirect" xml:space="preserve">
+    <value>HTTP directo (LAN)</value>
+  </data>
+  <data name="ComplianceIt.Rt.TransportBrowserRelay" xml:space="preserve">
+    <value>Relay de navegador (Nube → LAN recepción)</value>
+  </data>
+  <data name="ComplianceIt.Rt.Matricola" xml:space="preserve">
+    <value>Matrícula del dispositivo (Serie)</value>
+  </data>
+  <data name="ComplianceIt.Rt.Host" xml:space="preserve">
+    <value>Host / IP</value>
+  </data>
+  <data name="ComplianceIt.Rt.Port" xml:space="preserve">
+    <value>Puerto</value>
+  </data>
+  <data name="ComplianceIt.Rt.Operator" xml:space="preserve">
+    <value>Código de operador</value>
+  </data>
+  <data name="ComplianceIt.Rt.DryRun" xml:space="preserve">
+    <value>Modo dry-run</value>
+  </data>
+  <data name="ComplianceIt.Rt.AuthUsername" xml:space="preserve">
+    <value>Usuario Basic Auth (opcional)</value>
+  </data>
+  <data name="ComplianceIt.Rt.AuthPassword" xml:space="preserve">
+    <value>Contraseña Basic Auth (guardada en secretos)</value>
+  </data>
+  <data name="ComplianceIt.Rt.SavePassword" xml:space="preserve">
+    <value>Guardar contraseña</value>
+  </data>
+  <data name="ComplianceIt.Rt.PasswordSaved" xml:space="preserve">
+    <value>Contraseña guardada</value>
+  </data>
+  <data name="ComplianceIt.Rt.PasswordUpdated" xml:space="preserve">
+    <value>Contraseña del dispositivo RT actualizada en el almacén de secretos.</value>
+  </data>
+  <data name="ComplianceIt.Rt.DeptMappings" xml:space="preserve">
+    <value>Asignación IVA → Reparto RT</value>
+  </data>
+  <data name="ComplianceIt.Rt.PaymentMappings" xml:space="preserve">
+    <value>Asignación Pago → Efectivo/Electrónico (Vinculación RT-POS)</value>
+  </data>
+  <data name="ComplianceIt.Rt.TenderCash" xml:space="preserve">
+    <value>Efectivo</value>
+  </data>
+  <data name="ComplianceIt.Rt.TenderElectronic" xml:space="preserve">
+    <value>Electrónico (TPV/Tarjeta)</value>
+  </data>
+  <data name="ComplianceIt.Rt.ProbeStatus" xml:space="preserve">
+    <value>Comprobar estado</value>
+  </data>
+  <data name="ComplianceIt.Rt.TestPrint" xml:space="preserve">
+    <value>Impresión de prueba</value>
+  </data>
+  <data name="ComplianceIt.Rt.DailyClosure" xml:space="preserve">
+    <value>Cierre diario (Informe Z)</value>
+  </data>
+  <data name="ComplianceIt.Rt.LastStatus" xml:space="preserve">
+    <value>Último estado del dispositivo</value>
+  </data>
+  <data name="ComplianceIt.Rt.NoStatusYet" xml:space="preserve">
+    <value>Aún no se ha registrado ninguna comprobación de estado.</value>
+  </data>
+  <data name="ComplianceIt.Rt.LastZReport" xml:space="preserve">
+    <value>Último cierre diario (Informe Z)</value>
+  </data>
+  <data name="ComplianceIt.Rt.NoZReportYet" xml:space="preserve">
+    <value>Aún no se ha registrado ningún informe Z.</value>
+  </data>
+  <data name="ComplianceIt.Rt.ActionDone" xml:space="preserve">
+    <value>Comando RT completado.</value>
+  </data>
+  <data name="ComplianceIt.Rt.DryRunHelp" xml:space="preserve">
+    <value>El modo dry-run está activado de forma predeterminada. Cuando está activado, las ventas, devoluciones, anulaciones, cierres diarios (informes Z) e impresiones de prueba se simulan y se registran como dry-run. No se envía ni se imprime nada en el dispositivo RT real. Solo la consulta de estado lee el dispositivo real. Desactive el modo dry-run y guarde para enviar comandos reales al dispositivo. El simulador nunca se comunica con un dispositivo.</value>
+  </data>
+  <data name="ComplianceIt.Rt.DryRunSavedOn" xml:space="preserve">
+    <value>Configuración guardada: el modo dry-run está activado.</value>
+  </data>
+  <data name="ComplianceIt.Rt.DryRunSavedOff" xml:space="preserve">
+    <value>Configuración guardada: el modo dry-run está desactivado. Los comandos reales se envían al dispositivo configurado.</value>
+  </data>
+  <data name="ComplianceIt.Rt.DryRunResult" xml:space="preserve">
+    <value>Dry-run: solo simulado. No se ha enviado ni impreso nada en el dispositivo RT.</value>
+  </data>
+  <data name="ComplianceIt.Rt.DryRunPreview" xml:space="preserve">
+    <value>Vista previa de dry-run — no enviada</value>
+  </data>
+  <data name="ComplianceIt.Rt.RelayBlockedByDryRun" xml:space="preserve">
+    <value>El comando no se ha enviado al dispositivo RT porque el modo dry-run está activado o no se ha podido leer la configuración guardada.</value>
   </data>
 </root>

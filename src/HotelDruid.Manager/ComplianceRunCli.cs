@@ -48,4 +48,39 @@ public static class ComplianceRunCli
 
         return body;
     }
+
+    /// <summary>
+    /// One-shot Italy Registratore Telematico (RT) daily closure (Z-report) for cron / scheduled tasks.
+    /// No timers or background services run inside the app.
+    /// </summary>
+    public static async Task<string> RunRtZReportAsync(
+        HttpClient http,
+        string baseUrl,
+        string patToken,
+        string? closureDate = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(baseUrl))
+            throw new InvalidOperationException("RT daily closure requires --url or HOTELDRUID_URL.");
+        if (string.IsNullOrWhiteSpace(patToken))
+            throw new InvalidOperationException("RT daily closure requires --token or HOTELDRUID_PAT (an Administrator PAT).");
+
+        var endpoint = baseUrl.TrimEnd('/') + "/api/compliance/it/rt/z-report";
+        var payload = new
+        {
+            closureDate = string.IsNullOrWhiteSpace(closureDate) ? null : closureDate.Trim()
+        };
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, endpoint);
+        var basic = Convert.ToBase64String(Encoding.UTF8.GetBytes(":" + patToken.Trim()));
+        request.Headers.Authorization = new AuthenticationHeaderValue("Basic", basic);
+        request.Content = new StringContent(JsonSerializer.Serialize(payload, Json), Encoding.UTF8, "application/json");
+
+        using var response = await http.SendAsync(request, cancellationToken);
+        var body = await response.Content.ReadAsStringAsync(cancellationToken);
+        if (!response.IsSuccessStatusCode)
+            throw new InvalidOperationException($"RT daily closure failed ({(int)response.StatusCode}): {body}");
+
+        return body;
+    }
 }

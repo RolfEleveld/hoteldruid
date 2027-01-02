@@ -181,8 +181,9 @@ public sealed class CountryComplianceService(
                     && previous.Status != "privacy-redacted"
                     && previous.Format == generated.Format)
                 {
-                    var stored = await GetDocumentAsync(generated.CountryCode, previous.DocumentId);
-                    if (stored is not null && stored.Value.Content == generated.Content)
+                    var storedBytes = await GetDocumentBytesAsync(generated.CountryCode, previous.DocumentId);
+                    var generatedBytes = generated.BinaryContent ?? System.Text.Encoding.UTF8.GetBytes(generated.Content);
+                    if (storedBytes is not null && storedBytes.Value.Bytes.AsSpan().SequenceEqual(generatedBytes))
                         return previous;
                 }
             }
@@ -241,6 +242,19 @@ public sealed class CountryComplianceService(
         {
             if (obl.LinkedExistingAddOn || !pack.IsObligationEnabled(config, obl.ObligationId))
                 continue;
+
+            // When an Italy Registratore Telematico (RT) is active, the RT transmits daily corrispettivi
+            // directly to Agenzia delle Entrate; HotelDruid skips automatic COR10 filing while keeping
+            // manual COR10 XML generation available.
+            if (string.Equals(pack.CountryCode, ItalyComplianceRegistration.CountryCode, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(obl.ObligationId, ItalyComplianceRegistration.CorrispettiviObligationId, StringComparison.OrdinalIgnoreCase)
+                && ItalyComplianceRegistration.IsRtEnabled(config))
+            {
+                results.Add(new ComplianceRunDueItemResult(
+                    obl.ObligationId, "skipped-rt-active", null, null, 0, 0,
+                    "Skipped: active Registratore Telematico (RT) transmits daily corrispettivi directly to Agenzia delle Entrate. Manual COR10 XML export remains available."));
+                continue;
+            }
 
             var (from, to) = ComputeDuePeriod(obl.ObligationId, effectiveDate, config);
             try
@@ -318,6 +332,28 @@ public sealed class CountryComplianceService(
         return (match, content);
     }
 
+    public async Task<(ComplianceDocumentRecord Record, byte[] Bytes)?> GetDocumentBytesAsync(string countryCode, string documentId)
+    {
+        var records = await ListDocumentsAsync(countryCode, null);
+        var match = records.FirstOrDefault(r => string.Equals(r.DocumentId, documentId, StringComparison.OrdinalIgnoreCase));
+        if (match is null)
+            return null;
+
+        var dir = Path.Combine(ComplianceRoot, SanitizeSegment(match.CountryCode.ToUpperInvariant()), SanitizeSegment(match.ObligationId.ToLowerInvariant()));
+        var payloadPath = Path.Combine(dir, SanitizeSegment(match.DocumentId) + ".payload");
+        if (!File.Exists(payloadPath))
+            return null;
+
+        byte[] bytes;
+        lock (ComplianceDocumentStore.Gate)
+        {
+            if (!File.Exists(payloadPath))
+                return null;
+            bytes = File.ReadAllBytes(payloadPath);
+        }
+        return (match, bytes);
+    }
+
     private Task<ComplianceDocumentRecord> PersistDocumentAsync(ComplianceGeneratedDocument doc, ComplianceDocumentPrivacy? privacy)
     {
         var dir = Path.Combine(ComplianceRoot, SanitizeSegment(doc.CountryCode.ToUpperInvariant()), SanitizeSegment(doc.ObligationId.ToLowerInvariant()));
@@ -354,7 +390,10 @@ public sealed class CountryComplianceService(
 
             if (privacy is not null)
                 ComplianceDocumentStore.WriteAtomic(basePath + ".privacy.json", JsonSerializer.Serialize(privacy, JsonOptions));
-            ComplianceDocumentStore.WriteAtomic(basePath + ".payload", doc.Content);
+            if (doc.BinaryContent is not null)
+                ComplianceDocumentStore.WriteAtomicBytes(basePath + ".payload", doc.BinaryContent);
+            else
+                ComplianceDocumentStore.WriteAtomic(basePath + ".payload", doc.Content);
             ComplianceDocumentStore.WriteAtomic(basePath + ".meta.json", JsonSerializer.Serialize(record, JsonOptions));
             return Task.FromResult(record);
         }
@@ -437,7 +476,7 @@ public sealed class CountryComplianceService(
             var doc = await store.GetAsync<BillingDocumentStorage>(BillingService.DocumentCollection, kv.Value);
             if (doc is null || string.Equals(doc.State, "Voided", StringComparison.OrdinalIgnoreCase))
                 continue;
-            if (doc.CityTaxTotal != 0m)
+            if (doc.CityTaxTotal != 0m || BillingDocumentState.IsIssuedFamily(doc.State))
             {
                 invoices.Add(new ComplianceInvoiceCityTaxSnapshot(
                     DocumentId: kv.Value,
@@ -445,9 +484,12 @@ public sealed class CountryComplianceService(
                     IssueDate: DateOnly.FromDateTime(doc.IssuedUtc ?? doc.CreatedUtc),
                     BookingId: doc.BookingId,
                     CityTaxTotal: doc.CityTaxTotal,
-                    Currency: doc.Currency ?? config.DefaultCurrency ?? "EUR"));
+                    Currency: doc.Currency ?? config.DefaultCurrency ?? "EUR",
+                    NetTotal: doc.NetTotal,
+                    TaxTotal: doc.TaxTotal,
+                    GrossTotal: doc.GrossTotal));
 
-                if (!string.IsNullOrWhiteSpace(doc.BookingId))
+                if (doc.CityTaxTotal != 0m && !string.IsNullOrWhiteSpace(doc.BookingId))
                     cityTaxByBooking[doc.BookingId] = cityTaxByBooking.GetValueOrDefault(doc.BookingId) + doc.CityTaxTotal;
             }
         }
@@ -490,11 +532,14 @@ public sealed class CountryComplianceService(
         }
 
         ComplianceTaxRateTable? rateTable = null;
+        ComplianceTaxRateTable? vatRateTable = null;
         if (taxRateService is not null && !string.IsNullOrWhiteSpace(config.CountryCode))
         {
             var rateKey = ResolveMunicipalityRateKey(config);
             if (!string.IsNullOrWhiteSpace(rateKey))
                 rateTable = await taxRateService.GetAsync(config.CountryCode, rateKey);
+            var vatKey = $"{config.CountryCode.Trim().ToLowerInvariant()}-vat";
+            vatRateTable = await taxRateService.GetAsync(config.CountryCode, vatKey);
         }
 
         var hotelName = config.Settings is not null && config.Settings.TryGetValue("HotelName", out var hn) ? hn : null;
@@ -509,7 +554,9 @@ public sealed class CountryComplianceService(
             Stays: stays,
             Invoices: invoices,
             RegionalChannelOverride: regionalChannelOverride,
-            TaxRateTable: rateTable);
+            TaxRateTable: rateTable,
+            VatRateTable: vatRateTable,
+            StateRoot: ComplianceRoot);
     }
 
     private (DateOnly From, DateOnly To) ResolvePeriod(string obligationId, CompliancePeriodRequest? request)
@@ -527,6 +574,7 @@ public sealed class CountryComplianceService(
         return obligationId.ToLowerInvariant() switch
         {
             ItalyComplianceRegistration.AlloggiatiObligationId => (asOf, asOf),
+            ItalyComplianceRegistration.CorrispettiviObligationId => (asOf, asOf),
             ItalyComplianceRegistration.IstatObligationId => PreviousMonth(asOf),
             ItalyComplianceRegistration.CityTaxAnnualObligationId => (new DateOnly(asOf.Year - 1, 1, 1), new DateOnly(asOf.Year - 1, 12, 31)),
             ItalyComplianceRegistration.CityTaxPeriodicObligationId =>
@@ -534,6 +582,8 @@ public sealed class CountryComplianceService(
                     ? PreviousMonth(asOf)
                     : PreviousQuarter(asOf),
             GermanyComplianceRegistration.MeldescheinObligationId => (asOf, asOf),
+            GermanyComplianceRegistration.KassenSichVDsfinvkObligationId => (asOf, asOf),
+            GermanyComplianceRegistration.KassenSichVElsterObligationId => (asOf, asOf),
             GermanyComplianceRegistration.BeherbergungsstatistikObligationId => PreviousMonth(asOf),
             GermanyComplianceRegistration.CityTaxObligationId =>
                 string.Equals(config?.Compliance?.Germany?.CityTax?.ReportingPeriod, "monthly", StringComparison.OrdinalIgnoreCase)
@@ -542,11 +592,24 @@ public sealed class CountryComplianceService(
             SpainComplianceRegistration.HospedajesObligationId => (asOf, asOf),
             SpainComplianceRegistration.IneEohObligationId => PreviousMonth(asOf),
             SpainComplianceRegistration.VeriFactuObligationId => (asOf, asOf),
+            SpainComplianceRegistration.TicketBaiObligationId => (asOf, asOf),
             SpainComplianceRegistration.TouristTaxObligationId => PreviousQuarter(asOf),
             SwitzerlandComplianceRegistration.MeldescheinObligationId => (asOf, asOf),
             SwitzerlandComplianceRegistration.HestaObligationId => PreviousMonth(asOf),
             SwitzerlandComplianceRegistration.QrBillObligationId => (asOf, asOf),
             SwitzerlandComplianceRegistration.KurtaxeObligationId => PreviousQuarter(asOf),
+            AustriaComplianceRegistration.GaesteverzeichnisObligationId => (asOf, asOf),
+            AustriaComplianceRegistration.BeherbergungsstatistikObligationId => PreviousMonth(asOf),
+            AustriaComplianceRegistration.EInvoiceObligationId => (asOf, asOf),
+            AustriaComplianceRegistration.RksvObligationId => (asOf, asOf),
+            AustriaComplianceRegistration.OrtstaxeObligationId => PreviousMonth(asOf),
+            UkComplianceRegistration.HotelRecordsObligationId => (asOf, asOf),
+            UkComplianceRegistration.MtdVatObligationId =>
+                string.Equals(config?.Compliance?.UnitedKingdom?.MtdVat?.ReportingPeriod, "monthly", StringComparison.OrdinalIgnoreCase)
+                    ? PreviousMonth(asOf)
+                    : PreviousQuarter(asOf),
+            UkComplianceRegistration.VisitorLevyObligationId => PreviousQuarter(asOf),
+            UkComplianceRegistration.OccupancySurveyObligationId => PreviousMonth(asOf),
             _ => (asOf, asOf)
         };
     }
@@ -559,6 +622,10 @@ public sealed class CountryComplianceService(
             return config.Compliance?.Spain?.TouristTax?.RegionProfile?.Trim().ToLowerInvariant();
         if (string.Equals(config.CountryCode?.Trim(), "CH", StringComparison.OrdinalIgnoreCase))
             return config.Compliance?.Switzerland?.Kurtaxe?.MunicipalityProfile?.Trim().ToLowerInvariant();
+        if (string.Equals(config.CountryCode?.Trim(), "AT", StringComparison.OrdinalIgnoreCase))
+            return config.Compliance?.Austria?.Ortstaxe?.MunicipalityProfile?.Trim().ToLowerInvariant();
+        if (string.Equals(config.CountryCode?.Trim(), "GB", StringComparison.OrdinalIgnoreCase))
+            return config.Compliance?.UnitedKingdom?.VisitorLevy?.LocalAuthorityProfile?.Trim().ToLowerInvariant();
         var itKey = config.Compliance?.Italy?.CityTax?.MunicipalityRateKey;
         if (!string.IsNullOrWhiteSpace(itKey)) return itKey;
         if (string.Equals(config.Compliance?.Italy?.CityTax?.CadastralCode?.Trim(), "H501", StringComparison.OrdinalIgnoreCase)

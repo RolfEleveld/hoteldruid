@@ -30,7 +30,7 @@ public sealed partial class ItalyCompliancePack : ICountryCompliancePack
     public string CountryCode => ItalyComplianceRegistration.CountryCode;
     public string CountryName => "Italy";
     public string PackId => ItalyComplianceRegistration.PackId;
-    public string DisplayName => "Italy Compliance Pack (Alloggiati Web, ISTAT, Imposta di Soggiorno, FatturaPA)";
+    public string DisplayName => "Italy Compliance Pack (Alloggiati Web, ISTAT, Imposta di Soggiorno, FatturaPA, Corrispettivi)";
 
     public CompliancePackDescriptor Describe() => new(
         CountryCode: CountryCode,
@@ -112,6 +112,24 @@ public sealed partial class ItalyCompliancePack : ICountryCompliancePack
                     OfficialSpecUrl: ItalyCityTaxFormatter.MefSpecUrl),
                 RequiredSettingsKeys: ["Compliance.Italy.CityTax.MunicipalityName", "Compliance.Italy.CityTax.CadastralCode", "Compliance.Italy.CityTax.TaxPayerFiscalCode"]),
 
+new ComplianceObligationDescriptor(
+                ObligationId: ItalyComplianceRegistration.CorrispettiviObligationId,
+                CountryCode: CountryCode,
+                Name: "Corrispettivi Telematici (COR10 XML)",
+                Category: "fiscal-receipts",
+                Description: "Daily B2C fiscal receipts export (DatiCorrispettivi v7.0, Formato COR10). Skipped automatically by run-due when a live/active Registratore Telematico (RT) device is enabled.",
+                RequiredToCollect: Array.Empty<ComplianceFieldRequirement>(),
+                Delivery: new ComplianceDeliverySpec(
+                    Format: CorrispettiviFormatter.Format,
+                    FileExtension: ".xml",
+                    ContentType: "application/xml; charset=utf-8",
+                    DeadlineRule: "Within 12 days of transaction date (Art. 2 c. 6-ter D.Lgs. 127/2015).",
+                    Frequency: "Daily",
+                    TransmissionDryRunOnly: true,
+                    OfficialSpecName: "Agenzia delle Entrate — Allegato Tipi Dati per i Corrispettivi v7.0 (COR10)",
+                    OfficialSpecUrl: CorrispettiviFormatter.OfficialSpecUrl),
+                RequiredSettingsKeys: ["Compliance.Italy.Corrispettivi.VatNumber"]),
+
             new ComplianceObligationDescriptor(
                 ObligationId: ItalyComplianceRegistration.FatturaPaObligationId,
                 CountryCode: CountryCode,
@@ -154,6 +172,7 @@ public sealed partial class ItalyCompliancePack : ICountryCompliancePack
             ItalyComplianceRegistration.IstatObligationId => italy.Istat?.Enabled == true,
             ItalyComplianceRegistration.CityTaxPeriodicObligationId => italy.CityTax?.Enabled == true,
             ItalyComplianceRegistration.CityTaxAnnualObligationId => italy.CityTax?.Enabled == true,
+            ItalyComplianceRegistration.CorrispettiviObligationId => italy.Corrispettivi?.Enabled == true,
             ItalyComplianceRegistration.FatturaPaObligationId => FatturaPaRegistration.IsEnabledWithValidRegistration(config.FatturaPa),
             _ => false
         };
@@ -174,6 +193,7 @@ public sealed partial class ItalyCompliancePack : ICountryCompliancePack
             ItalyComplianceRegistration.IstatObligationId => ItalyComplianceRegistration.ValidateIstat(italy.Istat),
             ItalyComplianceRegistration.CityTaxPeriodicObligationId => ItalyComplianceRegistration.ValidateCityTax(italy.CityTax),
             ItalyComplianceRegistration.CityTaxAnnualObligationId => ItalyComplianceRegistration.ValidateCityTax(italy.CityTax),
+            ItalyComplianceRegistration.CorrispettiviObligationId => ItalyComplianceRegistration.ValidateCorrispettivi(italy.Corrispettivi),
             ItalyComplianceRegistration.FatturaPaObligationId => FatturaPaRegistration.ValidateSettings(config.FatturaPa),
             _ => $"Unknown Italy compliance obligation '{obligationId}'."
         };
@@ -214,6 +234,7 @@ public sealed partial class ItalyCompliancePack : ICountryCompliancePack
             ItalyComplianceRegistration.IstatObligationId => ResolveIstatChannel(context).Validate(context),
             ItalyComplianceRegistration.CityTaxPeriodicObligationId => ItalyCityTaxFormatter.Validate(obligationId, context),
             ItalyComplianceRegistration.CityTaxAnnualObligationId => ItalyCityTaxFormatter.Validate(obligationId, context),
+            ItalyComplianceRegistration.CorrispettiviObligationId => CorrispettiviFormatter.Validate(context),
             ItalyComplianceRegistration.FatturaPaObligationId => ValidateLinkedFatturaPa(context),
             _ => throw new KeyNotFoundException($"Unknown Italy compliance obligation '{obligationId}'.")
         };
@@ -227,6 +248,7 @@ public sealed partial class ItalyCompliancePack : ICountryCompliancePack
             ItalyComplianceRegistration.IstatObligationId => ResolveIstatChannel(context).Generate(context),
             ItalyComplianceRegistration.CityTaxPeriodicObligationId => ItalyCityTaxFormatter.GeneratePeriodic(context),
             ItalyComplianceRegistration.CityTaxAnnualObligationId => ItalyCityTaxFormatter.GenerateAnnualMef(context),
+            ItalyComplianceRegistration.CorrispettiviObligationId => CorrispettiviFormatter.Generate(context),
             ItalyComplianceRegistration.FatturaPaObligationId => throw new InvalidOperationException("FatturaPA XML documents are generated per invoice via /api/billing/documents/{id}/fatturapa."),
             _ => throw new KeyNotFoundException($"Unknown Italy compliance obligation '{obligationId}'.")
         };
@@ -330,7 +352,8 @@ public sealed partial class ItalyCompliancePack : ICountryCompliancePack
                 [
                     new("asOfDate", "string", false)
                 ],
-                AddOnId: PackId)
+                AddOnId: PackId),
+            ..GetRtMcpTools(config)
         ];
     }
 
@@ -342,7 +365,8 @@ public sealed partial class ItalyCompliancePack : ICountryCompliancePack
         return
         [
             new(EventDocumentGenerated, "compliance", "Emitted when an Italy compliance export document (Alloggiati Web, ISTAT, or City Tax) is generated.", PackId),
-            new(EventValidationFailed, "compliance", "Emitted when an Italy compliance export is refused due to missing required data.", PackId)
+            new(EventValidationFailed, "compliance", "Emitted when an Italy compliance export is refused due to missing required data.", PackId),
+            ..GetRtEventTypes(config)
         ];
     }
 
@@ -402,6 +426,24 @@ public sealed partial class ItalyCompliancePack : ICountryCompliancePack
                     RuleId: "compliance-it:fatturapa-10y",
                     ProviderId: PackId,
                     Reason: "Italian FatturaPA electronic invoices must be retained for 10 years (Art. 2220 Codice Civile).",
+                    Action: PrivacyEraseAction.Retain,
+                    RetainUntil: retainUntil,
+                    RetentionYears: 10));
+            }
+        }
+
+        // Art. 2220 c.c. / D.Lgs. 127/2015: Italian RT documenti commerciali & daily closures kept 10 years
+        if ((context.Category == PrivacyRecordCategory.Invoice || context.Category == PrivacyRecordCategory.Folio)
+            && ItalyComplianceRegistration.IsRtEnabled(context.Configuration)
+            && refDate is DateOnly rtDate)
+        {
+            var retainUntil = rtDate.AddYears(10);
+            if (retainUntil >= asOfDate)
+            {
+                holds.Add(new PrivacyRetentionHold(
+                    RuleId: "compliance-it:rt-10y",
+                    ProviderId: PackId,
+                    Reason: "Italian Registratore Telematico (RT) fiscal receipt and Z-report records must be retained for 10 years (Art. 2220 c.c. / D.Lgs. 127/2015).",
                     Action: PrivacyEraseAction.Retain,
                     RetainUntil: retainUntil,
                     RetentionYears: 10));

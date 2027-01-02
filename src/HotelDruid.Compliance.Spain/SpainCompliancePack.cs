@@ -122,6 +122,7 @@ public sealed partial class SpainCompliancePack : ICountryCompliancePack
         {
             SpainComplianceRegistration.HospedajesObligationId => es?.Hospedajes?.Enabled == true,
             SpainComplianceRegistration.IneEohObligationId => es?.IneEoh?.Enabled == true,
+            SpainComplianceRegistration.TicketBaiObligationId => config.Compliance?.Spain?.TicketBai?.Enabled == true,
             SpainComplianceRegistration.VeriFactuObligationId => es?.VeriFactu?.Enabled == true,
             SpainComplianceRegistration.TouristTaxObligationId => es?.TouristTax?.Enabled == true,
             _ => false
@@ -183,6 +184,7 @@ public sealed partial class SpainCompliancePack : ICountryCompliancePack
             SpainComplianceRegistration.HospedajesObligationId => ResolvePoliceChannel(context).Validate(context),
             SpainComplianceRegistration.IneEohObligationId => IneEohFormatter.Validate(context),
             SpainComplianceRegistration.VeriFactuObligationId => VeriFactuFormatter.Validate(context),
+            SpainComplianceRegistration.TicketBaiObligationId => TicketBaiFormatter.Validate(context),
             SpainComplianceRegistration.TouristTaxObligationId => SpainTouristTaxFormatter.Validate(context),
             _ => new ComplianceValidationResult(false,
             [
@@ -208,6 +210,7 @@ public sealed partial class SpainCompliancePack : ICountryCompliancePack
             SpainComplianceRegistration.HospedajesObligationId => ResolvePoliceChannel(context).Generate(context),
             SpainComplianceRegistration.IneEohObligationId => IneEohFormatter.Generate(context),
             SpainComplianceRegistration.VeriFactuObligationId => VeriFactuFormatter.Generate(context),
+            SpainComplianceRegistration.TicketBaiObligationId => TicketBaiFormatter.Generate(context),
             SpainComplianceRegistration.TouristTaxObligationId => SpainTouristTaxFormatter.Generate(context),
             _ => throw new InvalidOperationException($"Unknown Spain compliance obligation '{obligationId}'.")
         };

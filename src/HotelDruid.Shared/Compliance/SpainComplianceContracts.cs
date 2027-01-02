@@ -9,7 +9,39 @@ public sealed class SpainComplianceSettingsDto
     public SpainHospedajesSettingsDto? Hospedajes { get; set; }
     public SpainIneEohSettingsDto? IneEoh { get; set; }
     public SpainVeriFactuSettingsDto? VeriFactu { get; set; }
+    public SpainTicketBaiSettingsDto? TicketBai { get; set; }
     public SpainTouristTaxSettingsDto? TouristTax { get; set; }
+}
+
+public sealed class SpainTicketBaiSettingsDto
+{
+    public bool Enabled { get; set; }
+    /// <summary>Basque foral province: "araba", "bizkaia" (BATUZ), or "gipuzkoa".</summary>
+    public string? Province { get; set; } = "bizkaia";
+    /// <summary>Spanish issuer NIF/CIF (e.g. B48123456).</summary>
+    public string? IssuerNif { get; set; }
+    /// <summary>Legal name of the invoice issuer (ApellidosNombreRazonSocial).</summary>
+    public string? IssuerName { get; set; }
+    /// <summary>Registered TicketBAI software license code (LicenciaTBAI) assigned by the foral Hacienda.</summary>
+    public string? LicenseTbai { get; set; }
+    /// <summary>NIF of the software developer entity (EntidadDesarrolladora).</summary>
+    public string? DeveloperNif { get; set; }
+    /// <summary>Registered software name.</summary>
+    public string? SoftwareName { get; set; } = "HotelDruid";
+    /// <summary>Registered software version.</summary>
+    public string? SoftwareVersion { get; set; } = "1.0";
+    /// <summary>Pluggable XAdES-EPES signer provider id. Defaults to "simulator-dry-run".</summary>
+    public string? SignerProvider { get; set; } = "simulator-dry-run";
+    /// <summary>For Bizkaia only: include BATUZ LROE (Libro Registro de Operaciones Económicas) summary metadata.</summary>
+    public bool BatuzLroeEnabled { get; set; } = true;
+    /// <summary>Path to PKCS#12 (.pfx/.p12) X.509 signing certificate for SignerProvider = "x509-xades-epes".</summary>
+    public string? CertificatePath { get; set; }
+    /// <summary>Optional password for CertificatePath (prefer CertificatePasswordEnvVar in production).</summary>
+    public string? CertificatePassword { get; set; }
+    /// <summary>Optional environment variable name holding the PKCS#12 certificate password.</summary>
+    public string? CertificatePasswordEnvVar { get; set; }
+    /// <summary>Optional SHA-256 base64 override for the provincial TicketBAI signature policy document hash.</summary>
+    public string? PolicyHashOverride { get; set; }
 }
 
 public sealed class SpainHospedajesSettingsDto
@@ -87,6 +119,7 @@ public static partial class SpainComplianceRegistration
     public const string HospedajesObligationId = "hospedajes-es";
     public const string IneEohObligationId = "ine-eoh";
     public const string VeriFactuObligationId = "verifactu-es";
+    public const string TicketBaiObligationId = "ticketbai-es";
     public const string TouristTaxObligationId = "tourist-tax-es";
 
     public static bool IsPackEnabled(SystemConfiguration? config)
@@ -112,9 +145,16 @@ public static partial class SpainComplianceRegistration
             var err = ValidateIneEoh(settings.IneEoh);
             if (err is not null) return err;
         }
+        if (settings.VeriFactu?.Enabled == true && settings.TicketBai?.Enabled == true)
+            return "VeriFactu (national AEAT) and TicketBAI (Basque Country: Araba/Bizkaia/Gipuzkoa) are mutually exclusive alternatives; enable only the regime that applies to the hotel's province.";
         if (settings.VeriFactu?.Enabled == true)
         {
             var err = ValidateVeriFactu(settings.VeriFactu);
+            if (err is not null) return err;
+        }
+        if (settings.TicketBai?.Enabled == true)
+        {
+            var err = ValidateTicketBai(settings.TicketBai);
             if (err is not null) return err;
         }
         if (settings.TouristTax?.Enabled == true)
@@ -166,6 +206,24 @@ public static partial class SpainComplianceRegistration
         var mode = (settings.Mode ?? "verifactu").Trim().ToLowerInvariant();
         if (mode is not ("verifactu" or "no-verifactu"))
             return "VeriFactu Mode must be 'verifactu' or 'no-verifactu'.";
+        return null;
+    }
+
+    public static string? ValidateTicketBai(SpainTicketBaiSettingsDto? settings)
+    {
+        if (settings is null || !settings.Enabled)
+            return "TicketBAI obligation is disabled.";
+        var province = (settings.Province ?? "").Trim().ToLowerInvariant();
+        if (province is not ("araba" or "bizkaia" or "gipuzkoa"))
+            return "TicketBAI Province must be 'araba', 'bizkaia', or 'gipuzkoa'.";
+        if (string.IsNullOrWhiteSpace(settings.IssuerNif) || !SpanishNifRegex().IsMatch(settings.IssuerNif.Trim().ToUpperInvariant()))
+            return "TicketBAI requires a valid 9-character Spanish IssuerNif (NIF/CIF, e.g. B48123456).";
+        if (string.IsNullOrWhiteSpace(settings.IssuerName))
+            return "TicketBAI requires IssuerName (ApellidosNombreRazonSocial).";
+        if (string.IsNullOrWhiteSpace(settings.LicenseTbai))
+            return "TicketBAI requires LicenseTbai (LicenciaTBAI registered with the foral Hacienda).";
+        if (string.IsNullOrWhiteSpace(settings.DeveloperNif) || !SpanishNifRegex().IsMatch(settings.DeveloperNif.Trim().ToUpperInvariant()))
+            return "TicketBAI requires a valid 9-character DeveloperNif (EntidadDesarrolladora).";
         return null;
     }
 

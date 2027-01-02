@@ -2780,6 +2780,12 @@
   <data name="ComplianceEs.RunDueSuccess" xml:space="preserve">
     <value>Run-due completed ({0} obligation(s) processed).</value>
   </data>
+  <data name="Nav.ComplianceUnitedKingdom" xml:space="preserve">
+    <value>UK Compliance</value>
+  </data>
+  <data name="Nav.ComplianceAustria" xml:space="preserve">
+    <value>Austria Compliance</value>
+  </data>
   <data name="Nav.ComplianceSwitzerland" xml:space="preserve">
     <value>Switzerland Compliance</value>
   </data>
@@ -2959,5 +2965,116 @@
   </data>
   <data name="ComplianceCh.QrIbanPlaceholder" xml:space="preserve">
     <value>CH44 3199 9123 0008 8901 2</value>
+  </data>
+  <data name="ComplianceIt.Rt.Title" xml:space="preserve">
+    <value>Registratore Telematico (RT) Cash Register</value>
+  </data>
+  <data name="ComplianceIt.Rt.Hint" xml:space="preserve">
+    <value>Configure a local LAN RT device for cash/card B2C receipts (documento commerciale). Sales covered by FatturaPA skip the RT automatically. While RT is active, the device transmits daily corrispettivi directly to Agenzia delle Entrate.</value>
+  </data>
+  <data name="ComplianceIt.Rt.Brand" xml:space="preserve">
+    <value>RT Brand</value>
+  </data>
+  <data name="ComplianceIt.Rt.BrandSimulator" xml:space="preserve">
+    <value>Dry-Run Simulator (default)</value>
+  </data>
+  <data name="ComplianceIt.Rt.Model" xml:space="preserve">
+    <value>Model</value>
+  </data>
+  <data name="ComplianceIt.Rt.Transport" xml:space="preserve">
+    <value>Transport</value>
+  </data>
+  <data name="ComplianceIt.Rt.TransportSimulator" xml:space="preserve">
+    <value>Simulator (dry-run)</value>
+  </data>
+  <data name="ComplianceIt.Rt.TransportDirect" xml:space="preserve">
+    <value>Direct HTTP (LAN)</value>
+  </data>
+  <data name="ComplianceIt.Rt.TransportBrowserRelay" xml:space="preserve">
+    <value>Browser Relay (Cloud → Desk LAN)</value>
+  </data>
+  <data name="ComplianceIt.Rt.Matricola" xml:space="preserve">
+    <value>Device Matricola (Serial)</value>
+  </data>
+  <data name="ComplianceIt.Rt.Host" xml:space="preserve">
+    <value>Host / IP</value>
+  </data>
+  <data name="ComplianceIt.Rt.Port" xml:space="preserve">
+    <value>Port</value>
+  </data>
+  <data name="ComplianceIt.Rt.Operator" xml:space="preserve">
+    <value>Operator Code</value>
+  </data>
+  <data name="ComplianceIt.Rt.DryRun" xml:space="preserve">
+    <value>Dry-run mode</value>
+  </data>
+  <data name="ComplianceIt.Rt.AuthUsername" xml:space="preserve">
+    <value>Basic Auth Username (optional)</value>
+  </data>
+  <data name="ComplianceIt.Rt.AuthPassword" xml:space="preserve">
+    <value>Basic Auth Password (stored in secrets)</value>
+  </data>
+  <data name="ComplianceIt.Rt.SavePassword" xml:space="preserve">
+    <value>Save Password</value>
+  </data>
+  <data name="ComplianceIt.Rt.PasswordSaved" xml:space="preserve">
+    <value>Password saved</value>
+  </data>
+  <data name="ComplianceIt.Rt.PasswordUpdated" xml:space="preserve">
+    <value>RT device password updated in secrets store.</value>
+  </data>
+  <data name="ComplianceIt.Rt.DeptMappings" xml:space="preserve">
+    <value>VAT → RT Reparto Mappings</value>
+  </data>
+  <data name="ComplianceIt.Rt.PaymentMappings" xml:space="preserve">
+    <value>Payment → Cash/Electronic Mappings (RT-POS Pairing)</value>
+  </data>
+  <data name="ComplianceIt.Rt.TenderCash" xml:space="preserve">
+    <value>Cash</value>
+  </data>
+  <data name="ComplianceIt.Rt.TenderElectronic" xml:space="preserve">
+    <value>Electronic (POS/Card)</value>
+  </data>
+  <data name="ComplianceIt.Rt.ProbeStatus" xml:space="preserve">
+    <value>Check Device Status</value>
+  </data>
+  <data name="ComplianceIt.Rt.TestPrint" xml:space="preserve">
+    <value>Test Print</value>
+  </data>
+  <data name="ComplianceIt.Rt.DailyClosure" xml:space="preserve">
+    <value>Daily Closure (Z-Report)</value>
+  </data>
+  <data name="ComplianceIt.Rt.LastStatus" xml:space="preserve">
+    <value>Last Device Status</value>
+  </data>
+  <data name="ComplianceIt.Rt.NoStatusYet" xml:space="preserve">
+    <value>No status check recorded yet.</value>
+  </data>
+  <data name="ComplianceIt.Rt.LastZReport" xml:space="preserve">
+    <value>Last Daily Closure (Z-Report)</value>
+  </data>
+  <data name="ComplianceIt.Rt.NoZReportYet" xml:space="preserve">
+    <value>No Z-report recorded yet.</value>
+  </data>
+  <data name="ComplianceIt.Rt.ActionDone" xml:space="preserve">
+    <value>RT command completed.</value>
+  </data>
+  <data name="ComplianceIt.Rt.DryRunHelp" xml:space="preserve">
+    <value>Dry-run mode is on by default. When on, sales, refunds, annulments, daily closures (Z-reports) and test prints are simulated and recorded as dry-run. Nothing is sent to or printed by the real RT device. Only the status query reads the real device. Switch dry-run off and save to send live commands to the device. The simulator never contacts a device.</value>
+  </data>
+  <data name="ComplianceIt.Rt.DryRunSavedOn" xml:space="preserve">
+    <value>Saved setting: dry-run is on.</value>
+  </data>
+  <data name="ComplianceIt.Rt.DryRunSavedOff" xml:space="preserve">
+    <value>Saved setting: dry-run is off. Live commands are sent to the configured device.</value>
+  </data>
+  <data name="ComplianceIt.Rt.DryRunResult" xml:space="preserve">
+    <value>Dry run: simulated only. Nothing was sent to or printed by the RT device.</value>
+  </data>
+  <data name="ComplianceIt.Rt.DryRunPreview" xml:space="preserve">
+    <value>Dry-run preview — not sent</value>
+  </data>
+  <data name="ComplianceIt.Rt.RelayBlockedByDryRun" xml:space="preserve">
+    <value>The command was not sent to the RT device because dry-run mode is on or the saved setting could not be read.</value>
   </data>
 </root>

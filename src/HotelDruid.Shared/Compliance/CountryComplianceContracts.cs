@@ -89,7 +89,8 @@ public sealed record ComplianceGeneratedDocument(
     int RecordCount,
     bool DryRun,
     string Status,
-    Dictionary<string, object?> Summary);
+    Dictionary<string, object?> Summary,
+    byte[]? BinaryContent = null);
 
 public sealed record ComplianceDocumentRecord(
     string DocumentId,
@@ -210,7 +211,10 @@ public sealed record ComplianceInvoiceCityTaxSnapshot(
     DateOnly IssueDate,
     string? BookingId,
     decimal CityTaxTotal,
-    string Currency);
+    string Currency,
+    decimal NetTotal = 0m,
+    decimal TaxTotal = 0m,
+    decimal GrossTotal = 0m);
 
 public sealed record ComplianceGenerationContext(
     SystemConfiguration Configuration,
@@ -223,7 +227,9 @@ public sealed record ComplianceGenerationContext(
     IReadOnlyList<ComplianceStaySnapshot> Stays,
     IReadOnlyList<ComplianceInvoiceCityTaxSnapshot> Invoices,
     string? RegionalChannelOverride = null,
-    ComplianceTaxRateTable? TaxRateTable = null);
+    ComplianceTaxRateTable? TaxRateTable = null,
+    ComplianceTaxRateTable? VatRateTable = null,
+    string? StateRoot = null);
 
 /// <summary>
 /// Implemented by every optional country compliance pack assembly (e.g. HotelDruid.Compliance.Italy).
@@ -277,6 +283,8 @@ public sealed class CountryComplianceSettingsDto
     public GermanyComplianceSettingsDto? Germany { get; set; }
     public SpainComplianceSettingsDto? Spain { get; set; }
     public SwitzerlandComplianceSettings? Switzerland { get; set; }
+    public AustriaComplianceSettings? Austria { get; set; }
+    public UkComplianceSettings? UnitedKingdom { get; set; }
 
     public string? Validate(string? countryCode)
     {
@@ -304,6 +312,18 @@ public sealed class CountryComplianceSettingsDto
             if (err is not null)
                 return err;
         }
+        if (Austria is not null)
+        {
+            var err = AustriaComplianceRegistration.ValidateSettings(countryCode, Austria);
+            if (err is not null)
+                return err;
+        }
+        if (UnitedKingdom is not null)
+        {
+            var err = UkComplianceRegistration.ValidateSettings(countryCode, UnitedKingdom);
+            if (err is not null)
+                return err;
+        }
         return null;
     }
 }
@@ -316,6 +336,23 @@ public sealed class ItalyComplianceSettingsDto
     public AlloggiatiWebSettingsDto? AlloggiatiWeb { get; set; }
     public IstatStatisticsSettingsDto? Istat { get; set; }
     public ItalyCityTaxSettingsDto? CityTax { get; set; }
+    public ItalyCorrispettiviSettingsDto? Corrispettivi { get; set; }
+    public ItalyRtSettingsDto? Rt { get; set; }
+}
+
+public sealed class ItalyCorrispettiviSettingsDto
+{
+    public bool Enabled { get; set; }
+    /// <summary>Pluggable RT / fiscal receipt provider id. Defaults to "simulator-dry-run".</summary>
+    public string? Provider { get; set; } = "simulator-dry-run";
+    /// <summary>Procedure mode: "rt" (Registratore Telematico) or "documento-commerciale-online" (Agenzia Entrate web procedure).</summary>
+    public string? ProcedureMode { get; set; } = "rt";
+    /// <summary>11-digit Italian Partita IVA of the accommodation operator.</summary>
+    public string? VatNumber { get; set; }
+    /// <summary>Certified Registratore Telematico device serial / matricola (required when ProcedureMode is "rt").</summary>
+    public string? DeviceId { get; set; }
+    /// <summary>VAT rate category key resolved from the dated runtime IT VAT table (default "accommodation").</summary>
+    public string? VatCategoryCode { get; set; } = "accommodation";
 }
 
 public sealed class AlloggiatiWebSettingsDto
@@ -404,11 +441,16 @@ public static partial class ItalyComplianceRegistration
     public const string CityTaxPeriodicObligationId = "city-tax-periodic";
     public const string CityTaxAnnualObligationId = "city-tax-annual";
     public const string FatturaPaObligationId = "fatturapa";
+    public const string CorrispettiviObligationId = "corrispettivi";
 
     public static bool IsPackEnabled(SystemConfiguration? config)
         => config is not null
            && string.Equals(config.CountryCode?.Trim(), CountryCode, StringComparison.OrdinalIgnoreCase)
            && config.Compliance?.Italy?.Enabled == true;
+
+    public static bool IsRtEnabled(SystemConfiguration? config)
+        => IsPackEnabled(config)
+           && config!.Compliance?.Italy?.Rt?.Enabled == true;
 
     public static string? ValidateSettings(string? countryCode, ItalyComplianceSettingsDto? settings)
     {
@@ -435,6 +477,13 @@ public static partial class ItalyComplianceRegistration
         if (settings.CityTax?.Enabled == true)
         {
             var err = ValidateCityTax(settings.CityTax);
+            if (err is not null)
+                return err;
+        }
+
+        if (settings.Corrispettivi?.Enabled == true)
+        {
+            var err = ValidateCorrispettivi(settings.Corrispettivi);
             if (err is not null)
                 return err;
         }
@@ -481,6 +530,24 @@ public static partial class ItalyComplianceRegistration
             return "Imposta di soggiorno ReportingPeriod must be 'monthly' or 'quarterly'.";
         return null;
     }
+
+    public static string? ValidateCorrispettivi(ItalyCorrispettiviSettingsDto? settings)
+    {
+        if (settings is null || !settings.Enabled)
+            return "Italy Corrispettivi Telematici obligation is disabled.";
+        var mode = (settings.ProcedureMode ?? "rt").Trim().ToLowerInvariant();
+        if (mode is not ("rt" or "documento-commerciale-online"))
+            return "Corrispettivi ProcedureMode must be 'rt' or 'documento-commerciale-online'.";
+        var vat = settings.VatNumber?.Trim();
+        if (string.IsNullOrWhiteSpace(vat) || !ElevenDigitVatRegex().IsMatch(vat))
+            return "Corrispettivi requires an 11-digit Italian VatNumber (Partita IVA).";
+        if (mode == "rt" && string.IsNullOrWhiteSpace(settings.DeviceId))
+            return "Corrispettivi in 'rt' mode requires DeviceId (Matricola Registratore Telematico).";
+        return null;
+    }
+
+    [GeneratedRegex(@"^\d{11}$")]
+    private static partial Regex ElevenDigitVatRegex();
 
     [GeneratedRegex(@"^[A-Za-z]{2}$")]
     private static partial Regex TwoLetterProvinceRegex();

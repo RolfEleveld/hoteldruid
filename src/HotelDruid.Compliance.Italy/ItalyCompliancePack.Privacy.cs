@@ -56,7 +56,7 @@ public sealed partial class ItalyCompliancePack
                 .OrderBy(s => s.ArrivalDate)
                 .ThenBy(s => s.BookingId, StringComparer.Ordinal)
                 .ToList();
-            var guests = stays.SelectMany(s => s.Guests).ToList();
+            var guests = stays.SelectMany(s => AlloggiatiWebFormatter.OrderGuestsForSchedina(s.Guests)).ToList();
             var lines = Lines();
             if (lines.Count != guests.Count)
                 throw new InvalidOperationException("Alloggiati Web privacy index does not match the generated records.");
