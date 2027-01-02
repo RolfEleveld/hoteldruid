@@ -199,7 +199,16 @@ public sealed partial class LinkHub
             throw new InvalidOperationException("This standby is still copying the feed.");
         settings.Role = "publisher";
         settings.Standby = false;
-        await _settings.WriteAsync(settings);
+        await _feedApplyGate.WaitAsync();
+        try
+        {
+            await _settings.WriteAsync(settings);
+            InvalidateFeedRequests();
+        }
+        finally
+        {
+            _feedApplyGate.Release();
+        }
     }
 
     public async Task TouchAsync(string? nodeId, long? sequence = null)
@@ -410,46 +419,155 @@ public sealed partial class LinkHub
         }
     }
 
+    // Serialize feed application with settings changes, without holding the gate
+    // during network requests. A saved settings change is therefore a barrier:
+    // once it returns, no response from the previous connection can change data.
+    private readonly SemaphoreSlim _feedApplyGate = new(1, 1);
+    private readonly object _feedCancellationLock = new();
+    private readonly HashSet<CancellationTokenSource> _feedRequests = new();
+    private long _feedVersion;
+
+    public async Task<(LinkSettings Previous, LinkSettings Saved)> SaveSettingsAsync(LinkSettings request)
+    {
+        await _feedApplyGate.WaitAsync();
+        try
+        {
+            var previous = await _settings.ReadAsync();
+            var saved = await _settings.WriteAsync(request);
+            if (!SameFeedConnection(previous, saved))
+                InvalidateFeedRequests();
+            await NoteViewChangeAsync(previous, saved);
+            return (previous, saved);
+        }
+        finally
+        {
+            _feedApplyGate.Release();
+        }
+    }
+
+    private void InvalidateFeedRequests()
+    {
+        _feedVersion++;
+        lock (_feedCancellationLock)
+        {
+            foreach (var request in _feedRequests)
+                request.Cancel();
+        }
+    }
+
+    private static bool SameFeedConnection(LinkSettings a, LinkSettings b)
+        => a.Enabled == b.Enabled
+           && string.Equals(a.Role, b.Role, StringComparison.OrdinalIgnoreCase)
+           && string.Equals(a.NodeId, b.NodeId, StringComparison.Ordinal)
+           && string.Equals(a.PublisherUrl, b.PublisherUrl, StringComparison.Ordinal)
+           && string.Equals(a.Token, b.Token, StringComparison.Ordinal)
+           && a.Standby == b.Standby
+           && string.Equals(a.View, b.View, StringComparison.OrdinalIgnoreCase)
+           && a.Houses.ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(b.Houses);
+
+    private async Task<LinkFeedPage?> FetchFeedAsync(LinkSettings settings, string path, long version, CancellationToken cancellationToken)
+    {
+        using var request = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        await _feedApplyGate.WaitAsync(cancellationToken);
+        try
+        {
+            if (version != _feedVersion)
+                return null;
+            lock (_feedCancellationLock)
+                _feedRequests.Add(request);
+        }
+        finally
+        {
+            _feedApplyGate.Release();
+        }
+
+        try
+        {
+            return await GetAsync<LinkFeedPage>(settings, path, request.Token) ?? new LinkFeedPage();
+        }
+        catch (Exception) when (request.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+        {
+            return null;
+        }
+        finally
+        {
+            lock (_feedCancellationLock)
+                _feedRequests.Remove(request);
+        }
+    }
+
     private async Task PullAsync(LinkSettings settings, int waitSeconds, CancellationToken cancellationToken)
     {
-        settings = await _settings.ReadAsync();
+        long version;
+        await _feedApplyGate.WaitAsync(cancellationToken);
+        try
+        {
+            settings = await _settings.ReadAsync();
+            version = _feedVersion;
+        }
+        finally
+        {
+            _feedApplyGate.Release();
+        }
+
         var cursor = await _journal.ReadCursorAsync();
         var houses = string.Join(',', settings.Houses);
-        var requestedView = settings.View;
         var path = $"/api/link/feed?after={cursor}&houses={Uri.EscapeDataString(houses)}&node={Uri.EscapeDataString(settings.NodeId)}&view={Uri.EscapeDataString(settings.View)}&wait={waitSeconds}";
-        var page = await GetAsync<LinkFeedPage>(settings, path, cancellationToken) ?? new LinkFeedPage();
-        var current = await _settings.ReadAsync();
-        if (!string.Equals(current.View, requestedView, StringComparison.OrdinalIgnoreCase)
-            || !current.Houses.ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(settings.Houses))
-        {
-            // The desk changed view while this poll was open. Applying that page
-            // would put stays back that the new view does not keep.
+        var page = await FetchFeedAsync(settings, path, version, cancellationToken);
+        if (page is null)
             return;
-        }
 
-        Note(_received, page.Entries.Count);
-        await _journal.NoteUpstreamAsync(page.Head);
-        foreach (var entry in page.Entries.OrderBy(item => item.Seq))
+        await _feedApplyGate.WaitAsync();
+        try
         {
-            if (entry.Seq <= cursor)
-                continue;
-            if (settings.Standby)
-                await _journal.MirrorAsync(entry);
-            await ProcessAsync(entry, settings);
-            cursor = entry.Seq;
-            await _journal.WriteCursorAsync(cursor);
+            var current = await _settings.ReadAsync();
+            if (version != _feedVersion || !SameFeedConnection(current, settings))
+            {
+                // The desk disconnected or changed its connection or view while
+                // this poll was open. Leave the cursor unchanged for the next poll.
+                return;
+            }
+
+            Note(_received, page.Entries.Count);
+            await _journal.NoteUpstreamAsync(page.Head);
+            foreach (var entry in page.Entries.OrderBy(item => item.Seq))
+            {
+                if (entry.Seq <= cursor)
+                    continue;
+                if (settings.Standby)
+                    await _journal.MirrorAsync(entry);
+                await ProcessAsync(entry, settings);
+                cursor = entry.Seq;
+                await _journal.WriteCursorAsync(cursor);
+            }
+
+            if (!settings.Standby && page.Covered > cursor)
+                await _journal.WriteCursorAsync(page.Covered);
+        }
+        finally
+        {
+            _feedApplyGate.Release();
         }
 
-        if (!settings.Standby && page.Covered > cursor)
-            await _journal.WriteCursorAsync(page.Covered);
-        if (settings.Standby)
-            await CatchUpStandbyAsync(settings, cancellationToken);
-        if (page.Entries.Count > 0)
-            await _journal.NoteDataAsync();
+        if (settings.Standby && !await CatchUpStandbyAsync(settings, version, cancellationToken))
+            return;
+
+        await _feedApplyGate.WaitAsync();
+        try
+        {
+            if (version != _feedVersion)
+                return;
+            if (page.Entries.Count > 0)
+                await _journal.NoteDataAsync();
+        }
+        finally
+        {
+            _feedApplyGate.Release();
+        }
         await HeartbeatAsync(settings, cancellationToken);
     }
 
-    private async Task CatchUpStandbyAsync(LinkSettings settings, CancellationToken cancellationToken)
+    private async Task<bool> CatchUpStandbyAsync(LinkSettings settings, long version, CancellationToken cancellationToken)
     {
         for (var attempt = 0; attempt < 8; attempt++)
         {
@@ -457,27 +575,40 @@ public sealed partial class LinkHub
             var cursor = await _journal.ReadCursorAsync();
             var upstream = await _journal.ReadUpstreamAsync();
             if (cursor >= head && cursor >= upstream)
-                return;
+                return true;
 
             var houses = string.Join(',', settings.Houses);
             var path = $"/api/link/feed?after={cursor}&houses={Uri.EscapeDataString(houses)}&node={Uri.EscapeDataString(settings.NodeId)}&view={Uri.EscapeDataString(settings.View)}&wait=0";
-            var page = await GetAsync<LinkFeedPage>(settings, path, cancellationToken) ?? new LinkFeedPage();
-            await _journal.NoteUpstreamAsync(page.Head);
-            var moved = false;
-            foreach (var entry in page.Entries.OrderBy(item => item.Seq))
+            var page = await FetchFeedAsync(settings, path, version, cancellationToken);
+            if (page is null)
+                return false;
+            await _feedApplyGate.WaitAsync();
+            try
             {
-                if (entry.Seq <= cursor)
-                    continue;
-                await _journal.MirrorAsync(entry);
-                await ProcessAsync(entry, settings);
-                cursor = entry.Seq;
-                await _journal.WriteCursorAsync(cursor);
-                moved = true;
-            }
+                if (version != _feedVersion)
+                    return false;
+                await _journal.NoteUpstreamAsync(page.Head);
+                var moved = false;
+                foreach (var entry in page.Entries.OrderBy(item => item.Seq))
+                {
+                    if (entry.Seq <= cursor)
+                        continue;
+                    await _journal.MirrorAsync(entry);
+                    await ProcessAsync(entry, settings);
+                    cursor = entry.Seq;
+                    await _journal.WriteCursorAsync(cursor);
+                    moved = true;
+                }
 
-            if (!moved)
-                return;
+                if (!moved)
+                    return true;
+            }
+            finally
+            {
+                _feedApplyGate.Release();
+            }
         }
+        return true;
     }
 
     private async Task HeartbeatAsync(LinkSettings settings, CancellationToken cancellationToken)
