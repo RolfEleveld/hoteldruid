@@ -3053,4 +3053,22 @@
   <data name="ComplianceIt.Rt.ActionDone" xml:space="preserve">
     <value>Comando RT completato.</value>
   </data>
+  <data name="ComplianceIt.Rt.DryRunHelp" xml:space="preserve">
+    <value>La modalità dry-run è attiva per impostazione predefinita. Quando è attiva, vendite, resi, annulli, chiusure giornaliere (report Z) e stampe di prova vengono simulati e registrati come dry-run. Al dispositivo RT reale non viene inviato né stampato nulla. Solo la richiesta di stato legge il dispositivo reale. Disattiva la modalità dry-run e salva per inviare comandi reali al dispositivo. Il simulatore non contatta mai un dispositivo.</value>
+  </data>
+  <data name="ComplianceIt.Rt.DryRunSavedOn" xml:space="preserve">
+    <value>Impostazione salvata: la modalità dry-run è attiva.</value>
+  </data>
+  <data name="ComplianceIt.Rt.DryRunSavedOff" xml:space="preserve">
+    <value>Impostazione salvata: la modalità dry-run è disattivata. I comandi reali vengono inviati al dispositivo configurato.</value>
+  </data>
+  <data name="ComplianceIt.Rt.DryRunResult" xml:space="preserve">
+    <value>Dry-run: solo simulazione. Al dispositivo RT non è stato inviato né stampato nulla.</value>
+  </data>
+  <data name="ComplianceIt.Rt.DryRunPreview" xml:space="preserve">
+    <value>Anteprima dry-run — non inviata</value>
+  </data>
+  <data name="ComplianceIt.Rt.RelayBlockedByDryRun" xml:space="preserve">
+    <value>Il comando non è stato inviato al dispositivo RT perché la modalità dry-run è attiva o non è stato possibile leggere l'impostazione salvata.</value>
+  </data>
 </root>

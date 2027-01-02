@@ -3059,4 +3059,22 @@
   <data name="ComplianceIt.Rt.ActionDone" xml:space="preserve">
     <value>RT-Befehl ausgeführt.</value>
   </data>
+  <data name="ComplianceIt.Rt.DryRunHelp" xml:space="preserve">
+    <value>Der Dry-Run-Modus ist standardmäßig aktiviert. Wenn er aktiviert ist, werden Verkäufe, Rückerstattungen, Stornierungen, Tagesabschlüsse (Z-Berichte) und Testdrucke simuliert und als Dry-Run gespeichert. An das echte RT-Gerät wird nichts gesendet und nichts gedruckt. Nur die Statusabfrage liest das echte Gerät aus. Deaktivieren Sie den Dry-Run-Modus und speichern Sie, um Live-Befehle an das Gerät zu senden. Der Simulator kontaktiert niemals ein Gerät.</value>
+  </data>
+  <data name="ComplianceIt.Rt.DryRunSavedOn" xml:space="preserve">
+    <value>Gespeicherte Einstellung: Dry-Run ist aktiviert.</value>
+  </data>
+  <data name="ComplianceIt.Rt.DryRunSavedOff" xml:space="preserve">
+    <value>Gespeicherte Einstellung: Dry-Run ist deaktiviert. Live-Befehle werden an das konfigurierte Gerät gesendet.</value>
+  </data>
+  <data name="ComplianceIt.Rt.DryRunResult" xml:space="preserve">
+    <value>Dry-Run: nur simuliert. An das RT-Gerät wurde nichts gesendet und nichts gedruckt.</value>
+  </data>
+  <data name="ComplianceIt.Rt.DryRunPreview" xml:space="preserve">
+    <value>Dry-Run-Vorschau — nicht gesendet</value>
+  </data>
+  <data name="ComplianceIt.Rt.RelayBlockedByDryRun" xml:space="preserve">
+    <value>Der Befehl wurde nicht an das RT-Gerät gesendet, weil der Dry-Run-Modus aktiviert ist oder die gespeicherte Einstellung nicht gelesen werden konnte.</value>
+  </data>
 </root>

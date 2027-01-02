@@ -3059,4 +3059,22 @@
   <data name="ComplianceIt.Rt.ActionDone" xml:space="preserve">
     <value>RT command completed.</value>
   </data>
+  <data name="ComplianceIt.Rt.DryRunHelp" xml:space="preserve">
+    <value>Dry-run mode is on by default. When on, sales, refunds, annulments, daily closures (Z-reports) and test prints are simulated and recorded as dry-run. Nothing is sent to or printed by the real RT device. Only the status query reads the real device. Switch dry-run off and save to send live commands to the device. The simulator never contacts a device.</value>
+  </data>
+  <data name="ComplianceIt.Rt.DryRunSavedOn" xml:space="preserve">
+    <value>Saved setting: dry-run is on.</value>
+  </data>
+  <data name="ComplianceIt.Rt.DryRunSavedOff" xml:space="preserve">
+    <value>Saved setting: dry-run is off. Live commands are sent to the configured device.</value>
+  </data>
+  <data name="ComplianceIt.Rt.DryRunResult" xml:space="preserve">
+    <value>Dry run: simulated only. Nothing was sent to or printed by the RT device.</value>
+  </data>
+  <data name="ComplianceIt.Rt.DryRunPreview" xml:space="preserve">
+    <value>Dry-run preview — not sent</value>
+  </data>
+  <data name="ComplianceIt.Rt.RelayBlockedByDryRun" xml:space="preserve">
+    <value>The command was not sent to the RT device because dry-run mode is on or the saved setting could not be read.</value>
+  </data>
 </root>

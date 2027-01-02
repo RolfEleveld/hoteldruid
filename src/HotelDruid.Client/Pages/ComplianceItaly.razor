@@ -239,6 +239,23 @@
                         </div>
                     </div>
 
+                    <div class="alert @(_rt.DryRunOnly ? "alert-info" : "alert-warning") small py-2" role="note" id="it-rt-dryrun-help">
+                        @L["ComplianceIt.Rt.DryRunHelp"]
+                        @if (_rtStatus is not null)
+                        {
+                            <div class="fw-semibold mt-1">@(_rtStatus.DryRunOnly ? L["ComplianceIt.Rt.DryRunSavedOn"] : L["ComplianceIt.Rt.DryRunSavedOff"])</div>
+                        }
+                    </div>
+
+                    @if (_rtDryRunPreview is not null)
+                    {
+                        <div class="border rounded p-2 mb-2 small" id="it-rt-dryrun-preview">
+                            <div class="fw-semibold">@L["ComplianceIt.Rt.DryRunPreview"]</div>
+                            <div><code>@_rtDryRunPreview.HttpMethod @_rtDryRunPreview.TargetUrl</code></div>
+                            <pre class="small text-wrap mb-0">@_rtDryRunPreview.Body</pre>
+                        </div>
+                    }
+
                     <div class="row g-2 mb-3">
                         <div class="col-md-3">
                             <label class="form-label small">@L["ComplianceIt.Rt.AuthUsername"]</label>
@@ -525,6 +542,7 @@
     private RtStatusSummaryDto? _rtStatus;
     private string? _rtPasswordInput;
     private bool _rtBusy;
+    private RtDryRunPreview? _rtDryRunPreview;
 
     private CompliancePackStatusDto? _status;
     private List<ComplianceDocumentRecord> _documents = [];
@@ -664,6 +682,7 @@
         _rtBusy = true;
         _error = null;
         _notice = null;
+        _rtDryRunPreview = null;
         try
         {
             var (result, missing, err) = await call();
@@ -677,6 +696,16 @@
 
             if (result.Mode == "browser-relay" && result.Relay is not null)
             {
+                if (result.Relay.Operation != "status")
+                {
+                    var latest = await Api.GetItalyRtStatusAsync();
+                    if (latest is null || latest.DryRunOnly)
+                    {
+                        _error = L["ComplianceIt.Rt.RelayBlockedByDryRun"];
+                        _rtStatus = await Api.GetItalyRtStatusAsync();
+                        return;
+                    }
+                }
                 var relayResp = await JS.InvokeAsync<BrowserRelayJsResult>(
                     "hotelDruidRtRelay.send",
                     result.Relay.TargetUrl,
@@ -688,6 +717,11 @@
                 if (cMissing.Count > 0) _missingItems = cMissing;
                 if (cErr is not null || completed is null) { _error = cErr ?? "RT relay completion failed."; return; }
                 _notice = completed.Note ?? L["ComplianceIt.Rt.ActionDone"];
+            }
+            else if (result.Mode == "dry-run")
+            {
+                _rtDryRunPreview = result.DryRunPreview;
+                _notice = L["ComplianceIt.Rt.DryRunResult"];
             }
             else
             {

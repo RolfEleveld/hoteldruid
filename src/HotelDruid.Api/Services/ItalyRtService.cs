@@ -73,7 +73,7 @@ public sealed class ItalyRtService(
             Transport: rt.Transport ?? "simulator",
             BrowserRelaySupported: brand?.BrowserRelaySupported ?? false,
             SpecVerified: brand?.SpecVerified ?? false,
-            DryRunOnly: rt.DryRunOnly,
+            DryRunOnly: IsDryRun(rt),
             HasAuthPassword: hasPassword,
             ValidationErrors: validation.MissingItems,
             LastStatus: lastStatus,
@@ -117,15 +117,11 @@ public sealed class ItalyRtService(
         var password = await ReadSecretPasswordAsync();
         var cmd = pack.BuildRtStatusCommand(config, password);
 
-        if (IsBrowserRelayMode(config, cmd))
-        {
-            var relay = await CreateRelayAsync("status", cmd, null, null, null, null, actor);
-            return new RtActionResponse("browser-relay", Relay: relay, Note: "Post command from desk browser to LAN RT device and submit response to complete endpoint.");
-        }
-
         try
         {
-            var raw = await pack.ExecuteRtCommandDirectAsync(config, cmd, _http, cancellationToken);
+            var dispatch = await DispatchRtCommandAsync(config, pack, cmd, new RtDispatchContext("status", Actor: actor), cancellationToken);
+            if (dispatch.Immediate is not null) return dispatch.Immediate;
+            var raw = dispatch.RawResponse!;
             var status = pack.ParseRtStatusResponse(config, raw, clock.UtcNow);
             await WriteJsonFileAsync(LastStatusPath, status);
             return new RtActionResponse(cmd.IsSimulated ? "simulator" : "direct", DeviceStatus: status, Note: status.Note);
@@ -147,15 +143,11 @@ public sealed class ItalyRtService(
         var password = await ReadSecretPasswordAsync();
         var cmd = pack.BuildRtTestPrintCommand(config, password);
 
-        if (IsBrowserRelayMode(config, cmd))
-        {
-            var relay = await CreateRelayAsync("test-print", cmd, null, null, null, null, actor);
-            return new RtActionResponse("browser-relay", Relay: relay, Note: "Post test-print command from desk browser to LAN RT device and submit response to complete endpoint.");
-        }
-
         try
         {
-            var raw = await pack.ExecuteRtCommandDirectAsync(config, cmd, _http, cancellationToken);
+            var dispatch = await DispatchRtCommandAsync(config, pack, cmd, new RtDispatchContext("test-print", Actor: actor), cancellationToken);
+            if (dispatch.Immediate is not null) return dispatch.Immediate;
+            var raw = dispatch.RawResponse!;
             var status = pack.ParseStatusResponseSafe(config, raw, clock.UtcNow);
             await WriteJsonFileAsync(LastStatusPath, status);
             return new RtActionResponse(cmd.IsSimulated ? "simulator" : "direct", DeviceStatus: status, Note: "Non-fiscal test print sent.");
@@ -222,19 +214,15 @@ public sealed class ItalyRtService(
         var cmd = pack.BuildRtSaleCommand(config, vatTable, request, password);
         var tenderCategory = pack.ResolveRtTenderCategory(config, request.PaymentMethod);
 
-        if (IsBrowserRelayMode(config, cmd))
-        {
-            var relay = await CreateRelayAsync("sale", cmd, request, null, null, tenderCategory, actor);
-            return new RtActionResponse("browser-relay", Relay: relay, Note: "Post fiscal sale command from desk browser to LAN RT device and submit response to complete endpoint.");
-        }
-
         try
         {
-            var raw = await pack.ExecuteRtCommandDirectAsync(config, cmd, _http, cancellationToken);
-            var record = pack.ParseRtSaleResponse(config, request, tenderCategory, raw, clock.UtcNow);
+            var dispatch = await DispatchRtCommandAsync(config, pack, cmd, new RtDispatchContext("sale", Sale: request, TenderCategory: tenderCategory, Actor: actor), cancellationToken);
+            if (dispatch.Immediate is not null) return dispatch.Immediate;
+            var raw = dispatch.RawResponse!;
+            var record = pack.ParseRtSaleResponse(config, request, tenderCategory, raw, clock.UtcNow) with { IsDryRun = dispatch.DryRun && cmd.IsSimulated };
             await PersistReceiptAsync(record);
             await PublishReceiptEventAsync("compliance.it.rt.receipt_issued", record, actor);
-            return new RtActionResponse(cmd.IsSimulated ? "simulator" : "direct", Receipt: record, Note: record.Note);
+            return new RtActionResponse(cmd.IsSimulated ? "simulator" : "direct", Receipt: record, Note: record.Note, IsDryRun: record.IsDryRun);
         }
         catch (Exception ex) when (ex is not ComplianceValidationException and not RtOperationNotSupportedException)
         {
@@ -272,24 +260,25 @@ public sealed class ItalyRtService(
             }
         }
 
+        RtReceiptRecord? originalReceipt = string.IsNullOrWhiteSpace(request.OriginalPaymentJournalId)
+            ? null
+            : await ReadJsonFileAsync<RtReceiptRecord>(Path.Combine(PaymentIndexDir, SanitizeSegment(request.OriginalPaymentJournalId) + ".json"));
+
         var vatTable = await taxRateService.GetAsync("IT", "it-vat");
         var password = await ReadSecretPasswordAsync();
         var cmd = pack.BuildRtAnnulmentCommand(config, vatTable, enriched, password);
         var tenderCategory = pack.ResolveRtTenderCategory(config, enriched.PaymentMethod);
 
-        if (IsBrowserRelayMode(config, cmd))
-        {
-            var relay = await CreateRelayAsync("annulment", cmd, null, enriched, null, tenderCategory, actor);
-            return new RtActionResponse("browser-relay", Relay: relay, Note: "Post annulment/refund command from desk browser to LAN RT device and submit response to complete endpoint.");
-        }
-
         try
         {
-            var raw = await pack.ExecuteRtCommandDirectAsync(config, cmd, _http, cancellationToken);
-            var record = pack.ParseRtAnnulmentResponse(config, enriched, tenderCategory, raw, clock.UtcNow);
+            var dispatch = await DispatchRtCommandAsync(config, pack, cmd, new RtDispatchContext("annulment", Annulment: enriched, TenderCategory: tenderCategory, Actor: actor,
+                OriginalIsNonFiscal: originalReceipt is not null && (originalReceipt.IsSimulated || originalReceipt.IsDryRun || originalReceipt.Skipped)), cancellationToken);
+            if (dispatch.Immediate is not null) return dispatch.Immediate;
+            var raw = dispatch.RawResponse!;
+            var record = pack.ParseRtAnnulmentResponse(config, enriched, tenderCategory, raw, clock.UtcNow) with { IsDryRun = dispatch.DryRun && cmd.IsSimulated };
             await PersistReceiptAsync(record);
             await PublishReceiptEventAsync("compliance.it.rt.receipt_annulled", record, actor);
-            return new RtActionResponse(cmd.IsSimulated ? "simulator" : "direct", Receipt: record, Note: record.Note);
+            return new RtActionResponse(cmd.IsSimulated ? "simulator" : "direct", Receipt: record, Note: record.Note, IsDryRun: record.IsDryRun);
         }
         catch (Exception ex) when (ex is not ComplianceValidationException and not RtOperationNotSupportedException)
         {
@@ -309,19 +298,15 @@ public sealed class ItalyRtService(
         var password = await ReadSecretPasswordAsync();
         var cmd = pack.BuildRtZReportCommand(config, req, password);
 
-        if (IsBrowserRelayMode(config, cmd))
-        {
-            var relay = await CreateRelayAsync("z-report", cmd, null, null, req, null, actor);
-            return new RtActionResponse("browser-relay", Relay: relay, Note: "Post Z-report command from desk browser to LAN RT device and submit response to complete endpoint.");
-        }
-
         try
         {
-            var raw = await pack.ExecuteRtCommandDirectAsync(config, cmd, _http, cancellationToken);
-            var zReport = pack.ParseRtZReportResponse(config, req, raw, clock.UtcNow);
+            var dispatch = await DispatchRtCommandAsync(config, pack, cmd, new RtDispatchContext("z-report", ZReport: req, Actor: actor), cancellationToken);
+            if (dispatch.Immediate is not null) return dispatch.Immediate;
+            var raw = dispatch.RawResponse!;
+            var zReport = pack.ParseRtZReportResponse(config, req, raw, clock.UtcNow) with { IsDryRun = dispatch.DryRun && cmd.IsSimulated };
             await PersistZReportAsync(zReport);
             await PublishZReportEventAsync(zReport, actor);
-            return new RtActionResponse(cmd.IsSimulated ? "simulator" : "direct", ZReport: zReport, Note: zReport.Note);
+            return new RtActionResponse(cmd.IsSimulated ? "simulator" : "direct", ZReport: zReport, Note: zReport.Note, IsDryRun: zReport.IsDryRun);
         }
         catch (Exception ex) when (ex is not ComplianceValidationException and not RtOperationNotSupportedException)
         {
@@ -485,6 +470,137 @@ public sealed class ItalyRtService(
            && (FatturaPaRegistration.IsEnabledWithValidRegistration(config.FatturaPa)
                || config.FatturaPa?.Enabled == true);
 
+    private static bool IsDryRun(ItalyRtSettingsDto? rt) => rt is null || rt.DryRunOnly;
+
+    private sealed record RtDispatchContext(
+        string Operation,
+        RtSaleRequest? Sale = null,
+        RtAnnulmentRequest? Annulment = null,
+        RtZReportRequest? ZReport = null,
+        string? TenderCategory = null,
+        string? Actor = null,
+        bool OriginalIsNonFiscal = false);
+
+    private sealed record RtDispatch(RtActionResponse? Immediate = null, string? RawResponse = null, bool DryRun = true);
+
+    /// <summary>
+    /// The only exit for RT commands. API, MCP, Manager CLI and UI all reach this method,
+    /// which decides between dry-run, direct HTTP and browser relay.
+    /// </summary>
+    private async Task<RtDispatch> DispatchRtCommandAsync(
+        SystemConfiguration config,
+        IItalyRtPackContributor pack,
+        RtDeviceCommand cmd,
+        RtDispatchContext context,
+        CancellationToken cancellationToken)
+    {
+        var rt = config.Compliance?.Italy?.Rt;
+        var dryRun = IsDryRun(rt);
+        SystemConfiguration? current = null;
+        try
+        {
+            // Re-read the saved setting at dispatch time so a recent switch back to dry-run wins.
+            current = await configStore.GetAsync();
+        }
+        catch
+        {
+            dryRun = true;
+        }
+
+        var currentRt = current?.Compliance?.Italy?.Rt;
+        if (!ItalyComplianceRegistration.IsRtEnabled(current) || IsDryRun(currentRt))
+            dryRun = true;
+        else if (rt is null || currentRt is null
+            || !string.Equals(rt.Brand, currentRt.Brand, StringComparison.Ordinal)
+            || !string.Equals(rt.Transport, currentRt.Transport, StringComparison.Ordinal)
+            || !string.Equals(rt.Host, currentRt.Host, StringComparison.Ordinal)
+            || rt.Port != currentRt.Port
+            || rt.UseHttps != currentRt.UseHttps
+            || !string.Equals(rt.DeviceMatricola, currentRt.DeviceMatricola, StringComparison.Ordinal))
+            dryRun = true;
+
+        var brand = pack.GetRtBrand(rt?.Brand);
+        var simulated = brand?.IsSimulated == true && cmd.IsSimulated;
+        var readOnlyStatus = false;
+        if (context.Operation == "status" && cmd.Operation == "status")
+        {
+            var expected = pack.BuildRtStatusCommand(config, null);
+            readOnlyStatus = cmd.Brand == expected.Brand
+                && cmd.HttpMethod == expected.HttpMethod
+                && cmd.TargetUrl == expected.TargetUrl
+                && cmd.ContentType == expected.ContentType
+                && cmd.Body == expected.Body;
+        }
+
+        if (dryRun && !readOnlyStatus && !simulated)
+        {
+            const string note = "DRY RUN: not sent to the RT device and not handed to the browser relay. This is not a fiscal document.";
+            var preview = new RtDryRunPreview(
+                Label: "DRY RUN — NOT SENT",
+                Brand: cmd.Brand,
+                Operation: cmd.Operation,
+                HttpMethod: cmd.HttpMethod,
+                TargetUrl: cmd.TargetUrl,
+                ContentType: cmd.ContentType,
+                Body: cmd.Body);
+
+            RtActionResponse result;
+            if (context.Operation == "test-print")
+            {
+                result = new RtActionResponse("dry-run",
+                    DeviceStatus: new RtDeviceStatusResult(cmd.Brand, rt?.Model, false, "DRY_RUN", null, rt?.DeviceMatricola,
+                        true, clock.UtcNow, note),
+                    Note: note, IsDryRun: true, DryRunPreview: preview);
+            }
+            else
+            {
+                result = pack.SimulateRtDryRun(config, context.Sale, context.Annulment, context.ZReport, context.TenderCategory, clock.UtcNow);
+                result = result with
+                {
+                    Receipt = result.Receipt is null ? null : result.Receipt with { Note = note, DryRunPreview = preview },
+                    ZReport = result.ZReport is null ? null : result.ZReport with { Note = note, DryRunPreview = preview },
+                    Note = note,
+                    IsDryRun = true,
+                    DryRunPreview = preview
+                };
+            }
+
+            if (result.Receipt is not null)
+                await PersistReceiptAsync(result.Receipt);
+            if (result.ZReport is not null)
+                await PersistZReportAsync(result.ZReport);
+
+            var entityId = result.Receipt?.ReceiptId ?? result.ZReport?.ZReportId ?? $"dry-run-{Guid.NewGuid():N}";
+            await PublishEventAsync("compliance.it.rt.dry_run_simulated", "rt-dry-run", entityId, context.Actor,
+                new Dictionary<string, object?>
+                {
+                    ["operation"] = cmd.Operation,
+                    ["brand"] = cmd.Brand,
+                    ["paymentJournalId"] = result.Receipt?.PaymentJournalId,
+                    ["bookingId"] = result.Receipt?.BookingId,
+                    ["grossAmount"] = result.Receipt?.GrossAmount,
+                    ["isDryRun"] = true,
+                    ["isSimulated"] = true,
+                    ["transmitted"] = false
+                });
+            return new RtDispatch(Immediate: result, DryRun: true);
+        }
+
+        // A live annulment must never target a simulated or skipped receipt.
+        if (!simulated && context.OriginalIsNonFiscal)
+            throw new InvalidOperationException("The original RT receipt is simulated, dry-run, or skipped; it cannot be annulled or refunded on a real RT device.");
+
+        if (IsBrowserRelayMode(config, cmd))
+        {
+            var relay = await CreateRelayAsync(context.Operation, cmd, context.Sale, context.Annulment, context.ZReport, context.TenderCategory, context.Actor);
+            return new RtDispatch(Immediate: new RtActionResponse("browser-relay", Relay: relay,
+                Note: $"Post {context.Operation} command from desk browser to LAN RT device and submit response to complete endpoint."), DryRun: dryRun);
+        }
+
+        var raw = await pack.ExecuteRtCommandDirectAsync(config, cmd, _http, cancellationToken);
+        return new RtDispatch(RawResponse: raw, DryRun: dryRun);
+    }
+
     private static bool IsBrowserRelayMode(SystemConfiguration config, RtDeviceCommand cmd)
     {
         var transport = (config.Compliance?.Italy?.Rt?.Transport ?? "").Trim().ToLowerInvariant();
@@ -527,6 +643,8 @@ public sealed class ItalyRtService(
             ExpiresAtUtc: expires);
     }
 
+    private readonly SemaphoreSlim _recordGate = new(1, 1);
+
     private async Task PersistReceiptAsync(RtReceiptRecord record)
     {
         Directory.CreateDirectory(ReceiptsDir);
@@ -534,7 +652,23 @@ public sealed class ItalyRtService(
         if (!string.IsNullOrWhiteSpace(record.PaymentJournalId))
         {
             Directory.CreateDirectory(PaymentIndexDir);
-            await WriteJsonFileAsync(Path.Combine(PaymentIndexDir, SanitizeSegment(record.PaymentJournalId) + ".json"), record);
+            var path = Path.Combine(PaymentIndexDir, SanitizeSegment(record.PaymentJournalId) + ".json");
+            await _recordGate.WaitAsync();
+            try
+            {
+                if (record.IsDryRun || record.IsSimulated)
+                {
+                    var existing = await ReadJsonFileAsync<RtReceiptRecord>(path);
+                    // A dry run must not replace a real fiscal receipt already attached to this payment.
+                    if (existing is not null && !existing.IsSimulated && !existing.IsDryRun && !existing.Skipped)
+                        return;
+                }
+                await WriteJsonFileAsync(path, record);
+            }
+            finally
+            {
+                _recordGate.Release();
+            }
         }
     }
 
@@ -542,7 +676,21 @@ public sealed class ItalyRtService(
     {
         Directory.CreateDirectory(ZReportsDir);
         await WriteJsonFileAsync(Path.Combine(ZReportsDir, SanitizeSegment(zReport.ZReportId) + ".json"), zReport);
-        await WriteJsonFileAsync(LastZReportPath, zReport);
+        await _recordGate.WaitAsync();
+        try
+        {
+            if (zReport.IsDryRun || zReport.IsSimulated)
+            {
+                var existing = await ReadJsonFileAsync<RtZReportRecord>(LastZReportPath);
+                if (existing is not null && !existing.IsSimulated && !existing.IsDryRun)
+                    return;
+            }
+            await WriteJsonFileAsync(LastZReportPath, zReport);
+        }
+        finally
+        {
+            _recordGate.Release();
+        }
     }
 
     private async Task<string?> ReadSecretPasswordAsync()
@@ -573,7 +721,8 @@ public sealed class ItalyRtService(
             ["receiptDate"] = record.ReceiptDate.ToString("yyyy-MM-dd"),
             ["grossAmount"] = record.GrossAmount,
             ["tenderCategory"] = record.TenderCategory,
-            ["isSimulated"] = record.IsSimulated
+            ["isSimulated"] = record.IsSimulated,
+            ["isDryRun"] = record.IsDryRun
         });
     }
 
@@ -585,7 +734,8 @@ public sealed class ItalyRtService(
             ["brand"] = zReport.Brand,
             ["zReportNumber"] = zReport.ZReportNumber,
             ["closureDate"] = zReport.ClosureDate.ToString("yyyy-MM-dd"),
-            ["isSimulated"] = zReport.IsSimulated
+            ["isSimulated"] = zReport.IsSimulated,
+            ["isDryRun"] = zReport.IsDryRun
         });
     }
 

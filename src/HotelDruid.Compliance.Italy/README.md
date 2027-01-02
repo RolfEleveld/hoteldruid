@@ -67,3 +67,16 @@ All RT device drivers live strictly inside `HotelDruid.Compliance.Italy` and sta
    - Trigger the one-shot daily Z-report via the UI button on `/compliance/it`, `POST /api/compliance/it/rt/z-report`, or cron via `HotelDruid.Manager compliance-rt-close --url <url> --token <pat>` (no background timers).
 7. **Browser relay mode (cloud installs)**: for browser-capable brands (Epson, Custom), the API returns the exact XML command and target LAN URL; the reception desk browser posts it to the LAN RT and posts the raw XML response back to `POST /api/compliance/it/rt/relay/{relayId}/complete`.
 8. **Privacy & Retention**: B2C documenti commerciali carry no guest PII; RT receipt and Z-report records are subject to the 10-year Italian statutory accounting retention hold (Art. 2220 c.c. / D.Lgs. 127/2015).
+
+### Dry-run mode
+
+**Dry-run mode** (`Compliance.Italy.Rt.DryRunOnly`) is on by default. Only saving the JSON boolean `false` explicitly enables live transmission. If the setting is missing, `null`, or any value other than a JSON boolean, HotelDruid treats it as dry-run; this also applies if the saved setting cannot be read when a command runs.
+
+Every command from the UI, API, MCP, and Manager `compliance-rt-close` passes through `ItalyRtService.DispatchRtCommandAsync`, before either direct HTTP transmission or creation of a browser-relay command. The setting is re-read there. While dry-run is on:
+
+- **Sales, refunds, annulments, and daily Z-reports** are never sent to a real RT device and never handed to the browser relay for a real device. HotelDruid runs them on the internal simulator and returns a response with `Mode = "dry-run"` and `DryRunPreview`, which contains the exact driver payload (without authentication headers). The receipt attached to the payment, the Z-report, and the `compliance.it.rt.dry_run_simulated` event are marked `IsDryRun` / `isDryRun`. Simulated document and Z numbers are not fiscal numbers. A live refund or annulment cannot refer to a simulated or dry-run payment receipt, and a dry run does not overwrite a real receipt or the last real Z-report.
+- **Test print** is also simulated in dry-run, because it physically prints on the device. It returns a dry-run preview and publishes the same dry-run event.
+- **Status query** is allowed in dry-run, both directly and through the browser relay, because it only reads the device's printer and fiscal-memory status. It is the way to check connectivity without fiscalizing or printing.
+- The **simulator** brand never contacts a device, whether dry-run is on or off.
+
+When dry-run is explicitly switched off, commands for Epson, Custom, and RCH are transmitted directly or returned to the browser relay. Ditron and Olivetti remain unsupported stubs. The web UI checks the saved setting again immediately before sending a relay command other than a status query. External relay clients should send a received command promptly. If a relay command was already sent to a real device and dry-run was then switched on, its completion is still recorded, because that fiscal action has already happened.

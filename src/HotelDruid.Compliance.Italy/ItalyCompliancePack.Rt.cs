@@ -12,6 +12,7 @@ public sealed partial class ItalyCompliancePack : IItalyRtPackContributor
     public const string EventRtReceiptSkippedFatturaPa = "compliance.it.rt.receipt_skipped_fatturapa";
     public const string EventRtZReportCompleted = "compliance.it.rt.z_report_completed";
     public const string EventRtError = "compliance.it.rt.error";
+    public const string EventRtDryRun = "compliance.it.rt.dry_run_simulated";
 
     public IReadOnlyList<ItalyRtBrandDescriptor> GetSupportedRtBrands()
         => RtDriverRegistry.AllDescriptors;
@@ -154,7 +155,76 @@ public sealed partial class ItalyCompliancePack : IItalyRtPackContributor
     {
         var rt = RequireRtSettings(config);
         var driver = RtDriverRegistry.ResolveOrThrow(rt.Brand);
+        // Defense in depth: even a direct caller of the pack cannot transmit in dry-run.
+        if (rt.DryRunOnly && !driver.Descriptor.IsSimulated && !IsVerifiedStatus(driver, rt, command))
+            throw new InvalidOperationException("Italy RT dry-run mode is on; the command was not sent to the device.");
         return driver.ExecuteDirectAsync(rt, command, httpClient, cancellationToken);
+    }
+
+    private static bool IsVerifiedStatus(IRtDeviceDriver driver, ItalyRtSettingsDto rt, RtDeviceCommand command)
+    {
+        if (command.Operation != "status")
+            return false;
+        var status = driver.BuildStatusCommand(rt, null);
+        return command.Operation == status.Operation
+            && command.Brand == status.Brand
+            && command.HttpMethod == status.HttpMethod
+            && command.TargetUrl == status.TargetUrl
+            && command.ContentType == status.ContentType
+            && command.Body == status.Body;
+    }
+
+    public RtActionResponse SimulateRtDryRun(SystemConfiguration config, RtSaleRequest? sale, RtAnnulmentRequest? annulment, RtZReportRequest? zReport, string? tenderCategory, DateTime utcNow)
+    {
+        var rt = RequireRtSettings(config);
+        var simulator = new SimulatorRtDriver();
+        var tender = tenderCategory ?? "";
+        var payment = new RtResolvedPayment(sale?.PaymentMethod ?? annulment?.PaymentMethod ?? "", tender, "", "", "");
+        const string note = "DRY RUN: not sent to the RT device. This is not a fiscal document.";
+
+        if (sale is not null)
+        {
+            var sim = simulator.BuildSaleCommand(rt, sale, [], payment, null);
+            var rec = simulator.ParseSaleResponse(rt, sale, tender, sim.SimulatedRawResponse!, utcNow);
+            return new RtActionResponse("dry-run", Receipt: rec with
+            {
+                ReceiptId = $"dry-run-rt-{Guid.NewGuid():N}",
+                Brand = RtDriverRegistry.ResolveOrThrow(rt.Brand).Descriptor.BrandId,
+                Model = rt.Model,
+                Status = "dry-run",
+                Note = note,
+                IsDryRun = true
+            }, Note: note, IsDryRun: true);
+        }
+        if (annulment is not null)
+        {
+            var sim = simulator.BuildAnnulmentCommand(rt, annulment, [], payment, null);
+            var rec = simulator.ParseAnnulmentResponse(rt, annulment, tender, sim.SimulatedRawResponse!, utcNow);
+            return new RtActionResponse("dry-run", Receipt: rec with
+            {
+                ReceiptId = $"dry-run-rt-{Guid.NewGuid():N}",
+                Brand = RtDriverRegistry.ResolveOrThrow(rt.Brand).Descriptor.BrandId,
+                Model = rt.Model,
+                Status = "dry-run",
+                Note = note,
+                IsDryRun = true
+            }, Note: note, IsDryRun: true);
+        }
+        if (zReport is not null)
+        {
+            var request = zReport.ClosureDate is null ? zReport with { ClosureDate = DateOnly.FromDateTime(utcNow) } : zReport;
+            var sim = simulator.BuildZReportCommand(rt, request, null);
+            var rec = simulator.ParseZReportResponse(rt, request, sim.SimulatedRawResponse!, utcNow);
+            return new RtActionResponse("dry-run", ZReport: rec with
+            {
+                ZReportId = $"dry-run-z-{Guid.NewGuid():N}",
+                Brand = RtDriverRegistry.ResolveOrThrow(rt.Brand).Descriptor.BrandId,
+                Model = rt.Model,
+                Note = note,
+                IsDryRun = true
+            }, Note: note, IsDryRun: true);
+        }
+        throw new InvalidOperationException("Unknown Italy RT dry-run operation.");
     }
 
     private static ItalyRtSettingsDto RequireRtSettings(SystemConfiguration config)
@@ -339,6 +409,7 @@ new McpToolDefinition(
             new(EventRtReceiptAnnulled, "compliance", "Emitted when an Italy RT annulment or refund referencing an original documento commerciale is issued.", PackId),
             new(EventRtReceiptSkippedFatturaPa, "compliance", "Emitted when an RT receipt is skipped because the sale is already covered by a FatturaPA e-invoice.", PackId),
             new(EventRtZReportCompleted, "compliance", "Emitted when a one-shot Italy RT daily closure (Z-report) completes.", PackId),
+            new(EventRtDryRun, "compliance", "Emitted when an Italy RT command is simulated in dry-run mode and not sent to a real device.", PackId),
             new(EventRtError, "compliance", "Emitted when an Italy RT device command fails or is rejected by the device.", PackId)
         ];
     }

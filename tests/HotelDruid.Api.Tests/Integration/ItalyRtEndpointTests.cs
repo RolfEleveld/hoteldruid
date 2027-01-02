@@ -231,7 +231,7 @@ public sealed class ItalyRtEndpointTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Browser_relay_flow_returns_command_and_completes_on_response_postback()
+    public async Task Browser_relay_flow_in_dry_run_returns_preview_without_relay_command()
     {
         Start(new DateTime(2027, 5, 3, 14, 0, 0, DateTimeKind.Utc));
         await SaveConfigAsync(new SystemConfiguration
@@ -243,6 +243,53 @@ public sealed class ItalyRtEndpointTests : IAsyncLifetime
                 {
                     Enabled = true,
                     Rt = BuildValidRtSettings("custom", "browser-relay")
+                }
+            }
+        });
+
+        // Save password in secret store (never returned in status)
+        var credResp = await _client.PutAsJsonAsync("/api/compliance/it/rt/credentials", new RtCredentialsUpdateRequest("super-secret-pw"));
+        Assert.Equal(HttpStatusCode.OK, credResp.StatusCode);
+        var status = await _client.GetFromJsonAsync<RtStatusSummaryDto>("/api/compliance/it/rt/status", Json);
+        Assert.True(status!.HasAuthPassword);
+
+        // Dry-run must not hand a fiscal command to the browser.
+        var relayResp = await _client.PostAsJsonAsync("/api/compliance/it/rt/receipts", new RtSaleRequest(
+            "jrn-relay-1", "bk-relay-1", null, null, "cash", 120m, new DateOnly(2027, 5, 3)));
+        Assert.True(relayResp.IsSuccessStatusCode, await relayResp.Content.ReadAsStringAsync());
+        var result = await relayResp.Content.ReadFromJsonAsync<RtActionResponse>(Json);
+        Assert.Equal("dry-run", result!.Mode);
+        Assert.True(result.IsDryRun);
+        Assert.Null(result.Relay);
+        Assert.NotNull(result.DryRunPreview);
+        Assert.Equal("DRY RUN — NOT SENT", result.DryRunPreview!.Label);
+        Assert.Equal("http://192.168.1.50/xml/printer.htm", result.DryRunPreview.TargetUrl);
+        Assert.Contains("<printerFiscalReceipt>", result.DryRunPreview.Body);
+
+        var relayDir = Path.Combine(_root, "compliance", "IT", "rt", "relays");
+        Assert.True(!Directory.Exists(relayDir) || Directory.GetFiles(relayDir).Length == 0);
+
+        var stored = await _client.GetFromJsonAsync<RtReceiptRecord>("/api/compliance/it/rt/receipts/by-payment/jrn-relay-1", Json);
+        Assert.True(stored!.IsDryRun);
+        Assert.True(stored.IsSimulated);
+        Assert.Equal("dry-run", stored.Status);
+    }
+
+    [Fact]
+    public async Task Browser_relay_flow_with_explicit_live_mode_returns_command_and_completes_on_response_postback()
+    {
+        Start(new DateTime(2027, 5, 3, 14, 0, 0, DateTimeKind.Utc));
+        var liveSettings = BuildValidRtSettings("custom", "browser-relay");
+        liveSettings.DryRunOnly = false;
+        await SaveConfigAsync(new SystemConfiguration
+        {
+            CountryCode = "IT",
+            Compliance = new CountryComplianceSettingsDto
+            {
+                Italy = new ItalyComplianceSettingsDto
+                {
+                    Enabled = true,
+                    Rt = liveSettings
                 }
             }
         });

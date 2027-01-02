@@ -95,4 +95,8 @@
     </MSBuild>
     <Copy SourceFiles="@(_UnitedKingdomComplianceTestAddOn)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
   </Target>
+  <ItemGroup>
+    <!-- Test-only: run the Manager CLI command against the in-memory API. -->
+    <Compile Include="..\..\src\HotelDruid.Manager\ComplianceRunCli.cs" Link="Manager\ComplianceRunCli.cs" />
+  </ItemGroup>
 </Project>

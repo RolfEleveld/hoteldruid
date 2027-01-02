@@ -1,3 +1,5 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using HotelDruid.Shared.Configuration;
 
 namespace HotelDruid.Shared.Compliance;
@@ -38,6 +40,8 @@ public sealed class ItalyRtSettingsDto
     public string? OperatorCode { get; set; } = "1";
 
     /// <summary>Dry-run stays on by default until a live hotel explicitly enables live fiscal transmission.</summary>
+    [JsonConverter(typeof(ItalyRtDryRunJsonConverter))]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public bool DryRunOnly { get; set; } = true;
 
     /// <summary>Optional HTTP Basic Auth username (e.g. Custom RT). Password is stored separately in secrets and never returned or logged.</summary>
@@ -167,7 +171,9 @@ public sealed record RtReceiptRecord(
     string? SkipReason,
     string Status,
     DateTime RecordedAtUtc,
-    string? Note);
+    string? Note,
+    bool IsDryRun = false,
+    RtDryRunPreview? DryRunPreview = null);
 
 public sealed record RtZReportRecord(
     string ZReportId,
@@ -183,7 +189,9 @@ public sealed record RtZReportRecord(
     bool IsSimulated,
     DateTime ExecutedAtUtc,
     string? RawSummary,
-    string? Note);
+    string? Note,
+    bool IsDryRun = false,
+    RtDryRunPreview? DryRunPreview = null);
 
 public sealed record RtDeviceStatusResult(
     string Brand,
@@ -217,7 +225,36 @@ public sealed record RtActionResponse(
     RtZReportRecord? ZReport = null,
     RtDeviceStatusResult? DeviceStatus = null,
     RtBrowserRelayChallenge? Relay = null,
-    string? Note = null);
+    string? Note = null,
+    bool IsDryRun = false,
+    RtDryRunPreview? DryRunPreview = null);
+
+/// <summary>Non-executable preview of the payload a driver would send. Credentials are never included.</summary>
+public sealed record RtDryRunPreview(
+    string Label,
+    string Brand,
+    string Operation,
+    string HttpMethod,
+    string TargetUrl,
+    string ContentType,
+    string Body);
+
+/// <summary>Only the JSON boolean false enables live transmission; every other value means dry-run.</summary>
+public sealed class ItalyRtDryRunJsonConverter : JsonConverter<bool>
+{
+    public override bool HandleNull => true;
+
+    public override bool Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.False)
+            return false;
+        reader.Skip();
+        return true;
+    }
+
+    public override void Write(Utf8JsonWriter writer, bool value, JsonSerializerOptions options)
+        => writer.WriteBooleanValue(value);
+}
 
 public sealed record RtStatusSummaryDto(
     bool PackEnabled,
@@ -267,4 +304,5 @@ public interface IItalyRtPackContributor
     RtZReportRecord ParseRtZReportResponse(SystemConfiguration config, RtZReportRequest request, string rawResponse, DateTime utcNow);
     RtDeviceStatusResult ParseRtStatusResponse(SystemConfiguration config, string rawResponse, DateTime utcNow);
     Task<string> ExecuteRtCommandDirectAsync(SystemConfiguration config, RtDeviceCommand command, HttpClient httpClient, CancellationToken cancellationToken = default);
+    RtActionResponse SimulateRtDryRun(SystemConfiguration config, RtSaleRequest? sale, RtAnnulmentRequest? annulment, RtZReportRequest? zReport, string? tenderCategory, DateTime utcNow);
 }
