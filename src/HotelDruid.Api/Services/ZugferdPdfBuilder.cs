@@ -119,24 +119,11 @@ public static class ZugferdPdfBuilder
 
     private static PdfTrueTypeFont LoadEmbeddedTrueTypeFont()
     {
-        string[] candidates =
-        [
-            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-            "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
-            "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
-            "/usr/share/fonts/TTF/DejaVuSans.ttf",
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Fonts", "arial.ttf"),
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Fonts", "segoeui.ttf"),
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Fonts", "calibri.ttf"),
-            "/System/Library/Fonts/Supplemental/Arial.ttf"
-        ];
+        var asm = typeof(ZugferdPdfBuilder).Assembly;
+        using var stream = asm.GetManifestResourceStream("HotelDruid.Api.Resources.DejaVuSans.ttf");
+        if (stream is not null)
+            return PdfTrueTypeFont.FromStream(stream);
 
-        foreach (var path in candidates)
-        {
-            if (File.Exists(path))
-                return PdfTrueTypeFont.FromFile(path);
-        }
-
-        throw new InvalidOperationException("No TrueType font found on system for PDF/A-3b ZUGFeRD embedding.");
+        throw new InvalidOperationException("Embedded DejaVuSans.ttf resource not found for PDF/A-3b ZUGFeRD embedding.");
     }
 }
