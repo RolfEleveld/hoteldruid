@@ -126,8 +126,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/verapdf-dl" "$RUNNER_TEMP/verapdf"
           curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/verapdf-dl/verapdf-installer.zip" https://software.verapdf.org/rel/verapdf-installer.zip
           unzip -o -q "$RUNNER_TEMP/verapdf-dl/verapdf-installer.zip" -d "$RUNNER_TEMP/verapdf-dl"
-          INSTALLER_DIR=$(find "$RUNNER_TEMP/verapdf-dl" -maxdepth 1 -type d -name "verapdf-*" | head -n 1)
-          INSTALLER_JAR=$(find "$INSTALLER_DIR" -maxdepth 1 -name "verapdf-izpack-installer-*.jar" | head -n 1)
+          INSTALLER_JAR=$(find "$RUNNER_TEMP/verapdf-dl" -name "verapdf-izpack-installer-*.jar" | head -n 1)
+          test -f "$INSTALLER_JAR"
           cat > "$RUNNER_TEMP/verapdf-dl/auto-install.xml" <<EOF
           <?xml version="1.0" encoding="UTF-8" standalone="no"?>
           <AutomatedInstallation langpack="eng">
@@ -137,10 +137,9 @@ jobs:
             </com.izforge.izpack.panels.target.TargetPanel>
             <com.izforge.izpack.panels.packs.PacksPanel id="sdk_pack_select">
               <pack index="0" name="veraPDF GUI" selected="false"/>
-              <pack index="1" name="veraPDF Batch CLI" selected="true"/>
-              <pack index="2" name="veraPDF Validation model" selected="true"/>
-              <pack index="3" name="veraPDF Documentation" selected="false"/>
-              <pack index="4" name="veraPDF Sample Plugins" selected="false"/>
+              <pack index="1" name="veraPDF CLI" selected="true"/>
+              <pack index="2" name="veraPDF Documentation" selected="false"/>
+              <pack index="3" name="veraPDF Sample Plugins" selected="false"/>
             </com.izforge.izpack.panels.packs.PacksPanel>
             <com.izforge.izpack.panels.install.InstallPanel id="install"/>
             <com.izforge.izpack.panels.finish.FinishPanel id="finish"/>
