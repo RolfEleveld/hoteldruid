@@ -10,6 +10,36 @@ public sealed class GermanyComplianceSettingsDto
     public GermanyBeherbergungsstatistikSettingsDto? Beherbergungsstatistik { get; set; }
     public GermanyEInvoiceSettingsDto? EInvoice { get; set; }
     public GermanyCityTaxSettingsDto? CityTax { get; set; }
+    public GermanyKassenSichVSettingsDto? KassenSichV { get; set; }
+}
+
+public sealed class GermanyKassenSichVSettingsDto
+{
+    public bool Enabled { get; set; }
+    /// <summary>Pluggable BSI-certified TSE provider id. Defaults to "simulator-dry-run".</summary>
+    public string? TseProvider { get; set; } = "simulator-dry-run";
+    /// <summary>POS client identifier registered with the TSE (Kassen-ID / ClientID).</summary>
+    public string? ClientId { get; set; }
+    /// <summary>Hardware/software serial number of the electronic recording system (Seriennummer Kasse).</summary>
+    public string? CashRegisterSerialNumber { get; set; }
+    /// <summary>Manufacturer / brand of the cash register (for ELSTER § 146a Abs. 4 AO registration).</summary>
+    public string? CashRegisterBrand { get; set; } = "HotelDruid";
+    /// <summary>Model name of the cash register.</summary>
+    public string? CashRegisterModel { get; set; } = "HotelDruid POS";
+    /// <summary>German tax number (Steuernummer) for ELSTER § 146a Abs. 4 AO Mitteilung.</summary>
+    public string? TaxNumber { get; set; }
+    /// <summary>Optional German VAT ID (USt-IdNr.).</summary>
+    public string? VatId { get; set; }
+    /// <summary>TSE serial number (Seriennummer TSE; hexadecimal or provider-assigned).</summary>
+    public string? TseSerialNumber { get; set; }
+    /// <summary>BSI certification ID of the TSE (e.g. BSI-K-TR-0374-2020; or SIMULATOR-DRY-RUN).</summary>
+    public string? TseCertificateId { get; set; }
+    /// <summary>Date the electronic recording system was put into service (Inbetriebnahme, ISO yyyy-MM-dd).</summary>
+    public string? AcquisitionDate { get; set; }
+    /// <summary>Optional decommissioning date (Außerbetriebnahme, ISO yyyy-MM-dd) for ELSTER deregistration.</summary>
+    public string? DecommissioningDate { get; set; }
+    /// <summary>Whether ELSTER § 146a Abs. 4 AO Kassenmeldung obligation is also enabled.</summary>
+    public bool ElsterRegistrationEnabled { get; set; }
 }
 
 public sealed class GermanyMeldescheinSettingsDto
@@ -88,6 +118,8 @@ public static partial class GermanyComplianceRegistration
     public const string BeherbergungsstatistikObligationId = "beherbergungsstatistik";
     public const string EInvoiceObligationId = "einvoice-de";
     public const string CityTaxObligationId = "city-tax-de";
+    public const string KassenSichVDsfinvkObligationId = "kassensichv-dsfinvk";
+    public const string KassenSichVElsterObligationId = "kassensichv-elster";
 
     private static readonly HashSet<string> ValidStateCodes = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -133,6 +165,12 @@ public static partial class GermanyComplianceRegistration
         if (settings.CityTax?.Enabled == true)
         {
             var err = ValidateCityTax(settings.CityTax);
+            if (err is not null) return err;
+        }
+
+        if (settings.KassenSichV?.Enabled == true)
+        {
+            var err = ValidateKassenSichV(settings.KassenSichV);
             if (err is not null) return err;
         }
 
@@ -194,6 +232,23 @@ public static partial class GermanyComplianceRegistration
             return "ReportingPeriod must be 'quarterly' or 'monthly'.";
         if (settings.TaxRatePercent is < 0m or > 100m)
             return "TaxRatePercent must be between 0 and 100.";
+        return null;
+    }
+
+    public static string? ValidateKassenSichV(GermanyKassenSichVSettingsDto? settings)
+    {
+        if (settings is null || !settings.Enabled)
+            return "German KassenSichV (TSE / DSFinV-K) obligation is disabled.";
+        if (string.IsNullOrWhiteSpace(settings.ClientId))
+            return "KassenSichV requires ClientId (Kassen-ID).";
+        if (string.IsNullOrWhiteSpace(settings.CashRegisterSerialNumber))
+            return "KassenSichV requires CashRegisterSerialNumber.";
+        if (string.IsNullOrWhiteSpace(settings.TaxNumber))
+            return "KassenSichV requires TaxNumber (Steuernummer) for DSFinV-K and ELSTER § 146a Abs. 4 AO.";
+        if (string.IsNullOrWhiteSpace(settings.TseSerialNumber))
+            return "KassenSichV requires TseSerialNumber.";
+        if (settings.ElsterRegistrationEnabled && string.IsNullOrWhiteSpace(settings.AcquisitionDate))
+            return "ELSTER Kassenmeldung (§ 146a Abs. 4 AO) requires AcquisitionDate (yyyy-MM-dd).";
         return null;
     }
 

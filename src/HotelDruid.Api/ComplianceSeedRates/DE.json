@@ -93,6 +93,40 @@
           ]
         }
       ]
+    },
+    {
+      "countryCode": "DE",
+      "municipalityKey": "de-vat",
+      "municipalityName": "Deutschland — Umsatzsteuer (USt)",
+      "region": "National",
+      "status": "verify",
+      "sourceUrl": "https://www.gesetze-im-internet.de/ustg_1980/__12.html",
+      "verifiedOn": "2027-01-02",
+      "filingFrequency": "monthly",
+      "deadlineRule": "UStG § 12 Abs. 2 Nr. 11 (7% short-term accommodation) & § 12 Abs. 1 (19% standard). Used by KassenSichV / DSFinV-K. Seed table marked 'verify'.",
+      "portalName": "ELSTER / Finanzamt",
+      "currency": "EUR",
+      "periods": [
+        {
+          "effectiveFrom": "2021-01-01",
+          "effectiveTo": null,
+          "legalReference": "UStG § 12 (7% Beherbergung, 19% Regelsteuersatz)",
+          "rates": [
+            {
+              "categoryCode": "accommodation",
+              "label": "Ermäßigter Steuersatz Beherbergung (7%)",
+              "rateType": "percentage",
+              "amount": 7
+            },
+            {
+              "categoryCode": "standard",
+              "label": "Regelsteuersatz (19%)",
+              "rateType": "percentage",
+              "amount": 19
+            }
+          ]
+        }
+      ]
     }
   ]
 }

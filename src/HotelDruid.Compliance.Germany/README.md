@@ -18,3 +18,9 @@ Each obligation inside the pack is switched on individually according to the hot
 - **Meldeschein**: 1-year statutory retention from departure date (§ 30 Abs. 4 BMG); on-demand maintenance purges expired Meldeschein documents so they are destroyed within the 3-month statutory window.
 - **Invoices & tax records**: 8-year statutory retention from calendar year-end (§ 147 Abs. 3–4 AO / § 14b UStG, BEG IV effective 1 Jan 2025; accounting ledgers remain 10 years).
 - **GDPR**: all collected fields in `ClientStorageModel.ComplianceFields` and per-guest Meldeschein / city-tax document entries are covered by GDPR JSON/CSV export and retention-aware erasure, even after the pack is disabled.
+
+
+## Deferred Items Update (KassenSichV & ZUGFeRD PDF/A-3b)
+
+- **ZUGFeRD 2.3 / Factur-X Hybrid PDF/A-3b**: Implemented in `ZugferdPdfBuilder` using `miPDFlib` (Apache-2.0 license, compatible with AGPLv3). Available via `GET /api/billing/documents/{id}/render?format=zugferd` or automatically on `format=einvoice` when `Compliance.Germany.EInvoice.Profile == "zugferd-en16931"`. Embeds the EN 16931 / XRechnung CII XML as `factur-x.xml` and is verified against PDF/A-3b conformance and visual-to-XML consistency (`FacturX.CheckConsistency`).
+- **KassenSichV (`kassensichv-dsfinvk` & `kassensichv-elster`)**: Implemented DSFinV-K v2.3 export + Belegausgabepflicht QR receipt payloads behind pluggable `IGermanyTseProvider` (`DryRunGermanyTseSimulator`) and ELSTER § 146a Abs. 4 AO Kassenmeldung XML (mandatory since 1 Jan 2025; new/decommissioned POS within 1 month), using dated runtime VAT table `DE.json#de-vat`. **Hardware/service required for live POS**: hotels handling cash or card POS transactions must purchase a **BSI-certified TSE** (local hardware or certified cloud TSE such as fiskaly, Swissbit Cloud, or Deutsche Fiskal) and submit the § 146a Abs. 4 AO registration via Mein ELSTER / ERiC.

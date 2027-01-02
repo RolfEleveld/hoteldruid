@@ -14,6 +14,7 @@
     <PackageReference Include="Microsoft.OpenApi" Version="2.13.1" />
     <PackageReference Include="ModelContextProtocol.AspNetCore" Version="2.4.1" />
     <PackageReference Include="QRCoder" Version="1.9.0" />
+    <PackageReference Include="miPDFlib" Version="1.11.1" />
   </ItemGroup>
 
   <ItemGroup>

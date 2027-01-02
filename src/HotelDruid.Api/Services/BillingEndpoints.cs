@@ -482,7 +482,8 @@ public static class BillingEndpoints
                 relatedNumber = (await billing.GetDocumentAsync(document.RelatedDocumentId))?.Number ?? document.RelatedDocumentId;
             context = BillingRender.Overlay(context, document, bookerName, relatedNumber);
 
-            if (string.Equals(format, "einvoice", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(format, "einvoice", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(format, "zugferd", StringComparison.OrdinalIgnoreCase))
             {
                 if (!BillingDocumentState.IsIssuedFamily(document.State))
                     return Results.Conflict(new { error = "EN 16931 export reads the issued snapshot." });
@@ -492,12 +493,13 @@ public static class BillingEndpoints
                 var sysCfg = await store.GetAsync<HotelDruid.Shared.Configuration.SystemConfiguration>("system", "configuration");
                 En16931Options? enOptions = null;
                 var deEInv = sysCfg?.Compliance?.Germany?.EInvoice;
-                if (HotelDruid.Shared.Compliance.GermanyComplianceRegistration.IsPackEnabled(sysCfg)
-                    && deEInv?.Enabled == true
-                    && string.Equals(deEInv.Profile, "xrechnung-cii", StringComparison.OrdinalIgnoreCase))
+                var dePackActive = HotelDruid.Shared.Compliance.GermanyComplianceRegistration.IsPackEnabled(sysCfg) && deEInv?.Enabled == true;
+                var wantZugferd = string.Equals(format, "zugferd", StringComparison.OrdinalIgnoreCase)
+                    || (dePackActive && string.Equals(deEInv?.Profile, "zugferd-en16931", StringComparison.OrdinalIgnoreCase));
+                if (dePackActive)
                 {
                     enOptions = new En16931Options(
-                        XRechnungProfile: true,
+                        XRechnungProfile: string.Equals(deEInv!.Profile, "xrechnung-cii", StringComparison.OrdinalIgnoreCase),
                         BuyerReference: deEInv.DefaultLeitwegId ?? snapshot.Number,
                         SellerContactName: deEInv.SellerContactName ?? snapshot.Seller?.Name,
                         SellerContactPhone: deEInv.SellerContactPhone,
@@ -508,9 +510,14 @@ public static class BillingEndpoints
                         SellerIban: deEInv.SellerIban,
                         PaymentTermsDescription: deEInv.PaymentTerms);
                 }
+                var safeNum = string.IsNullOrWhiteSpace(snapshot.Number) ? id : snapshot.Number;
+                if (wantZugferd)
+                {
+                    var pdfBytes = ZugferdPdfBuilder.Build(snapshot, enOptions);
+                    return Results.File(pdfBytes, "application/pdf", $"invoice-{safeNum}-zugferd.pdf");
+                }
                 var xml = En16931Invoice.Write(snapshot, enOptions);
-                var xmlName = $"invoice-{(string.IsNullOrWhiteSpace(snapshot.Number) ? id : snapshot.Number)}.xml";
-                return Results.File(System.Text.Encoding.UTF8.GetBytes(xml), "application/xml", xmlName);
+                return Results.File(System.Text.Encoding.UTF8.GetBytes(xml), "application/xml", $"invoice-{safeNum}.xml");
             }
 
             var sanitized = templateType;

@@ -154,6 +154,40 @@
           ]
         }
       ]
+    },
+    {
+      "countryCode": "ES",
+      "municipalityKey": "es-vat",
+      "municipalityName": "España — IVA (VAT)",
+      "region": "National",
+      "status": "verify",
+      "sourceUrl": "https://sede.agenciatributaria.gob.es/Sede/iva.html",
+      "verifiedOn": "2027-01-02",
+      "filingFrequency": "daily",
+      "deadlineRule": "Ley 37/1992 Art. 91.Uno.2.2º (10% hotel accommodation) & Art. 90 (21% standard). Used by TicketBAI / VeriFactu. Seed table marked 'verify'.",
+      "portalName": "AEAT / Haciendas Forales (Araba, Bizkaia, Gipuzkoa)",
+      "currency": "EUR",
+      "periods": [
+        {
+          "effectiveFrom": "2012-09-01",
+          "effectiveTo": null,
+          "legalReference": "Ley 37/1992 del IVA (10% hostelería, 21% general)",
+          "rates": [
+            {
+              "categoryCode": "accommodation",
+              "label": "IVA reducido hostelería (10%)",
+              "rateType": "percentage",
+              "amount": 10
+            },
+            {
+              "categoryCode": "standard",
+              "label": "IVA general (21%)",
+              "rateType": "percentage",
+              "amount": 21
+            }
+          ]
+        }
+      ]
     }
   ]
 }

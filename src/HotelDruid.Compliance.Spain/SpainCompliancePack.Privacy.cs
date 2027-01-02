@@ -76,7 +76,7 @@ public sealed partial class SpainCompliancePack
             return privacy;
         }
 
-        if (id == SpainComplianceRegistration.VeriFactuObligationId)
+        if (id is SpainComplianceRegistration.VeriFactuObligationId or SpainComplianceRegistration.TicketBaiObligationId)
         {
             var until = new DateOnly(document.PeriodTo.Year + 6, 12, 31);
             privacy.DeleteAfter = until;

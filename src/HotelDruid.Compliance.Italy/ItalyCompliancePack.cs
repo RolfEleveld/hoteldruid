@@ -30,7 +30,7 @@ public sealed partial class ItalyCompliancePack : ICountryCompliancePack
     public string CountryCode => ItalyComplianceRegistration.CountryCode;
     public string CountryName => "Italy";
     public string PackId => ItalyComplianceRegistration.PackId;
-    public string DisplayName => "Italy Compliance Pack (Alloggiati Web, ISTAT, Imposta di Soggiorno, FatturaPA)";
+    public string DisplayName => "Italy Compliance Pack (Alloggiati Web, ISTAT, Imposta di Soggiorno, FatturaPA, Corrispettivi)";
 
     public CompliancePackDescriptor Describe() => new(
         CountryCode: CountryCode,
@@ -214,6 +214,7 @@ public sealed partial class ItalyCompliancePack : ICountryCompliancePack
             ItalyComplianceRegistration.IstatObligationId => ResolveIstatChannel(context).Validate(context),
             ItalyComplianceRegistration.CityTaxPeriodicObligationId => ItalyCityTaxFormatter.Validate(obligationId, context),
             ItalyComplianceRegistration.CityTaxAnnualObligationId => ItalyCityTaxFormatter.Validate(obligationId, context),
+            ItalyComplianceRegistration.CorrispettiviObligationId => CorrispettiviFormatter.Validate(context),
             ItalyComplianceRegistration.FatturaPaObligationId => ValidateLinkedFatturaPa(context),
             _ => throw new KeyNotFoundException($"Unknown Italy compliance obligation '{obligationId}'.")
         };
@@ -227,6 +228,7 @@ public sealed partial class ItalyCompliancePack : ICountryCompliancePack
             ItalyComplianceRegistration.IstatObligationId => ResolveIstatChannel(context).Generate(context),
             ItalyComplianceRegistration.CityTaxPeriodicObligationId => ItalyCityTaxFormatter.GeneratePeriodic(context),
             ItalyComplianceRegistration.CityTaxAnnualObligationId => ItalyCityTaxFormatter.GenerateAnnualMef(context),
+            ItalyComplianceRegistration.CorrispettiviObligationId => CorrispettiviFormatter.Generate(context),
             ItalyComplianceRegistration.FatturaPaObligationId => throw new InvalidOperationException("FatturaPA XML documents are generated per invoice via /api/billing/documents/{id}/fatturapa."),
             _ => throw new KeyNotFoundException($"Unknown Italy compliance obligation '{obligationId}'.")
         };
