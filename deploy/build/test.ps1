@@ -40,6 +40,7 @@ $testProjects = @(
     'tests/HotelDruid.Compliance.Spain.Tests/HotelDruid.Compliance.Spain.Tests.csproj',
     'tests/HotelDruid.Compliance.Switzerland.Tests/HotelDruid.Compliance.Switzerland.Tests.csproj',
     'tests/HotelDruid.Compliance.Austria.Tests/HotelDruid.Compliance.Austria.Tests.csproj',
+    'tests/HotelDruid.Compliance.UnitedKingdom.Tests/HotelDruid.Compliance.UnitedKingdom.Tests.csproj',
     'tests/HotelDruid.Playwright.Tests/HotelDruid.Playwright.Tests.csproj'
 )
 

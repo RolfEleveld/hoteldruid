@@ -37,6 +37,7 @@ COPY src/HotelDruid.Compliance.Germany/ src/HotelDruid.Compliance.Germany/
 COPY src/HotelDruid.Compliance.Spain/ src/HotelDruid.Compliance.Spain/
 COPY src/HotelDruid.Compliance.Switzerland/ src/HotelDruid.Compliance.Switzerland/
 COPY src/HotelDruid.Compliance.Austria/ src/HotelDruid.Compliance.Austria/
+COPY src/HotelDruid.Compliance.UnitedKingdom/ src/HotelDruid.Compliance.UnitedKingdom/
 COPY third-party-licenses/ third-party-licenses/
 COPY src/HotelDruid.Api/ src/HotelDruid.Api/
 ARG HOTELDRUID_BUILD_NUMBER=
