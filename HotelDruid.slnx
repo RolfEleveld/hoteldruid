@@ -8,6 +8,7 @@
     <Project Path="src/HotelDruid.Billing.FatturaPA/HotelDruid.Billing.FatturaPA.csproj" />
     <Project Path="src/HotelDruid.Compliance.Italy/HotelDruid.Compliance.Italy.csproj" />
     <Project Path="src/HotelDruid.Compliance.Germany/HotelDruid.Compliance.Germany.csproj" />
+    <Project Path="src/HotelDruid.Compliance.Spain/HotelDruid.Compliance.Spain.csproj" />
   </Folder>
   <Folder Name="/components/channels/">
     <Project Path="components/channels/HotelDruid.Channels/HotelDruid.Channels.csproj" />
@@ -33,6 +34,7 @@
     <Project Path="tests/HotelDruid.Billing.FatturaPA.Tests/HotelDruid.Billing.FatturaPA.Tests.csproj" />
     <Project Path="tests/HotelDruid.Compliance.Italy.Tests/HotelDruid.Compliance.Italy.Tests.csproj" />
     <Project Path="tests/HotelDruid.Compliance.Germany.Tests/HotelDruid.Compliance.Germany.Tests.csproj" />
+    <Project Path="tests/HotelDruid.Compliance.Spain.Tests/HotelDruid.Compliance.Spain.Tests.csproj" />
     <Project Path="tests/HotelDruid.Channels.Tests/HotelDruid.Channels.Tests.csproj" />
     <Project Path="tests/HotelDruid.Channels.Host.Tests/HotelDruid.Channels.Host.Tests.csproj" />
     <Project Path="tests/HotelDruid.Mcp.Tests/HotelDruid.Mcp.Tests.csproj" />

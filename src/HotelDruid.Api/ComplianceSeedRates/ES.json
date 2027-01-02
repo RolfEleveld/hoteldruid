@@ -1,0 +1,159 @@
+{
+  "schemaVersion": "1.0",
+  "countryCode": "ES",
+  "sourceUrl": "https://atc.gencat.cat/ca/tributs/ieet/tramit-ieet",
+  "verifiedOn": "2027-01-01",
+  "tables": [
+    {
+      "countryCode": "ES",
+      "municipalityKey": "catalonia-ieet",
+      "municipalityName": "Catalunya (IEET)",
+      "region": "Cataluña",
+      "status": "verify",
+      "sourceUrl": "https://atc.gencat.cat/ca/tributs/ieet/tramit-ieet",
+      "verifiedOn": "2027-01-01",
+      "filingFrequency": "semiannual",
+      "deadlineRule": "Modelo 950 semi-annual self-assessment via ATC: 1–20 April (for Oct–Mar) and 1–20 October (for Apr–Sep). Max 7 consecutive nights per stay. Verify current municipal surcharge (e.g. Barcelona).",
+      "portalName": "Agència Tributària de Catalunya (ATC — Modelo 950)",
+      "currency": "EUR",
+      "periods": [
+        {
+          "effectiveFrom": "2024-04-01",
+          "effectiveTo": null,
+          "legalReference": "Llei 5/2017 Generalitat de Catalunya — IEET (verify current regional tariff + Barcelona surcharge before activating)",
+          "rates": [
+            {
+              "categoryCode": "hotel-5-bcn",
+              "label": "Hotel 5* / Gran Luxe (Barcelona)",
+              "stars": 5,
+              "rateType": "fixed",
+              "amount": 3.5,
+              "municipalSurcharge": 3.25,
+              "maxTaxableNights": 7
+            },
+            {
+              "categoryCode": "hotel-4-bcn",
+              "label": "Hotel 4* (Barcelona)",
+              "stars": 4,
+              "rateType": "fixed",
+              "amount": 1.7,
+              "municipalSurcharge": 3.25,
+              "maxTaxableNights": 7
+            },
+            {
+              "categoryCode": "hotel-other-bcn",
+              "label": "Resta establiments hotelers (Barcelona)",
+              "rateType": "fixed",
+              "amount": 1,
+              "municipalSurcharge": 3.25,
+              "maxTaxableNights": 7
+            },
+            {
+              "categoryCode": "hotel-5-cat",
+              "label": "Hotel 5* / Gran Luxe (Resta Catalunya)",
+              "stars": 5,
+              "rateType": "fixed",
+              "amount": 3,
+              "municipalSurcharge": 0,
+              "maxTaxableNights": 7
+            },
+            {
+              "categoryCode": "hotel-4-cat",
+              "label": "Hotel 4* (Resta Catalunya)",
+              "stars": 4,
+              "rateType": "fixed",
+              "amount": 1.2,
+              "municipalSurcharge": 0,
+              "maxTaxableNights": 7
+            },
+            {
+              "categoryCode": "hotel-other-cat",
+              "label": "Resta establiments hotelers (Resta Catalunya)",
+              "rateType": "fixed",
+              "amount": 0.6,
+              "municipalSurcharge": 0,
+              "maxTaxableNights": 7
+            }
+          ],
+          "exemptions": [
+            {
+              "code": "MENOR16",
+              "label": "Menors de 16 anys (<= 16 anys exempts segons Llei IEET)"
+            },
+            {
+              "code": "SALUT",
+              "label": "Estades per motius de salut / força major"
+            },
+            {
+              "code": "PROGRAMA_SOCIAL",
+              "label": "Programes socials subvencionats d'administracions públiques UE"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "countryCode": "ES",
+      "municipalityKey": "balearic-its",
+      "municipalityName": "Illes Balears (ITS)",
+      "region": "Illes Balears",
+      "status": "verify",
+      "sourceUrl": "https://www.atib.es/",
+      "verifiedOn": "2027-01-01",
+      "filingFrequency": "annual",
+      "deadlineRule": "Impost sobre el Turisme Sostenible (ITS) via ATIB (Modelo 710/717) per annual ATIB calendar; 50% reduction from 9th day of stay and 75% low-season reduction (Nov–Apr). Verify current seasonal rates.",
+      "portalName": "Agència Tributària de les Illes Balears (ATIB — Modelo 710/717)",
+      "currency": "EUR",
+      "periods": [
+        {
+          "effectiveFrom": "2024-01-01",
+          "effectiveTo": null,
+          "legalReference": "Llei 2/2016 Illes Balears — ITS (high-season base rates; verify current ATIB tariff)",
+          "rates": [
+            {
+              "categoryCode": "hotel-5",
+              "label": "Hotel 5* / 5*GL / 4* Superior (High season)",
+              "stars": 5,
+              "rateType": "fixed",
+              "amount": 4,
+              "maxTaxableNights": null
+            },
+            {
+              "categoryCode": "hotel-4",
+              "label": "Hotel 4* / 3* Superior (High season)",
+              "stars": 4,
+              "rateType": "fixed",
+              "amount": 3,
+              "maxTaxableNights": null
+            },
+            {
+              "categoryCode": "hotel-3",
+              "label": "Hotel 1*–3* (High season)",
+              "stars": 3,
+              "rateType": "fixed",
+              "amount": 2,
+              "maxTaxableNights": null
+            },
+            {
+              "categoryCode": "hostel-camp",
+              "label": "Hostels / Campings / Refugis (High season)",
+              "rateType": "fixed",
+              "amount": 1,
+              "maxTaxableNights": null
+            }
+          ],
+          "exemptions": [
+            {
+              "code": "MENOR16",
+              "label": "Menores de 16 años"
+            },
+            {
+              "code": "FUERZA_MAYOR",
+              "label": "Estancias por causa de fuerza mayor / motivos de salud"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

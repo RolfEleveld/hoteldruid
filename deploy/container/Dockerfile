@@ -34,6 +34,7 @@ COPY components/extensions/HotelDruid.Extensions.Tls/ components/extensions/Hote
 COPY src/HotelDruid.Billing.FatturaPA/ src/HotelDruid.Billing.FatturaPA/
 COPY src/HotelDruid.Compliance.Italy/ src/HotelDruid.Compliance.Italy/
 COPY src/HotelDruid.Compliance.Germany/ src/HotelDruid.Compliance.Germany/
+COPY src/HotelDruid.Compliance.Spain/ src/HotelDruid.Compliance.Spain/
 COPY src/HotelDruid.Api/ src/HotelDruid.Api/
 ARG HOTELDRUID_BUILD_NUMBER=
 RUN set -eu; \

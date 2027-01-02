@@ -292,6 +292,13 @@
             </NavLink>
         </div>
         }
+@if (Can("compliance/es")) {
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="compliance/es">
+                @L["Nav.ComplianceSpain"]
+            </NavLink>
+        </div>
+        }
 @if (Can("channels")) {
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="channels">
