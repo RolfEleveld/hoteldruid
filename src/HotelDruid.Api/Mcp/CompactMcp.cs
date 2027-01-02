@@ -267,7 +267,8 @@ public static class CompactMcp
         ["compliance-de"] = "Add-on: Germany compliance pack (Meldeschein, Beherbergungsstatistik, E-Rechnung, Übernachtungssteuer)",
         ["compliance-es"] = "Add-on: Spain compliance pack (SES.HOSPEDAJES / Mossos / Ertzaintza, INE EOH, VeriFactu, IEET/ITS)",
         ["compliance-ch"] = "Add-on: Switzerland compliance pack (Cantonal Meldeschein, BFS HESTA, SIX QR-bill, Kurtaxe)",
-        ["compliance-at"] = "Add-on: Austria compliance pack (Gästeverzeichnis, Statistik Austria, ebInterface/PEPPOL, RKSV, Ortstaxe)"
+        ["compliance-at"] = "Add-on: Austria compliance pack (Gästeverzeichnis, Statistik Austria, ebInterface/PEPPOL, RKSV, Ortstaxe)",
+        ["compliance-gb"] = "Add-on: United Kingdom compliance pack (Hotel Records 1972, HMRC MTD VAT, Scotland/Wales Visitor Levies, Occupancy Survey)"
     };
 
     public static string OneLine(string? description)

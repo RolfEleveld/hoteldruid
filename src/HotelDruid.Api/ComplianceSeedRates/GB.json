@@ -1,0 +1,119 @@
+{
+  "schemaVersion": "1.0",
+  "countryCode": "GB",
+  "sourceUrl": "https://www.edinburgh.gov.uk/business/visitor-levy-edinburgh",
+  "verifiedOn": "2027-01-02",
+  "tables": [
+    {
+      "countryCode": "GB",
+      "municipalityKey": "gb-vat",
+      "municipalityName": "United Kingdom — VAT (HMRC)",
+      "region": "National",
+      "status": "verify",
+      "sourceUrl": "https://www.gov.uk/guidance/vat-guide-notice-700",
+      "verifiedOn": "2027-01-02",
+      "filingFrequency": "quarterly",
+      "deadlineRule": "HMRC MTD for VAT 9-box return and payment due 1 month + 7 days after period end (VAT Notice 700/22). Standard rate 20%; long-stay >28 consecutive days reduced value rule applies. Seed table marked 'verify'.",
+      "portalName": "HMRC Making Tax Digital (MTD) for VAT",
+      "currency": "GBP",
+      "periods": [
+        {
+          "effectiveFrom": "2011-01-04",
+          "effectiveTo": null,
+          "legalReference": "Value Added Tax Act 1994 s. 2 (20% standard rate on hotel accommodation)",
+          "rates": [
+            {
+              "categoryCode": "accommodation",
+              "label": "UK Standard Rate VAT — Accommodation (20%)",
+              "rateType": "percentage",
+              "amount": 20
+            },
+            {
+              "categoryCode": "standard",
+              "label": "UK Standard Rate VAT (20%)",
+              "rateType": "percentage",
+              "amount": 20
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "countryCode": "GB",
+      "municipalityKey": "edinburgh-visitor-levy",
+      "municipalityName": "City of Edinburgh — Visitor Levy (Scotland)",
+      "region": "Scotland",
+      "status": "verify",
+      "sourceUrl": "https://www.edinburgh.gov.uk/business/visitor-levy-edinburgh",
+      "verifiedOn": "2027-01-02",
+      "filingFrequency": "quarterly",
+      "deadlineRule": "Quarterly return and remittance to City of Edinburgh Council under the Visitor Levy (Scotland) Act 2024. Effective 24 July 2026 (bookings from 1 Oct 2025), 5% capped at 5 consecutive nights. Seed table marked 'verify'.",
+      "portalName": "City of Edinburgh Council — Visitor Levy",
+      "currency": "GBP",
+      "periods": [
+        {
+          "effectiveFrom": "2026-07-24",
+          "effectiveTo": null,
+          "legalReference": "Visitor Levy (Scotland) Act 2024 — Edinburgh Visitor Levy Scheme (5%, max 5 nights)",
+          "rates": [
+            {
+              "categoryCode": "standard",
+              "label": "Edinburgh Visitor Levy (5%, max 5 consecutive nights)",
+              "rateType": "percentage",
+              "amount": 5,
+              "maxTaxableNights": 5
+            }
+          ],
+          "exemptions": [
+            {
+              "code": "DISABILITY_BENEFIT",
+              "label": "Guest in receipt of qualifying UK disability benefit",
+              "fullExemption": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "countryCode": "GB",
+      "municipalityKey": "wales-visitor-levy",
+      "municipalityName": "Wales — Visitor Accommodation Levy (Local Authority Optional)",
+      "region": "Wales",
+      "status": "verify",
+      "sourceUrl": "https://www.gov.wales/visitor-levy-for-visitor-accommodation-providers-overview",
+      "verifiedOn": "2027-01-02",
+      "filingFrequency": "quarterly",
+      "deadlineRule": "Visitor Accommodation (Register and Levy) Etc. (Wales) Act 2025: statutory registration from Autumn 2026; earliest local council levy from April 2027 (optional per local authority). Seed table marked 'verify'.",
+      "portalName": "Welsh Revenue Authority (WRA)",
+      "currency": "GBP",
+      "periods": [
+        {
+          "effectiveFrom": "2027-04-01",
+          "effectiveTo": null,
+          "legalReference": "Visitor Accommodation (Register and Levy) Etc. (Wales) Act 2025 (verify local council adoption and statutory rate)",
+          "rates": [
+            {
+              "categoryCode": "standard",
+              "label": "Wales Visitor Levy — Standard Accommodation (GBP 1.30/person/night)",
+              "rateType": "fixed",
+              "amount": 1.3
+            },
+            {
+              "categoryCode": "hostel-camping",
+              "label": "Wales Visitor Levy — Hostels & Campsites (GBP 0.75/person/night)",
+              "rateType": "fixed",
+              "amount": 0.75
+            }
+          ],
+          "exemptions": [
+            {
+              "code": "UNDER18_HOSTEL",
+              "label": "Under-18s in hostels/campsites",
+              "fullExemption": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -129,6 +129,11 @@ public sealed class McpCompactModeTests
             var refusedAustria = await compact.CallToolAsync("call_action", new Dictionary<string, object?> { ["name"] = "compliance_at_validate" });
             Assert.True(refusedAustria.IsError == true, Text(refusedAustria));
 
+            var hiddenUk = await compact.CallToolAsync("describe_action", new Dictionary<string, object?> { ["name"] = "compliance_gb_validate" });
+            Assert.True(hiddenUk.IsError == true, Text(hiddenUk));
+            var refusedUk = await compact.CallToolAsync("call_action", new Dictionary<string, object?> { ["name"] = "compliance_gb_validate" });
+            Assert.True(refusedUk.IsError == true, Text(refusedUk));
+
             var disabledArea = await compact.CallToolAsync("search_actions", new Dictionary<string, object?> { ["area"] = "channels" });
             Assert.True(disabledArea.IsError == true, Text(disabledArea));
         }

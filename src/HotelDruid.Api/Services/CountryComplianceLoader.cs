@@ -28,6 +28,7 @@ public sealed class CountryComplianceLoader
     public const string SpainAssembly = "HotelDruid.Compliance.Spain";
     public const string SwitzerlandAssembly = "HotelDruid.Compliance.Switzerland";
     public const string AustriaAssembly = "HotelDruid.Compliance.Austria";
+    public const string UnitedKingdomAssembly = "HotelDruid.Compliance.UnitedKingdom";
 
     public static readonly IReadOnlyDictionary<string, KnownPackEntry> KnownPacks =
         new Dictionary<string, KnownPackEntry>(StringComparer.OrdinalIgnoreCase)
@@ -81,7 +82,17 @@ public sealed class CountryComplianceLoader
                 FactoryTypeName: AustriaComplianceRegistration.FactoryTypeName,
                 FactoryMethodName: "Create",
                 TotalObligationCount: 5,
-                IsEnabledPredicate: AustriaComplianceRegistration.IsPackEnabled)
+                IsEnabledPredicate: AustriaComplianceRegistration.IsPackEnabled),
+            [UkComplianceRegistration.CountryCode] = new KnownPackEntry(
+                CountryCode: UkComplianceRegistration.CountryCode,
+                CountryName: "United Kingdom",
+                PackId: UkComplianceRegistration.PackId,
+                DisplayName: "United Kingdom Compliance Pack (Hotel Records 1972, HMRC MTD VAT, Scotland/Wales Visitor Levies, Occupancy Survey)",
+                AssemblyName: UnitedKingdomAssembly,
+                FactoryTypeName: UkComplianceRegistration.FactoryTypeName,
+                FactoryMethodName: "Create",
+                TotalObligationCount: 4,
+                IsEnabledPredicate: UkComplianceRegistration.IsPackEnabled)
         };
 
     private readonly object _gate = new();

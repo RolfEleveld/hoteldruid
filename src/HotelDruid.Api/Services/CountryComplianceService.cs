@@ -563,6 +563,13 @@ public sealed class CountryComplianceService(
             AustriaComplianceRegistration.EInvoiceObligationId => (asOf, asOf),
             AustriaComplianceRegistration.RksvObligationId => (asOf, asOf),
             AustriaComplianceRegistration.OrtstaxeObligationId => PreviousMonth(asOf),
+            UkComplianceRegistration.HotelRecordsObligationId => (asOf, asOf),
+            UkComplianceRegistration.MtdVatObligationId =>
+                string.Equals(config?.Compliance?.UnitedKingdom?.MtdVat?.ReportingPeriod, "monthly", StringComparison.OrdinalIgnoreCase)
+                    ? PreviousMonth(asOf)
+                    : PreviousQuarter(asOf),
+            UkComplianceRegistration.VisitorLevyObligationId => PreviousQuarter(asOf),
+            UkComplianceRegistration.OccupancySurveyObligationId => PreviousMonth(asOf),
             _ => (asOf, asOf)
         };
     }
@@ -577,6 +584,8 @@ public sealed class CountryComplianceService(
             return config.Compliance?.Switzerland?.Kurtaxe?.MunicipalityProfile?.Trim().ToLowerInvariant();
         if (string.Equals(config.CountryCode?.Trim(), "AT", StringComparison.OrdinalIgnoreCase))
             return config.Compliance?.Austria?.Ortstaxe?.MunicipalityProfile?.Trim().ToLowerInvariant();
+        if (string.Equals(config.CountryCode?.Trim(), "GB", StringComparison.OrdinalIgnoreCase))
+            return config.Compliance?.UnitedKingdom?.VisitorLevy?.LocalAuthorityProfile?.Trim().ToLowerInvariant();
         var itKey = config.Compliance?.Italy?.CityTax?.MunicipalityRateKey;
         if (!string.IsNullOrWhiteSpace(itKey)) return itKey;
         if (string.Equals(config.Compliance?.Italy?.CityTax?.CadastralCode?.Trim(), "H501", StringComparison.OrdinalIgnoreCase)
