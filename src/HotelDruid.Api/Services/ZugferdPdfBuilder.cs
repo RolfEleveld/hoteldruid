@@ -125,9 +125,9 @@ public static class ZugferdPdfBuilder
             "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
             "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
             "/usr/share/fonts/TTF/DejaVuSans.ttf",
-            @"C:WindowsFontsarial.ttf",
-            @"C:WindowsFontssegoeui.ttf",
-            @"C:WindowsFontscalibri.ttf",
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Fonts", "arial.ttf"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Fonts", "segoeui.ttf"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Fonts", "calibri.ttf"),
             "/System/Library/Fonts/Supplemental/Arial.ttf"
         ];
 
