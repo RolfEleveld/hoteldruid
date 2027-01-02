@@ -1,0 +1,231 @@
+{
+  "schemaVersion": "1.0",
+  "countryCode": "CH",
+  "sourceUrl": "https://www.ge.ch/taxes-touristiques/taxe-sejour",
+  "verifiedOn": "2027-01-01",
+  "tables": [
+    {
+      "countryCode": "CH",
+      "municipalityKey": "zurich-citytax",
+      "municipalityName": "Zürich — City Tax (Beherbergungstadttaxe)",
+      "region": "ZH",
+      "status": "verify",
+      "sourceUrl": "https://www.zuerioberland.ch/citytax/",
+      "verifiedOn": "2027-01-01",
+      "filingFrequency": "quarterly",
+      "deadlineRule": "Quarterly declaration to Zurich tourism / municipal authority per local agreement. Seed table marked 'verify'; confirm current ordinance before filing.",
+      "portalName": "Zürich Tourismus / Municipal City Tax",
+      "currency": "CHF",
+      "periods": [
+        {
+          "effectiveFrom": "2023-01-01",
+          "effectiveTo": null,
+          "legalReference": "Zurich Region City Tax (CHF 3.50/person/night incl. VAT; verify current ordinance)",
+          "rates": [
+            {
+              "categoryCode": "hotel",
+              "label": "Hotel (all categories)",
+              "rateType": "fixed",
+              "amount": 3.5
+            },
+            {
+              "categoryCode": "parahotellerie",
+              "label": "Parahotellerie / Apartments",
+              "rateType": "fixed",
+              "amount": 3.5
+            },
+            {
+              "categoryCode": "camping",
+              "label": "Camping",
+              "rateType": "fixed",
+              "amount": 3.5
+            }
+          ],
+          "exemptions": [
+            {
+              "code": "CHILD_UNDER_12",
+              "description": "Children under 12 (verify local age threshold)"
+            },
+            {
+              "code": "LONG_STAY",
+              "description": "Long-term residents / diplomatic exemptions where applicable"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "countryCode": "CH",
+      "municipalityKey": "geneva-taxe-sejour",
+      "municipalityName": "Genève — Taxe de séjour (Canton de Genève)",
+      "region": "GE",
+      "status": "verify",
+      "sourceUrl": "https://www.ge.ch/taxes-touristiques/taxe-sejour",
+      "verifiedOn": "2027-01-01",
+      "filingFrequency": "annual",
+      "deadlineRule": "Annual/periodic remittance to Administration fiscale cantonale (AFC Genève) on official forms.",
+      "portalName": "Administration fiscale cantonale (AFC Genève)",
+      "currency": "CHF",
+      "periods": [
+        {
+          "effectiveFrom": "2024-01-01",
+          "effectiveTo": null,
+          "legalReference": "Art. 16 Règlement d'application de la loi sur le tourisme (ge.ch, updated 4 May 2026)",
+          "rates": [
+            {
+              "categoryCode": "hotel",
+              "label": "Hôtel / Parahôtellerie / Auberge",
+              "rateType": "fixed",
+              "amount": 4.25
+            },
+            {
+              "categoryCode": "parahotellerie",
+              "label": "Parahôtellerie",
+              "rateType": "fixed",
+              "amount": 4.25
+            },
+            {
+              "categoryCode": "camping",
+              "label": "Camping",
+              "rateType": "fixed",
+              "amount": 2.5
+            }
+          ],
+          "exemptions": [
+            {
+              "code": "TAX_DOMICILE_GE",
+              "description": "Guests with fiscal domicile in Canton of Geneva"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "countryCode": "CH",
+      "municipalityKey": "lucerne-kurtaxe",
+      "municipalityName": "Stadt Luzern — Beherbergungsabgabe & Kurtaxe",
+      "region": "LU",
+      "status": "verify",
+      "sourceUrl": "https://www.stadtluzern.ch/_rte/information/2665154",
+      "verifiedOn": "2027-01-01",
+      "filingFrequency": "quarterly",
+      "deadlineRule": "Quarterly / semi-annual declaration to Stadt Luzern per Kurtaxenverordnung (SRL Nr. 650 revised 1 Jan 2026).",
+      "portalName": "Stadt Luzern — Kurtaxen",
+      "currency": "CHF",
+      "periods": [
+        {
+          "effectiveFrom": "2026-01-01",
+          "effectiveTo": null,
+          "legalReference": "Kantonales Tourismusgesetz (SRL Nr. 650) revised 1 Jan 2026; verify combined municipal Kurtaxe + Beherbergungsabgabe",
+          "rates": [
+            {
+              "categoryCode": "hotel",
+              "label": "Hotel (combined Beherbergungsabgabe + Kurtaxe)",
+              "rateType": "fixed",
+              "amount": 4.4
+            },
+            {
+              "categoryCode": "parahotellerie",
+              "label": "Parahotellerie / Ferienwohnung",
+              "rateType": "fixed",
+              "amount": 4
+            },
+            {
+              "categoryCode": "camping",
+              "label": "Camping",
+              "rateType": "fixed",
+              "amount": 2.5
+            }
+          ],
+          "exemptions": [
+            {
+              "code": "CHILD_UNDER_12",
+              "description": "Children under 12 years"
+            },
+            {
+              "code": "OFFICIAL_DUTY",
+              "description": "Military / civil protection / official duty stays"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "countryCode": "CH",
+      "municipalityKey": "vat-ch",
+      "municipalityName": "Switzerland — Federal VAT (MWST / TVA / IVA)",
+      "region": "CH",
+      "status": "verify",
+      "sourceUrl": "https://www.estv.admin.ch/estv/de/home/mehrwertsteuer/mwst-steuersaetze.html",
+      "verifiedOn": "2027-01-01",
+      "filingFrequency": "quarterly",
+      "deadlineRule": "Within 60 days after end of quarterly VAT reporting period via ESTV ePortal.",
+      "portalName": "ESTV ePortal (MWST)",
+      "currency": "CHF",
+      "periods": [
+        {
+          "effectiveFrom": "2018-01-01",
+          "effectiveTo": "2023-12-31",
+          "legalReference": "MWSTG 2018–2023 rates (7.7% standard, 3.7% accommodation, 2.5% reduced)",
+          "rates": [
+            {
+              "categoryCode": "accommodation",
+              "label": "Accommodation special rate (Beherbergung)",
+              "rateType": "percentage",
+              "amount": 3.7
+            },
+            {
+              "categoryCode": "standard",
+              "label": "Standard rate (Normalsatz)",
+              "rateType": "percentage",
+              "amount": 7.7
+            },
+            {
+              "categoryCode": "reduced",
+              "label": "Reduced rate (Reduzierter Satz)",
+              "rateType": "percentage",
+              "amount": 2.5
+            }
+          ],
+          "exemptions": [
+            {
+              "code": "MWSTG_ART21",
+              "description": "Exempt supplies under MWSTG Art. 21"
+            }
+          ]
+        },
+        {
+          "effectiveFrom": "2024-01-01",
+          "effectiveTo": null,
+          "legalReference": "MWSTG rates effective 1 Jan 2024 (8.1% standard, 3.8% accommodation special rate, 2.6% reduced)",
+          "rates": [
+            {
+              "categoryCode": "accommodation",
+              "label": "Accommodation special rate (Beherbergung)",
+              "rateType": "percentage",
+              "amount": 3.8
+            },
+            {
+              "categoryCode": "standard",
+              "label": "Standard rate (Normalsatz)",
+              "rateType": "percentage",
+              "amount": 8.1
+            },
+            {
+              "categoryCode": "reduced",
+              "label": "Reduced rate (Reduzierter Satz)",
+              "rateType": "percentage",
+              "amount": 2.6
+            }
+          ],
+          "exemptions": [
+            {
+              "code": "MWSTG_ART21",
+              "description": "Exempt supplies under MWSTG Art. 21"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

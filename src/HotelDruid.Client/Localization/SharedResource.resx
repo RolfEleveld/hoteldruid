@@ -2780,4 +2780,184 @@
   <data name="ComplianceEs.RunDueSuccess" xml:space="preserve">
     <value>Run-due completed ({0} obligation(s) processed).</value>
   </data>
+  <data name="Nav.ComplianceSwitzerland" xml:space="preserve">
+    <value>Switzerland Compliance</value>
+  </data>
+  <data name="ComplianceCh.Title" xml:space="preserve">
+    <value>Switzerland Compliance Pack</value>
+  </data>
+  <data name="ComplianceCh.Subtitle" xml:space="preserve">
+    <value>Cantonal Meldeschein (AIG Art. 16 / VZAE Art. 18), BFS HESTA monthly XML, SIX QR-bill v2.3 (dated VAT), and Kurtaxe / Taxe de séjour.</value>
+  </data>
+  <data name="ComplianceCh.RunDue" xml:space="preserve">
+    <value>Run due obligations</value>
+  </data>
+  <data name="ComplianceCh.Loading" xml:space="preserve">
+    <value>Loading Switzerland compliance configuration...</value>
+  </data>
+  <data name="ComplianceCh.SettingsHeader" xml:space="preserve">
+    <value>Activation &amp; Obligation Settings</value>
+  </data>
+  <data name="ComplianceCh.CountryCode" xml:space="preserve">
+    <value>Country code</value>
+  </data>
+  <data name="ComplianceCh.CountryCodePlaceholder" xml:space="preserve">
+    <value>CH</value>
+  </data>
+  <data name="ComplianceCh.EnablePack" xml:space="preserve">
+    <value>Enable Switzerland compliance pack (requires country code CH)</value>
+  </data>
+  <data name="ComplianceCh.MeldescheinTitle" xml:space="preserve">
+    <value>Cantonal Meldeschein / Gästemeldung</value>
+  </data>
+  <data name="ComplianceCh.MeldescheinHint" xml:space="preserve">
+    <value>Foreign-guest registration (AIG Art. 16 / VZAE Art. 18; Ticino LEAR all guests within 24h). Pluggable channels: ZH, BE, GE, TI.</value>
+  </data>
+  <data name="ComplianceCh.CantonalChannel" xml:space="preserve">
+    <value>Cantonal police channel</value>
+  </data>
+  <data name="ComplianceCh.CantonCode" xml:space="preserve">
+    <value>Canton (2-letter)</value>
+  </data>
+  <data name="ComplianceCh.EstablishmentCode" xml:space="preserve">
+    <value>Establishment code</value>
+  </data>
+  <data name="ComplianceCh.AccommodationName" xml:space="preserve">
+    <value>Accommodation name</value>
+  </data>
+  <data name="ComplianceCh.HestaTitle" xml:space="preserve">
+    <value>BFS HESTA (Monthly)</value>
+  </data>
+  <data name="ComplianceCh.HestaHint" xml:space="preserve">
+    <value>Monthly hotel occupancy statistics XML for BFS eHESTA / E-Survey (deadline: 10th of following month).</value>
+  </data>
+  <data name="ComplianceCh.BurNumber" xml:space="preserve">
+    <value>BFS BUR-Nr.</value>
+  </data>
+  <data name="ComplianceCh.EstablishmentName" xml:space="preserve">
+    <value>Establishment name</value>
+  </data>
+  <data name="ComplianceCh.AvailableRooms" xml:space="preserve">
+    <value>Available rooms</value>
+  </data>
+  <data name="ComplianceCh.AvailableBeds" xml:space="preserve">
+    <value>Available beds</value>
+  </data>
+  <data name="ComplianceCh.QrBillTitle" xml:space="preserve">
+    <value>Swiss QR-bill (SIX SPS v2.3)</value>
+  </data>
+  <data name="ComplianceCh.QrBillHint" xml:space="preserve">
+    <value>SPC 0200 payload with QR-IBAN (QRR) and mandatory structured address (Type S, since Nov 2025); dated CH VAT (8.1% / 3.8%) from runtime table. eBill noted for future.</value>
+  </data>
+  <data name="ComplianceCh.QrIban" xml:space="preserve">
+    <value>QR-IBAN / CH IBAN</value>
+  </data>
+  <data name="ComplianceCh.CreditorName" xml:space="preserve">
+    <value>Creditor legal name</value>
+  </data>
+  <data name="ComplianceCh.CreditorStreet" xml:space="preserve">
+    <value>Street</value>
+  </data>
+  <data name="ComplianceCh.CreditorBuilding" xml:space="preserve">
+    <value>No.</value>
+  </data>
+  <data name="ComplianceCh.CreditorPostal" xml:space="preserve">
+    <value>Postal code</value>
+  </data>
+  <data name="ComplianceCh.CreditorTown" xml:space="preserve">
+    <value>Town</value>
+  </data>
+  <data name="ComplianceCh.KurtaxeTitle" xml:space="preserve">
+    <value>Kurtaxe / Beherbergungsabgabe / Taxe de séjour</value>
+  </data>
+  <data name="ComplianceCh.KurtaxeHint" xml:space="preserve">
+    <value>Cantonal &amp; municipal tourist tax CSV backed by runtime date-effective rate tables (Zürich, Genève, Luzern, or custom).</value>
+  </data>
+  <data name="ComplianceCh.MunicipalityProfile" xml:space="preserve">
+    <value>Municipality profile</value>
+  </data>
+  <data name="ComplianceCh.MunicipalityName" xml:space="preserve">
+    <value>Municipality name</value>
+  </data>
+  <data name="ComplianceCh.SaveSettings" xml:space="preserve">
+    <value>Save Switzerland compliance settings</value>
+  </data>
+  <data name="ComplianceCh.ObligationsHeader" xml:space="preserve">
+    <value>Obligations &amp; Readiness</value>
+  </data>
+  <data name="ComplianceCh.Obligation" xml:space="preserve">
+    <value>Obligation</value>
+  </data>
+  <data name="ComplianceCh.Status" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="ComplianceCh.FormatDeadline" xml:space="preserve">
+    <value>Format &amp; Deadline</value>
+  </data>
+  <data name="ComplianceCh.Missing" xml:space="preserve">
+    <value>Missing</value>
+  </data>
+  <data name="ComplianceCh.Actions" xml:space="preserve">
+    <value>Actions</value>
+  </data>
+  <data name="ComplianceCh.Active" xml:space="preserve">
+    <value>Active</value>
+  </data>
+  <data name="ComplianceCh.Misconfigured" xml:space="preserve">
+    <value>Misconfigured</value>
+  </data>
+  <data name="ComplianceCh.Inactive" xml:space="preserve">
+    <value>Inactive</value>
+  </data>
+  <data name="ComplianceCh.Validate" xml:space="preserve">
+    <value>Validate</value>
+  </data>
+  <data name="ComplianceCh.Generate" xml:space="preserve">
+    <value>Generate</value>
+  </data>
+  <data name="ComplianceCh.HistoryHeader" xml:space="preserve">
+    <value>Generated Compliance Files</value>
+  </data>
+  <data name="ComplianceCh.GeneratedAt" xml:space="preserve">
+    <value>Generated</value>
+  </data>
+  <data name="ComplianceCh.Period" xml:space="preserve">
+    <value>Period</value>
+  </data>
+  <data name="ComplianceCh.Records" xml:space="preserve">
+    <value>Records</value>
+  </data>
+  <data name="ComplianceCh.File" xml:space="preserve">
+    <value>File</value>
+  </data>
+  <data name="ComplianceCh.NoDocuments" xml:space="preserve">
+    <value>No Switzerland compliance files generated yet.</value>
+  </data>
+  <data name="ComplianceCh.SaveError" xml:space="preserve">
+    <value>Failed to save Switzerland compliance settings. Check required fields and country code CH.</value>
+  </data>
+  <data name="ComplianceCh.SaveSuccess" xml:space="preserve">
+    <value>Switzerland compliance settings saved.</value>
+  </data>
+  <data name="ComplianceCh.ValidationFailed" xml:space="preserve">
+    <value>Validation found {0} missing or invalid item(s).</value>
+  </data>
+  <data name="ComplianceCh.ValidationPassed" xml:space="preserve">
+    <value>Validation passed with no missing items.</value>
+  </data>
+  <data name="ComplianceCh.GeneratedSuccess" xml:space="preserve">
+    <value>Generated {0} ({1} records).</value>
+  </data>
+  <data name="ComplianceCh.GenerateError" xml:space="preserve">
+    <value>Could not generate file because required data is missing.</value>
+  </data>
+  <data name="ComplianceCh.RunDueSuccess" xml:space="preserve">
+    <value>Run-due completed ({0} obligation(s) processed).</value>
+  </data>
+  <data name="ComplianceCh.CantonCodePlaceholder" xml:space="preserve">
+    <value>ZH</value>
+  </data>
+  <data name="ComplianceCh.QrIbanPlaceholder" xml:space="preserve">
+    <value>CH44 3199 9123 0008 8901 2</value>
+  </data>
 </root>
