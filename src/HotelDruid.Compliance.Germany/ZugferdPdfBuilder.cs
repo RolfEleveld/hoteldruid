@@ -1,13 +1,14 @@
 using System.Globalization;
 using System.Text;
-using HotelDruid.Api.Models;
+
 using HotelDruid.Shared;
+using HotelDruid.Shared.Compliance;
 using MiPdf;
 using MiPdf.Fonts;
 using MiPdf.Graphics;
 using MiPdf.Invoicing;
 
-namespace HotelDruid.Api.Services;
+namespace HotelDruid.Compliance.Germany;
 
 /// <summary>
 /// Builds a ZUGFeRD 2.3 / Factur-X 1.0 hybrid PDF/A-3b invoice with the EN 16931 / XRechnung CII XML
@@ -17,13 +18,7 @@ public static class ZugferdPdfBuilder
 {
     private static readonly Lazy<PdfTrueTypeFont> EmbeddedFont = new(LoadEmbeddedTrueTypeFont);
 
-    public static byte[] Build(BillingIssuedSnapshotStorage snapshot, En16931Options? options = null)
-    {
-        var xml = En16931Invoice.Write(snapshot, options);
-        return BuildFromXml(snapshot, xml, options);
-    }
-
-    public static byte[] BuildFromXml(BillingIssuedSnapshotStorage snapshot, string ciiXml, En16931Options? options = null)
+    public static byte[] BuildFromXml(ComplianceInvoiceView snapshot, string ciiXml, ComplianceInvoiceRenderOptions? options = null)
     {
         var font = EmbeddedFont.Value;
         using var doc = PdfDocument.Create();
@@ -82,7 +77,7 @@ public static class ZugferdPdfBuilder
         Line("Line Items:", 11);
         var lines = snapshot.Lines.Count > 0
             ? snapshot.Lines
-            : [new BillingLineStorage { Description = "Stay", Net = snapshot.NetTotal, Tax = snapshot.TaxTotal, Gross = snapshot.GrossTotal, TaxCategory = BillingTaxCategory.Standard }];
+            : [new ComplianceInvoiceLine(Description: "Stay", Net: snapshot.NetTotal, Tax: snapshot.TaxTotal, Gross: snapshot.GrossTotal, TaxRate: 0m)];
 
         foreach (var item in lines)
         {
@@ -120,7 +115,7 @@ public static class ZugferdPdfBuilder
     private static PdfTrueTypeFont LoadEmbeddedTrueTypeFont()
     {
         var asm = typeof(ZugferdPdfBuilder).Assembly;
-        using var stream = asm.GetManifestResourceStream("HotelDruid.Api.Resources.DejaVuSans.ttf");
+        using var stream = asm.GetManifestResourceStream("HotelDruid.Compliance.Germany.Resources.DejaVuSans.ttf");
         if (stream is not null)
             return PdfTrueTypeFont.FromStream(stream);
 

@@ -3,6 +3,8 @@ using System.Text;
 using HotelDruid.Api.Models;
 using HotelDruid.Api.Services;
 using HotelDruid.Shared;
+using HotelDruid.Shared.Compliance;
+using HotelDruid.Compliance.Germany;
 using MiPdf;
 using MiPdf.Invoicing;
 using MiPdf.PdfA;
@@ -81,7 +83,29 @@ public sealed class ZugferdPdfTests
             DueDate: new DateOnly(2027, 4, 24));
 
         var expectedXml = En16931Invoice.Write(snapshot, options);
-        var pdfBytes = ZugferdPdfBuilder.BuildFromXml(snapshot, expectedXml, options);
+        var pdfBytes = ZugferdPdfBuilder.BuildFromXml(BillingEndpoints.ToComplianceInvoiceView(snapshot), expectedXml, new ComplianceInvoiceRenderOptions(
+            XRechnungProfile: options.XRechnungProfile,
+            BuyerReference: options.BuyerReference,
+            SellerTaxNumber: options.SellerTaxNumber,
+            SellerIban: options.SellerIban,
+            PaymentTermsDescription: options.PaymentTermsDescription,
+            DueDate: options.DueDate));
+
+        var contributed = Assert.Single(new GermanyCompliancePack().GetDocumentRenderers(), r => r.Format == "zugferd");
+        var contributedBytes = contributed.Render(new ComplianceDocumentRenderRequest(
+            BillingEndpoints.ToComplianceInvoiceView(snapshot), expectedXml, new ComplianceInvoiceRenderOptions(
+                XRechnungProfile: options.XRechnungProfile,
+                BuyerReference: options.BuyerReference,
+                SellerTaxNumber: options.SellerTaxNumber,
+                SellerIban: options.SellerIban,
+                PaymentTermsDescription: options.PaymentTermsDescription,
+                DueDate: options.DueDate)));
+        Assert.Equal("%PDF-", Encoding.ASCII.GetString(contributedBytes, 0, 5));
+        using (var contributedDoc = PdfDocument.Open(contributedBytes))
+        {
+            Assert.Equal(expectedProfile, FacturX.GetProfile(contributedDoc));
+            Assert.Equal(expectedXml, Encoding.UTF8.GetString(FacturX.GetInvoiceXml(contributedDoc)!));
+        }
 
         Assert.True(pdfBytes.Length > 1000);
         Assert.Equal("%PDF-", Encoding.ASCII.GetString(pdfBytes, 0, 5));
@@ -167,5 +191,19 @@ public sealed class ZugferdPdfTests
                 try { Directory.Delete(xmlFolder, recursive: true); } catch { }
             }
         }
+    }
+}
+
+public sealed class CoreApiDependencyTests
+{
+    [Fact]
+    public void Core_api_assemblies_do_not_reference_miPDFlib()
+    {
+        foreach (var assembly in new[] { typeof(BillingEndpoints).Assembly, typeof(ComplianceInvoiceView).Assembly })
+        {
+            Assert.DoesNotContain(assembly.GetReferencedAssemblies(), a => string.Equals(a.Name, "MiPdf", StringComparison.OrdinalIgnoreCase));
+        }
+        Assert.Null(typeof(BillingEndpoints).Assembly.GetType("HotelDruid.Api.Services.ZugferdPdfBuilder"));
+        Assert.DoesNotContain(typeof(BillingEndpoints).Assembly.GetManifestResourceNames(), n => n.Contains("DejaVu", StringComparison.OrdinalIgnoreCase));
     }
 }

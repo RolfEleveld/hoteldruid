@@ -288,6 +288,41 @@ New-Sbom -projectPath (Join-Path $root 'src/HotelDruid.Client/HotelDruid.Client.
     -fileName 'HotelDruid.Client.sbom.cdx.json' `
     -componentName 'HotelDruid.Client'
 
+# Optional country compliance packs ship beside the API but are not referenced by it,
+# so each pack gets its own SBOM covering its dependencies.
+$compliancePacks = Get-ChildItem -Path (Join-Path $root 'src') -Directory -Filter 'HotelDruid.Compliance.*' | Sort-Object Name
+foreach ($pack in $compliancePacks) {
+    $packProject = Join-Path $pack.FullName ($pack.Name + '.csproj')
+    if (-not (Test-Path $packProject)) { continue }
+    dotnet restore $packProject --nologo | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "dotnet restore failed for $($pack.Name) (exit $LASTEXITCODE)" }
+    New-Sbom -projectPath $packProject `
+        -fileName ($pack.Name + '.sbom.cdx.json') `
+        -componentName $pack.Name
+}
+
+# The German pack bundles the DejaVu Sans font (Bitstream Vera license) as an embedded resource.
+$germanySbom = Join-Path $sbomOut 'HotelDruid.Compliance.Germany.sbom.cdx.json'
+if (Test-Path $germanySbom) {
+    $bom = Get-Content $germanySbom -Raw | ConvertFrom-Json
+    $fontPath = Join-Path $root 'src/HotelDruid.Compliance.Germany/Resources/DejaVuSans.ttf'
+    $fontHash = (Get-FileHash -Path $fontPath -Algorithm SHA256).Hash.ToLowerInvariant()
+    $font = [ordered]@{
+        type = 'file'
+        'bom-ref' = 'file:src/HotelDruid.Compliance.Germany/Resources/DejaVuSans.ttf'
+        name = 'DejaVuSans.ttf'
+        description = 'DejaVu Sans font embedded in HotelDruid.Compliance.Germany for ZUGFeRD PDF/A-3b invoices.'
+        hashes = @([ordered]@{ alg = 'SHA-256'; content = $fontHash })
+        licenses = @([ordered]@{ license = [ordered]@{ name = 'Bitstream Vera Fonts License' } })
+        properties = @([ordered]@{ name = 'hoteldruid:bundled-in'; value = 'HotelDruid.Compliance.Germany' })
+    }
+    $components = @()
+    if ($bom.PSObject.Properties['components'] -and $bom.components) { $components = @($bom.components) }
+    $components += [pscustomobject]$font
+    if ($bom.PSObject.Properties['components']) { $bom.components = $components } else { $bom | Add-Member -NotePropertyName components -NotePropertyValue $components }
+    $bom | ConvertTo-Json -Depth 100 | Set-Content -Path $germanySbom -Encoding utf8
+}
+
 Write-Host "   SBOM artifacts: $sbomOut" -ForegroundColor DarkGray
 
 # 6. Create deployment package (zip)

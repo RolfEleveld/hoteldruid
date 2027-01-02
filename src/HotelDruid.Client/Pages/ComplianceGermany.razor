@@ -120,7 +120,10 @@
                                 <label class="form-label small">@L["ComplianceDe.EInvoiceProfile"]</label>
                                 <select class="form-select form-select-sm" @bind="_einvoice.Profile">
                                     <option value="xrechnung-cii">XRechnung (CII)</option>
-                                    <option value="zugferd-en16931">ZUGFeRD (EN 16931)</option>
+                                    @if (ZugferdSelectable)
+                                    {
+                                        <option value="zugferd-en16931">ZUGFeRD (EN 16931)</option>
+                                    }
                                 </select>
                             </div>
                         </div>
@@ -325,6 +328,9 @@
     private SystemConfiguration? _config;
     private string _countryCode = "DE";
     private bool _deEnabled;
+
+    /// <summary>ZUGFeRD PDF/A-3b is rendered by the German pack, so its profile is selectable only while the pack is enabled for a German hotel.</summary>
+    private bool ZugferdSelectable => _deEnabled && string.Equals(_countryCode?.Trim(), "DE", StringComparison.OrdinalIgnoreCase);
     private GermanyMeldescheinSettingsDto _meldeschein = new();
     private GermanyBeherbergungsstatistikSettingsDto _beherb = new();
     private GermanyEInvoiceSettingsDto _einvoice = new();
@@ -380,6 +386,8 @@
                 EInvoice = _einvoice,
                 CityTax = _cityTax
             };
+            if (!ZugferdSelectable && string.Equals(_einvoice.Profile, "zugferd-en16931", StringComparison.OrdinalIgnoreCase))
+                _einvoice.Profile = "xrechnung-cii";
             if (_einvoice.Enabled)
                 _config.BusinessEInvoice = true;
 

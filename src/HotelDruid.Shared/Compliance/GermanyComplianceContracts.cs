@@ -139,7 +139,13 @@ public static partial class GermanyComplianceRegistration
     public static string? ValidateSettings(string? countryCode, GermanyComplianceSettingsDto? settings)
     {
         if (settings is null || !settings.Enabled)
+        {
+            // The ZUGFeRD PDF/A-3b profile is rendered by the German pack, so it cannot be chosen while the pack is off.
+            if (settings?.EInvoice is not null
+                && string.Equals(settings.EInvoice.Profile?.Trim(), "zugferd-en16931", StringComparison.OrdinalIgnoreCase))
+                return "German E-Rechnung Profile 'zugferd-en16931' requires the Germany compliance pack to be enabled.";
             return null;
+        }
 
         if (!string.Equals(countryCode?.Trim(), CountryCode, StringComparison.OrdinalIgnoreCase))
             return "Germany compliance pack requires SystemConfiguration.CountryCode to be 'DE'.";

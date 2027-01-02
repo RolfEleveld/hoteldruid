@@ -480,6 +480,8 @@ jobs:
             './HotelDruid.HotelDruid.yaml',
             './deployment-package/sbom/HotelDruid.Api.sbom.cdx.json',
             './deployment-package/sbom/HotelDruid.Client.sbom.cdx.json'
+          ) + @(
+            Get-ChildItem './deployment-package/sbom/HotelDruid.Compliance.*.sbom.cdx.json' | ForEach-Object { $_.FullName }
           )
           gh release view $tag *> $null
           if ($LASTEXITCODE -eq 0) {
