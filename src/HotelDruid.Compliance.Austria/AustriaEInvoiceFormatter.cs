@@ -26,6 +26,13 @@ public static class AustriaEInvoiceFormatter
                 "hotel", "system", "Hotel configuration", "Compliance.Austria.EInvoice", cfgErr));
         }
 
+        if (string.IsNullOrWhiteSpace(context.HotelName))
+        {
+            missing.Add(new ComplianceMissingItem(AustriaComplianceRegistration.EInvoiceObligationId,
+                "hotel", "system", "Hotel configuration", "Settings.HotelName",
+                "HotelName is required for Austrian ebInterface Biller/Address/Name."));
+        }
+
         if (context.VatRateTable is null)
         {
             missing.Add(new ComplianceMissingItem(AustriaComplianceRegistration.EInvoiceObligationId,
@@ -74,7 +81,7 @@ public static class AustriaEInvoiceFormatter
                 new XElement(eb + "Biller",
                     new XElement(eb + "VATIdentificationNumber", settings.UidNumber!.Trim().ToUpperInvariant()),
                     new XElement(eb + "Address",
-                        new XElement(eb + "Name", context.HotelName ?? "Hotel"),
+                        new XElement(eb + "Name", context.HotelName!.Trim()),
                         new XElement(eb + "Country", new XAttribute("CountryCode", "AT")))),
                 string.IsNullOrWhiteSpace(settings.DefaultOrderReference)
                     ? null
