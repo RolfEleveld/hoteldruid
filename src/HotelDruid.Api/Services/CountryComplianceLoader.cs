@@ -155,6 +155,20 @@ public sealed class CountryComplianceLoader
         return packs;
     }
 
+    /// <summary>
+    /// Returns the document renderer for <paramref name="format"/> contributed by the country's pack,
+    /// loading the pack lazily only when it is enabled for the hotel; null while the pack is disabled,
+    /// missing, or contributes no renderer for that format.
+    /// </summary>
+    public IComplianceDocumentRenderer? GetDocumentRenderer(string countryCode, string format, SystemConfiguration? config)
+    {
+        var pack = GetEnabledPack(countryCode, config);
+        if (pack is not IComplianceDocumentRendererContributor contributor)
+            return null;
+        return contributor.GetDocumentRenderers()
+            .FirstOrDefault(r => string.Equals(r.Format, format, StringComparison.OrdinalIgnoreCase));
+    }
+
     private ICountryCompliancePack? Load(KnownPackEntry entry)
     {
         lock (_gate)

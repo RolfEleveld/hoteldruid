@@ -4,6 +4,8 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Class libraries do not copy NuGet dependencies to their output; the pack needs miPDFlib beside its DLL for lazy loading. -->
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
   </PropertyGroup>
 
   <ItemGroup>
@@ -11,7 +13,13 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- ZUGFeRD PDF/A-3b (Apache-2.0). Only this pack uses it; it ships beside the pack DLL. -->
+    <PackageReference Include="miPDFlib" Version="1.11.1" />
+  </ItemGroup>
+
+  <ItemGroup>
     <EmbeddedResource Include="Resources\gdpdu-01-09-2004.dtd" />
+    <EmbeddedResource Include="Resources\DejaVuSans.ttf" LogicalName="HotelDruid.Compliance.Germany.Resources.DejaVuSans.ttf" />
   </ItemGroup>
 </Project>
 

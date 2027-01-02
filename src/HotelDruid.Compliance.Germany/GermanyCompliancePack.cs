@@ -20,8 +20,13 @@ public static class GermanyCompliancePackFactory
 /// 3. E-Rechnung XRechnung / ZUGFeRD (links to HotelDruid's existing EN 16931 CII export; B2B mandate 2025–2028)
 /// 4. Local Übernachtungssteuer / Bettensteuer / Kurtaxe (Berlin 7.5%, Hamburg KTT, custom municipal, spa Kurtaxe)
 /// </summary>
-public sealed partial class GermanyCompliancePack : ICountryCompliancePack
+public sealed partial class GermanyCompliancePack : ICountryCompliancePack, IComplianceDocumentRendererContributor
 {
+    private static readonly IReadOnlyList<IComplianceDocumentRenderer> DocumentRenderers = [new GermanyZugferdDocumentRenderer()];
+
+    /// <summary>Document renderers contributed by the German pack (ZUGFeRD PDF/A-3b).</summary>
+    public IReadOnlyList<IComplianceDocumentRenderer> GetDocumentRenderers() => DocumentRenderers;
+
     public const string EventDocumentGenerated = "compliance.de.document_generated";
     public const string EventValidationFailed = "compliance.de.validation_failed";
 

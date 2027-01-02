@@ -43,7 +43,7 @@ These scripts build, package, test, and install HotelDruid. Run them from the re
 
 - All scripts require PowerShell 7+.
 - `build.ps1 -Clean` removes prior build artifacts, runs `dotnet clean` on source projects, and then performs a full rebuild/package.
-- `build.ps1` also generates CycloneDX SBOM files for `HotelDruid.Api` and `HotelDruid.Client` under `artifacts/sbom/`.
+- `build.ps1` also generates CycloneDX SBOM files for `HotelDruid.Api`, `HotelDruid.Client` and each `HotelDruid.Compliance.<Country>` pack under `artifacts/sbom/`. The German pack SBOM lists `miPDFlib` (Apache-2.0) and the bundled DejaVu Sans font (Bitstream Vera license).
 - `test.ps1 -Clean` removes previous test result artifacts, runs `dotnet clean` on test projects, and then rebuilds/runs all tests.
 - For production or distribution, use `build.ps1` then `deploy.ps1 -Target <path>`.
 - For local development, use `build.ps1` then `deploy.ps1`.
