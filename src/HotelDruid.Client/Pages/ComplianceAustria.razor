@@ -1,0 +1,85 @@
+@page "/compliance/at"
+@using HotelDruid.Shared.Compliance
+@using HotelDruid.Client.Services
+@inject ComplianceApiService ComplianceApi
+@inject IStringLocalizer<SharedResource> L
+
+<PageTitle>@L["Nav.ComplianceAustria"]</PageTitle>
+
+<div class="container-fluid py-3">
+    <h1 class="h3 mb-3">@L["Nav.ComplianceAustria"]</h1>
+    <p class="text-muted">MeldeG §§ 5, 10 Gästeverzeichnis · Statistik Austria · ebInterface 6.1 / PEPPOL · RKSV (DEP + QR) · Ortstaxe (dry-run)</p>
+
+    @if (!string.IsNullOrWhiteSpace(_message))
+    {
+        <div class="alert alert-info">@_message</div>
+    }
+    @if (!string.IsNullOrWhiteSpace(_error))
+    {
+        <div class="alert alert-danger">@_error</div>
+    }
+
+    @if (_status is not null)
+    {
+        <div class="row g-3">
+            @foreach (var obl in _status.Obligations)
+            {
+                <div class="col-md-6">
+                    <div class="card h-100">
+                        <div class="card-header d-flex justify-content-between align-items-center">
+                            <strong>@obl.Name</strong>
+                            <span class="badge @(obl.Enabled ? "bg-success" : "bg-secondary")">@(obl.Enabled ? "Active" : "Inactive")</span>
+                        </div>
+                        <div class="card-body small">
+                            <p>@obl.Description</p>
+                            <p><strong>Format:</strong> <code>@obl.Delivery.Format</code> · <strong>Deadline:</strong> @obl.Delivery.DeadlineRule</p>
+                            @if (obl.Enabled)
+                            {
+                                <button class="btn btn-sm btn-outline-primary me-2" @onclick="() => ValidateAsync(obl.ObligationId)">Validate</button>
+                                <button class="btn btn-sm btn-primary" @onclick="() => GenerateAsync(obl.ObligationId)">Generate (Dry-Run)</button>
+                            }
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private CompliancePackStatusDto? _status;
+    private string? _message;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _error = null;
+        _status = await ComplianceApi.GetPackStatusAsync("AT");
+    }
+
+    private async Task ValidateAsync(string obligationId)
+    {
+        _error = null;
+        var (res, err) = await ComplianceApi.ValidateObligationAsync("AT", obligationId, null, null);
+        if (err is not null) { _error = err; return; }
+        _message = res is null ? "Obligation inactive." : (res.IsValid ? $"{obligationId}: valid." : $"{obligationId}: {res.MissingItems.Count} missing item(s).");
+    }
+
+    private async Task GenerateAsync(string obligationId)
+    {
+        _error = null;
+        try
+        {
+            var (doc, missing, err) = await ComplianceApi.GenerateObligationAsync("AT", obligationId, null, null);
+            if (err is not null) { _error = $"{err} ({missing.Count} missing)"; return; }
+            _message = doc is null ? "Obligation inactive." : $"Generated {doc.FileName} ({doc.RecordCount} records, dry-run).";
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+    }
+}
