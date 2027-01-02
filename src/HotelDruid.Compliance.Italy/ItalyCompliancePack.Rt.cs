@@ -274,7 +274,7 @@ new McpToolDefinition(
             new McpToolDefinition(
                 Name: "compliance_it_rt_probe",
                 Title: "Probe Italy RT device status",
-                Description: "Queries live status of the configured Italy RT device (or returns a browser-relay command in browser-relay mode).",
+                Description: "Queries live status of the configured Italy RT device (or returns a browser-relay command in browser-relay mode). This read-only query is also allowed in dry-run mode.",
                 HttpMethod: "POST",
                 RouteTemplate: "/api/compliance/it/rt/probe",
                 Parameters: Array.Empty<McpToolParameter>(),
@@ -311,7 +311,7 @@ new McpToolDefinition(
             new McpToolDefinition(
                 Name: "compliance_it_rt_issue_receipt",
                 Title: "Issue Italy RT documento commerciale",
-                Description: "Issues a fiscal documento commerciale on the configured Italy RT device for a cash/card folio payment (skips automatically if covered by FatturaPA; returns a browser-relay command when transport is browser-relay).",
+                Description: "Issues a fiscal documento commerciale on the configured Italy RT device for a cash/card folio payment (skips automatically if covered by FatturaPA; returns a browser-relay command when transport is browser-relay). In dry-run mode (the default), the command is simulated and a preview is returned; nothing is sent to the device or the browser relay.",
                 HttpMethod: "POST",
                 RouteTemplate: "/api/compliance/it/rt/receipts",
                 Parameters: Array.Empty<McpToolParameter>(),
@@ -333,7 +333,7 @@ new McpToolDefinition(
             new McpToolDefinition(
                 Name: "compliance_it_rt_annul_receipt",
                 Title: "Annul or refund an Italy RT documento commerciale",
-                Description: "Issues an annulment (annullo) or refund (reso) referencing an original Italy RT documento commerciale (originalPaymentJournalId or originalDocumentNumber + originalZReportNumber + originalReceiptDate).",
+                Description: "Issues an annulment (annullo) or refund (reso) referencing an original Italy RT documento commerciale (originalPaymentJournalId or originalDocumentNumber + originalZReportNumber + originalReceiptDate). In dry-run mode (the default), the command is simulated and a preview is returned; nothing is sent to the device or the browser relay.",
                 HttpMethod: "POST",
                 RouteTemplate: "/api/compliance/it/rt/annulments",
                 Parameters: Array.Empty<McpToolParameter>(),
@@ -356,7 +356,7 @@ new McpToolDefinition(
             new McpToolDefinition(
                 Name: "compliance_it_rt_z_report",
                 Title: "Run Italy RT daily closure (Z-report)",
-                Description: "Triggers a one-shot daily Z-report closure on the configured Italy RT device (or returns a browser-relay command in browser-relay mode). The RT transmits daily corrispettivi directly to Agenzia delle Entrate.",
+                Description: "Triggers a one-shot daily Z-report closure on the configured Italy RT device (or returns a browser-relay command in browser-relay mode). The RT transmits daily corrispettivi directly to Agenzia delle Entrate. In dry-run mode (the default), the closure is simulated and nothing is sent.",
                 HttpMethod: "POST",
                 RouteTemplate: "/api/compliance/it/rt/z-report",
                 Parameters: Array.Empty<McpToolParameter>(),
@@ -371,7 +371,7 @@ new McpToolDefinition(
             new McpToolDefinition(
                 Name: "compliance_it_rt_test_print",
                 Title: "Send Italy RT non-fiscal test print",
-                Description: "Sends a non-fiscal test print to the configured Italy RT device (or returns a browser-relay command in browser-relay mode).",
+                Description: "Sends a non-fiscal test print to the configured Italy RT device (or returns a browser-relay command in browser-relay mode). In dry-run mode (the default), a preview is returned and the device does not print.",
                 HttpMethod: "POST",
                 RouteTemplate: "/api/compliance/it/rt/test-print",
                 Parameters: Array.Empty<McpToolParameter>(),
